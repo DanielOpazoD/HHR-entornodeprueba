@@ -7,6 +7,9 @@ export interface ClinicalDocumentsWorkspacePatientContract extends PatientEpisod
   rut?: string;
   documentType?: 'RUT' | 'Pasaporte';
   age?: string;
+  identityStatus?: 'provisional' | 'official';
+  pathology?: string;
+  cie10Description?: string;
   birthDate?: string;
   admissionDate?: string;
   episodeClosureKind?: ClinicalDocumentsEpisodeClosureKind;

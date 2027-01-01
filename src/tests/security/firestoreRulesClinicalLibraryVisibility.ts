@@ -85,10 +85,10 @@ export const registerClinicalLibraryVisibilityRules = ({
       await assertFails(admin().doc(visibilityPath).delete());
     });
 
-    it('accepts every canonical catalog entry ID (23), legacy clinical-checklists transition ID and every canonical score ID (9)', async () => {
+    it('accepts every canonical catalog entry ID (24), legacy clinical-checklists transition ID and every canonical score ID (9)', async () => {
       const allEntryIds = CLINICAL_LIBRARY_ENTRIES.map(entry => entry.id);
       const allScoreIds = SCORE_DEFINITIONS.map(score => score.id);
-      expect(allEntryIds).toHaveLength(23);
+      expect(allEntryIds).toHaveLength(24);
       expect(allScoreIds).toHaveLength(9);
 
       await assertSucceeds(

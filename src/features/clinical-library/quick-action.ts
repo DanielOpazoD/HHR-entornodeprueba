@@ -1,5 +1,7 @@
-// Barrel liviano para el shell autenticado: sólo el botón y el host perezoso; el panel se carga al abrirlo.
+// Barrel liviano para el shell autenticado: el panel y las planillas se cargan al abrirlos.
 export {
   ClinicalLibraryDrawerHost,
   ClinicalLibraryQuickAction,
 } from './components/ClinicalLibraryQuickAction';
+
+export const loadPatientCnafDialog = () => import('./PatientCnafDialog');
