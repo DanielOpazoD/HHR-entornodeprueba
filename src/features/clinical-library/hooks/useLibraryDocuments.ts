@@ -7,11 +7,13 @@ import {
   type UploadedDocument,
 } from '../domain/libraryDocuments';
 import {
+  documentCache,
   readUploadedDocument,
   saveDocument,
   subscribeDocuments,
   type DocumentChange,
 } from '../services/libraryDocumentsService';
+import { canReadClinicalLibraryVisibility } from '../services/libraryVisibilityService';
 import { printLibraryDocument } from '../services/libraryDocumentActions';
 import type { UseLibraryVisibilityResult } from './useLibraryVisibility';
 
@@ -26,9 +28,16 @@ export const useLibraryDocuments = (
   { actor, hospitalId, scopeKey, isOnline }: UseLibraryVisibilityResult,
   enabled: boolean
 ) => {
+  const cached = useMemo(
+    () =>
+      enabled && canReadClinicalLibraryVisibility(actor)
+        ? documentCache(hospitalId).getSnapshot()
+        : EMPTY_DOCUMENTS,
+    [actor, enabled, hospitalId]
+  );
   const [state, setState] = useState<CatalogState>();
   const current = state?.scope === scopeKey ? state : undefined;
-  const data = current?.data ?? EMPTY_DOCUMENTS;
+  const data = current?.data ?? cached;
   const entries = useMemo(() => catalogDocuments(data), [data]);
   const removedIds = useMemo(
     () => data.items.filter(item => 'removed' in item).map(item => item.id),
@@ -48,7 +57,7 @@ export const useLibraryDocuments = (
     const fail = () =>
       setState(previous => ({
         scope: scopeKey,
-        data: previous?.scope === scopeKey ? previous.data : EMPTY_DOCUMENTS,
+        data: previous?.scope === scopeKey ? previous.data : cached,
         ready: false,
         error: 'No se pudo actualizar el catálogo de documentos.',
       }));
@@ -64,7 +73,7 @@ export const useLibraryDocuments = (
       },
       fail
     );
-  }, [actor, enabled, hospitalId, scopeKey]);
+  }, [actor, cached, enabled, hospitalId, scopeKey]);
 
   const save = async (revision: number, change: DocumentChange) => {
     const next = await saveDocument(hospitalId, actor, revision, change);

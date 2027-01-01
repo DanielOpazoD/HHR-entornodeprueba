@@ -1,3 +1,4 @@
+import { createLocalStorageSyncStore } from '@/utils/localStorageStore';
 import { getSettingsDocPath, SETTINGS_DOCS } from '@/constants/firestorePaths';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
@@ -15,8 +16,20 @@ import {
   canReadClinicalLibraryVisibility,
   isSyntheticStoreEnabled,
   loadFirestoreStore,
+  resolveLibraryVisibilityProjectId,
   type ClinicalLibraryVisibilityActor,
 } from './libraryVisibilityService';
+
+// Only confirmed catalog metadata. File bytes stay in Firestore.
+export const documentCache = (hospitalId: string) =>
+  createLocalStorageSyncStore<LibraryDocuments>(
+    `hhr:library-documents:v1:${resolveLibraryVisibilityProjectId()}:${hospitalId}`,
+    {
+      fallback: EMPTY_DOCUMENTS,
+      parse: raw => (raw ? decodeDocuments(JSON.parse(raw)) : EMPTY_DOCUMENTS),
+      serialize: data => JSON.stringify(data),
+    }
+  );
 
 const metadataPath = (hospitalId: string) =>
   getSettingsDocPath(SETTINGS_DOCS.CLINICAL_LIBRARY_DOCUMENTS, hospitalId);
@@ -42,6 +55,7 @@ export const subscribeDocuments = (
     publish(EMPTY_DOCUMENTS, false);
     return;
   }
+  const cache = documentCache(hospitalId);
   const session = guardAuthoringSession();
   let active = true;
   let unsubscribe: (() => void) | undefined;
@@ -59,7 +73,10 @@ export const subscribeDocuments = (
           if (!current() || snap.metadata.hasPendingWrites) return;
           try {
             if (snap.metadata.fromCache && !snap.exists()) return;
-            publish(decodeDocuments(snap.data()), !snap.metadata.fromCache);
+            const next = decodeDocuments(snap.data());
+            if (snap.metadata.fromCache && next.revision < cache.getSnapshot().revision) return;
+            if (!snap.metadata.fromCache) cache.set(next);
+            publish(next, !snap.metadata.fromCache);
           } catch {
             onError();
           }
@@ -182,6 +199,7 @@ export const saveDocument = async (
     return next;
   });
   session.check();
+  documentCache(hospitalId).set(saved);
   return saved;
 };
 

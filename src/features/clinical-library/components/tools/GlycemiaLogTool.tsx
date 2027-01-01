@@ -61,6 +61,7 @@ const applyClinicalLog = (previous: EditorState, nextLog: GlycemiaLog): EditorSt
 
 const GlycemiaLogEditor: React.FC<EditorProps> = ({
   patients,
+  documentTitle,
   onBack,
   onClose,
   onMinimize,
@@ -228,7 +229,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({
 
   return (
     <ToolFrame
-      title={GLYCEMIA_LOG_TITLE}
+      title={documentTitle ?? GLYCEMIA_LOG_TITLE}
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}

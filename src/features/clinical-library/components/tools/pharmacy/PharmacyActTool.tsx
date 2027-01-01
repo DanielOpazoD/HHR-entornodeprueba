@@ -42,6 +42,7 @@ const PharmacyActEditor: React.FC<PharmacyActEditorProps> = ({
   uid,
   displayName,
   role,
+  documentTitle,
   onBack,
   onClose,
   onMinimize,
@@ -89,7 +90,7 @@ const PharmacyActEditor: React.FC<PharmacyActEditorProps> = ({
 
   return (
     <ToolFrame
-      title={meta.title}
+      title={documentTitle ?? meta.title}
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context/AuthContext';
 import * as documentsService from '@/features/clinical-library/services/libraryDocumentsService';
+import { PatientCnafDialog } from '@/features/clinical-library/PatientCnafDialog';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import {
   CLINICAL_LIBRARY_ENTRY_IDS,
@@ -118,6 +119,29 @@ describe('Admin visibility settings UI and personal favorites', () => {
 
     renderWithRole(<ClinicalLibraryDrawer mode="icu" onClose={vi.fn()} />, 'admin');
     expect(screen.getByTestId('clinical-library-visibility-settings-trigger')).toBeInTheDocument();
+  });
+
+  it('keeps a retired sheet out of the patient workspace when reopening offline', () => {
+    const cache = documentsService.documentCache('hanga_roa');
+    cache.set({
+      revision: 2,
+      items: [
+        { id: 'registro-cnaf', removed: true },
+        { id: 'solicitud-imagenologia', title: 'Radiología' },
+      ],
+    });
+    vi.mocked(documentsService.subscribeDocuments).mockImplementation(() => undefined);
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+    const view = renderWithRole(<ClinicalLibraryDrawer onClose={vi.fn()} />, 'nurse_hospital');
+    expect(screen.getByRole('button', { name: 'Completar Radiología' })).toBeInTheDocument();
+    expect(screen.queryByTestId('library-document-registro-cnaf')).not.toBeInTheDocument();
+    view.unmount();
+    renderWithRole(
+      <PatientCnafDialog patient={{}} date="2026-12-31" onClose={vi.fn()} />,
+      'nurse_hospital'
+    );
+    expect(screen.queryByTitle('Vista previa de CNAF')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('CNAF');
   });
 
   it('shares a renamed title, keeps the original search term and requires confirmation to delete', async () => {

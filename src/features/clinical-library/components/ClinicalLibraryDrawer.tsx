@@ -22,6 +22,7 @@ import {
 import {
   filterVisibleLibraryEntries,
   isLibraryEntryVisible,
+  resolveLibraryEntryIdForEditorOrTool,
   type ClinicalLibraryVisibilitySnapshot,
 } from '../domain/libraryVisibility';
 import type {
@@ -734,6 +735,13 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 }
               >
                 <activeTool.Component
+                  documentTitle={
+                    effectiveActiveToolId
+                      ? catalog.titles.get(
+                          resolveLibraryEntryIdForEditorOrTool(effectiveActiveToolId) ?? ''
+                        )
+                      : undefined
+                  }
                   onBack={() => requestExit('back')}
                   onClose={() => requestExit('close')}
                   onMinimize={isIcuMode ? undefined : minimizeActiveView}
