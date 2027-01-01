@@ -16,7 +16,11 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import { createRayenSnapshotEvidenceClient } from './rayenSnapshotEvidenceClient';
-import { replanRayenStructure, type CapturedRayenStructuralEvidence } from './replanRayenStructure';
+import {
+  replanRayenStructure,
+  resolveRayenSnapshotReference,
+  type CapturedRayenStructuralEvidence,
+} from './replanRayenStructure';
 import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
 import {
   excludeInvalidEpisodeRows,
@@ -129,6 +133,7 @@ export const prepareRayenStructuralPlan = async ({
     const { diff } = planRayenCensusImport({
       current: baseRecord,
       snapshot: planningSnapshot,
+      reference: resolveRayenSnapshotReference(planningSnapshot),
       invalidEpisodeIds,
     });
     const preliminary = applyEgresoReport(diff, egresoRows, baseRecord);

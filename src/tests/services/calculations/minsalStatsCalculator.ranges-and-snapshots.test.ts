@@ -70,20 +70,26 @@ describe('minsalStatsCalculator ranges and snapshots', () => {
     });
 
     it('should use selected month in current year for "currentMonth" preset', () => {
-      const now = new Date('2026-02-20T00:00:00.000Z');
-      const selectedMonth = now.getMonth() === 0 ? 1 : now.getMonth();
-      const result = getDateRangeFromPreset('currentMonth', undefined, undefined, selectedMonth);
-      const start = parseIsoDateLocal(result.startDate);
-      const end = parseIsoDateLocal(result.endDate);
+      vi.useFakeTimers();
+      const now = new Date('2026-02-20T15:00:00.000Z');
+      vi.setSystemTime(now);
+      try {
+        const selectedMonth = now.getMonth() === 0 ? 1 : now.getMonth();
+        const result = getDateRangeFromPreset('currentMonth', undefined, undefined, selectedMonth);
+        const start = parseIsoDateLocal(result.startDate);
+        const end = parseIsoDateLocal(result.endDate);
 
-      expect(start.getMonth()).toBe(selectedMonth - 1);
-      expect(start.getDate()).toBe(1);
+        expect(start.getMonth()).toBe(selectedMonth - 1);
+        expect(start.getDate()).toBe(1);
 
-      if (selectedMonth === now.getMonth() + 1) {
-        expect(end.getDate()).toBe(now.getDate());
-      } else {
-        const expectedMonthEnd = new Date(now.getFullYear(), selectedMonth, 0).getDate();
-        expect(end.getDate()).toBe(expectedMonthEnd);
+        if (selectedMonth === now.getMonth() + 1) {
+          expect(end.getDate()).toBe(now.getDate());
+        } else {
+          const expectedMonthEnd = new Date(now.getFullYear(), selectedMonth, 0).getDate();
+          expect(end.getDate()).toBe(expectedMonthEnd);
+        }
+      } finally {
+        vi.useRealTimers();
       }
     });
 
