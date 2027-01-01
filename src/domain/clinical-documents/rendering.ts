@@ -1,12 +1,40 @@
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { createClinicalDocumentHash } from '@/domain/clinical-documents/hash';
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+const decodeHtmlEntities = (value: string): string =>
+  value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, token: string) => {
+    if (token.startsWith('#x') || token.startsWith('#X')) {
+      const codePoint = Number.parseInt(token.slice(2), 16);
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : match;
+    }
+    if (token.startsWith('#')) {
+      const codePoint = Number.parseInt(token.slice(1), 10);
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : match;
+    }
+    return NAMED_HTML_ENTITIES[token.toLowerCase()] ?? match;
+  });
+
 const stripTags = (value: string): string =>
-  value
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|blockquote|li)>/gi, '\n')
-    .replace(/<li>/gi, '• ')
-    .replace(/<[^>]+>/g, '')
+  decodeHtmlEntities(
+    value
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|blockquote|li)>/gi, '\n')
+      .replace(/<li>/gi, '• ')
+      .replace(/<[^>]+>/g, '')
+  )
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
@@ -15,13 +43,7 @@ const stripClinicalDocumentHtmlToText = (value: string): string => {
     return '';
   }
 
-  if (typeof document === 'undefined') {
-    return stripTags(value);
-  }
-
-  const template = document.createElement('template');
-  template.innerHTML = value;
-  return (template.content.textContent || '').replace(/\n{3,}/g, '\n\n').trim() || stripTags(value);
+  return stripTags(value);
 };
 
 export const renderClinicalDocument = (

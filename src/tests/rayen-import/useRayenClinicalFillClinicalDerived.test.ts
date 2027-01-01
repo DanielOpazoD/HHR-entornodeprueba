@@ -39,7 +39,7 @@ vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
   registerRayenFillAbort: vi.fn(),
 }));
 
-import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
+import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
 import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';

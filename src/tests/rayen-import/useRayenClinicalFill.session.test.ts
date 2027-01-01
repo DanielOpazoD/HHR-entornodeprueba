@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
+import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
 
 const mocks = vi.hoisted(() => ({
   beginRayenFill: vi.fn(),
