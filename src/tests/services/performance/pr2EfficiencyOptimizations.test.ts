@@ -116,6 +116,18 @@ describe('PR 2 efficiency, batching and bounded-memory optimizations', () => {
     });
     expect(getAll).toHaveBeenCalledTimes(1);
 
+    // Scoped bedIds only reads audit provenance for touched beds instead of the entire ward.
+    getAll.mockClear();
+    await assertTrustedSpecialtyAssignments({
+      transaction,
+      hospitalRef,
+      records: [record],
+      bedIds: ['R1'],
+    });
+    expect(getAll).toHaveBeenCalledTimes(1);
+    expect(getAll.mock.calls[0]).toHaveLength(1);
+    expect(getAll.mock.calls[0][0].path).toContain('dec-1');
+
     await assertUnusedSpecialtyDecisionIds({
       transaction,
       docRef: makeRef('hospitals/hhr/dailyRecords/2026-06-01'),
