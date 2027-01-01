@@ -2,6 +2,7 @@
 import { waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useSystemHealthReporter } from '@/hooks/admin/useSystemHealthReporter';
+import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +28,12 @@ const renderHook = createAuthRenderHook(() =>
   createTestAuthValue({
     ...mocks.auth,
     sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+    authRuntime: buildAuthRuntimeSnapshot({
+      sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+      authLoading: false,
+      isFirebaseConnected: true,
+      isOnline: true,
+    }),
   })
 );
 vi.mock('@/context/VersionContext', () => ({
@@ -66,6 +73,7 @@ it('still reports known queue counts when the recent-operation read rejects', as
   await waitFor(() => expect(mocks.report).toHaveBeenCalledTimes(1));
   expect(mocks.report).toHaveBeenCalledWith(
     expect.objectContaining({
+      isOnline: true,
       pendingSyncTasks: 3,
       failedSyncTasks: 1,
       retryingSyncTasks: 1,

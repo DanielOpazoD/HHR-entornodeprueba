@@ -6,6 +6,7 @@ import {
   readLastSystemHealthReportAt,
   readLastSystemHealthSignature,
 } from '@/hooks/controllers/systemHealthReporterController';
+import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
@@ -26,6 +27,12 @@ const renderHook = createAuthRenderHook(() =>
   createTestAuthValue({
     ...mocks.auth,
     sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+    authRuntime: buildAuthRuntimeSnapshot({
+      sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+      authLoading: false,
+      isFirebaseConnected: true,
+      isOnline: true,
+    }),
   })
 );
 vi.mock('@/context/VersionContext', () => ({
@@ -77,6 +84,7 @@ it.each(['unavailable', 'permission-denied'])(
     const timer = vi.spyOn(globalThis, 'setInterval');
     const hook = renderHook(() => useSystemHealthReporter());
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+    expect(mocks.write.mock.calls[0]?.[2]).toMatchObject({ isOnline: true });
     await act(async () => {});
     expect(readLastSystemHealthReportAt('synthetic-a')).toBe(0);
     expect(readLastSystemHealthSignature('synthetic-a')).toBeNull();
