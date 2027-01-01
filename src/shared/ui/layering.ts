@@ -13,12 +13,16 @@
  * `censusLayers.ts` (`CENSUS_TABLE_LAYER`), porque sus filas compiten con las barras de la página.
  */
 export const LAYER_Z_INDEX = {
-  /** Barras pegajosas de una vista, bajo la barra de fecha: día antiguo, marcadores, explorador clínico. */
-  stickyContent: 30,
+  /**
+   * Barras pegajosas de una vista, bajo la barra de fecha: día antiguo, marcadores, explorador
+   * clínico. Sobre las filas del censo y la cabecera que se desplaza con ellas
+   * (`CENSUS_TABLE_LAYER`), que pasan por debajo al bajar la página.
+   */
+  stickyContent: 37,
   /** Cabecera fija del censo: sobre sus filas (`CENSUS_TABLE_LAYER`) y bajo la barra de fecha y sus menús. */
   censusHeader: 38,
-  /** Barra de fecha; sus menús viven dentro de ella y caen sobre la cabecera del censo. */
-  dateStrip: 40,
+  /** Barra de fecha: sobre toda la escalera del censo. Sus menús viven dentro de ella. */
+  dateStrip: 41,
   /** Moa flotante: sobre la barra de fecha, bajo la navegación y los avisos de página. */
   companion: 45,
   /** Barra de navegación; sus menús viven dentro de ella y caen sobre la barra de fecha. */

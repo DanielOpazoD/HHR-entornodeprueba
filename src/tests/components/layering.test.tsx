@@ -433,8 +433,7 @@ describe('escalera interna de la tabla del censo', () => {
     expect(CENSUS_HEADER_LAYER.bedCell).toBeGreaterThan(CENSUS_HEADER_LAYER.cell);
   });
 
-  it('es apilamiento interno y no pasa sobre la barra de fecha', () => {
-    const { staffHeaderOverlay, ...belowOverlay } = CENSUS_TABLE_LAYER;
+  it('es apilamiento interno y no pasa sobre las barras de la página', () => {
     for (const value of [
       ...Object.values(CENSUS_TABLE_LAYER),
       ...Object.values(CENSUS_HEADER_LAYER),
@@ -443,11 +442,14 @@ describe('escalera interna de la tabla del censo', () => {
       expect(value).toBeLessThanOrEqual(MAX_INTERNAL_LAYER);
     }
     // Sus filas y su dotación compiten con las barras de la página: ninguna pasa sobre la de fecha.
-    for (const [rung, value] of Object.entries(belowOverlay)) {
+    // Sin empates: con el mismo valor gana la que va después en el documento, que es la del censo.
+    for (const [rung, value] of Object.entries(CENSUS_TABLE_LAYER)) {
       expect(value, rung).toBeLessThan(LAYER_Z_INDEX.dateStrip);
     }
-    // El peldaño más alto alcanza hoy a la barra de fecha sin superarla; no debe subir más.
-    expect(staffHeaderOverlay).toBeLessThanOrEqual(LAYER_Z_INDEX.dateStrip);
+    // Filas y cabecera desplazable pasan bajo el aviso de día antiguo y las demás barras de vista.
+    for (const rung of BELOW_STICKY_HEADER) {
+      expect(CENSUS_TABLE_LAYER[rung], rung).toBeLessThan(LAYER_Z_INDEX.stickyContent);
+    }
   });
 
   it('deja los adornos de celda bajo la columna fija de cama', () => {
