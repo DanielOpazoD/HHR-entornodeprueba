@@ -72,11 +72,11 @@ const ONLINE_ONLY_IMPORTER_PATTERN =
 
 // Clinical documents entrypoints and independently lazy services stay outside the workspace chunk.
 const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
-  /\/src\/features\/clinical-documents\/(?:index\.ts|public\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:ieehPdfService|clinicalDocumentPdfService)\.ts)|clinicalDocumentAi/;
+  /\/src\/features\/clinical-documents\/(?:index\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:ieehPdfService|clinicalDocumentPdfService)\.ts)|clinicalDocumentAi/;
 
 // Offline clinical library calculators & shared tool frame (excludes drawer/quick-action barrels and online PDF/form tools).
 const CLINICAL_LIBRARY_OFFLINE_PATTERN =
-  /\/src\/features\/clinical-library\/components\/(?:LibraryExitConfirmation|tools\/(?:ToolFrame|ToolField|FluidBalanceDetail|TransferCoverTool|CriticalMedicationsTool|InfusionCalculatorTool|DosingCalculatorTool|ScoresTool))\.tsx$/;
+  /\/src\/features\/clinical-library\/components\/(?:LibraryExitConfirmation|tools\/(?:ToolFrame|ToolField|TransferCoverTool|CriticalMedicationsTool|InfusionCalculatorTool|DosingCalculatorTool|ScoresTool))\.tsx$/;
 
 const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
   chunk: string;
@@ -103,8 +103,6 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
       '/src/services/calculations/',
       '/src/services/staff/',
       '/src/services/terminology/',
-      '/src/services/print/',
-      '/src/services/table/',
       '/src/services/observability/',
       '/src/services/session/',
       '/src/services/handoff/',
@@ -118,7 +116,7 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
 
 // Modules inside shared folders that belong strictly to online-only flows or dedicated runtime boundaries.
 const ONLINE_ONLY_SHARED_MODULE_PATTERN =
-  /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrRecovery|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/(?:backup-export|cudyr\/|handoff\/)|hooks\/use(?:CensusEmail|Signature|Laboratory|WoundCare|ClinicalDocument|Reminder|Bookmark|Admin))/i;
+  /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/backup-export|hooks\/use(?:CensusEmail|WoundCare|ClinicalDocument|Reminder|Bookmark))/i;
 
 const isOnlineOnlyImporter = (importerId: string): boolean =>
   ONLINE_ONLY_IMPORTER_PATTERN.test(importerId.replace(/\\/g, '/'));
@@ -336,8 +334,7 @@ export const chunkForModule = (
   // Share a single request for the small rules needed at capture time.
   if (
     has('/src/features/rayen-import/contracts/clinicalReadError.ts') ||
-    has('/src/features/rayen-import/domain/rayenSyncHistory.ts') ||
-    has('/src/features/rayen-import/domain/cmaAdmissionReview.ts')
+    has('/src/features/rayen-import/domain/rayenSyncHistory.ts')
   )
     return 'rayenSyncRules';
   if (
