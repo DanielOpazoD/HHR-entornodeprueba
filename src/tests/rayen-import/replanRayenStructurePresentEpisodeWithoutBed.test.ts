@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoLookupResult } from '@/features/rayen-import/contracts/egresoLookup';
@@ -22,6 +22,17 @@ vi.mock('@/services/pdf/pdfTextExtractionRuntime', () => ({
 }));
 
 const reference = new Date('2026-07-08T20:00:00-06:00');
+
+// The capture is replanned «now»: the age Rayen reports is the age on the day of the run. On the
+// real clock the synthetic patient (born on 1 January) turned a year older in 2027 and stopped
+// being an unchanged bed.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(reference);
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 const RUT = '11.111.111-1';
 
 const placed: RayenEncounter = {
