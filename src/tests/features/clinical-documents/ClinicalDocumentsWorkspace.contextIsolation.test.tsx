@@ -19,7 +19,13 @@ import {
 import { buildClinicalDocumentEpisodeContext } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const { getLabResults, searchSyslabExams, fetchSyslabExamDetails, buildLabSummaryText } =
   vi.hoisted(() => ({
@@ -28,14 +34,16 @@ const { getLabResults, searchSyslabExams, fetchSyslabExamDetails, buildLabSummar
     fetchSyslabExamDetails: vi.fn(),
     buildLabSummaryText: vi.fn(),
   }));
-const authState = { role: 'doctor_urgency' };
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: { uid: 'doctor', email: 'doctor@example.test' },
-    role: authState.role,
-  }),
-}));
-const render = createUIRender(createTestUIValue());
+const authState = { role: 'doctor_urgency' as UserRole };
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  () =>
+    createTestAuthValue({
+      currentUser: createTestAuthUser({ uid: 'doctor', email: 'doctor@example.test' }),
+      role: authState.role,
+    }),
+  createUIWrapper(createTestUIValue())
+);
 vi.mock('@/services/repositories/ClinicalDocumentRepository', () => ({
   ClinicalDocumentRepository: { subscribeByEpisodeKeys: vi.fn() },
 }));

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyChip } from '@/features/census/components/patient-row/SpecialtyChip';
 import { useDailyRecordWriteStatus } from '@/features/census/hooks/useDailyRecordWriteStatus';
@@ -11,6 +11,7 @@ import {
   createCensusTestDailyRecordValue,
   createCensusTestUIValue,
 } from '@/tests/support/censusTestHarness';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const fixture = vi.hoisted(() => ({
   date: '2026-09-24',
@@ -19,7 +20,8 @@ const fixture = vi.hoisted(() => ({
   saveRules: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
+vi.unmock('@/context/AuthContext');
+
 vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (name: string) => name !== 'SPECIALTY_RULES_MEMORY',
 }));
@@ -57,7 +59,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     {children}
   </CensusTestHarness>
 );
-const render = (node: ReactElement) => renderBare(node, { wrapper });
+const render = createAuthRender(createTestAuthValue({ role: 'admin' }), wrapper);
 
 // Reproduce the register's transient readOnly prop while mounting the real chip, entry and windows.
 const CensusChip = ({ readOnly = false }: { readOnly?: boolean }) => {

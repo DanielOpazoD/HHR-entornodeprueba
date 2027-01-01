@@ -1,27 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
-import {
-  act,
-  fireEvent,
-  render as rtlRender,
-  renderHook,
-  screen,
-  waitFor,
-  within,
-  type RenderOptions,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { UIProvider } from '@/context/UIContext';
 import { WoundCareModal } from '@/features/wound-care/components/WoundCareModal';
 
-const render = (ui: ReactNode, options?: Omit<RenderOptions, 'wrapper'>) =>
-  rtlRender(ui, { wrapper: UIProvider, ...options });
 import { useWoundCareUpload } from '@/features/wound-care/hooks/useWoundCareUpload';
 import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
 } from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
+import {
+  createAuthRender,
+  createAuthRenderHook,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
 const uploadPhotoUseCaseMock = vi.fn();
 const uploadConsentUseCaseMock = vi.fn();
@@ -30,16 +23,17 @@ const executeUpdatePhotoDescriptionMock = vi.fn();
 const listPhotosByPatientRutMock = vi.fn();
 const listConsentsByPatientRutMock = vi.fn();
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: {
-      uid: 'u-1',
-      email: 'enfermeria@hospital.cl',
-      displayName: 'Enfermería Prueba',
-    },
-    role: 'nurse_hospital',
-  }),
-}));
+vi.unmock('@/context/AuthContext');
+const auth = createTestAuthValue({
+  currentUser: {
+    uid: 'u-1',
+    email: 'enfermeria@hospital.cl',
+    displayName: 'Enfermería Prueba',
+  },
+  role: 'nurse_hospital',
+});
+const render = createAuthRender(auth, UIProvider);
+const renderHook = createAuthRenderHook(auth);
 
 vi.mock('@/constants/firestorePaths', () => ({
   getActiveHospitalId: () => 'hanga-roa',

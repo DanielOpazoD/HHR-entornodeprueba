@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render as renderBare, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hospitalDB, ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
@@ -15,6 +14,7 @@ import { defaultAuditPort } from '@/application/ports/auditPort';
 import { saveAuditLog } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase';
 import { AuditView } from '@/features/admin/components/AuditView';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -25,10 +25,11 @@ setFirestoreEnabled(false);
 vi.unmock('@/services/admin/auditService');
 vi.unmock('../services/admin/auditService');
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
+vi.unmock('@/context/AuthContext');
+
 vi.mock('@/context/AuditContext', () => ({ useAuditContext: () => ({ logEvent: vi.fn() }) }));
 const UIWrapper = createUIWrapper(createTestUIValue({ confirm: vi.fn() }));
-const render = (element: ReactElement) => renderBare(element, { wrapper: UIWrapper });
+const render = createAuthRender(createTestAuthValue({ role: 'admin' }), UIWrapper);
 vi.mock('@/features/admin/components/internal/audit/ExportKeysPanel', () => ({
   ExportKeysPanel: () => null,
 }));

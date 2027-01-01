@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { NavbarTabs } from '@/components/layout/NavbarTabs';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin' }),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ role: 'admin' }));
 
 const props = {
   currentModule: 'CENSUS' as const,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { render, screen, cleanup } from '@testing-library/react';
+import { screen, cleanup } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveErrorLog, getErrorLogs } from '@/services/storage/indexeddb/indexedDbErrorLogService';
@@ -22,11 +22,14 @@ import {
 } from '@/services/observability/operationalTelemetryRecorder';
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { LocalErrorLogsView } from '@/features/admin/components/LocalErrorLogsView';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
   dispatchOperationalTelemetryExternally: vi.fn().mockResolvedValue(true),
 }));
-const auth = vi.hoisted(() => ({ role: 'viewer' }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
+const auth = vi.hoisted(() => ({ role: 'viewer' as UserRole }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() => createTestAuthValue(auth));
 const event = {
   category: 'sync' as const,
   status: 'failed' as const,
@@ -60,7 +63,7 @@ afterEach(async () => {
 it.each(['admin', 'viewer', 'editor', 'nurse_hospital', 'doctor_urgency', 'doctor_specialist'])(
   'support screen for %s shows empty state after logout wipes local error logs',
   async role => {
-    auth.role = role;
+    auth.role = role as UserRole;
     await saveErrorLog(log);
     await clearSessionScopedClientState('manual');
     await reconcileAuthorizedSessionOwner('user:synthetic-admin');

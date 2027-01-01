@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/layout/Navbar';
 import { UIProvider } from '@/context/UIContext';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ role: 'admin' }));
 vi.mock('@/components/layout/NavbarMenu', () => ({ NavbarMenu: () => null }));
 vi.mock('@/components/layout/NavbarTabs', () => ({ NavbarTabs: () => null }));
 vi.mock('@/components/layout/UserMenu', () => ({ UserMenu: () => null }));

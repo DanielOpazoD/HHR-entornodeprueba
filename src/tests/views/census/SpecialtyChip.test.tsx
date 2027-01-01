@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
-const access = vi.hoisted(() => ({ role: 'admin', tools: true, memory: false }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: access.role }) }));
+const access = vi.hoisted(() => ({ role: 'admin' as UserRole, tools: true, memory: false }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() => createTestAuthValue({ role: access.role }));
 vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (name: string) =>
     name === 'SPECIALTY_RULES_MEMORY' ? access.memory : access.tools,

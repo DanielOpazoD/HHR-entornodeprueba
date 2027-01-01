@@ -1,17 +1,26 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { DailyRecordRestorePanel } from '@/features/admin/components/DailyRecordRestorePanel';
 import {
   previewDailyRecordRestore,
   restoreDailyRecord,
 } from '@/features/admin/services/dailyRecordRestoreService';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 vi.mock('@/features/admin/services/dailyRecordRestoreService', () => ({
   previewDailyRecordRestore: vi.fn(),
   restoreDailyRecord: vi.fn(),
 }));
-const session = vi.hoisted(() => ({ currentUser: { role: 'admin' } }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => session }));
+const session = vi.hoisted(() => ({ currentUser: { role: 'admin' as UserRole } }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() =>
+  createTestAuthValue({ currentUser: createTestAuthUser(session.currentUser) })
+);
 const summary = {
   lastUpdated: '2026-11-01T15:00:00.000Z',
   revision: 10,

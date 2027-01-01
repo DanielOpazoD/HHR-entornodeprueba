@@ -3,16 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
 
-const render = createUIRender(createTestUIValue());
+const render = createAuthRender(
+  () =>
+    createTestAuthValue({
+      role: auth.role,
+      currentUser: createTestAuthUser({ role: auth.role }),
+      isAuthenticated: true,
+    }),
+  createUIWrapper(createTestUIValue())
+);
 
-const auth = vi.hoisted(() => ({ role: 'admin' }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    role: auth.role,
-    currentUser: auth,
-    isAuthenticated: true,
-  }),
-}));
+const auth = vi.hoisted(() => ({ role: 'admin' as UserRole }));
+vi.unmock('@/context/AuthContext');
 
 vi.mock('@/features/analytics/hooks/useMinsalStats', () => ({
   useMinsalStats: () => ({
@@ -161,7 +163,13 @@ import * as calculator from '@/features/analytics/services/minsalStatsCalculator
 import * as quality from '@/features/analytics/services/minsal/minsalStatsInsights';
 import * as specialties from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
 import { AnalyticsView } from '@/features/analytics/public';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 describe('AnalyticsView', () => {
   it('distinguishes occupancy of the period from current occupancy inside Resumen', () => {

@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
 import { ReminderBadge } from '@/features/reminders/components/ReminderBadge';
 import { ReminderModal } from '@/features/reminders/components/ReminderModal';
 import type { Reminder } from '@/types/reminders';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   next: (_snapshot: {
@@ -36,14 +41,15 @@ vi.mock('@/features/reminders/services/reminderObservability', () => ({
     recordEvent: mocks.recordEvent,
   },
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: { uid: 'synthetic-user' },
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
+    currentUser: createTestAuthUser({ uid: 'synthetic-user' }),
     role: 'nurse_hospital',
     isAuthenticated: true,
     remoteSyncStatus: 'ready',
-  }),
-}));
+  })
+);
 vi.mock('@/utils/clinicalDayUtils', async importOriginal => ({
   ...(await importOriginal<typeof import('@/utils/clinicalDayUtils')>()),
   getCurrentShift: () => mocks.shift,

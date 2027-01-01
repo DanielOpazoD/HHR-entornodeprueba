@@ -3,13 +3,24 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NursingAccountsPanel from '@/features/admin/components/NursingAccountsPanel';
 import { callAccount } from '@/services/auth/nursingAccountService';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
-const mocks = vi.hoisted(() => ({ confirm: vi.fn(), reauth: vi.fn(), role: 'admin' }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: mocks.role, currentUser: { uid: 'hhrn_admin' } }),
-}));
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
+const mocks = vi.hoisted(() => ({ confirm: vi.fn(), reauth: vi.fn(), role: 'admin' as UserRole }));
+vi.unmock('@/context/AuthContext');
 vi.mock('@/services/auth/confirmAdminSession', () => ({ confirmAdminSession: mocks.reauth }));
-const render = createUIRender(createTestUIValue({ confirm: mocks.confirm }));
+const render = createAuthRender(
+  () =>
+    createTestAuthValue({
+      role: mocks.role,
+      currentUser: createTestAuthUser({ uid: 'hhrn_admin' }),
+    }),
+  createUIWrapper(createTestUIValue({ confirm: mocks.confirm }))
+);
 vi.mock('@/services/auth/nursingAccountService', () => ({
   callAccount: vi.fn(),
   accountErrorMessage: () => 'Error de prueba',

@@ -1,21 +1,21 @@
 // @vitest-environment jsdom
-import type { ReactNode } from 'react';
-import { render, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/layout/Navbar';
-import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { UIProvider } from '@/context/UIContext';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { canUsePersonalSignature } from '@/shared/access/operationalAccessPolicy';
 import type { UserRole } from '@/types/authRoleTypes';
+import {
+  createAuthRender,
+  createAuthRenderHook,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
-const auth = vi.hoisted(() => ({ role: 'admin' as string, uid: 'uid-sintetico' }));
 const userMenu = vi.hoisted(() => vi.fn<(props: { signatureUid?: string }) => null>(() => null));
 
-vi.mock('@/context/AuthContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/AuthContext')>()),
-  useAuth: () => ({ role: auth.role, currentUser: { uid: auth.uid, displayName: 'Sintética' } }),
-}));
+vi.unmock('@/context/AuthContext');
+
 vi.mock('@/components/layout/NavbarMenu', () => ({ NavbarMenu: () => null }));
 vi.mock('@/components/layout/NavbarTabs', () => ({ NavbarTabs: () => null }));
 vi.mock('@/components/layout/UserMenu', () => ({ UserMenu: userMenu }));
@@ -32,9 +32,14 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStatus: () => ({ syncStatus: 'saved', lastSyncTime: new Date() }),
 }));
 
+const authFor = (role: UserRole, uid: string) =>
+  createTestAuthValue({
+    role,
+    currentUser: createTestAuthUser({ uid, displayName: 'Sintética' }),
+  });
+
 const renderNavbarAs = (role: UserRole, uid: string) => {
-  auth.role = role;
-  auth.uid = uid;
+  const render = createAuthRender(authFor(role, uid), UIProvider);
   render(
     <Navbar
       currentModule="CENSUS"
@@ -44,19 +49,14 @@ const renderNavbarAs = (role: UserRole, uid: string) => {
       userEmail="sintetica@accounts.hhr.invalid"
       onLogout={vi.fn()}
       isFirebaseConnected
-    />,
-    { wrapper: UIProvider }
+    />
   );
   return userMenu.mock.lastCall?.[0].signatureUid;
 };
 
 const signingUidAs = (role: UserRole, uid: string) => {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <AuthContext.Provider value={{ currentUser: { uid }, role } as unknown as AuthContextType}>
-      {children}
-    </AuthContext.Provider>
-  );
-  return renderHook(() => useCurrentSignatureUid(), { wrapper }).result.current;
+  const renderHook = createAuthRenderHook(authFor(role, uid));
+  return renderHook(() => useCurrentSignatureUid()).result.current;
 };
 
 describe('Firma y timbre según perfil', () => {

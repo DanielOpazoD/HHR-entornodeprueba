@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { REGULAR_BEDS } from '@/constants/beds';
-import { useAuth } from '@/context/AuthContext';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import type { TableConfigContextType } from '@/context/TableConfigContext';
 import { CensusTable } from '@/features/census/components/CensusTable';
@@ -29,6 +28,7 @@ import {
 import { createTestQueryClient } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '../../factories/DataFactory';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(() => ({})),
@@ -42,11 +42,9 @@ vi.mock('@/features/census/hooks/usePendingBedClearIds', () => ({
   usePendingClinicalCribCreates: vi.fn(() => new Map<string, unknown>()),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: vi.fn(() => ({
-    role: 'viewer',
-  })),
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const render = createAuthRender(() => auth);
 
 const patientRowMock = vi.fn((props: { bed?: { id?: string } }) => (
   <tr data-testid="patient-row" data-bed-id={props.bed?.id} />
@@ -184,16 +182,12 @@ describe('CensusTable layout and actions', () => {
     vi.clearAllMocks();
     localStorage.clear();
     patientRowMock.mockClear();
-    vi.mocked(useAuth).mockReturnValue({
-      currentUser: null,
+    auth = createTestAuthValue({
       role: 'viewer',
-      isLoading: false,
-      isAuthenticated: false,
       isEditor: false,
       isViewer: true,
       isFirebaseConnected: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    });
   });
 
   it('offers admissions in regular beds and omits retired empty beds even when previously enabled', () => {
@@ -241,16 +235,12 @@ describe('CensusTable layout and actions', () => {
 
   it('should handle "Clear All" with confirmation', async () => {
     mockConfirm.mockResolvedValue(true);
-    vi.mocked(useAuth).mockReturnValue({
-      currentUser: null,
+    auth = createTestAuthValue({
       role: 'admin',
-      isLoading: false,
-      isAuthenticated: false,
       isEditor: true,
       isViewer: false,
       isFirebaseConnected: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    });
 
     // The action lives in the date-bar «⋯» menu; the table corner opens the clinical explorer.
     const menu = document.createElement('div');

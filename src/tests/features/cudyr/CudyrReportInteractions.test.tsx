@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   reportObservation,
@@ -14,9 +14,18 @@ import { renderHook, act } from '@testing-library/react';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput } from '../../services/cudyr/reportFixtures';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin', currentUser: { uid: 'synthetic-editor' } }),
-}));
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
+    role: 'admin',
+    currentUser: createTestAuthUser({ uid: 'synthetic-editor' }),
+  })
+);
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-editor' }) },
 }));

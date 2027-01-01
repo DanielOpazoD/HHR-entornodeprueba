@@ -4,7 +4,7 @@ import { setAcknowledgedDailyRecordQueryData } from '@/hooks/controllers/dailyRe
 import * as movementModule from '@/features/rayen-import/domain/movementReview';
 import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
@@ -21,6 +21,12 @@ import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenS
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncCoverageIssue, RayenSyncEvent } from '@/types/domain/rayenSync';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
 const day = getClinicalCalendarDateISO();
 const patient = (episode: string) =>
@@ -62,7 +68,7 @@ const makeRecord = (issues = [issue()]) => {
     rayenSyncHistory: [event],
   });
 };
-let record: DailyRecord, current: DailyRecord | null, user: string, role: string;
+let record: DailyRecord, current: DailyRecord | null, user: string, role: UserRole;
 const patchRecord = vi.fn();
 const save = vi.fn();
 const localState = vi.fn();
@@ -87,9 +93,10 @@ vi.mock('@/hooks/controllers/dailyRecordFreshnessGateController', () => ({
   markDailyRecordRemoteConfirmed: vi.fn(),
 }));
 vi.mock('@/hooks/useBedAudit', () => ({ useBedAudit: () => ({ auditPatientMovement: vi.fn() }) }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ currentUser: { uid: user, displayName: 'Demo' }, role }),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() =>
+  createTestAuthValue({ currentUser: createTestAuthUser({ uid: user, displayName: 'Demo' }), role })
+);
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordRecordReader: () => () => current,
   useDailyRecordStability: () => ({ canPerformActions: true, canEditField: () => true }),

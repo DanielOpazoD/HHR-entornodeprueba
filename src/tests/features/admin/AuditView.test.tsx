@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuditView } from '@/features/admin/components/AuditView';
-import { useAuth } from '@/context/AuthContext';
 import {
   executeFetchAuditLogRange,
   executeFetchAuditLogsByIds,
 } from '@/application/audit/fetchAuditLogsUseCase';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 import { AUDIT_TRAIL_VIEW_STORAGE_KEY } from '@/features/admin/services/auditTrail/auditTrailPreferences';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: vi.fn(),
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const render = createAuthRender(() => auth);
 
 vi.mock('@/application/audit/fetchAuditLogsUseCase', () => ({
   executeFetchAuditLogRange: vi.fn(),
@@ -92,7 +92,7 @@ describe('AuditView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.removeItem(AUDIT_TRAIL_VIEW_STORAGE_KEY);
-    vi.mocked(useAuth).mockReturnValue({ role: 'admin' } as ReturnType<typeof useAuth>);
+    auth = createTestAuthValue({ role: 'admin' });
     vi.mocked(executeFetchAuditLogRange).mockResolvedValue({
       status: 'success',
       data: logs(),
@@ -101,7 +101,7 @@ describe('AuditView', () => {
   });
 
   it('keeps the trail away from roles without access', () => {
-    vi.mocked(useAuth).mockReturnValue({ role: 'viewer' } as ReturnType<typeof useAuth>);
+    auth = createTestAuthValue({ role: 'viewer' });
     render(<AuditView />);
     expect(screen.queryByRole('heading', { name: 'Auditoría' })).not.toBeInTheDocument();
   });

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
 // Mock dependencies
-const authState = vi.hoisted(() => ({ role: 'admin' }));
+const authState = vi.hoisted(() => ({ role: 'admin' as UserRole }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => authState,
-}));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(() => createTestAuthValue(authState));
 
 vi.mock('@/shared/access/operationalAccessPolicy', () => ({
   canUseAdminMaintenanceActions: (role: string) => role === 'admin',

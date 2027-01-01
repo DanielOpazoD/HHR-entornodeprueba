@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context/AuthContext';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
@@ -10,20 +10,17 @@ import {
 } from '@/features/clinical-library/domain/libraryVisibility';
 import { resetLibraryFavoritesRegistryForTests } from '@/features/clinical-library/hooks/useLibraryFavorites';
 import { ClinicalLibraryVisibilityConflictError } from '@/features/clinical-library/services/libraryVisibilityService';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
-const authMock = vi.hoisted(() => ({
-  value: {
-    currentUser: { uid: 'uid-admin', email: 'admin@example.test', displayName: 'admin' },
-    role: 'admin' as AuthContextType['role'],
+vi.unmock('@/context/AuthContext');
+const createAuth = (role: AuthContextType['role'], uid = `uid-${role}`) =>
+  createTestAuthValue({
+    currentUser: { uid, email: `${role}@example.test`, displayName: String(role) },
+    role,
     isAuthenticated: true,
-    isLoading: false,
-    signOut: vi.fn(),
-  } as unknown as AuthContextType,
-}));
-
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => authMock.value,
-}));
+  });
+let auth = createAuth('admin');
+const render = createAuthRender(() => auth);
 
 const serviceMocks = vi.hoisted(() => {
   let subscriberNext:
@@ -70,18 +67,8 @@ vi.mock('@/features/clinical-library/services/libraryVisibilityService', async i
   };
 });
 
-const setAuthRole = (role: AuthContextType['role'], uid = `uid-${role}`): void => {
-  authMock.value = {
-    currentUser: { uid, email: `${role}@example.test`, displayName: String(role) },
-    role,
-    isAuthenticated: true,
-    isLoading: false,
-    signOut: vi.fn(),
-  } as unknown as AuthContextType;
-};
-
 const renderWithRole = (ui: React.ReactElement, role: AuthContextType['role'], uid?: string) => {
-  setAuthRole(role, uid);
+  auth = createAuth(role, uid);
   return render(ui);
 };
 

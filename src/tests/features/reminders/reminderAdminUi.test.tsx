@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mockUseReminderAdmin = vi.fn();
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: vi.fn(() => ({ role: 'admin' })),
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const render = createAuthRender(() => auth);
 
 vi.mock('@/components/shared/BaseModal', () => ({
   BaseModal: ({
@@ -35,7 +36,6 @@ vi.mock('@/features/reminders/hooks/useReminderAdmin', () => ({
   useReminderAdmin: () => mockUseReminderAdmin(),
 }));
 
-import { useAuth } from '@/context/AuthContext';
 import { ReminderAdminView } from '@/features/reminders/public';
 import { ReminderFormModal } from '@/features/reminders/components/admin/ReminderFormModal';
 import { ReminderReadStatusTable } from '@/features/reminders/components/admin/ReminderReadStatusTable';
@@ -66,12 +66,12 @@ describe('reminder admin ui', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useAuth).mockReturnValue({ role: 'admin' } as never);
+    auth = createTestAuthValue({ role: 'admin' });
     mockUseReminderAdmin.mockReturnValue(buildAdminState());
   });
 
   it('shows restricted access copy for non-admin roles', () => {
-    vi.mocked(useAuth).mockReturnValue({ role: 'nurse_hospital' } as never);
+    auth = createTestAuthValue({ role: 'nurse_hospital' });
 
     render(<ReminderAdminView />);
 

@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { createRequire } from 'node:module';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEDS, HOSPITAL_CAPACITY } from '@/constants/beds';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecordMovementState } from '@/types/domain/dailyRecordSlices';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
 const require = createRequire(import.meta.url);
 const {
@@ -30,13 +35,14 @@ vi.mock('@/context/UIContext', () => ({
   }),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
     role: 'admin',
-    currentUser: { role: 'admin' },
+    currentUser: createTestAuthUser({ role: 'admin' }),
     isAuthenticated: true,
-  }),
-}));
+  })
+);
 
 vi.mock('@/services/records/recordQueryService', () => ({
   fetchRecordsRangeSorted: (...args: unknown[]) => mockFetchRecordsRangeSorted(...args),
