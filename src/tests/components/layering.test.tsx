@@ -9,16 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { UIProvider, useUI } from '@/context/UIContext';
 import { FORMATTING_PANEL_Z_INDEX } from '@/features/clinical-documents/components/clinicalDocumentFormattingToolbarShared';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
-
-vi.mock('@/hooks/useScrollLock', () => ({
-  useScrollLock: () => {},
-  default: () => {},
-}));
 
 type Layer = keyof typeof LAYER_Z_INDEX;
 
