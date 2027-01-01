@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { XCircle, AlertCircle } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
 interface DeviceRetireModalProps {
@@ -73,16 +74,13 @@ export const DeviceRetireModal: React.FC<DeviceRetireModalProps> = ({
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-slate-500 hover:bg-slate-100 rounded-xl text-sm font-medium transition-colors"
-          >
+          <button onClick={onClose} className={buttonClassName('ghost')}>
             Cancelar
           </button>
           <button
             onClick={handleConfirm}
             disabled={!removalDate}
-            className="px-6 py-2 bg-red-600 text-white rounded-xl text-sm font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-600/20 active:scale-95 disabled:opacity-50"
+            className={buttonClassName('danger')}
           >
             Confirmar Retiro
           </button>

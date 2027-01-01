@@ -28,7 +28,7 @@ describe('StorageStatusBadge', () => {
       expect(onClose).toHaveBeenCalledOnce();
       expect(await screen.findByRole('dialog')).toHaveTextContent('esos cambios se pierden');
       expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-      expect(screen.getByRole('button', { name: 'Reiniciar' })).toHaveClass('bg-red-600');
+      expect(screen.getByRole('button', { name: 'Reiniciar' })).toHaveClass('hhr-button--danger');
       expect(clearIndexedDatabases).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: decision }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
