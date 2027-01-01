@@ -99,16 +99,26 @@ describe('check-chunk-graph.mjs', () => {
     assert.ok(result.stderr.includes('Circular dependencies between vendor chunks'));
   });
 
-  it('fails when a vendor chunk performs a bare side-effect import of a feature chunk', () => {
+  it('fails when a vendor chunk performs a bare side-effect import of a feature or app chunk', () => {
     const result = runChunkGraph({
       'entry.js': 'import"./vendor-core.js";',
-      'vendor-core.js': 'import"./feature-census.js";',
-      'feature-census.js': 'export const ok=true;',
+      'vendor-core.js': 'import"./CensusRouteView-abc.js";',
+      'CensusRouteView-abc.js': 'export const ok=true;',
     });
 
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes('Vendor → Feature import violations'));
-    assert.ok(result.stderr.includes('vendor-core.js --[static]--> feature-census.js'));
+    assert.ok(result.stderr.includes('vendor-core.js --[static]--> CensusRouteView-abc.js'));
+  });
+
+  it('allows vendor chunks to dynamically import explicit _unused-* optional stubs', () => {
+    const result = runChunkGraph({
+      'entry.js': 'import"./vendor-pdf-core.js";',
+      'vendor-pdf-core.js': 'export const load=()=>import("./_unused-jspdf-optional_canvg.js");',
+      '_unused-jspdf-optional_canvg.js': 'export default {};',
+    });
+
+    assert.equal(result.status, 0);
   });
 
   it('passes on an acyclic chain of static side-effect vendor imports', () => {

@@ -9,14 +9,6 @@ export interface OperationalNotice {
   actionRequired: boolean;
 }
 
-export const createInfoNotice = (title: string, message: string): OperationalNotice => ({
-  channel: 'info',
-  title,
-  message,
-  state: 'ok',
-  actionRequired: false,
-});
-
 export const createWarningNotice = (
   title: string,
   message: string,

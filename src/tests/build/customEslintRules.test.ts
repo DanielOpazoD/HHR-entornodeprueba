@@ -40,7 +40,6 @@ describe('application port boundary ESLint rule', () => {
       for (const file of [
         'src/application/ports/Probe.ts',
         'src/hooks/controllers/Probe.ts',
-        'src/features/backup/Probe.ts',
         'src/services/Probe.ts',
         'src/features/census/Probe.test.ts',
         'src/features/census/Probe.spec.ts',

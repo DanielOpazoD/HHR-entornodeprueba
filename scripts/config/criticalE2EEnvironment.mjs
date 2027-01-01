@@ -30,7 +30,6 @@ export const buildCriticalE2EEnvironment = (parent = process.env) => {
     VITE_FIREBASE_APP_ID: '1:1234567890:web:abcdef123456',
     VITE_FIRESTORE_EMULATOR_HOST: host,
     VITE_AUTH_EMULATOR_HOST: authHost ? `http://${authHost}` : '',
-    VITE_GOOGLE_SIGN_IN_CLIENT_ID: '',
     VITE_SYSLAB_ENABLE_DIRECT_LOCAL: 'true',
   };
 };
