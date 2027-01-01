@@ -8,6 +8,7 @@ import {
   type SyncQueueAlertCounts,
 } from '@/hooks/useSyncQueueAlertCounts';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
 import StorageStatusBadge from './StorageStatusBadge';
 
@@ -164,7 +165,7 @@ function SyncIssue({ issue, failed, conflict, fallback, offline }: SyncIssueProp
             </button>
             <button
               type="button"
-              className="rounded bg-slate-700 px-3 py-1 font-medium text-white hover:bg-slate-800"
+              className={buttonClassName('primary', 'xs')}
               onClick={() => defaultBrowserWindowRuntime.reload()}
             >
               Recargar
