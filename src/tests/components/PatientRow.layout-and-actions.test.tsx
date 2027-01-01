@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import { PatientRow } from '@/features/census/components/PatientRow';
+import { CENSUS_TABLE_LAYER } from '@/features/census/components/censusLayers';
 import { UpcClassificationWindowProvider } from '@/features/census/components/patient-row/UpcClassificationWindowContext';
 import { BedType } from '@/types/domain/beds';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
@@ -121,7 +122,9 @@ describe('PatientRow layout and actions', () => {
       </table>
     );
 
-    expect(screen.getByTitle('Acciones').closest('td')).toHaveClass('z-[36]');
+    expect(screen.getByTitle('Acciones').closest('td')).toHaveStyle({
+      zIndex: String(CENSUS_TABLE_LAYER.rowActions),
+    });
   });
 
   it('shows the «Accesos» button only for a row with a patient', () => {

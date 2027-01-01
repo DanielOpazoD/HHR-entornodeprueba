@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { CensusStaffHeader } from '@/features/census/components/CensusStaffHeader';
+import { CENSUS_TABLE_LAYER } from '@/features/census/components/censusLayers';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { BedDefinition } from '@/types/domain/beds';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
@@ -325,8 +326,18 @@ describe('CensusStaffHeader', () => {
   it('elevates the header above the sticky table header when a staff selector tooltip anchor is hovered or focused', () => {
     const { container } = render(<CensusStaffHeader stats={DataFactory.createMockStatistics()} />);
     const header = container.querySelector('.census-staff-header');
-    expect(header).toHaveClass('has-[[data-staff-hint-anchor]:hover]:z-[39]');
-    expect(header).toHaveClass('has-[[data-staff-hint-anchor]:focus-within]:z-[39]');
-    expect(header).toHaveClass('has-[[data-overlay-open]]:z-40');
+    expect(header).toHaveClass(
+      'has-[[data-staff-hint-anchor]:hover]:z-[var(--census-staff-hint-layer)]'
+    );
+    expect(header).toHaveClass(
+      'has-[[data-staff-hint-anchor]:focus-within]:z-[var(--census-staff-hint-layer)]'
+    );
+    expect(header).toHaveClass('has-[[data-overlay-open]]:z-[var(--census-staff-overlay-layer)]');
+    // Las dos elevaciones salen de la escalera de la tabla, por encima de su cabecera fija.
+    const layerOf = (name: string): number =>
+      Number((header as HTMLElement).style.getPropertyValue(name));
+    expect(layerOf('--census-staff-hint-layer')).toBe(CENSUS_TABLE_LAYER.staffHeaderHint);
+    expect(layerOf('--census-staff-overlay-layer')).toBe(CENSUS_TABLE_LAYER.staffHeaderOverlay);
+    expect(CENSUS_TABLE_LAYER.staffHeaderHint).toBeGreaterThan(LAYER_Z_INDEX.censusHeader);
   });
 });

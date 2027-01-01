@@ -44,6 +44,7 @@ import type {
   RenderCensusMedicalHandoffAction,
 } from '@/features/census/types/censusMedicalHandoffAction';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
+import { CENSUS_STAFF_HEADER_LAYER_VARIABLES } from './censusLayers';
 
 type CensusMedicalHandoffPortalProps = Pick<
   CensusMedicalHandoffActionContext,
@@ -107,14 +108,16 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
         })
       : null;
   return (
-    // animate-fade-in crea un stacking context propio (z auto), así que los
-    // popovers de la barra (monitor Eloísa, chip de pendientes) y tooltips de
-    // dotación quedaban DEBAJO del thead sticky (z-38 en censusLayout.css).
-    // La elevación es CONDICIONAL: z-40 solo con [data-overlay-open], y z-[39]
-    // (sobre thead z-38 pero bajo DateStrip z-40) solo al pasar hover/foco por
-    // un selector con tooltip activo. Un z estático taparía menús del toolbar y
-    // de la primera fila (cazado por e2e).
-    <div className="census-staff-header flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-staff-hint-anchor]:hover]:relative has-[[data-staff-hint-anchor]:hover]:z-[39] has-[[data-staff-hint-anchor]:focus-within]:relative has-[[data-staff-hint-anchor]:focus-within]:z-[39] has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
+    // animate-fade-in crea un contexto de apilamiento propio (sin capa), así que los popovers de
+    // la barra (monitor Eloísa, chip de pendientes) y los nombres de dotación quedaban DEBAJO de
+    // la cabecera fija del censo. La elevación es CONDICIONAL y sale de CENSUS_TABLE_LAYER:
+    // `staffHeaderOverlay` solo con [data-overlay-open], y `staffHeaderHint` solo al pasar el
+    // puntero o el foco por un selector con nombre. Una capa estática taparía menús de la barra
+    // y de la primera fila (cazado por e2e).
+    <div
+      className="census-staff-header flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-staff-hint-anchor]:hover]:relative has-[[data-staff-hint-anchor]:hover]:z-[var(--census-staff-hint-layer)] has-[[data-staff-hint-anchor]:focus-within]:relative has-[[data-staff-hint-anchor]:focus-within]:z-[var(--census-staff-hint-layer)] has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-[var(--census-staff-overlay-layer)]"
+      style={CENSUS_STAFF_HEADER_LAYER_VARIABLES}
+    >
       <div className="flex w-full flex-col items-stretch gap-1.5">
         <div
           className={`census-toolbar flex flex-wrap items-stretch justify-center gap-1.5 xl:flex-nowrap ${canSync ? 'census-toolbar-with-sync' : ''}`}
