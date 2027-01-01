@@ -88,7 +88,6 @@ updates:
           - '@fontsource/*'
           - heic2any
           - qrcode
-          - sharp
         update-types:
           - patch
           - minor

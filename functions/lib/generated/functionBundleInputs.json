@@ -49,7 +49,7 @@
     "src/services/exporters/excel/sections/movementTables.ts",
     "src/services/exporters/excel/sections/summarySection.ts",
     "src/services/exporters/excel/styles.ts",
-    "src/services/exporters/excelJsModuleLoader.ts",
+    "src/services/exporters/excelJsModuleLoader.node.ts",
     "src/services/exporters/excelUtils.ts",
     "src/services/repositories/dataMigration.ts",
     "src/services/staff/dailyRecordDetailedStaffing.ts",
