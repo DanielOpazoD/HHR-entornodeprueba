@@ -49,6 +49,7 @@ interface Replacement {
 
 export const MedifEditor: React.FC<MedifEditorProps> = ({
   patients,
+  documentTitle,
   onBack,
   onClose,
   onMinimize,
@@ -234,7 +235,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
 
   return (
     <ToolFrame
-      title="MEDIF · autorización médica de viaje"
+      title={documentTitle ?? 'MEDIF · autorización médica de viaje'}
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
