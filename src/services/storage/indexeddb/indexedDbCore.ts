@@ -9,7 +9,10 @@ import {
 import {
   attachIndexedDbResumeWakeup,
   buildLocalPersistenceRuntimeSnapshot,
+  isDatabaseInFallbackMode as readDatabaseFallbackMode,
   resolveIndexedDbOpenHealth,
+  setDatabaseFallbackMode,
+  subscribeDatabaseFallbackMode as subscribeDatabaseFallbackModeState,
   type LocalPersistenceRuntimeSnapshot,
 } from './indexedDbCoreSupport';
 import {
@@ -22,26 +25,14 @@ import {
 const INDEXED_DB_OPEN_HEALTH_TTL_MS = 30_000;
 
 let db: IndexedDbDatabaseLike;
-let isUsingMock = false;
 let isOpening = false;
 let inFlightOpenPromise: Promise<void> | null = null;
 let lastVerifiedOpenAt = 0;
 let lastVerifiedDb: IndexedDbDatabaseLike | null = null;
 const emittedIndexedDbWarnings = new Set<string>();
-const fallbackModeListeners = new Set<(fallbackMode: boolean) => void>();
 
 const setUsingMock = (nextValue: boolean) => {
-  if (isUsingMock === nextValue) {
-    return;
-  }
-  isUsingMock = nextValue;
-  fallbackModeListeners.forEach(listener => {
-    try {
-      listener(isUsingMock);
-    } catch {
-      // Ignore subscriber errors so persistence recovery keeps running.
-    }
-  });
+  setDatabaseFallbackMode(nextValue);
 };
 
 const invalidateVerifiedOpenHealth = () => {
@@ -56,7 +47,11 @@ const backgroundRecoveryScheduler = createIndexedDbBackgroundRecoveryScheduler({
 });
 
 const attachDatabaseEvents = (database: IndexedDbDatabaseLike) => {
-  attachIndexedDbWarningBindings(database, () => isUsingMock, emittedIndexedDbWarnings);
+  attachIndexedDbWarningBindings(
+    database,
+    () => readDatabaseFallbackMode(),
+    emittedIndexedDbWarnings
+  );
   if (typeof database.on === 'function') {
     database.on('close', invalidateVerifiedOpenHealth);
   }
@@ -80,7 +75,7 @@ const resetIndexedDbRecoveryTracking = () => {
 initializeDatabase();
 
 attachIndexedDbResumeWakeup({
-  isFallbackMode: () => isUsingMock,
+  isFallbackMode: () => readDatabaseFallbackMode(),
   onInvalidateHealth: invalidateVerifiedOpenHealth,
   onForegroundFallbackRecover: () => {
     backgroundRecoveryScheduler.reset();
@@ -102,7 +97,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
     invalidateVerifiedOpenHealth();
   }
 
-  if (isUsingMock) {
+  if (readDatabaseFallbackMode()) {
     if (!allowRecoveryWhenMock) return;
     const recoveryOutcome = runMockFallbackRecovery({
       currentDatabase: db,
@@ -150,7 +145,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
     const waitAction = await runOpeningWaitFlow({
       isOpening: () => isOpening,
       isDbOpen: () => db.isOpen(),
-      isUsingMock: () => isUsingMock,
+      isUsingMock: () => readDatabaseFallbackMode(),
       inFlightOpenPromise: inFlightOpenPromise ?? undefined,
     });
     if (waitAction === 'fallback') {
@@ -173,7 +168,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
 
       db = openOutcome.database;
       setUsingMock(openOutcome.fallbackMode);
-      if (isUsingMock) {
+      if (readDatabaseFallbackMode()) {
         invalidateVerifiedOpenHealth();
         backgroundRecoveryScheduler.schedule();
       } else {
@@ -197,21 +192,16 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
 
 export const isIndexedDBAvailable = (): boolean => typeof indexedDB !== 'undefined';
 
-export const isDatabaseInFallbackMode = (): boolean => isUsingMock;
+export const isDatabaseInFallbackMode = (): boolean => readDatabaseFallbackMode();
 
 export const subscribeDatabaseFallbackMode = (
   listener: (fallbackMode: boolean) => void
-): (() => void) => {
-  fallbackModeListeners.add(listener);
-  return () => {
-    fallbackModeListeners.delete(listener);
-  };
-};
+): (() => void) => subscribeDatabaseFallbackModeState(listener);
 
 export const getLocalPersistenceRuntimeSnapshot = (): LocalPersistenceRuntimeSnapshot =>
   buildLocalPersistenceRuntimeSnapshot({
     indexedDbAvailable: isIndexedDBAvailable(),
-    isUsingMock,
+    isUsingMock: readDatabaseFallbackMode(),
   });
 
 export { db as hospitalDB };
