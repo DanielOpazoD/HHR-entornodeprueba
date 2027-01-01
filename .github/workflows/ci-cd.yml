@@ -26,6 +26,9 @@ jobs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
       run_dicom: ${{ steps.classify.outputs.run_dicom }}
       run_perf: ${{ steps.classify.outputs.run_perf }}
+      run_accounts: ${{ steps.classify.outputs.run_accounts }}
+      run_extension: ${{ steps.classify.outputs.run_extension }}
+      run_cudyr: ${{ steps.classify.outputs.run_cudyr }}
       # 'true' only on a main push whose tree the merged pull request's green run already tested.
       reuse_pr_run: ${{ steps.classify.outputs.reuse_pr_run }}
       reused_run: ${{ steps.classify.outputs.reused_run }}
@@ -209,7 +212,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true' && needs.scope.outputs.run_accounts == 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -264,23 +267,23 @@ jobs:
         timeout-minutes: 15
 
       - name: Fetch pinned previous extension release
-        if: matrix.lane == '3'
+        if: matrix.lane == '3' && needs.scope.outputs.run_extension == 'true'
         run: git fetch --depth=1 origin d0af164e076619f593433c53ad398581b92a6979
 
       - name: Validate the packaged Rayen extension in Chromium
-        if: matrix.lane == '1'
+        if: matrix.lane == '1' && needs.scope.outputs.run_extension == 'true'
         run: npm run test:e2e:rayen-extension-runtime
 
       - name: Validate inline DAU login with synthetic API and production CSP
-        if: matrix.lane == '1'
+        if: matrix.lane == '1' && needs.scope.outputs.run_extension == 'true'
         run: npm run test:e2e:urgency-dau-login
 
       - name: Validate shared offscreen lifecycle in Chromium
-        if: matrix.lane == '1'
+        if: matrix.lane == '1' && needs.scope.outputs.run_extension == 'true'
         run: npm run test:e2e:shared-offscreen
 
       - name: Validate extension upgrade with open tabs
-        if: matrix.lane == '3'
+        if: matrix.lane == '3' && needs.scope.outputs.run_extension == 'true'
         run: npm run test:e2e:rayen-extension-upgrade
 
       - name: Run critical E2E suite with Firestore emulator
@@ -291,7 +294,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT: reports/e2e/critical-playwright-report.json
 
       - name: Run integrated CUDYR flow with a fresh Firestore emulator
-        if: matrix.lane == '3'
+        if: matrix.lane == '3' && needs.scope.outputs.run_cudyr == 'true'
         run: npm run test:e2e:cudyr-flow:ci
         env:
           CI: true
@@ -490,6 +493,7 @@ jobs:
           DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
           RUN_DICOM: ${{ needs.scope.outputs.run_dicom }}
           RUN_PERF: ${{ needs.scope.outputs.run_perf }}
+          RUN_ACCOUNTS: ${{ needs.scope.outputs.run_accounts }}
           REUSE_PR_RUN: ${{ needs.scope.outputs.reuse_pr_run }}
           REUSED_RUN: ${{ needs.scope.outputs.reused_run }}
           EVENT_NAME: ${{ github.event_name }}
@@ -500,6 +504,7 @@ jobs:
             const docsOnly = process.env.DOCS_ONLY === "true";
             const runDicom = process.env.RUN_DICOM !== "false";
             const runPerf = process.env.RUN_PERF !== "false";
+            const runAccounts = process.env.RUN_ACCOUNTS !== "false";
             // Only a push to main may inherit the gates of the pull request run that tested its tree.
             const reusePrRun =
               process.env.REUSE_PR_RUN === "true" &&
@@ -521,6 +526,7 @@ jobs:
             } else {
               if (!runDicom) allowedSkipped.add("preview-smoke-dicom");
               if (!runPerf) allowedSkipped.add("census-startup-performance");
+              if (!runAccounts) allowedSkipped.add("accounts-emulator");
             }
             const failed = [];
             for (const [job, info] of Object.entries(needs)) {
