@@ -20,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
-import { walkFiles } from './lib/sourceModules.mjs';
+import { parseSourceFile, walkFiles } from './lib/sourceModules.mjs';
 
 import {
   deviceClockTimeLines,
@@ -168,28 +168,35 @@ export const checkClinicalClock = (root = process.cwd()) => {
     },
   ];
 
-  const sourceCache = new Map();
-  const readSource = relativePath => {
-    let source = sourceCache.get(relativePath);
-    if (source === undefined) {
-      source = fs.readFileSync(path.join(root, relativePath), 'utf8');
-      sourceCache.set(relativePath, source);
+  const rulesByFile = new Map();
+  RULES.forEach((ruleSpec, ruleIndex) => {
+    for (const relativePath of ruleSpec.files) {
+      let list = rulesByFile.get(relativePath);
+      if (!list) {
+        list = [];
+        rulesByFile.set(relativePath, list);
+      }
+      list.push(ruleIndex);
     }
-    return source;
-  };
+  });
 
-  const violations = [];
-  for (const { rule, files, find, hint } of RULES) {
-    for (const relativePath of files) {
-      const source = readSource(relativePath);
-      for (const line of find(source, relativePath))
-        violations.push({
+  const violationsByRule = RULES.map(() => []);
+  for (const [relativePath, ruleIndices] of rulesByFile) {
+    const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+    let tree;
+    const getTree = () => (tree ??= parseSourceFile(relativePath, source, true));
+    for (const ruleIndex of ruleIndices) {
+      const { rule, find, hint } = RULES[ruleIndex];
+      for (const line of find(source, relativePath, getTree)) {
+        violationsByRule[ruleIndex].push({
           rule,
           location: `${relativePath}:${line}`,
           hint: typeof hint === 'function' ? hint(relativePath) : hint,
         });
+      }
     }
   }
+  const violations = violationsByRule.flat();
 
   if (violations.length === 0) {
     return {

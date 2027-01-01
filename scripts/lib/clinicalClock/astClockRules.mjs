@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { parseSourceFile, unwrapExpression } from '../sourceModules.mjs';
 import { lineOf } from './astDetectors.mjs';
 
 const DATE_FORMAT_OPTION_NAMES = new Set([
@@ -25,29 +26,8 @@ const DEVICE_CLOCK_TIME_METHODS = new Set(['getHours', 'getMinutes', 'toTimeStri
 const SHIFT_START_TIME_TEXT = /^(?:0?[89]|20):00$/;
 const SHIFT_START_HOURS = new Set(['8', '9', '20']);
 
-const parseAst = (source, relativePath) =>
-  ts.createSourceFile(
-    relativePath,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    /x$/.test(relativePath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  );
-
-const unwrapExpression = node => {
-  let current = node;
-  while (
-    current &&
-    (ts.isParenthesizedExpression(current) ||
-      ts.isNonNullExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isTypeAssertionExpression(current) ||
-      ts.isSatisfiesExpression(current))
-  ) {
-    current = current.expression;
-  }
-  return current;
-};
+const resolveTree = (source, relativePath, getTree) =>
+  getTree ? getTree() : parseSourceFile(relativePath, source, true);
 
 const propertyNameText = name => {
   if (!name) return null;
@@ -126,9 +106,9 @@ const hasExplicitTimeZoneOption = optionsArg => {
  * options) and `Intl.DateTimeFormat` calls that omit `timeZone`, using the TypeScript AST so
  * comments, strings and nested parentheses never confuse detection.
  */
-export const zoneLessFormatLines = (source, relativePath = 'file.ts') => {
+export const zoneLessFormatLines = (source, relativePath = 'file.ts', getTree) => {
   if (!source.includes('toLocale') && !source.includes('DateTimeFormat')) return [];
-  const tree = parseAst(source, relativePath);
+  const tree = resolveTree(source, relativePath, getTree);
   const lines = new Set();
 
   const visit = node => {
@@ -178,11 +158,11 @@ const isScopeNode = node =>
  */
 export const localCalendarGetterLines =
   rule =>
-  (source, relativePath = 'file.ts') => {
+  (source, relativePath = 'file.ts', getTree) => {
     if (!source.includes('new Date') || !/(?:getFullYear|getMonth|getDate|setHours)/.test(source)) {
       return [];
     }
-    const tree = parseAst(source, relativePath);
+    const tree = resolveTree(source, relativePath, getTree);
     const sourceLines = source.split('\n');
     const allowed = new RegExp(`^\\s*// clinical-clock-allow ${rule}:\\s*\\S.*$`);
     const lines = new Set();
@@ -285,9 +265,9 @@ export const localCalendarGetterLines =
  * Finds hardcoded shift start hours (`'08:00'`, `'9:00'`, `'20:00'`, or `8|9|20 * 60` minutes,
  * excluding duration products like `8 * 60 * 1000`) using the AST so comments do not match.
  */
-export const shiftStartLiteralLines = (source, relativePath = 'file.ts') => {
+export const shiftStartLiteralLines = (source, relativePath = 'file.ts', getTree) => {
   if (!/(?:0?[89]|20):00|(?:8|9|20)\s*\*\s*60/.test(source)) return [];
-  const tree = parseAst(source, relativePath);
+  const tree = resolveTree(source, relativePath, getTree);
   const sourceLines = source.split('\n');
   const allowed = /^\s*\/\/ clinical-clock-allow shift-start-literal:\s*\S/;
   const lines = new Set();
@@ -331,9 +311,9 @@ export const shiftStartLiteralLines = (source, relativePath = 'file.ts') => {
  * Finds device clock reads (`.getHours()`, `.getMinutes()`, `.toTimeString()`) via AST so
  * comments and string literals never produce false positives.
  */
-export const deviceClockTimeLines = (source, relativePath = 'file.ts') => {
+export const deviceClockTimeLines = (source, relativePath = 'file.ts', getTree) => {
   if (!/getHours|getMinutes|toTimeString/.test(source)) return [];
-  const tree = parseAst(source, relativePath);
+  const tree = resolveTree(source, relativePath, getTree);
   const lines = new Set();
 
   const visit = node => {

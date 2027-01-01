@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { walkFiles } from './sourceModules.mjs';
+import { createSourceCache, parseSourceFile, walkFiles } from './sourceModules.mjs';
 
 export const CEILING_PATH = 'scripts/config/own-module-mock-ceiling.json';
 export const LOWER_FLAG = '--lower-mock-ceiling';
@@ -42,7 +42,7 @@ const countInSource = (file, text) => {
     }
     ts.forEachChild(node, visit);
   };
-  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false));
+  visit(parseSourceFile(file, text, false));
   return count;
 };
 const TEST_AREA = /^src\/tests\/[^/]+(?=\/)/;
@@ -51,14 +51,16 @@ const byName = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 const areaOf = file => TEST_AREA.exec(file)?.[0] ?? file.split('/').slice(0, 2).join('/');
 
 /** Own-module mocks per area, with keys in code-unit order on every platform. */
-export const countOwnModuleMocks = root => {
+export const countOwnModuleMocks = (root, { cache = createSourceCache(root), files } = {}) => {
   const counts = {};
-  const files = walkFiles(root, 'src', {
-    skipNodeModules: true,
-    accept: file => /\.[cm]?[jt]sx?$/.test(file),
-  });
-  for (const file of files) {
-    const found = countInSource(file, fs.readFileSync(path.join(root, file), 'utf8'));
+  const candidateFiles =
+    files ??
+    walkFiles(root, 'src', {
+      skipNodeModules: true,
+      accept: file => /\.[cm]?[jt]sx?$/.test(file),
+    });
+  for (const file of candidateFiles) {
+    const found = countInSource(file, cache.readText(file));
     if (found > 0) counts[areaOf(file)] = (counts[areaOf(file)] ?? 0) + found;
   }
   return Object.fromEntries(Object.entries(counts).sort(([left], [right]) => byName(left, right)));
@@ -88,9 +90,9 @@ export const lowerOwnModuleMockCeiling = root => {
   return { before: sum(config.ceilings), after: sum(ceilings) };
 };
 
-export const checkOwnModuleMockCeiling = root => {
+export const checkOwnModuleMockCeiling = (root, options = {}) => {
   const { ceilings } = readCeilings(root);
-  const counts = countOwnModuleMocks(root);
+  const counts = countOwnModuleMocks(root, options);
   const areas = [...new Set([...Object.keys(ceilings), ...Object.keys(counts)])].sort(byName);
   const grown = [];
   const lowered = [];

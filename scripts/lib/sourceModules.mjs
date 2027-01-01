@@ -80,8 +80,68 @@ export const resolveSpecifier = (fromFile, bare, files) => {
   return candidates.find(candidate => files.has(candidate)) ?? null;
 };
 
-/** Literal module references, including type-only imports and commented dynamic imports. */
-export const readModuleReferences = source => ts.preProcessFile(source, true, true).importedFiles;
+export const parseSourceFile = (fileName, source, setParentNodes = false) =>
+  ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    setParentNodes,
+    /x$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  );
+
+export const unwrapExpression = node => {
+  let current = node;
+  while (
+    current &&
+    (ts.isParenthesizedExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isTypeAssertionExpression(current) ||
+      ts.isSatisfiesExpression(current))
+  ) {
+    current = current.expression;
+  }
+  return current;
+};
+
+/**
+ * Shared file-walk, text, and classified-reference cache for multi-pass static checks running in
+ * the same process. AST trees are intentionally NOT retained across files to avoid heap/GC bloat.
+ */
+export const createSourceCache = root => {
+  const texts = new Map();
+  const productionLists = new Map();
+  const references = new Map();
+
+  const readText = relativePath => {
+    let text = texts.get(relativePath);
+    if (text === undefined) {
+      text = fs.readFileSync(path.join(root, relativePath), 'utf8');
+      texts.set(relativePath, text);
+    }
+    return text;
+  };
+
+  const listProduction = relativeDir => {
+    let files = productionLists.get(relativeDir);
+    if (files === undefined) {
+      files = listProductionSources(root, relativeDir);
+      productionLists.set(relativeDir, files);
+    }
+    return files;
+  };
+
+  const getClassifiedReferences = (relativePath, preParsedTree) => {
+    let refs = references.get(relativePath);
+    if (refs === undefined) {
+      refs = readClassifiedReferences(relativePath, readText(relativePath), preParsedTree);
+      references.set(relativePath, refs);
+    }
+    return refs;
+  };
+
+  return { readText, listProduction, getClassifiedReferences };
+};
 
 const WORKER_QUERY = /^(?:worker|sharedworker)(?:&|$)/;
 
@@ -119,14 +179,8 @@ const isImportMetaUrl = node =>
  * Imports with `?raw`, `?url` or `?inline` bring a file as text or a URL, not as code, and are not
  * references. Comments, strings and non-literal specifiers are not references either.
  */
-export const readClassifiedReferences = (fileName, source) => {
-  const tree = ts.createSourceFile(
-    fileName,
-    source,
-    ts.ScriptTarget.Latest,
-    false,
-    /x$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  );
+export const readClassifiedReferences = (fileName, source, preParsedTree) => {
+  const tree = preParsedTree ?? parseSourceFile(fileName, source, false);
   const references = [];
   const add = (literal, kind) => {
     const [specifier, query] = literal.text.split('?');
@@ -160,6 +214,14 @@ export const readClassifiedReferences = (fileName, source) => {
       ts.isStringLiteralLike(node.arguments[0])
     ) {
       add(node.arguments[0], 'deferred');
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'require' &&
+      node.arguments.length === 1 &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      add(node.arguments[0], 'value');
     } else if (
       ts.isNewExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -307,24 +369,18 @@ const isDeclarationOrNonValueIdentifier = node => {
 };
 
 /**
- * Whether the source uses one of `globals` as the browser global, by lexical scope: the free
- * identifier (`indexedDB.open()`) or a member of `window`, `globalThis` or `self`
+ * Returns the subset of `globals` used as browser globals in a single lexical-scope AST walk:
+ * free identifiers (`indexedDB.open()`) or members of `window`, `globalThis`, or `self`
  * (`window.indexedDB`, `window['indexedDB']`). Property names, types and bindings in scope
- * shadowing the name are not the global; bindings in sibling functions do not hide a global use
- * outside their scope.
+ * shadowing the name are excluded; bindings in sibling functions do not hide outer global uses.
  */
-export const usesGlobal = (fileName, source, globals) => {
-  if (!globals.some(name => source.includes(name))) return false;
-  const globalSet = new Set(globals);
-  const tree = ts.createSourceFile(
-    fileName,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    /x$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  );
+export const findUsedGlobals = (fileName, source, globals, preParsedTree) => {
+  const candidates = globals.filter(name => source.includes(name));
+  if (candidates.length === 0) return new Set();
+  const candidateSet = new Set(candidates);
+  const tree = preParsedTree ?? parseSourceFile(fileName, source, true);
   const scopes = [];
-  let found = false;
+  const found = new Set();
 
   const isBound = name => scopes.some(scope => scope.has(name));
 
@@ -338,7 +394,7 @@ export const usesGlobal = (fileName, source, globals) => {
   };
 
   const visit = node => {
-    if (found) return;
+    if (found.size === candidateSet.size) return;
     if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isTypeNode(node)) {
       return;
     }
@@ -417,24 +473,23 @@ export const usesGlobal = (fileName, source, globals) => {
     const member = accessedName(node);
     if (
       member &&
-      globalSet.has(member) &&
+      candidateSet.has(member) &&
       ts.isIdentifier(node.expression) &&
       GLOBAL_OBJECTS.has(node.expression.text) &&
       !isBound(node.expression.text)
     ) {
-      found = true;
-      return;
+      found.add(member);
+      // Do not return early: `window.localStorage` also references `window` if both are checked.
     }
 
     if (
       ts.isIdentifier(node) &&
-      globalSet.has(node.text) &&
+      candidateSet.has(node.text) &&
       !isDeclarationOrNonValueIdentifier(node) &&
       !insideType(node) &&
       !isBound(node.text)
     ) {
-      found = true;
-      return;
+      found.add(node.text);
     }
 
     ts.forEachChild(node, visit);
@@ -443,3 +498,6 @@ export const usesGlobal = (fileName, source, globals) => {
   visit(tree);
   return found;
 };
+
+export const usesGlobal = (fileName, source, globals, preParsedTree) =>
+  findUsedGlobals(fileName, source, globals, preParsedTree).size > 0;
