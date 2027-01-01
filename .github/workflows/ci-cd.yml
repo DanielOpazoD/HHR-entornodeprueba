@@ -19,13 +19,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
       run_dicom: ${{ steps.classify.outputs.run_dicom }}
       run_perf: ${{ steps.classify.outputs.run_perf }}
+      # 'true' only on a main push whose tree the merged pull request's green run already tested.
+      reuse_pr_run: ${{ steps.classify.outputs.reuse_pr_run }}
+      reused_run: ${{ steps.classify.outputs.reused_run }}
     steps:
+      # Records which pull request and target this run tested. A later push to main reads this
+      # step before inheriting the run, so a run for another target can never stand in for it.
+      - name: 'Pull request #${{ github.event.pull_request.number }} into ${{ github.base_ref }}'
+        if: github.event_name == 'pull_request'
+        run: 'true'
+
       - name: Checkout scope classifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -44,6 +54,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
         run: node scripts/resolve-ci-scope.mjs
 
   quality-static:
@@ -51,7 +62,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +111,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +133,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -140,7 +151,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -170,7 +181,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -198,7 +209,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -227,7 +238,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -306,7 +317,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [scope]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -339,7 +350,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [scope, build]
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -378,7 +389,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [scope, build]
-    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.run_dicom == 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reuse_pr_run != 'true' && needs.scope.outputs.run_dicom == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -482,16 +493,33 @@ jobs:
           DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
           RUN_DICOM: ${{ needs.scope.outputs.run_dicom }}
           RUN_PERF: ${{ needs.scope.outputs.run_perf }}
+          REUSE_PR_RUN: ${{ needs.scope.outputs.reuse_pr_run }}
+          REUSED_RUN: ${{ needs.scope.outputs.reused_run }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           node -e '
             const needs = JSON.parse(process.env.NEEDS_JSON);
             const docsOnly = process.env.DOCS_ONLY === "true";
             const runDicom = process.env.RUN_DICOM !== "false";
             const runPerf = process.env.RUN_PERF !== "false";
+            // Only a push to main may inherit the gates of the pull request run that tested its tree.
+            const reusePrRun =
+              process.env.REUSE_PR_RUN === "true" &&
+              process.env.EVENT_NAME === "push" &&
+              process.env.REF === "refs/heads/main" &&
+              /^pr-\d+\/run-\d+\/attempt-\d+\/tree-[a-f0-9]{40}$/.test(process.env.REUSED_RUN || "");
             const allowedSkipped = new Set();
             if (docsOnly) {
               for (const job of Object.keys(needs)) {
                 if (job !== "scope" && job !== "quality-checks") allowedSkipped.add(job);
+              }
+            } else if (reusePrRun) {
+              console.log(`Test gates inherited from ${process.env.REUSED_RUN}`);
+              for (const job of Object.keys(needs)) {
+                if (job === "scope" || job === "quality-checks") continue;
+                if (job === "census-startup-performance" && runPerf) continue;
+                allowedSkipped.add(job);
               }
             } else {
               if (!runDicom) allowedSkipped.add("preview-smoke-dicom");
