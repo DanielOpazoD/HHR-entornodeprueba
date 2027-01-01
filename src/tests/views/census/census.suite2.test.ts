@@ -1,7 +1,6 @@
 import {
   buildDeleteCmaDialog,
   buildRestoreCmaDialog,
-  CMA_INTERVENTION_TYPES,
   executeDeleteCmaController,
   executeUndoCmaController,
   NO_ORIGINAL_DATA_DIALOG,
@@ -26,10 +25,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 describe('censusCmaController', () => {
   describe('censusCmaController', () => {
-    it('exposes stable intervention options', () => {
-      expect(CMA_INTERVENTION_TYPES).toEqual(['Cirugía Mayor Ambulatoria']);
-    });
-
     it('returns informational outcome when original data is missing', async () => {
       const item = DataFactory.createMockCMA({
         originalBedId: undefined,

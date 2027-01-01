@@ -8,12 +8,6 @@ import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
 import { monthlySourceIsFinal } from '@/services/cudyr/cudyrMonthlyProjection';
 import { verifyCudyrMonthlySources } from './cudyrMonthlyVerification';
-import type {
-  loadCudyrCensusSources,
-  saveCudyrCensusSource,
-  readCudyrCensusFile,
-} from '@/services/cudyr/cudyrCensusSourceService';
-import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   loadCudyrSupplements,
@@ -81,14 +75,7 @@ export const recoverCudyrMonthlyReports = async (
   month: string,
   signal: AbortSignal,
   onProgress: (progress: MonthlyRecoveryProgress) => void,
-  ports: typeof dependencies & {
-    /** Optional legacy daily census XLS hook; omitted by default (HHR census is authoritative). */
-    census?: {
-      load: typeof loadCudyrCensusSources;
-      save: typeof saveCudyrCensusSource;
-      readFile: typeof readCudyrCensusFile;
-    };
-  } = dependencies,
+  ports: typeof dependencies = dependencies,
   now = new Date()
 ): Promise<MonthlyRecoveryResult> => {
   const startedAt = Date.now();
@@ -115,7 +102,7 @@ export const recoverCudyrMonthlyReports = async (
   // Re-read authoritative HHR state before deciding what is still missing.
   // Omit `onSources` on routine Policy v3 reads so the 1-call server projection path is used
   // and completely conforme months finish in 1 index check with 0 supplement/Eloísa calls.
-  const passOnSources = Boolean(ports.census) || ports.readCensus !== loadCudyrReport;
+  const passOnSources = ports.readCensus !== loadCudyrReport;
   const readPeriod = async () => {
     const startedEpoch =
       ports.readCensus === loadCudyrReport && scope
@@ -151,18 +138,6 @@ export const recoverCudyrMonthlyReports = async (
     }
     return result;
   }
-  // Only probe a neighboring daily census when legacy daily census XLS capture is explicitly enabled.
-  if (
-    ports.census &&
-    plan.censusDates.includes(period.next) &&
-    resolveCudyrPendingStatus(period.next, now).phase === 'overdue'
-  ) {
-    const neighbor = await ports.readCensus(period.next, period.next, signal);
-    check();
-    const neighborPlan = pendingCudyrRecoveryPlan(neighbor, now);
-    if (!neighborPlan.dates.includes(period.next))
-      plan.censusDates = plan.censusDates.filter(date => date !== period.next);
-  }
 
   // Failed archive reads abort: never replace an unknown archive with an assumed empty one.
   const archived =
@@ -180,45 +155,6 @@ export const recoverCudyrMonthlyReports = async (
     if (error instanceof CudyrExtensionTimeout) result.extensionTimeout = true;
   };
   let sourcesMayHaveChanged = false;
-  if (ports.census) {
-    const existing =
-      initial.sources?.censusSources ?? (await ports.census.load(period.from, period.next, signal));
-    check();
-    for (const date of plan.censusDates) {
-      check();
-      const reusable = existing.some(
-        a =>
-          a.date === date &&
-          [a.observedAt, a.importedAt].every(
-            t =>
-              Number.isFinite(Date.parse(t)) &&
-              Date.parse(t) <= now.getTime() &&
-              resolveCudyrPendingStatus(date > period.last ? period.last : date, new Date(t))
-                .phase === 'overdue'
-          )
-      );
-      if (reusable) {
-        onProgress({ reportMonth: date, status: 'reused' });
-        continue;
-      }
-      onProgress({ reportMonth: date, status: 'reading' });
-      try {
-        const source = await ports.fetchReport(date.slice(0, 7), signal, date);
-        check();
-        const parsed = await ports.census.readFile(source.base64, signal);
-        check();
-        if (parsed.date !== date) throw new Error('Censo de otra fecha.');
-        sourcesMayHaveChanged = true;
-        const saved = await ports.census.save(parsed, source.base64, source.capturedAt, guard);
-        check();
-        if (!saved.persisted) throw new Error('Guardado censal no confirmado.');
-        onProgress({ reportMonth: date, status: 'saved' });
-      } catch (error) {
-        failed(date, error);
-        if (result.extensionTimeout) break;
-      }
-    }
-  }
   for (const reportMonth of plan.reportMonths) {
     if (result.extensionTimeout) break;
     check();

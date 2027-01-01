@@ -121,19 +121,6 @@ const buildHandoffPdfDocument = async (
 };
 
 /**
- * Build the canonical Handoff PDF as a Blob for cloud archive / backfill without triggering download.
- */
-export const createHandoffPdfBlob = async (
-  record: HandoffPdfRecord,
-  isMedical: boolean,
-  selectedShift: ShiftType,
-  schedule: Schedule
-): Promise<Blob> => {
-  const doc = await buildHandoffPdfDocument(record, isMedical, selectedShift, schedule);
-  return doc.output('blob');
-};
-
-/**
  * Generate a lightweight PDF for the Handoff report and open the print/save flow.
  * Supports both Medical and Nursing formats.
  */

@@ -53,13 +53,12 @@ describe('monthly documentary recovery', () => {
     const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     try {
       const ports = setup();
-      const census = { load: vi.fn().mockResolvedValue([]), readFile: vi.fn(), save: vi.fn() };
       const fetchReport = vi.fn(fetchCudyrMonthlyReport);
       const task = recoverCudyrMonthlyReports(
         '2026-08',
         new AbortController().signal,
         vi.fn(),
-        { ...ports, census, fetchReport } as never,
+        { ...ports, fetchReport } as never,
         now
       );
       await vi.runAllTimersAsync();
@@ -67,9 +66,8 @@ describe('monthly documentary recovery', () => {
       expect(post).toHaveBeenCalledTimes(1);
       expect(ports.load).toHaveBeenCalledOnce();
       expect(result.extensionTimeout).toBe(true);
-      expect(result.failures).toEqual(['2026-08-01']);
+      expect(result.failures).toEqual(['2026-08']);
       expect(ports.save).not.toHaveBeenCalled();
-      expect(census.save).not.toHaveBeenCalled();
     } finally {
       post.mockRestore();
       vi.useRealTimers();
@@ -197,56 +195,6 @@ describe('monthly documentary recovery', () => {
     const result = await run(ports);
     expect(result.reports.find(r => r.month === '2026-08')?.id).toBe('recent');
     expect(ports.fetchReport).not.toHaveBeenCalled();
-  });
-
-  it('reuses the neighboring census already captured after noon on the month closing day', async () => {
-    const ports = setup();
-    const closedAt = '2026-09-01T18:01:00Z';
-    ports.load.mockResolvedValue([stored('2026-08', closedAt), stored('2026-09', closedAt)]);
-    const census = {
-      load: vi
-        .fn()
-        .mockResolvedValue(
-          [
-            ...Array.from({ length: 31 }, (_, i) => `2026-08-${String(i + 1).padStart(2, '0')}`),
-            '2026-09-01',
-          ].map(date => ({ date, observedAt: closedAt, importedAt: closedAt }))
-        ),
-      readFile: vi.fn(),
-      save: vi.fn(),
-    };
-    await recoverCudyrMonthlyReports(
-      '2026-08',
-      new AbortController().signal,
-      vi.fn(),
-      { ...ports, census } as never,
-      new Date('2026-09-01T18:10:00Z')
-    );
-    expect(ports.fetchReport).not.toHaveBeenCalled();
-  });
-
-  it('reuses saved censuses and queries only the following calendar day with its own month', async () => {
-    const ports = setup();
-    ports.load.mockResolvedValue([stored('2026-08'), stored('2026-09')]);
-    const census = {
-      load: vi.fn().mockResolvedValue(
-        Array.from({ length: 31 }, (_, i) => ({
-          date: `2026-08-${String(i + 1).padStart(2, '0')}`,
-          observedAt: '2026-10-07T18:00:00Z',
-          importedAt: '2026-10-07T18:00:00Z',
-        }))
-      ),
-      readFile: vi.fn().mockResolvedValue({ date: '2026-09-01', patients: [] }),
-      save: vi.fn().mockResolvedValue({ persisted: true }),
-    };
-    await run({ ...ports, census } as never);
-    expect(census.load).toHaveBeenCalledWith('2026-08-01', '2026-09-01', expect.any(AbortSignal));
-    expect(ports.fetchReport).toHaveBeenCalledExactlyOnceWith(
-      '2026-09',
-      expect.any(AbortSignal),
-      '2026-09-01'
-    );
-    expect(census.save).toHaveBeenCalledTimes(1);
   });
 
   it('includes the next month even across the year boundary and rejects malformed periods', async () => {
