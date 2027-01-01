@@ -52,76 +52,12 @@ __export(censusEmailServerEntry_exports, {
 });
 module.exports = __toCommonJS(censusEmailServerEntry_exports);
 
-// src/services/exporters/excelJsModuleLoader.ts
-var EXCELJS_RUNTIME_SRC = "/vendor/exceljs.bare.min.js";
-var NODE_EXCELJS_PACKAGE = ["excel", "js"].join("");
-var browserExcelModulePromise = null;
-var shouldUseNodeExcelLoader = () => {
-  if (typeof __ENABLE_NODE_EXCEL_LOADER__ !== "undefined") {
-    return __ENABLE_NODE_EXCEL_LOADER__;
-  }
-  return typeof window === "undefined" || typeof document === "undefined";
-};
-var loadExcelJsFromRuntimeAsset = async () => {
-  if (window.ExcelJS?.Workbook) {
-    return window.ExcelJS;
-  }
-  if (!browserExcelModulePromise) {
-    browserExcelModulePromise = new Promise((resolve, reject) => {
-      const existingScript = document.querySelector(
-        'script[data-hhr-exceljs-runtime="true"]'
-      );
-      const resolveFromWindow = (scriptElement) => {
-        if (window.ExcelJS?.Workbook) {
-          resolve(window.ExcelJS);
-          return;
-        }
-        scriptElement?.remove();
-        browserExcelModulePromise = null;
-        reject(new Error("ExcelJS runtime asset loaded without exposing window.ExcelJS"));
-      };
-      const rejectLoad = (scriptElement) => {
-        scriptElement?.remove();
-        browserExcelModulePromise = null;
-        reject(new Error("Failed to load ExcelJS runtime asset"));
-      };
-      if (existingScript) {
-        existingScript.addEventListener("load", () => resolveFromWindow(existingScript), {
-          once: true
-        });
-        existingScript.addEventListener("error", () => rejectLoad(existingScript), { once: true });
-        if (existingScript.dataset.loaded === "true") {
-          resolveFromWindow(existingScript);
-        }
-        return;
-      }
-      const script = document.createElement("script");
-      script.async = true;
-      script.src = EXCELJS_RUNTIME_SRC;
-      script.dataset.hhrExceljsRuntime = "true";
-      script.addEventListener(
-        "load",
-        () => {
-          script.dataset.loaded = "true";
-          resolveFromWindow(script);
-        },
-        { once: true }
-      );
-      script.addEventListener("error", () => rejectLoad(script), { once: true });
-      document.head.appendChild(script);
-    });
-  }
-  return browserExcelModulePromise;
+// src/services/exporters/excelJsModuleLoader.node.ts
+var importExcelJsForNode = async () => {
+  return await import("exceljs");
 };
 var loadExcelJSModule = async () => {
-  if (shouldUseNodeExcelLoader()) {
-    return importExcelJsForNodeRuntime();
-  }
-  return loadExcelJsFromRuntimeAsset();
-};
-var importExcelJsForNodeRuntime = async () => {
-  const dynamicImport = new Function("specifier", "return import(specifier)");
-  return dynamicImport(NODE_EXCELJS_PACKAGE);
+  return await importExcelJsForNode();
 };
 var resolveExcelWorkbookConstructor = (excelModule) => {
   if (excelModule.Workbook) {
@@ -130,7 +66,7 @@ var resolveExcelWorkbookConstructor = (excelModule) => {
   if (excelModule.default && "Workbook" in excelModule.default && excelModule.default.Workbook) {
     return excelModule.default.Workbook;
   }
-  throw new Error("ExcelJS runtime asset could not be loaded correctly.");
+  throw new Error("ExcelJS module could not be loaded correctly.");
 };
 
 // src/services/exporters/excelUtils.ts
