@@ -129,7 +129,7 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         await queryClient.cancelQueries({ queryKey: queryKeys.dailyRecord.byDate(date) });
         if (!isAuthorSessionCurrent(input)) return skipped;
         const isRemoteAuthorityFirst =
-          options?.requireRemoteAuthorityFirst === true ||
+          resolveDailyRecordWriteIntent(options).remoteAuthorityFirst ||
           isClinicalEventsOnlyDailyRecordPatch(partial);
         const unregisterPendingPatch = isRemoteAuthorityFirst
           ? () => {}
