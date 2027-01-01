@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Clock, LoaderCircle } from 'lucide-react';
+import { LazyHospitalizeNewbornModal } from './LazyHospitalizeNewbornModal';
 import { PatientInputCells } from './PatientInputCells';
 import { RayenDischargeBadges } from './RayenDischargeBadges';
 import type { PatientSubRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
@@ -7,12 +8,6 @@ import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessPro
 import { PatientActionMenu } from '@/features/census/components/patient-row/PatientActionMenu';
 import { calculateBedOperationalDays } from '@/features/census/controllers/patientBedConfigCardController';
 import { resolveNeonatalHospitalizationAlert } from '@/shared/census/neonatalHospitalizationPolicy';
-
-const LazyHospitalizeNewbornModal = React.lazy(() =>
-  import('./HospitalizeNewbornModal').then(module => ({
-    default: module.HospitalizeNewbornModal,
-  }))
-);
 
 export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
   data,
@@ -155,16 +150,14 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
         />
       </tr>
       {showHospitalizeModal && parentBedId && (
-        <React.Suspense fallback={null}>
-          <LazyHospitalizeNewbornModal
-            isOpen={showHospitalizeModal}
-            onClose={() => setShowHospitalizeModal(false)}
-            patient={data}
-            sourceBedId={parentBedId}
-            isNestedCrib={true}
-            censusDate={currentDateString}
-          />
-        </React.Suspense>
+        <LazyHospitalizeNewbornModal
+          isOpen={showHospitalizeModal}
+          onClose={() => setShowHospitalizeModal(false)}
+          patient={data}
+          sourceBedId={parentBedId}
+          isNestedCrib={true}
+          censusDate={currentDateString}
+        />
       )}
     </>
   );

@@ -20,7 +20,7 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 
-interface HospitalizeNewbornModalProps {
+export interface HospitalizeNewbornModalProps {
   isOpen: boolean;
   onClose: () => void;
   patient: PatientData;

@@ -3,18 +3,13 @@ import {
   buildPatientActionSectionBinding,
   buildPatientClinicalAccessBinding,
 } from '../../controllers/patientRowActionSectionBindingsController';
+import { LazyHospitalizeNewbornModal } from './LazyHospitalizeNewbornModal';
 import { PatientBedConfig } from './PatientBedConfig';
 import { PatientInputCells } from './PatientInputCells';
 import { PatientMainRowActionCell } from './PatientMainRowActionCell';
 import { PatientMainRowBlockedCell } from './PatientMainRowBlockedCell';
 import type { PatientMainRowViewProps } from './patientRowContracts';
 import { NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE } from '@/shared/census/neonatalHospitalizationPolicy';
-
-const LazyHospitalizeNewbornModal = React.lazy(() =>
-  import('./HospitalizeNewbornModal').then(module => ({
-    default: module.HospitalizeNewbornModal,
-  }))
-);
 
 export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
   bed,
@@ -179,17 +174,15 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
         )}
       </tr>
       {showHospitalizeModal && (
-        <React.Suspense fallback={null}>
-          <LazyHospitalizeNewbornModal
-            isOpen={showHospitalizeModal}
-            onClose={() => setShowHospitalizeModal(false)}
-            patient={data}
-            sourceBedId={bed.id}
-            isNestedCrib={false}
-            censusDate={currentDateString}
-            onSaveStandalone={onChange.multiple}
-          />
-        </React.Suspense>
+        <LazyHospitalizeNewbornModal
+          isOpen={showHospitalizeModal}
+          onClose={() => setShowHospitalizeModal(false)}
+          patient={data}
+          sourceBedId={bed.id}
+          isNestedCrib={false}
+          censusDate={currentDateString}
+          onSaveStandalone={onChange.multiple}
+        />
       )}
     </>
   );
