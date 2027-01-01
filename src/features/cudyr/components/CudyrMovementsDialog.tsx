@@ -7,7 +7,7 @@ import {
   cudyrMomentLabel,
   cudyrSystemDischargeLabel,
   CUDYR_MODALITY_LABELS,
-} from '@/services/cudyr/cudyrReportPresentation';
+} from '@/features/cudyr/services/cudyrReportPresentation';
 import { CudyrActualDischargeDialog } from './CudyrActualDischargeDialog';
 
 export const CudyrMovementsDialog = ({

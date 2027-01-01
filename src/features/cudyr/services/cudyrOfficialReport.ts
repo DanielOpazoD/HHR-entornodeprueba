@@ -1,7 +1,7 @@
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
-import { callCudyrFunction } from './cudyrFunctionsCall';
-import { cudyrArchiveCoverage } from './cudyrArchiveCoverage';
+import { callCudyrFunction } from '@/services/cudyr/cudyrFunctionsCall';
+import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 
 interface Reply {
   state: 'missing' | 'ready' | 'unchanged';

@@ -10,7 +10,7 @@ import {
   cudyrMonthlyIndicatorRange,
 } from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
 import { verifyCudyrMonthlySources } from '@/features/cudyr/recovery/cudyrMonthlyVerification';
-import { decodeOfficialCudyrReport } from '@/services/cudyr/cudyrOfficialReport';
+import { decodeOfficialCudyrReport } from '@/features/cudyr/services/cudyrOfficialReport';
 import { buildCudyrReport, cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
@@ -306,7 +306,8 @@ describe('cudyrOfficialReport', () => {
   it('removes optional undefined fields before callable transport so approval hashes stay identical', async () => {
     const service = await import('@/services/cudyr/cudyrFunctionsCall');
     const { guardAuthoringSession } = await import('@/services/session/authoringSession');
-    const { saveOfficialCudyrReport } = await import('@/services/cudyr/cudyrOfficialReport');
+    const { saveOfficialCudyrReport } =
+      await import('@/features/cudyr/services/cudyrOfficialReport');
     const report = buildCudyrReport(confirmedReportInput());
     report.from = '2026-08-01';
     report.to = '2026-08-31';

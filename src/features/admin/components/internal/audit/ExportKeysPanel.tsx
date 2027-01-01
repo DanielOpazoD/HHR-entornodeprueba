@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Key, RefreshCw, Calendar, CheckCircle2 } from 'lucide-react';
 import clsx from 'clsx';
 import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
-import { exportPasswordLogger } from '@/services/security/securityLoggers';
+import { exportPasswordLogger } from '@/features/admin/services/securityLoggers';
 
 export const ExportKeysPanel: React.FC = () => {
   const [passwords, setPasswords] = useState<
@@ -16,7 +16,8 @@ export const ExportKeysPanel: React.FC = () => {
       setLoading(true);
       try {
         // Fetch stored passwords from Firestore
-        const { getStoredPasswords } = await import('@/services/security/exportPasswordService');
+        const { getStoredPasswords } =
+          await import('@/features/admin/services/exportPasswordService');
         const storedPasswords = await getStoredPasswords(60); // Last 60 passwords
 
         setPasswords(

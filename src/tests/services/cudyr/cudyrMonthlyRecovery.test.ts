@@ -17,7 +17,7 @@ vi.mock('@/services/cudyr/cudyrSupplementService', () => ({
   importCudyrSupplement: vi.fn(),
   loadCudyrSupplements: vi.fn(),
 }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
+vi.mock('@/features/cudyr/services/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
 const now = new Date('2026-10-08T18:00:00Z');
 const source = (month: string) => ({ month, base64: 'AA==', capturedAt: now.toISOString() });
 const stored = (month: string, observedAt = '2026-09-02T18:00:00Z') =>

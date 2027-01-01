@@ -3,7 +3,7 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
-import { executeDeleteClinicalDocument } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { executeDeleteClinicalDocument } from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 

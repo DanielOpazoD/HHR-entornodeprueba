@@ -1,6 +1,6 @@
-import { supplementMonths } from './cudyrSupplementService';
-import { callCudyrFunction } from './cudyrFunctionsCall';
-import type { CudyrVerifiedContext } from './cudyrVerifiedContext';
+import { supplementMonths } from '@/services/cudyr/cudyrSupplementService';
+import { callCudyrFunction } from '@/services/cudyr/cudyrFunctionsCall';
+import type { CudyrVerifiedContext } from '@/services/cudyr/cudyrVerifiedContext';
 import {
   guardAuthoringSession,
   type AuthoringSessionGuard,

@@ -5,10 +5,13 @@ import {
   mergeCudyrMonthProjection,
   readCudyrMonthProjection,
   sliceCudyrReportDataset,
-} from './cudyrMonthProjectionService';
-import { decodeOfficialCudyrReport } from './cudyrOfficialReport';
-import { cudyrReportCache, cudyrReportReadIncomplete } from './cudyrReportCache';
-import type { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
+} from '@/services/cudyr/cudyrMonthProjectionService';
+import { decodeOfficialCudyrReport } from '@/features/cudyr/services/cudyrOfficialReport';
+import {
+  cudyrReportCache,
+  cudyrReportReadIncomplete,
+} from '@/features/cudyr/services/cudyrReportCache';
+import type { readPendingCudyrEpisodes } from '@/features/cudyr/services/cudyrPendingRead';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import {
   authoringSessionScope,
