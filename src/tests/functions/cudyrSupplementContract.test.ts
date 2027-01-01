@@ -330,39 +330,17 @@ describe('documentary supplement boundary', () => {
     ).resolves.toEqual({ reports: [], nextCursor: null });
   });
 
-  it('reuses an identical-content extension supplement within the same Rapa Nui cutoff window and stores a new one after the next cutoff', async () => {
+  it('reuses an identical-content latest extension supplement within the same cutoff window, persists A->B->A reversals, and persists after the next cutoff', async () => {
     const store = new Map<string, Record<string, unknown>>();
-    const makeDocRef = (col: string, id: string) => ({
-      path: `${col}/${id}`,
-      col,
-      id,
-    });
+    const makeDocRef = (col: string, id: string) => ({ path: `${col}/${id}`, col, id });
     const hospital = {
       collection: (col: string) => ({
         doc: (id: string) => makeDocRef(col, id),
-        where: (field: string, _op: string, value: unknown) => ({
-          limit: () => ({ __query: true, col, field, value }),
-        }),
       }),
     };
     const tx = {
-      get: async (target: {
-        path?: string;
-        __query?: boolean;
-        col?: string;
-        field?: string;
-        value?: unknown;
-      }) => {
-        if (target.__query) {
-          const docs = [...store.entries()]
-            .filter(
-              ([path, doc]) =>
-                path.startsWith(`${target.col}/`) && doc[target.field!] === target.value
-            )
-            .map(([, doc]) => ({ data: () => structuredClone(doc) }));
-          return { docs };
-        }
-        const doc = store.get(target.path!);
+      get: async (target: { path: string }) => {
+        const doc = store.get(target.path);
         return { exists: Boolean(doc), data: () => (doc ? structuredClone(doc) : undefined) };
       },
       create: (ref: { path: string }, data: Record<string, unknown>) => {
@@ -375,42 +353,69 @@ describe('documentary supplement boundary', () => {
     };
     const actor = { uid: 'u1', email: 'u1@example.com', role: 'nurse_hospital' };
     const runTransaction = async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx);
+    const supplementCount = () =>
+      [...store.keys()].filter(path => path.startsWith('cudyrMonthlySupplements/')).length;
 
-    const req1 = {
+    const reqA1 = {
       ...supplementRequest(),
       operationId: '00000000-0000-4000-8000-000000000101',
       capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T19:00:00Z' },
     };
-    const first = await saveCudyrSupplement({ hospital, data: req1, actor, runTransaction });
+    const first = await saveCudyrSupplement({ hospital, data: reqA1, actor, runTransaction });
     expect(first.status).toBe('recorded');
 
-    // Same clinical content, newer print timestamp, same Rapa Nui cutoff window -> reused without writing a second doc.
-    const req2 = {
+    // A -> A (same cutoff window, newer print timestamp) -> reused without storing a duplicate.
+    const reqA2 = {
       ...supplementRequest(),
       operationId: '00000000-0000-4000-8000-000000000102',
-      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T20:30:00Z' },
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T19:30:00Z' },
     };
-    req2.report.generatedLabel = 'Fecha Hora Impresión: 15-10-2026 15:30';
-    req2.file.base64 = supplementBytes(req2.report);
-    const second = await saveCudyrSupplement({ hospital, data: req2, actor, runTransaction });
+    reqA2.report.generatedLabel = 'Fecha Hora Impresión: 15-10-2026 14:30';
+    reqA2.file.base64 = supplementBytes(reqA2.report);
+    const second = await saveCudyrSupplement({ hospital, data: reqA2, actor, runTransaction });
     expect(second).toMatchObject({ status: 'already-recorded', id: first.id, captureStored: true });
-    expect(
-      [...store.keys()].filter(path => path.startsWith('cudyrMonthlySupplements/'))
-    ).toHaveLength(1);
+    expect(supplementCount()).toBe(1);
 
-    // Next Rapa Nui cutoff window (next day past 12:00 local) -> must store a new document proving the newly-overdue day.
-    const req3 = {
+    // A -> B -> A within the same cutoff window -> returning to A MUST be recorded (never masked by old A).
+    const reqB = {
       ...supplementRequest(),
       operationId: '00000000-0000-4000-8000-000000000103',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T20:00:00Z' },
+    };
+    reqB.report.patients[0].days[0].category = 'B1';
+    reqB.report.patients[0].days[0].originalValue = 'B1';
+    reqB.file.base64 = supplementBytes(reqB.report);
+    const mid = await saveCudyrSupplement({ hospital, data: reqB, actor, runTransaction });
+    expect(mid.status).toBe('recorded');
+    expect(supplementCount()).toBe(2);
+
+    const reqA3 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000104',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T20:30:00Z' },
+    };
+    reqA3.report.generatedLabel = 'Fecha Hora Impresión: 15-10-2026 15:30';
+    reqA3.file.base64 = supplementBytes(reqA3.report);
+    const reverted = await saveCudyrSupplement({ hospital, data: reqA3, actor, runTransaction });
+    expect(reverted.status).toBe('recorded');
+    expect(reverted.id).not.toBe(first.id);
+    expect(supplementCount()).toBe(3);
+
+    // Next Rapa Nui cutoff window (next day past 12:00 local) -> must store a new document.
+    const reqNextCutoff = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000105',
       capture: { source: 'extension_monthly_report', observedAt: '2026-10-16T19:00:00Z' },
     };
-    req3.report.generatedLabel = 'Fecha Hora Impresión: 16-10-2026 14:00';
-    req3.file.base64 = supplementBytes(req3.report);
-    const third = await saveCudyrSupplement({ hospital, data: req3, actor, runTransaction });
-    expect(third.status).toBe('recorded');
-    expect(third.id).not.toBe(first.id);
-    expect(
-      [...store.keys()].filter(path => path.startsWith('cudyrMonthlySupplements/'))
-    ).toHaveLength(2);
+    reqNextCutoff.report.generatedLabel = 'Fecha Hora Impresión: 16-10-2026 14:00';
+    reqNextCutoff.file.base64 = supplementBytes(reqNextCutoff.report);
+    const nextDay = await saveCudyrSupplement({
+      hospital,
+      data: reqNextCutoff,
+      actor,
+      runTransaction,
+    });
+    expect(nextDay.status).toBe('recorded');
+    expect(supplementCount()).toBe(4);
   });
 });

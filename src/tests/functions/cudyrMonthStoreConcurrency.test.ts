@@ -24,9 +24,6 @@ const {
 const {
   verifyCaptureObservationsForDate,
 } = require('../../../functions/lib/cudyr/cudyrEvidenceValidators.js');
-const {
-  pruneSupersededDayRevisions,
-} = require('../../../functions/lib/cudyr/cudyrMonthPayloadCodec.js');
 
 interface StoredDoc {
   data: Record<string, unknown>;
@@ -1178,29 +1175,5 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
     const nextOwner = await acquireColdMaterializationSlot(key, false);
     expect(nextOwner.waited).toBe(false);
     nextOwner.release();
-  });
-
-  it('prunes superseded day revisions <= revision - 2 while keeping revision and revision - 1 intact', async () => {
-    const deleted: string[] = [];
-    const hospital = {
-      collection: () => ({
-        doc: (month: string) => ({
-          collection: () => ({
-            doc: (id: string) => ({
-              delete: async () => {
-                if (id === '2026-08-01_r1') throw new Error('already-gone');
-                deleted.push(`${month}/${id}`);
-              },
-            }),
-          }),
-        }),
-      }),
-    };
-    await pruneSupersededDayRevisions(hospital, '2026-08', [
-      { date: '2026-08-01', revision: 4 },
-      { date: '2026-08-02', revision: 2 },
-    ]);
-    // Keeps _r3 and _r4 for day 1 (and all revisions for day 2 at _r2); ignores failed delete of _r1.
-    expect(deleted).toEqual(['2026-08/2026-08-01_r2']);
   });
 });

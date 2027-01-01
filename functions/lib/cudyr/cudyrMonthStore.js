@@ -18,7 +18,6 @@ const {
 const {
   fail,
   dayRevisionRef,
-  pruneSupersededDayRevisions,
   parseMonthProjectionRequest,
   daySummaryDigest,
   assertBaseIndexDaysIntact,
@@ -827,11 +826,7 @@ const readMonthProjection = async (hospital, data, now) => {
             ...(current?.official && !clearedOfficial ? { official: current.official } : {}),
           };
           tx.set(ref, nextIndex);
-          const superseded = pendingCreates.map(i => ({
-            date: i.data.date,
-            revision: i.data.revision,
-          }));
-          return { conflict: false, index: nextIndex, superseded };
+          return { conflict: false, index: nextIndex };
         });
       } catch (txErr) {
         if (isAlreadyExistsError(txErr)) {
@@ -844,7 +839,6 @@ const readMonthProjection = async (hospital, data, now) => {
       }
 
       if (txOutcome.conflict) continue;
-      await pruneSupersededDayRevisions(hospital, month, txOutcome.superseded);
 
       return buildPublishedProjectionResponse({
         hospital,
