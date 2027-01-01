@@ -5,6 +5,7 @@ import {
   resolveUpcEmailBlockReason,
   resolveUpcReviewReason,
 } from '@/shared/census/upcEvaluationPolicy';
+import { isCmaConvertedBedReminderActive } from '@/shared/census/cmaBedReminderPolicy';
 import {
   isMaternalAwaitingJointDischargeActive,
   isNeonatalHospitalizationReminderActive,
@@ -146,14 +147,7 @@ export const isHospitalizedCmaBed = (bedId: string, patient?: PreflightBedSubjec
   return isCmaLocationToken(patient.location);
 };
 
-/** Active reminder on a regular bed that converted from a CMA bed after staying overnight. */
-export const isCmaConvertedBedReminderActive = (
-  bedId: string,
-  patient?: PreflightBedSubject
-): boolean =>
-  isOccupiedBed(patient) &&
-  !bedId.startsWith('CMA_') &&
-  Boolean(patient.bedReview?.fromBedId?.startsWith('CMA_'));
+export { isCmaConvertedBedReminderActive };
 
 export const resolveIncompleteTransferFields = (transfer: TransferData): string[] => {
   const missing: string[] = [];

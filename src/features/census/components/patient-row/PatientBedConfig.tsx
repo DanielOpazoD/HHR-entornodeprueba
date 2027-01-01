@@ -7,7 +7,7 @@ import { buildPatientBedConfigSections } from '@/features/census/controllers/pat
 import type { PatientBedConfigProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { IsolationBadge } from '@/features/census/components/patient-row/IsolationBadge';
 import { RayenDischargeBadges } from '@/features/census/components/patient-row/RayenDischargeBadges';
-import { isCmaConvertedBedReminderActive } from '@/shared/census/censusEmailPreflightPolicy';
+import { isCmaConvertedBedReminderActive } from '@/shared/census/cmaBedReminderPolicy';
 import {
   isMaternalAwaitingJointDischargeActive,
   isNeonatalHospitalizationReminderActive,

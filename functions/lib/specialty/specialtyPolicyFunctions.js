@@ -281,8 +281,12 @@ const createSpecialtyPolicyFunctions = ({
   };
 
   return {
-    publishSpecialtyMemorySantiago: createSantiagoCallable(publishSpecialtyMemoryHandler),
-    configureSpecialtyPolicySantiago: createSantiagoCallable(configureSpecialtyPolicyHandler),
+    publishSpecialtyMemorySantiago: createSantiagoCallable(publishSpecialtyMemoryHandler, {
+      concurrency: 10,
+    }),
+    configureSpecialtyPolicySantiago: createSantiagoCallable(configureSpecialtyPolicyHandler, {
+      concurrency: 10,
+    }),
   };
 };
 

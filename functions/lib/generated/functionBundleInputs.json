@@ -63,6 +63,7 @@
     "src/services/terminology/cribTerminology.ts",
     "src/shared/census/censusEmailPreflightPolicy.ts",
     "src/shared/census/censusMonthCoverage.ts",
+    "src/shared/census/cmaBedReminderPolicy.ts",
     "src/shared/census/neonatalHospitalizationPolicy.ts",
     "src/shared/census/upcBedPolicy.ts",
     "src/shared/census/upcEvaluationPolicy.ts",

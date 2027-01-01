@@ -111,6 +111,7 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'DeviceDateConfigModal',
   'DeviceRetireModal',
   'DemographicsModal',
+  'HospitalizeNewbornModal',
   'VitalsDetailModal',
   'ScoresDetailModal',
   'ClinicalAlertsModal',

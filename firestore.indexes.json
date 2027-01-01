@@ -76,6 +76,41 @@
       "indexes": []
     },
     {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "medicalHandoffBySpecialty",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "staffingDetailsV1",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "rayenBedCollisionResolutions",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "handoffNovedadesDayShift",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "handoffNovedadesNightShift",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "medicalHandoffNovedades",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dailyRecords",
+      "fieldPath": "rayenSync",
+      "indexes": []
+    },
+    {
       "collectionGroup": "history",
       "fieldPath": "beds",
       "indexes": []
@@ -98,6 +133,41 @@
     {
       "collectionGroup": "history",
       "fieldPath": "rayenSyncHistory",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "medicalHandoffBySpecialty",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "staffingDetailsV1",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "rayenBedCollisionResolutions",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "handoffNovedadesDayShift",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "handoffNovedadesNightShift",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "medicalHandoffNovedades",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "rayenSync",
       "indexes": []
     },
     {
@@ -128,6 +198,121 @@
     {
       "collectionGroup": "deletedRecords",
       "fieldPath": "rayenSyncHistory",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "medicalHandoffBySpecialty",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "staffingDetailsV1",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "rayenBedCollisionResolutions",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "handoffNovedadesDayShift",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "handoffNovedadesNightShift",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "medicalHandoffNovedades",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "deletedRecords",
+      "fieldPath": "rayenSync",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "sections",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "versionHistory",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "patientFields",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "renderedText",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "annexContent",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "audit",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "fieldPath": "ieehDraft",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "specialtyPolicies",
+      "fieldPath": "rules",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "specialtyPolicies",
+      "fieldPath": "memory",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "users",
+      "fieldPath": "recentEvents",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "users",
+      "fieldPath": "repositoryPerformance",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "users",
+      "fieldPath": "operationalTelemetry",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "users",
+      "fieldPath": "syncTelemetry",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "resolutions",
+      "fieldPath": "history",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrVerifiedContexts",
+      "fieldPath": "entries",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrVerifiedContexts",
+      "fieldPath": "files",
       "indexes": []
     },
     {

@@ -311,7 +311,7 @@ const createMedicalHandoffSpreadsheetFunctions = ({
   return {
     openMedicalHandoffSpreadsheetSantiago: createSantiagoCallable(openHandler, {
       memory: '256MiB',
-      concurrency: 1,
+      concurrency: 10,
       maxInstances: 10,
       timeoutSeconds: 60,
       secrets: ['MEDICAL_HANDOFF_APPS_SCRIPT_URL', 'MEDICAL_HANDOFF_SHARED_SECRET'],

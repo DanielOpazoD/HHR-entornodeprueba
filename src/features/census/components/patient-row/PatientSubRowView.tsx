@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Clock, LoaderCircle } from 'lucide-react';
+import { LazyHospitalizeNewbornModal } from './LazyHospitalizeNewbornModal';
 import { PatientInputCells } from './PatientInputCells';
-import { HospitalizeNewbornModal } from './HospitalizeNewbornModal';
 import { RayenDischargeBadges } from './RayenDischargeBadges';
 import type { PatientSubRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
@@ -150,7 +150,7 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
         />
       </tr>
       {showHospitalizeModal && parentBedId && (
-        <HospitalizeNewbornModal
+        <LazyHospitalizeNewbornModal
           isOpen={showHospitalizeModal}
           onClose={() => setShowHospitalizeModal(false)}
           patient={data}

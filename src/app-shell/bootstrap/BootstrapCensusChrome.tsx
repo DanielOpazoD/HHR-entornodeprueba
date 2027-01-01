@@ -3,7 +3,7 @@ import { resolveCurrentClinicalDay } from '@/utils/clinicalDayUtils';
 import { CensusToolbarLoadingActions } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 import React from 'react';
 import { DateStrip } from '@/components/layout/DateStrip';
-import { Navbar } from '@/components/layout/Navbar';
+import { NavbarShell } from '@/components/layout/NavbarShell';
 import { ViewLoader } from '@/components/ui/ViewLoader';
 import { LoginShellLoadingScreen } from '@/components/ui/InitialLoadingScreen';
 import { AuthContext, type AuthContextType, type UserRole } from '@/context/AuthContext';
@@ -263,7 +263,7 @@ export const BootstrapRouteChrome: React.FC<{
     <UIProvider>
       <AuthContext.Provider value={authValue}>
         <div className="min-h-screen bg-slate-100 font-sans flex flex-col print:bg-white print:p-0">
-          <Navbar
+          <NavbarShell
             currentModule={bootstrapModule}
             setModule={noop}
             censusViewMode={BOOTSTRAP_CENSUS_VIEW_MODE}
@@ -273,7 +273,6 @@ export const BootstrapRouteChrome: React.FC<{
               void handleManualLogout();
             }}
             isFirebaseConnected
-            hideRuntimeIndicators
           />
           {renderDateStrip && (
             <DateStrip

@@ -429,7 +429,10 @@ const readCudyrSupplements = async (hospital, data, internalOptions = undefined)
     const fileSnapByHash = new Map();
     for (let i = 0; i < uniqueHashes.length; i += 16) {
       const chunk = uniqueHashes.slice(i, i + 16);
-      const snaps = await Promise.all(chunk.map(hash => filesCol.doc(hash).get()));
+      const snaps = await fetchDocsBatched(
+        hospital,
+        chunk.map(hash => filesCol.doc(hash))
+      );
       chunk.forEach((hash, pos) => fileSnapByHash.set(hash, snaps[pos]));
     }
     const pendingReceipts = [];

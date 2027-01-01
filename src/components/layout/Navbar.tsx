@@ -8,15 +8,10 @@ import { BellRing, CircleHelp } from 'lucide-react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { reloadMoaHelp } from './navbar/moaHelpRecovery';
 import { useAuth } from '@/context/AuthContext';
-import { NavbarMenu } from './NavbarMenu';
-import { NavbarTabs } from './NavbarTabs';
-import { UserMenu } from './UserMenu';
+import { NavbarShell } from './NavbarShell';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
-import {
-  canUsePersonalSignature,
-  getVisibleAppModules,
-} from '@/shared/access/operationalAccessPolicy';
+import { canUsePersonalSignature } from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
@@ -25,7 +20,6 @@ import { useNotification } from '@/context/UIContext';
 import { ModuleType } from '@/constants/navigationConfig';
 import { MoaHelpButton } from './navbar/MoaHelpButton';
 import type { UserAvatarActions } from './UserAvatarPanel';
-import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 type ViewMode = 'REGISTER' | 'ANALYTICS';
 
@@ -68,8 +62,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   onPrefetchModule,
   renderReminderBadge,
 }) {
-  const { currentUser, role, remoteSyncStatus } = useAuth();
-  const visibleModules = getVisibleAppModules(role);
+  const { currentUser, role } = useAuth();
   const onlineStartup = useOnlineStartupReady();
   const postRemoteStartupReady = usePostRemoteStartupReady();
   const userAvatar = useUserAvatarProfile(currentUser, {
@@ -117,12 +110,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
           ),
       }
     : undefined;
-  const runtimeIndicatorSlot = hideRuntimeIndicators ? (
-    <div className="hidden sm:flex items-center gap-3 invisible" aria-hidden="true">
-      <div className="h-8 w-[88px] rounded-full" />
-      <div className="h-8 w-[58px] rounded-full" />
-    </div>
-  ) : (
+  const runtimeIndicatorSlot = hideRuntimeIndicators ? undefined : (
     <div className="flex items-center gap-2 sm:gap-3">
       <SyncStatusIndicator isFirebaseConnected={isFirebaseConnected} />
       {renderReminderBadge && (
@@ -134,86 +122,49 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
       )}
     </div>
   );
-
-  const handleModuleChange = (mod: ModuleType) => {
-    // Keep the current screen mounted while a lazy module finishes resolving
-    // so React 19 does not fall back to `<ViewLoader />` and hold reveal 300 ms.
-    React.startTransition(() => {
-      setModule(mod);
-      if (mod === 'CENSUS') {
-        setCensusViewMode('REGISTER');
-      }
-    });
-  };
+  const helpSlot =
+    !hideRuntimeIndicators && onlineStartup ? (
+      <ErrorBoundary
+        fallbackRender={() => (
+          <button
+            type="button"
+            className="h-8 w-8"
+            aria-label="Recargar aplicación para recuperar Moa"
+            title="Guarda tus cambios antes de recargar"
+            onClick={reloadMoaHelp}
+          >
+            <CircleHelp size={16} />
+          </button>
+        )}
+      >
+        <MoaHelpButton
+          key={`${currentUser?.uid ?? 'anonymous'}:${role ?? 'unknown'}`}
+          currentModule={currentModule}
+        />
+      </ErrorBoundary>
+    ) : undefined;
+  const signatureUid =
+    currentUser?.uid &&
+    currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID &&
+    canUsePersonalSignature(role)
+      ? currentUser.uid
+      : undefined;
 
   return (
-    <nav
-      data-app-top-bar
-      aria-label="Navegación principal HHR"
-      className="hhr-navbar text-white sticky top-0 print:hidden flex items-center border-b border-white/10"
-      style={{ transform: 'translateZ(0)', zIndex: LAYER_Z_INDEX.navbar }}
-    >
-      <div className="hhr-navbar-inner w-full mx-auto px-3 sm:px-5 flex flex-nowrap min-w-0 gap-2 sm:gap-4 justify-between items-center">
-        {/* Brand Home Button */}
-        <NavbarMenu currentModule={currentModule} setModule={handleModuleChange} />
-
-        {/* Main Navigation Tabs */}
-        <NavbarTabs
-          currentModule={currentModule}
-          onModuleChange={handleModuleChange}
-          visibleModules={visibleModules}
-          censusViewMode={censusViewMode}
-          setCensusViewMode={setCensusViewMode}
-          onPrefetchModule={onPrefetchModule}
-        />
-
-        {/* Status Indicators & User Menu */}
-        <div className="hhr-navbar-utilities flex shrink-0 items-center gap-2 sm:gap-3 py-1 ml-auto">
-          {runtimeIndicatorSlot}
-          {!hideRuntimeIndicators && onlineStartup && (
-            <ErrorBoundary
-              fallbackRender={() => (
-                <button
-                  type="button"
-                  className="h-8 w-8"
-                  aria-label="Recargar aplicación para recuperar Moa"
-                  title="Guarda tus cambios antes de recargar"
-                  onClick={reloadMoaHelp}
-                >
-                  <CircleHelp size={16} />
-                </button>
-              )}
-            >
-              <MoaHelpButton
-                key={`${currentUser?.uid ?? 'anonymous'}:${role ?? 'unknown'}`}
-                currentModule={currentModule}
-              />
-            </ErrorBoundary>
-          )}
-
-          {userEmail && onLogout && (
-            <UserMenu
-              userEmail={userEmail}
-              displayName={currentUser?.displayName}
-              identityPending={currentUser?.uid === BOOTSTRAP_PLACEHOLDER_UID}
-              isIndividualAccount={currentUser?.uid.startsWith('hhrn_')}
-              role={role}
-              isFirebaseConnected={isFirebaseConnected}
-              remoteSyncStatus={remoteSyncStatus}
-              avatarUrl={avatarUrl}
-              avatarActions={avatarActions}
-              signatureUid={
-                currentUser?.uid &&
-                currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID &&
-                canUsePersonalSignature(role)
-                  ? currentUser.uid
-                  : undefined
-              }
-              onLogout={onLogout}
-            />
-          )}
-        </div>
-      </div>
-    </nav>
+    <NavbarShell
+      currentModule={currentModule}
+      setModule={setModule}
+      censusViewMode={censusViewMode}
+      setCensusViewMode={setCensusViewMode}
+      userEmail={userEmail}
+      onLogout={onLogout}
+      isFirebaseConnected={isFirebaseConnected}
+      onPrefetchModule={onPrefetchModule}
+      runtimeIndicatorSlot={runtimeIndicatorSlot}
+      helpSlot={helpSlot}
+      avatarUrl={avatarUrl}
+      avatarActions={avatarActions}
+      signatureUid={signatureUid}
+    />
   );
 });
