@@ -536,6 +536,45 @@ describe('reminder admin ui', () => {
 
     expect(screen.getByText('Enfermera Test')).toBeInTheDocument();
     expect(screen.getByText('Dia')).toBeInTheDocument();
+    // 2026-03-22T10:15:00.000Z -> Rapa Nui verano (UTC-5) = 22-03-2026 · 05:15
+    expect(screen.getByText('22-03-2026 · 05:15')).toBeInTheDocument();
+    expect(screen.queryByText('2026-03-22T10:15:00.000Z')).not.toBeInTheDocument();
+  });
+
+  it('permite insertar hipervínculos en el mensaje principal y valida URLs inválidas', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={null}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    const textboxes = screen.getAllByRole('textbox');
+    fireEvent.change(textboxes[0], { target: { value: 'Guía rápida' } });
+    fireEvent.change(textboxes[1], { target: { value: 'Revisar:' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar enlace' }));
+    fireEvent.change(screen.getByLabelText('Texto del enlace'), {
+      target: { value: 'Descargar ZIP' },
+    });
+    fireEvent.change(screen.getByLabelText('URL del enlace'), {
+      target: { value: 'javascript:alert(1)' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Insertar enlace' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Ingrese una URL válida');
+
+    fireEvent.change(screen.getByLabelText('URL del enlace'), {
+      target: { value: 'https://example.com/eloisa.zip' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Insertar enlace' }));
+
+    expect((textboxes[1] as HTMLTextAreaElement).value).toBe(
+      'Revisar: [Descargar ZIP](https://example.com/eloisa.zip)'
+    );
   });
 
   it('shows an error alert with retry instead of empty read receipts when loading fails', () => {

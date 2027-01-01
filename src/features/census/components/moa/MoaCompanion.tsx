@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom';
 import { MoveDiagonal2, Undo2, X } from 'lucide-react';
 import { hideMoaAndRestoreFocus, readMoaScene, rememberMoaScene } from '@/hooks/useMoaVisibility';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { MoaMascot } from './MoaMascot';
 import { MoaSequence, moaScenes } from './MoaSequence';
 import './moaCompanion.css';
@@ -71,7 +70,6 @@ const MoaCompanion = () => {
   });
   const sceneId = figure.id;
   const [playbackId, setPlaybackId] = useState(0);
-  const [resting, setResting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hidden, setHidden] = useState(() => document.hidden);
   const [viewport, setViewport] = useState(readViewport);
@@ -88,10 +86,8 @@ const MoaCompanion = () => {
   const placement = loose ? fitMoaPlacement(loose, viewport) : null;
 
   const floating = Boolean(placement);
-  // Changing layer mounts the figure again: it replays once before it rests.
-  if (useChangedOnRender([floating], 'updatesOnly')) setResting(false);
 
-  // It also replaces the controls: the one driven from the keyboard keeps the focus.
+  // Moving between docked and floating layers replaces the controls: preserve keyboard focus.
   useLayoutEffect(() => {
     const control = refocus.current;
     refocus.current = null;
@@ -122,7 +118,6 @@ const MoaCompanion = () => {
     if (!next) return;
     rememberMoaScene(next);
     setFigure(drawn(next));
-    setResting(false);
     setFailed(false);
     setPlaybackId(value => value + 1);
   };
@@ -282,7 +277,6 @@ const MoaCompanion = () => {
         aria-label="Jugar con Moa"
         title="Moa · Clic para cambiar de figura · Arrastra para moverme"
         data-gesture={sceneId}
-        data-resting={resting}
         onClick={play}
         onKeyDown={moveWithKeys}
         onPointerDown={event => begin('move', event)}
@@ -294,16 +288,16 @@ const MoaCompanion = () => {
             key={`${sceneId}:${playbackId}`}
             scene={catalogScene}
             paused={hidden}
-            holdStill
-            onComplete={() => setResting(true)}
+            loop
+            onComplete={() => undefined}
             onFail={() => setFailed(true)}
           />
         ) : localScene ? (
           <MoaSequence
             key={`${sceneId}:${playbackId}`}
             scene={localScene}
-            holdStill
-            onComplete={() => setResting(true)}
+            loop
+            onComplete={() => undefined}
             onFail={() => setFailed(true)}
           />
         ) : (

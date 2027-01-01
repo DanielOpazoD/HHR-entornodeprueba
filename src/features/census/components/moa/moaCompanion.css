@@ -155,6 +155,10 @@
     animation-name: moa-still;
     transform: translateX(var(--scene-still));
   }
+  .moa-scene-frames[data-ready='true'][data-loop='true'] {
+    animation: none;
+    transform: translateX(var(--scene-still));
+  }
 }
 @keyframes moa-still {
   from,

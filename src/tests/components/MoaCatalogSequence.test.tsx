@@ -120,4 +120,30 @@ describe('HD Moa lifecycle', () => {
     expect(done).toHaveBeenCalledOnce();
     expect(HTMLElement.prototype.animate).not.toHaveBeenCalled();
   });
+  it('loops indefinitely when loop is enabled and stays still under reduced motion', async () => {
+    const done = vi.fn();
+    const { container } = render(
+      <MoaCatalogSequence scene={scene} paused={false} loop onComplete={done} />
+    );
+    const img = await load(container);
+    expect(img).toHaveAttribute('data-loop', 'true');
+    expect(HTMLElement.prototype.animate).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ duration: 5760, iterations: Infinity })
+    );
+    expect(finish).toBeNull();
+    expect(done).not.toHaveBeenCalled();
+
+    // Reduced motion keeps the static pose without starting an infinite animation.
+    vi.mocked(HTMLElement.prototype.animate).mockClear();
+    window.matchMedia = vi
+      .fn()
+      .mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    const reduced = render(
+      <MoaCatalogSequence scene={scene} paused={false} loop onComplete={done} />
+    );
+    const reducedImg = await load(reduced.container);
+    expect(HTMLElement.prototype.animate).not.toHaveBeenCalled();
+    expect(reducedImg.style.transform).toContain('translateX(');
+  });
 });
