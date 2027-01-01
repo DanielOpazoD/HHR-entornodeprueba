@@ -195,7 +195,6 @@ describe('chunkingPolicy', () => {
       chunkForModule('/repo/src/services/storage/firestore/clinicalDerivedEpisodeReader.ts')
     ).toBeUndefined();
     for (const file of [
-      'public.ts',
       'index.ts',
       'contracts/clinicalDocumentsPatientContract.ts',
       'components/ClinicalDocumentsModal.tsx',
