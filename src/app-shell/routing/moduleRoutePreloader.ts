@@ -14,6 +14,7 @@ const MODULE_ROUTE_LOADERS: Partial<Record<ModuleType, () => Promise<unknown>>> 
   ADMISSION_AUDIT: () => import('@/features/admin/admission-audit'),
   AUDIT: () => import('@/features/admin'),
   FUNCTIONS_TELEMETRY: () => import('@/features/admin'),
+  LOGIN_APPEARANCE: () => import('@/features/admin'),
   CONFIGURATION: () => import('@/features/admin'),
   DATA: () => import('@/features/admin'),
   DIAGNOSTICS: () => import('@/features/admin'),

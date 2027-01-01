@@ -404,6 +404,13 @@ const FUNCTION_GROUPS = [
     },
   },
   {
+    exports: ['loginAppearanceSantiago'],
+    load: () => {
+      const { createLoginAppearanceFunction } = require('./lib/loginAppearance/publicAppearance');
+      return { loginAppearanceSantiago: createLoginAppearanceFunction(() => appContext.firestore) };
+    },
+  },
+  {
     exports: ['eloisaExtensionPolicySantiago'],
     load: () => {
       const {

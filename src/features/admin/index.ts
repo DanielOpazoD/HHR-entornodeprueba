@@ -9,6 +9,8 @@
  * ```
  */
 
+export { default as LoginAppearanceView } from './loginAppearance/LoginAppearanceView';
+
 // ── View components ─────────────────────────────────────────────────────────
 export { AdminWorkspaceLayout } from './components/AdminWorkspaceLayout';
 export { AuditView } from './components/AuditView';

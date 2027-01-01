@@ -13,6 +13,7 @@ const ALL_ADMIN_MODULES: ModuleType[] = [
   'DIAGNOSTICS',
   'FUNCTIONS_TELEMETRY',
   'CONFIGURATION',
+  'LOGIN_APPEARANCE',
   'ROLE_MANAGEMENT',
   'DATA',
   'DATA_MAINTENANCE',
@@ -43,6 +44,8 @@ describe('AdminWorkspaceLayout', () => {
     );
     expect(screen.getByTestId('workspace-child')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Inicio de sesión' }));
+    expect(onSelectModule).toHaveBeenCalledWith('LOGIN_APPEARANCE');
     fireEvent.click(screen.getByRole('button', { name: 'Usuarios y permisos' }));
     expect(onSelectModule).toHaveBeenCalledWith('ROLE_MANAGEMENT');
   });
