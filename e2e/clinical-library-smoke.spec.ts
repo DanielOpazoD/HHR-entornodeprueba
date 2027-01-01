@@ -469,7 +469,14 @@ test('prints the nursing guide and CNAF from both document entry points', async 
     .last()
     .getByRole('button', { name: 'Cerrar modal' });
   await closeSheet.click();
-  await page.getByRole('button', { name: 'Seguir editando' }).click();
+  const keepEditing = page.getByRole('button', { name: 'Seguir editando' });
+  await expect(keepEditing).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Salir y descartar' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(keepEditing).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(closeSheet).toBeFocused();
   await expect(criterion).toBeChecked();
   await criterion.uncheck();
   await closeSheet.click();

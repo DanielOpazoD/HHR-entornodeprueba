@@ -1,6 +1,7 @@
 import React from 'react';
 import { Wind } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import type { PatientData } from '@/types/domain/patient';
 import { isClinicalFormRut } from './domain/forms/clinicalFormIdentity';
 import { formAgeAt } from './domain/forms/clinicalFormDates';
@@ -31,6 +32,12 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
   const { snapshot, notice } = useLibraryVisibility({ enabled: true });
   const [dirty, setDirty] = React.useState(false);
   const [pendingExit, setPendingExit] = React.useState(false);
+  const cancelExit = () => setPendingExit(false);
+  const { modalRef } = useBaseModalLifecycle<HTMLElement>({
+    isOpen: pendingExit,
+    onClose: cancelExit,
+    closeOnEscape: false, // Escape is handled by the enclosing BaseModal.
+  });
   const rut = patient.rut?.trim() ?? '';
   const verified =
     patient.identityStatus !== 'provisional' &&
@@ -52,7 +59,7 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
       {isLibraryEntryVisible('registro-cnaf', snapshot) ? (
         <>
           {pendingExit && (
-            <CnafExitConfirmation onCancel={() => setPendingExit(false)} onConfirm={onClose} />
+            <CnafExitConfirmation dialogRef={modalRef} onCancel={cancelExit} onConfirm={onClose} />
           )}
           <div hidden={pendingExit} inert={pendingExit}>
             <CnafSheet
