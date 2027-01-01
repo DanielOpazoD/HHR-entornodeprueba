@@ -137,7 +137,8 @@ export const ReminderLinkComposer: React.FC<ReminderLinkComposerProps> = ({
         />
         <input
           ref={urlInputRef}
-          type="url"
+          type="text"
+          inputMode="url"
           value={url}
           onChange={event => {
             setUrl(event.target.value);
