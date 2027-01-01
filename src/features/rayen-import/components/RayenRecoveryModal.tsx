@@ -33,6 +33,7 @@ import { recoveryCases, recoveryCaseKey, type RecoveryCase } from '../domain/ray
 import { RayenDeviceReview } from './RayenDeviceReview';
 import { deviceReviewPatch, type DeviceDecision } from '../domain/deviceReview';
 import { formatRayenSyncTargetDate } from './rayenSyncPresentation';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
 
 const actions = {
   identity: ['Identidad', 'Verificar identidad'],
@@ -182,12 +183,7 @@ export function RayenRecoveryModal({
         if (!target) throw new Error();
         patch = movementPatch(base, item, target, receipt);
       }
-      if (patch)
-        await patchRecord(patch, {
-          consistency: 'remote_confirmed',
-          requireAtomicCas: true,
-          baseRecord: base,
-        });
+      if (patch) await patchRecord(patch, dailyRecordWrite.signedRevision(base));
       session.check();
       saved = true;
       setUndoing(false);

@@ -1,4 +1,5 @@
 import type { Rollup } from 'vite';
+import featureMatrix from '../feature-dependency-matrix.json';
 
 // Reserve the two public startup graphs before Rollup can put shared dependencies in the
 // authenticated shell. The index entry itself stays in its own chunk for Vite's HTML integration.
@@ -65,10 +66,14 @@ export const chunkFileNameForChunk = (
   return 'assets/[name]-[hash].js';
 };
 
-// Folder-level online-only boundaries: modules imported solely from these trees never enter
-// offline shared chunks or precache.
-const ONLINE_ONLY_IMPORTER_PATTERN =
-  /\/src\/features\/(?:admin|analytics|audit-documents|bookmarks|clinical-documents|document-scanner|laboratory|radiology|rayen-import|reminders|wound-care)\/|\/src\/features\/clinical-library\/components\/tools\/(?:MedifTool|ClinicalFormTool|pharmacy\/)|\/src\/features\/census\/components\/(?:movements\/transfer\/Transfer(?:Paperwork|ModalPaperworkSession)|TransferPaperworkSettingsPanel|clinical-explorer\/|patient-row\/(?:ClinicalPanel|PatientDocumentManagerDialog)|PatientHospitalizationReportsDialog)/;
+// Folder-level online-only boundaries, declared per area in scripts/feature-dependency-matrix.json:
+// modules imported solely from these trees never enter offline shared chunks or precache.
+const ONLINE_ONLY_IMPORTER_PATHS: readonly string[] = [
+  ...featureMatrix.onlineOnlyFeatures.map(feature => `/src/features/${feature}/`),
+  ...Object.entries(featureMatrix.onlineOnlyPathsByOfflineFeature).flatMap(([feature, paths]) =>
+    paths.map(path => `/src/features/${feature}/${path}`)
+  ),
+];
 
 // Clinical documents entrypoints and independently lazy services stay outside the workspace chunk.
 const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
@@ -118,8 +123,10 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
 const ONLINE_ONLY_SHARED_MODULE_PATTERN =
   /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/backup-export|hooks\/use(?:CensusEmail|WoundCare|ClinicalDocument|Reminder|Bookmark))/i;
 
-const isOnlineOnlyImporter = (importerId: string): boolean =>
-  ONLINE_ONLY_IMPORTER_PATTERN.test(importerId.replace(/\\/g, '/'));
+export const isOnlineOnlyImporter = (importerId: string): boolean => {
+  const normalizedId = importerId.replace(/\\/g, '/');
+  return ONLINE_ONLY_IMPORTER_PATHS.some(path => normalizedId.includes(path));
+};
 
 const resolveOfflineSharedChunk = (
   moduleId: string,
