@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import { afterAll, beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -41,9 +44,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', async original => 
   updateRecordPartial: remote.write,
   saveRecordToFirestore: remote.write,
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 const frame = document.createElement('iframe');
 document.body.append(frame);
 const local = frame.contentWindow!.localStorage,
@@ -57,10 +57,10 @@ beforeEach(async () => {
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-12T12:00:00Z'));
-  vi.mocked(recordOperationalTelemetry).mockClear();
   local.clear();
   session.clear();
-  setSessionGeneration('synthetic-A');
+  clearOperationalTelemetryEvents();
+  setSessionGeneration('synthetic-A', 'user:synthetic-A');
   local.setItem(SESSION_OWNER_KEY, 'user:synthetic-A');
   local.setItem(SESSION_GENERATION_KEY, 'synthetic-A');
   await hospitalDB.open();
@@ -190,7 +190,7 @@ it.each(
         expect(sentPaths.some(sent => sent === path || sent.startsWith(`${path}.`))).toBe(true);
     }
     expect(result).toMatchObject({ state: 'confirmed' });
-    expect(vi.mocked(recordOperationalTelemetry)).not.toHaveBeenCalledWith(
+    expect(getOperationalTelemetryEvents()).not.toContainEqual(
       expect.objectContaining({ operation: 'remote_first_write_session_changed' })
     );
     return;
@@ -199,13 +199,15 @@ it.each(
   expect(await hospitalDB.dailyRecords.get(date)).toEqual(nextRow);
   expect(await hospitalDB.syncQueue.get(800)).toEqual(nextTask);
   expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'session_changed' });
-  expect(vi.mocked(recordOperationalTelemetry)).toHaveBeenCalledWith({
-    category: 'sync',
-    operation: 'remote_first_write_session_changed',
-    status: 'degraded',
-    runtimeState: 'recoverable',
-    issues: ['La sesión de autoría terminó antes del despacho remoto.'],
-  });
+  expect(getOperationalTelemetryEvents()).toContainEqual(
+    expect.objectContaining({
+      category: 'sync',
+      operation: 'remote_first_write_session_changed',
+      status: 'degraded',
+      runtimeState: 'recoverable',
+      issues: ['La sesión de autoría terminó antes del despacho remoto.'],
+    })
+  );
   expect(
     kind === 'structural' ? resolveSaveOutcomeFeedback(result) : resolvePatchOutcomeFeedback(result)
   ).toBeNull();

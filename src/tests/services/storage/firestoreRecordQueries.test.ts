@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { firestoreQueryLogger } from '@/services/storage/storageLoggers';
+import * as dailyRecordSizeTelemetry from '@/services/storage/firestore/dailyRecordSizeTelemetry';
 
 // Faults are keyed by document path / query, never by invocation number.
 const state = vi.hoisted(() => ({
@@ -15,12 +17,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   docToRecord: (data: Record<string, unknown>, date: string) => ({ date, ...data }),
   getRecordDocRef: (date: string) => `records/${date}`,
   getRecordsCollection: () => 'records',
-}));
-vi.mock('@/services/storage/storageLoggers', () => ({
-  firestoreQueryLogger: { error: state.logger, warn: vi.fn() },
-}));
-vi.mock('@/services/storage/firestore/dailyRecordSizeTelemetry', () => ({
-  observeDailyRecordServerSnapshot: state.observe,
 }));
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -93,6 +89,15 @@ describe('record query deterministic transport faults', () => {
     state.replies.clear();
     vi.clearAllMocks();
     state.observe.mockReset();
+    vi.spyOn(firestoreQueryLogger, 'error').mockImplementation((...args) => state.logger(...args));
+    vi.spyOn(firestoreQueryLogger, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(dailyRecordSizeTelemetry, 'observeDailyRecordServerSnapshot').mockImplementation(
+      (...args) => state.observe(...args)
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('waits for Firestore on direct report reads and retries after a failed start', async () => {

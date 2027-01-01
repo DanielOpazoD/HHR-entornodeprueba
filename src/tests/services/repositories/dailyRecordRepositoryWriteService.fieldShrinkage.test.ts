@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dailyRecordWriteLoggerWarn as warnSpy } from './dailyRecordWriteServiceTestSupport';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
@@ -54,7 +54,7 @@ describe('dailyRecordRepositoryWriteService field shrinkage telemetry', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     warnSpy.mockClear();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     vi.mocked(updateRecordPartialToFirestore).mockResolvedValue(undefined);
   });
 

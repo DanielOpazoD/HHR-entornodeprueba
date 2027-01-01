@@ -1,22 +1,18 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Timestamp, type Firestore } from 'firebase/firestore';
+import {
+  admitSyntheticSession,
+  clearSyntheticSession,
+  replaceStoredSessionOwner,
+} from '@/tests/utils/syntheticSession';
 
 const session = vi.hoisted(() => ({
-  owner: 'user:synthetic-a',
-  generation: 'generation-a',
   headers: vi.fn(async () => ({ Authorization: 'Bearer synthetic-token' })),
 }));
 
 vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: session.headers,
-}));
-vi.mock('@/services/session/sessionOwnerKey', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/session/sessionOwnerKey')>()),
-  getStoredSessionOwnerKey: () => session.owner,
-}));
-vi.mock('@/services/session/sessionStorageTransition', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/session/sessionStorageTransition')>()),
-  getSessionGeneration: () => session.generation,
 }));
 
 import readRayenImportPolicyFromServer from '@/features/rayen-import/settings/policyServerRead';
@@ -28,10 +24,12 @@ const respond = (status: number, body: unknown = {}) =>
 describe('reading the sync policy straight from the Firestore server', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
-    session.owner = 'user:synthetic-a';
-    session.generation = 'generation-a';
+    admitSyntheticSession('user:synthetic-a', 'generation-a');
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    clearSyntheticSession();
+    vi.unstubAllGlobals();
+  });
 
   it('asks the server with the person’s session, bypassing every cache', async () => {
     const fetch = respond(200, {
@@ -77,8 +75,7 @@ describe('reading the sync policy straight from the Firestore server', () => {
   it('discards an answer obtained with the previous person’s session', async () => {
     session.headers.mockImplementationOnce(async () => {
       // The person changes while the token is being obtained.
-      session.owner = 'user:synthetic-b';
-      session.generation = 'generation-b';
+      admitSyntheticSession('user:synthetic-b', 'generation-b');
       return { Authorization: 'Bearer synthetic-a' };
     });
     vi.stubGlobal('fetch', respond(200, { fields: { mode: { stringValue: 'preview' } } }));
@@ -93,7 +90,7 @@ describe('reading the sync policy straight from the Firestore server', () => {
         const response = new Response(JSON.stringify({ fields: {} }), { status: 200 });
         const json = response.json.bind(response);
         response.json = async () => {
-          session.owner = 'user:synthetic-b';
+          replaceStoredSessionOwner('user:synthetic-b');
           return json();
         };
         return response;

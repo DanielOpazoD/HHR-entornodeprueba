@@ -73,15 +73,6 @@ vi.mock('@/features/laboratory/services/labUrinePdfService', () => ({
     mockEnrichUrineRatioDetailsFromPdf(...args),
 }));
 
-vi.mock('@/config/queryClient', () => ({
-  queryKeys: {
-    laboratory: {
-      all: ['laboratory'],
-      byPatient: (rut: string) => ['laboratory', 'patient', rut],
-    },
-  },
-}));
-
 const createWrapper = () => {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

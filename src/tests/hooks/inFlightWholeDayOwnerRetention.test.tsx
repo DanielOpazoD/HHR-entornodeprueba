@@ -14,8 +14,8 @@ import { getDailyRecordWriteState } from '@/services/repositories/dailyRecordWri
 
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-const notices = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
-vi.mock('@/context/UIContext', () => ({ useNotification: () => notices }));
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 vi.unmock('@/application/ports/dailyRecordPort');
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react';
@@ -72,6 +72,7 @@ let clients: QueryClient[] = [];
 let abortWrite = false;
 let releaseWrite: (() => void) | undefined;
 let inFlight: Promise<unknown> | undefined;
+const notices = createTestUIValue();
 // Use native Storage from a fresh window, rather than the setup's mocked globals.
 const storageFrame = document.createElement('iframe');
 document.body.append(storageFrame);
@@ -88,11 +89,13 @@ const setupHook = () => {
   repository.save = (first, second, options) =>
     actualSave(first, second, authoredOptions(options ?? {}));
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>
-      <RepositoryProvider value={createRepositoryContainer({ dailyRecord: repository })}>
-        {children}
-      </RepositoryProvider>
-    </QueryClientProvider>
+    <UIContext.Provider value={notices}>
+      <QueryClientProvider client={client}>
+        <RepositoryProvider value={createRepositoryContainer({ dailyRecord: repository })}>
+          {children}
+        </RepositoryProvider>
+      </QueryClientProvider>
+    </UIContext.Provider>
   );
   return { client, wrapper };
 };

@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
-const { isFirestoreEnabled, readDocs, readDoc, readSnapshot, readBackup } = vi.hoisted(() => ({
-  isFirestoreEnabled: vi.fn(() => true),
+const { readDocs, readDoc, readSnapshot, readBackup } = vi.hoisted(() => ({
   readDocs: vi.fn(),
   readDoc: vi.fn(),
   readSnapshot: vi.fn(),
   readBackup: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled }));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDocs: readDocs,
   readClinicalDerivedEpisodeDoc: readDoc,
@@ -42,10 +41,11 @@ const episodeDoc = (clinicalEpisodeId: string) =>
 describe('clinicalDerived document reads for the staff tool, backups and the vitals window', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    isFirestoreEnabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
   });
 
   afterEach(() => {
+    setFirestoreEnabled(true);
     delete window.__HHR_E2E_OVERRIDE__;
   });
 
@@ -79,12 +79,13 @@ describe('clinicalDerived document reads for the staff tool, backups and the vit
       status: 'unavailable',
       reason: 'unsupported_layout',
     });
-    isFirestoreEnabled.mockReturnValueOnce(false);
+    setFirestoreEnabled(false);
     expect(await readClinicalDerivedDayDocs(marked)).toEqual({
       status: 'unavailable',
       reason: 'read_failed',
       code: 'firestore_disabled',
     });
+    setFirestoreEnabled(true);
     expect(readDocs).toHaveBeenCalledTimes(2);
   });
 
@@ -111,12 +112,13 @@ describe('clinicalDerived document reads for the staff tool, backups and the vit
       reason: 'permission_denied',
       code: 'permission-denied',
     });
-    isFirestoreEnabled.mockReturnValueOnce(false);
+    setFirestoreEnabled(false);
     expect(await readClinicalDerivedDaySnapshot(DATE)).toEqual({
       status: 'unavailable',
       reason: 'read_failed',
       code: 'firestore_disabled',
     });
+    setFirestoreEnabled(true);
     expect(readSnapshot).toHaveBeenCalledTimes(4);
     expect(readSnapshot).toHaveBeenCalledWith(DATE);
   });
@@ -155,12 +157,13 @@ describe('clinicalDerived document reads for the staff tool, backups and the vit
     expect(
       await readClinicalDerivedBackupDay({ ...marked, clinicalDerivedLayout: { version: 2 } })
     ).toEqual({ status: 'unavailable', reason: 'unsupported_layout' });
-    isFirestoreEnabled.mockReturnValueOnce(false);
+    setFirestoreEnabled(false);
     expect(await readClinicalDerivedBackupDay(marked)).toMatchObject({
       status: 'unavailable',
       reason: 'read_failed',
       code: 'firestore_disabled',
     });
+    setFirestoreEnabled(true);
     window.__HHR_E2E_OVERRIDE__ = {};
     expect(await readClinicalDerivedBackupDay(marked)).toMatchObject({
       status: 'unavailable',
@@ -197,10 +200,11 @@ describe('clinicalDerived document reads for the staff tool, backups and the vit
       doc: null,
       fromCache: false,
     });
-    isFirestoreEnabled.mockReturnValueOnce(false);
+    setFirestoreEnabled(false);
     expect(await readClinicalDerivedEpisodeForDisplay(DATE, GENERATION, 'ep_a')).toEqual({
       status: 'skipped',
     });
+    setFirestoreEnabled(true);
     window.__HHR_E2E_OVERRIDE__ = {};
     expect(await readClinicalDerivedEpisodeForDisplay(DATE, GENERATION, 'ep_a')).toEqual({
       status: 'skipped',

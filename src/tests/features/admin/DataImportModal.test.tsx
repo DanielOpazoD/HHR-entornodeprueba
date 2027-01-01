@@ -1,27 +1,8 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const importRecordsFromBackup = vi.hoisted(() => vi.fn());
-
-vi.mock('@/components/shared/BaseModal', () => ({
-  BaseModal: ({
-    isOpen,
-    title,
-    children,
-  }: {
-    isOpen: boolean;
-    title: string;
-    children: React.ReactNode;
-  }) =>
-    isOpen ? (
-      <section role="dialog" aria-label={title}>
-        <h2>{title}</h2>
-        {children}
-      </section>
-    ) : null,
-}));
 
 vi.mock('@/features/admin/services/dataMaintenanceService', async importOriginal => {
   const actual =
@@ -43,8 +24,8 @@ const validBackupJson = JSON.stringify({
   records: [{ date: '2026-12-29' }, { date: '2026-12-30' }],
 });
 
-const uploadValidBackup = async (container: HTMLElement) => {
-  const input = container.querySelector('#backup-upload') as HTMLInputElement;
+const uploadValidBackup = async () => {
+  const input = document.querySelector('#backup-upload') as HTMLInputElement;
   const file = new File([validBackupJson], 'respaldo-dic.json', { type: 'application/json' });
   fireEvent.change(input, { target: { files: [file] } });
   await screen.findByRole('button', { name: 'Iniciar importación' });
@@ -64,10 +45,8 @@ describe('DataImportModal outcome presentation', () => {
       outcome: 'clean',
     });
 
-    const { container } = render(
-      <DataImportModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />
-    );
-    await uploadValidBackup(container);
+    render(<DataImportModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />);
+    await uploadValidBackup();
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar importación' }));
 
     const status = await screen.findByRole('status');
@@ -86,10 +65,8 @@ describe('DataImportModal outcome presentation', () => {
       clinicalDerivedIncompleteDates: ['2026-12-29'],
     });
 
-    const { container } = render(
-      <DataImportModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />
-    );
-    await uploadValidBackup(container);
+    render(<DataImportModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />);
+    await uploadValidBackup();
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar importación' }));
 
     const status = await screen.findByRole('status');
@@ -108,10 +85,8 @@ describe('DataImportModal outcome presentation', () => {
       outcome: 'blocked',
     });
 
-    const { container } = render(
-      <DataImportModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />
-    );
-    await uploadValidBackup(container);
+    render(<DataImportModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />);
+    await uploadValidBackup();
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar importación' }));
 
     const alert = await screen.findByRole('alert');

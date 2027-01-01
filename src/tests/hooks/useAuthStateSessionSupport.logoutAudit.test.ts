@@ -12,8 +12,6 @@ vi.mock('@/application/ports/auditPort', () => ({
   defaultAuditPort: { logUserLogout: vi.fn() },
 }));
 
-vi.mock('@/config/queryCacheClearRegistry', () => ({ clearQueryCache: vi.fn() }));
-
 vi.mock('@/services/auth/authBroadcastChannel', () => ({ broadcastLogout: vi.fn() }));
 
 vi.mock('@/services/session/sessionScopedStorageService', () => ({

@@ -6,11 +6,6 @@ import { PatientHistoryModal } from '@/features/census/components/PatientHistory
 import type { PatientHistoryResult } from '@/features/census/services/patientHistoryService';
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
 
-vi.mock('@/components/shared/BaseModal', () => ({
-  BaseModal: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
-    isOpen ? <div>{children}</div> : null,
-}));
-
 vi.mock('@/features/census/services/patientHistoryService', () => ({
   getPatientMovementHistoryDetailed: vi.fn(),
 }));

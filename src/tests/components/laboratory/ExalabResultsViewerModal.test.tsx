@@ -2,16 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 vi.unmock('@/features/laboratory/components/ExalabResultsViewerModal');
-vi.mock('@/components/shared/BaseModal', () => ({
-  BaseModal: ({ children, headerActions }: { children: ReactNode; headerActions: ReactNode }) => (
-    <div>
-      {headerActions}
-      {children}
-    </div>
-  ),
-}));
 vi.mock('@/features/laboratory/services/exalabService', () => ({
   exalabStatus: vi.fn(),
   autoConnectExalab: vi.fn(),

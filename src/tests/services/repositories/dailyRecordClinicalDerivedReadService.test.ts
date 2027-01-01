@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { isFirestoreEnabled, readDocs, readDoc, recordOperationalTelemetry } = vi.hoisted(() => ({
-  isFirestoreEnabled: vi.fn(() => true),
+const { readDocs, readDoc, recordOperationalTelemetry } = vi.hoisted(() => ({
   readDocs: vi.fn(),
   readDoc: vi.fn(),
   recordOperationalTelemetry: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled }));
 let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   telemetryRecorderSpy = vi
@@ -93,10 +92,11 @@ const expectFailClosed = async (promise: Promise<unknown>, reason: string, code?
 describe('readDailyRecordWithClinicalDerived', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    isFirestoreEnabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
   });
 
   afterEach(() => {
+    setFirestoreEnabled(true);
     delete window.__HHR_E2E_OVERRIDE__;
   });
 
@@ -104,12 +104,13 @@ describe('readDailyRecordWithClinicalDerived', () => {
     'returns the record unchanged without reads when it cannot or need not read (%s)',
     async mode => {
       const marked = day();
-      isFirestoreEnabled.mockReturnValueOnce(false);
+      setFirestoreEnabled(false);
       expect(await readDailyRecordWithClinicalDerived(marked, { mode })).toEqual({
         record: marked,
         day: marked,
         overlaid: false,
       });
+      setFirestoreEnabled(true);
 
       window.__HHR_E2E_OVERRIDE__ = {};
       expect((await readDailyRecordWithClinicalDerived(marked, { mode })).record).toBe(marked);

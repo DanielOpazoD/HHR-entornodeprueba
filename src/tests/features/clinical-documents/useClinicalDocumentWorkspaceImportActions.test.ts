@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import React from 'react';
 
 import { buildClinicalDocumentJsonExport } from '@/features/clinical-documents/use-cases/clinicalDocumentJsonUseCases';
@@ -10,7 +11,10 @@ import { useClinicalDocumentWorkspaceDocumentActions } from '@/features/clinical
 import * as clinicalDocumentAiFileTextService from '@/features/clinical-documents/services/clinicalDocumentAiFileTextService';
 import * as clinicalDocumentAiImportService from '@/features/clinical-documents/services/clinicalDocumentAiImportService';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 
 const auditContextMocks = vi.hoisted(() => ({
   logClinicalDocumentCreated: vi.fn(),
@@ -43,10 +47,6 @@ vi.mock('@/features/clinical-documents/services/clinicalDocumentAiImportService'
 
 vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
   recordOperationalOutcome: vi.fn(),
-}));
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
 }));
 
 const buildRecord = () =>
@@ -123,10 +123,16 @@ describe('useClinicalDocumentWorkspaceDocumentActions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    setSessionGeneration('test-doc-import', 'user:u1');
+    clearOperationalTelemetryEvents();
     setSelectedDocumentId = vi.fn();
     setDraft = vi.fn();
     lastPersistedSnapshotRef = { current: '' };
     notify.confirm.mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    setSessionGeneration(null);
   });
 
   it('imports a clinical document json as a new draft through the create use case', async () => {
@@ -362,7 +368,7 @@ describe('useClinicalDocumentWorkspaceDocumentActions', () => {
       'No se pudo importar con IA',
       'La importación se detuvo antes de guardar: La IA no está configurada para importar documentos.'
     );
-    expect(recordOperationalTelemetry).toHaveBeenCalledWith(
+    expect(getOperationalTelemetryEvents()).toContainEqual(
       expect.objectContaining({
         category: 'clinical_document',
         status: 'failed',
