@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
+import { ReminderLinkComposer } from '@/features/reminders/components/admin/ReminderLinkComposer';
 import type { ReminderTabImageChange } from '@/features/reminders/controllers/reminderAdminSaveController';
 import {
   buildReminderTabId,
@@ -59,6 +60,7 @@ const ReminderTabEditorRow: React.FC<ReminderTabEditorRowProps> = ({
   const filePreviewUrl = useImageFilePreviewUrl(imageFile);
   const previewUrl = imageFile ? filePreviewUrl : imageRemoved ? '' : savedImageUrl;
   const hasImage = Boolean(imageFile) || (Boolean(savedImageUrl) && !imageRemoved);
+  const messageTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   return (
     <li className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
@@ -105,15 +107,26 @@ const ReminderTabEditorRow: React.FC<ReminderTabEditorRowProps> = ({
         onChange={event => onChange({ title: event.target.value })}
         className="hhr-field"
       />
-      <textarea
-        value={tab.message}
-        rows={3}
-        maxLength={REMINDER_MESSAGE_MAX_LENGTH}
-        placeholder="Mensaje (opcional si la pestaña lleva imagen)"
-        aria-label={`Mensaje de la pestaña ${position}`}
-        onChange={event => onChange({ message: event.target.value })}
-        className="hhr-field"
-      />
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-end">
+          <ReminderLinkComposer
+            message={tab.message}
+            textareaRef={messageTextareaRef}
+            scopeLabel={`pestaña ${position}`}
+            onChangeMessage={nextMessage => onChange({ message: nextMessage })}
+          />
+        </div>
+        <textarea
+          ref={messageTextareaRef}
+          value={tab.message}
+          rows={3}
+          maxLength={REMINDER_MESSAGE_MAX_LENGTH}
+          placeholder="Mensaje (opcional si la pestaña lleva imagen)"
+          aria-label={`Mensaje de la pestaña ${position}`}
+          onChange={event => onChange({ message: event.target.value })}
+          className="hhr-field"
+        />
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-sky-600">

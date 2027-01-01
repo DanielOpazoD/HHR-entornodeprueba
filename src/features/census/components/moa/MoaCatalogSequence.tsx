@@ -27,6 +27,7 @@ export function MoaCatalogSequence({
   onComplete,
   onFail,
   holdStill = false,
+  loop = false,
 }: {
   scene: MoaCatalogScene;
   paused: boolean;
@@ -35,6 +36,8 @@ export function MoaCatalogSequence({
   onFail?: () => void;
   /** After playing once, stay on the scene's own resting pose. */
   holdStill?: boolean;
+  /** Keep replaying the scene continuously until hidden or switched. */
+  loop?: boolean;
 }) {
   const [source, setSource] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -105,14 +108,20 @@ export function MoaCatalogSequence({
       if (previous) {
         previous.onfinish = null;
         previous.cancel();
+        animation.current = null;
       }
+      if (loop && preference.matches) {
+        setRested(true);
+        return;
+      }
+      setRested(false);
       const next = element.animate(moaKeyframes(scene, preference.matches), {
         duration: scene.durations.reduce((a, b) => a + b, 0),
-        iterations: scene.cycles,
+        iterations: loop ? Infinity : scene.cycles,
         fill: 'forwards',
       });
       if (typeof time === 'number') next.currentTime = time;
-      next.onfinish = finish;
+      if (!loop) next.onfinish = finish;
       animation.current = next;
       if (isPaused.current) next.pause();
     };
@@ -126,7 +135,7 @@ export function MoaCatalogSequence({
         animation.current = null;
       }
     };
-  }, [ready, scene]);
+  }, [ready, scene, loop]);
   useEffect(() => {
     if (animation.current) {
       if (paused) animation.current.pause();
@@ -151,6 +160,7 @@ export function MoaCatalogSequence({
           height={scene.frameSize[1]}
           className="moa-catalog-frames"
           data-ready={ready}
+          data-loop={loop ? 'true' : undefined}
           style={{
             width: `${scene.frames * 100}%`,
             // Sprite poses and readiness must not inherit the application's aesthetic transitions.

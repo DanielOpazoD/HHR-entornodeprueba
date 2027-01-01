@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BaseModal } from '@/components/shared/BaseModal';
 import { ReminderCard } from '@/features/reminders/components/ReminderCard';
+import { ReminderLinkComposer } from '@/features/reminders/components/admin/ReminderLinkComposer';
 import type { Reminder } from '@/types/reminders';
 
 const buildReminder = (overrides?: Partial<Reminder>): Reminder => ({
@@ -143,6 +145,40 @@ describe('ReminderCard', () => {
 
     expect(screen.getAllByRole('tab')[0]).toHaveTextContent('General');
   });
+
+  it('convierte URLs directas y enlaces [texto](url) en hipervínculos seguros en aviso simple y pestañas', () => {
+    render(
+      <ReminderCard
+        reminder={buildReminder({
+          message:
+            'Descargar extensión: https://example.com/eloisa.zip y ver [Guía oficial](https://example.com/guia).',
+          tabs: [
+            {
+              id: 't-links',
+              title: 'Enlaces',
+              message:
+                'Abrir [Soporte](https://example.com/soporte) sin activar [inseguro](javascript:alert(1)).',
+            },
+          ],
+        })}
+      />
+    );
+
+    const directLink = screen.getByRole('link', { name: 'https://example.com/eloisa.zip' });
+    expect(directLink).toHaveAttribute('href', 'https://example.com/eloisa.zip');
+    expect(directLink).toHaveAttribute('target', '_blank');
+    expect(directLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const labeledLink = screen.getByRole('link', { name: 'Guía oficial' });
+    expect(labeledLink).toHaveAttribute('href', 'https://example.com/guia');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Enlaces' }));
+    expect(screen.getByRole('link', { name: 'Soporte' })).toHaveAttribute(
+      'href',
+      'https://example.com/soporte'
+    );
+    expect(screen.queryByRole('link', { name: 'inseguro' })).not.toBeInTheDocument();
+  });
 });
 
 describe('visor de imagen del aviso', () => {
@@ -254,5 +290,28 @@ describe('visor de imagen del aviso', () => {
       'src',
       'https://example.com/afiche.png'
     );
+  });
+
+  it('al pulsar Escape dentro del compositor de enlaces dentro de BaseModal sólo cierra el compositor', () => {
+    const onCloseModal = vi.fn();
+    const Wrapper = () => {
+      const ref = React.useRef<HTMLTextAreaElement>(null);
+      const [message, setMessage] = React.useState('Hola');
+      return (
+        <BaseModal isOpen onClose={onCloseModal} title="Nuevo aviso">
+          <ReminderLinkComposer message={message} textareaRef={ref} onChangeMessage={setMessage} />
+          <textarea ref={ref} value={message} onChange={e => setMessage(e.target.value)} />
+        </BaseModal>
+      );
+    };
+    render(<Wrapper />);
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar enlace' }));
+    const urlInput = screen.getByLabelText('URL del enlace');
+    urlInput.focus();
+    fireEvent.keyDown(urlInput, { key: 'Escape' });
+
+    expect(screen.queryByLabelText('URL del enlace')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Nuevo aviso' })).toBeInTheDocument();
+    expect(onCloseModal).not.toHaveBeenCalled();
   });
 });
