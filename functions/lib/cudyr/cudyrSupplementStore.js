@@ -10,7 +10,7 @@ const {
   invalid,
 } = require('./cudyrSupplementContract');
 const { FieldPath } = require('firebase-admin/firestore');
-const { addCalendarDays } = require('../hospitalCalendarDay');
+const { addCalendarDays, hospitalDateTimeParts } = require('../hospitalCalendarDay');
 const {
   readMonthIndicesForDatesInTx,
   applySupplementDirtyMarksInTx,
@@ -18,6 +18,20 @@ const {
 
 const MAX_SUPPLEMENTS_PAGE_SIZE = 25;
 const VERIFICATIONS_COLLECTION = 'cudyrSourceVerifications';
+
+const latestOverdueCensusDay = isoInstant => {
+  const parsed = Date.parse(isoInstant);
+  if (!Number.isFinite(parsed)) return '';
+  const { date, hour } = hospitalDateTimeParts(new Date(parsed));
+  return addCalendarDays(date, hour >= 12 ? -1 : -2);
+};
+
+const effectiveOverdueCoverageDay = (observedAt, importedAt) => {
+  const obs = latestOverdueCensusDay(observedAt);
+  const imp = latestOverdueCensusDay(importedAt);
+  if (!obs || !imp) return '';
+  return obs < imp ? obs : imp;
+};
 
 const supplementVerificationDocId = id => `supplement_${id}`;
 
@@ -41,14 +55,104 @@ const hasValidStoredAttestation = (report, attestationHash) =>
   report.bytesVerifiedHash === report.file.sha256 &&
   report.reportHash === attestationHash;
 
+const latestSupplementRef = (hospital, month) =>
+  hospital.collection('cudyrArchiveVersions').doc(`latestMonthlySupplement_${month}`);
+
+/**
+ * Exact sheet + patient row/column layout digest (excluding `generatedLabel` print timestamp)
+ * so reused captures always preserve identical `sourceRow`, `ordinal`, and `sourceColumn`
+ * coordinates for downstream evidence references.
+ */
+const supplementLayoutDigest = report =>
+  canonicalDigest({ sheet: report?.sheet || '', patients: report?.patients || [] });
+
+/**
+ * Reuses the latest attested extension capture for a month when its clinical content (`contentId`)
+ * and patient row/column layout (`layoutDigest`) are identical and no new census day crossed the
+ * 11:59 Rapa Nui cutoff since that capture.
+ * Uses a single O(1) pointer doc (`latestMonthlySupplement_<month>`) so an A -> B -> A reversal
+ * within the same cutoff window is never misidentified as unchanged.
+ *
+ * @param {any} transaction
+ * @param {any} hospital
+ * @param {any} input
+ * @param {string} importedAt
+ * @param {any} latestSnap
+ */
+const findReusableExtensionSupplementInTx = async (
+  transaction,
+  hospital,
+  input,
+  importedAt,
+  latestSnap,
+  incomingLayoutDigest
+) => {
+  if (input.capture?.source !== 'extension_monthly_report' || !latestSnap?.exists) return null;
+  const incomingCoverageDay = effectiveOverdueCoverageDay(input.capture.observedAt, importedAt);
+  if (!incomingCoverageDay) return null;
+  const latest = latestSnap.data();
+  if (
+    !latest ||
+    typeof latest.id !== 'string' ||
+    latest.month !== input.report.month ||
+    latest.contentId !== input.contentId ||
+    (typeof latest.layoutDigest === 'string' && latest.layoutDigest !== incomingLayoutDigest)
+  )
+    return null;
+  const incomingObservedMs = Date.parse(input.capture.observedAt);
+  const incomingImportedMs = Date.parse(importedAt);
+  const latestObservedMs = Date.parse(latest.observedAt);
+  const latestImportedMs = Date.parse(latest.importedAt);
+  if (
+    !Number.isFinite(latestObservedMs) ||
+    !Number.isFinite(latestImportedMs) ||
+    latestObservedMs > incomingObservedMs ||
+    latestImportedMs > incomingImportedMs
+  )
+    return null;
+  const latestCoverageDay = effectiveOverdueCoverageDay(latest.observedAt, latest.importedAt);
+  if (!latestCoverageDay || latestCoverageDay < incomingCoverageDay) return null;
+  const candidateSnap = await transaction.get(
+    hospital.collection('cudyrMonthlySupplements').doc(latest.id)
+  );
+  if (!candidateSnap?.exists) return null;
+  const candidate = candidateSnap.data();
+  if (
+    !candidate ||
+    candidate.month !== input.report.month ||
+    candidate.contentId !== input.contentId ||
+    candidate.capture?.source !== 'extension_monthly_report' ||
+    candidate.capture.observedAt !== latest.observedAt ||
+    candidate.importedAt !== latest.importedAt ||
+    supplementLayoutDigest(candidate.report) !== incomingLayoutDigest
+  )
+    return null;
+  const expectedHash = supplementAttestationHash({
+    id: candidate.id,
+    contentId: candidate.contentId,
+    month: candidate.month,
+    fileSha256: candidate.file?.sha256,
+    capture: candidate.capture,
+    report: candidate.report,
+  });
+  if (!hasValidStoredAttestation(candidate, expectedHash)) return null;
+  const candidateFileSnap = await transaction.get(
+    hospital.collection('cudyrSupplementFiles').doc(candidate.file.sha256)
+  );
+  return candidateFileSnap?.exists ? candidate : null;
+};
+
 /** Immutable source archive; official projection is rebuilt from verified source bytes. */
 const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) => {
   const input = parseSupplementImport(data);
+  const incomingLayoutDigest = supplementLayoutDigest(input.report);
   const versionRef = hospital.collection('cudyrMonthlySupplements').doc(input.versionId);
   const fileRef = hospital.collection('cudyrSupplementFiles').doc(input.fileHash);
   const receiptRef = hospital
     .collection('cudyrSupplementImports')
     .doc(digest([actor.uid, input.operationId]));
+  const isExtensionCapture = input.capture?.source === 'extension_monthly_report';
+  const latestRef = isExtensionCapture ? latestSupplementRef(hospital, input.report.month) : null;
   return runTransaction(async transaction => {
     const receipt = await transaction.get(receiptRef);
     if (receipt.exists) {
@@ -58,15 +162,27 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
     }
     const version = await transaction.get(versionRef);
     const file = await transaction.get(fileRef);
+    const latestSnap = latestRef ? await transaction.get(latestRef) : null;
+    const importedAt = new Date().toISOString();
+    const reusable = !version.exists
+      ? await findReusableExtensionSupplementInTx(
+          transaction,
+          hospital,
+          input,
+          importedAt,
+          latestSnap,
+          incomingLayoutDigest
+        )
+      : null;
+    const needsWrite = !version.exists && !reusable;
     const prevMonthLastDate = addCalendarDays(`${input.report.month}-01`, -1);
-    const monthMap = !version.exists
+    const monthMap = needsWrite
       ? await readMonthIndicesForDatesInTx(transaction, hospital, [
           `${input.report.month}-01`,
           prevMonthLastDate,
         ])
       : new Map();
-    const importedAt = new Date().toISOString();
-    if (!version.exists)
+    if (needsWrite)
       transaction.create(versionRef, {
         schemaVersion: 1,
         id: input.versionId,
@@ -89,20 +205,38 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
         ...(input.capture ? { capture: input.capture } : {}),
         file: { name: input.fileName, sha256: input.fileHash, byteLength: input.byteLength },
       });
-    if (!file.exists)
+    if (!reusable && !file.exists)
       transaction.create(fileRef, {
         schemaVersion: 1,
         base64: input.base64,
         sha256: input.fileHash,
         byteLength: input.byteLength,
       });
+    if (needsWrite && latestRef && input.capture) {
+      const prevLatest = latestSnap?.exists ? latestSnap.data() : null;
+      const prevObservedMs = prevLatest ? Date.parse(prevLatest.observedAt) : -Infinity;
+      const nextObservedMs = Date.parse(input.capture.observedAt);
+      if (!prevLatest || !Number.isFinite(prevObservedMs) || nextObservedMs >= prevObservedMs) {
+        transaction.set(latestRef, {
+          schemaVersion: 1,
+          id: input.versionId,
+          contentId: input.contentId,
+          layoutDigest: incomingLayoutDigest,
+          month: input.report.month,
+          fileSha256: input.fileHash,
+          observedAt: input.capture.observedAt,
+          importedAt,
+        });
+      }
+    }
+    const effectiveId = reusable ? reusable.id : input.versionId;
     const result = {
       success: true,
       persisted: true,
-      id: input.versionId,
+      id: effectiveId,
       contentId: input.contentId,
       ...(input.capture ? { captureStored: true } : {}),
-      status: version.exists ? 'already-recorded' : 'recorded',
+      status: needsWrite ? 'recorded' : 'already-recorded',
     };
     transaction.create(receiptRef, {
       schemaVersion: 1,
@@ -113,7 +247,7 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
       fileHash: input.fileHash,
       result,
     });
-    if (!version.exists) {
+    if (needsWrite) {
       applySupplementDirtyMarksInTx(transaction, monthMap, {
         reportMonth: input.report.month,
         previousMonthLastDate: prevMonthLastDate,
