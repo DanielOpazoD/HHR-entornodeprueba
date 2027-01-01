@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chunkForModule } from '../../../scripts/config/chunkingPolicy';
+import { chunkForModule, isOnlineOnlyImporter } from '../../../scripts/config/chunkingPolicy';
 import { rewriteLucideNamedImports } from '../../../scripts/config/lucideDirectImportPlugin';
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
+import { listProductionSources } from '../../../scripts/lib/sourceModules.mjs';
 
 describe('chunkingPolicy', () => {
   it('keeps offline CUDYR calculations together without the online reports', () => {
@@ -242,6 +244,34 @@ describe('chunkingPolicy', () => {
         }) as never,
     };
     expect(chunkForModule(icon, mixedGraph)).toBe('vendor-icons-workspace');
+  });
+
+  it('takes as online-only importers exactly the areas and paths declared in the feature matrix', () => {
+    const matrix: {
+      onlineOnlyFeatures: string[];
+      onlineOnlyPathsByOfflineFeature: Record<string, string[]>;
+    } = JSON.parse(fs.readFileSync('scripts/feature-dependency-matrix.json', 'utf8'));
+    const declaredOnlineOnly = (file: string): boolean => {
+      const [, area, rest] = /^src\/features\/([^/]+)\/(.*)$/.exec(file) ?? [];
+      if (area === undefined) return false;
+      return (
+        matrix.onlineOnlyFeatures.includes(area) ||
+        (matrix.onlineOnlyPathsByOfflineFeature[area] ?? []).some(path => rest.startsWith(path))
+      );
+    };
+    const files: string[] = listProductionSources('.', 'src');
+    expect(files.filter(declaredOnlineOnly).length).toBeGreaterThan(0);
+    expect(
+      files.filter(file => isOnlineOnlyImporter(`/repo/${file}`) !== declaredOnlineOnly(file))
+    ).toEqual([]);
+
+    expect(isOnlineOnlyImporter('C:\\repo\\src\\features\\admin\\index.ts')).toBe(true);
+    expect(
+      isOnlineOnlyImporter('/repo/src/features/census/components/clinical-explorer/Any.tsx?raw')
+    ).toBe(true);
+    expect(isOnlineOnlyImporter('/repo/src/features/census/components/CensusView.tsx')).toBe(false);
+    expect(isOnlineOnlyImporter('/repo/src/features/admin-next/index.ts')).toBe(false);
+    expect(isOnlineOnlyImporter('/repo/src/services/admin/adminService.ts')).toBe(false);
   });
 
   it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {
