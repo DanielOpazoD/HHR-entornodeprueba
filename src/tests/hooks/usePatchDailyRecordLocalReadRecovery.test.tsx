@@ -13,10 +13,6 @@ const transport = vi.hoisted(() => ({
   revision: 1,
   reject: false,
 }));
-vi.mock('@/services/repositories/repositoryConfig', async original => ({
-  ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => true,
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
   getRecordFromFirestore: async () => transport.record,
@@ -54,6 +50,10 @@ import {
 } from '@/hooks/controllers/dailyRecordQueryController';
 import { queryClient as appClient } from '@/config/queryClient';
 import { Specialty } from '@/types/domain/patientClassification';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();

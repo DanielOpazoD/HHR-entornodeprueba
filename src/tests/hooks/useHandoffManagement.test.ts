@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const mockNotifyError = vi.fn();
 const auditContextMocks = vi.hoisted(() => ({
   logHandoffNovedadesModified: vi.fn(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ error: mockNotifyError }),
 }));
 
 vi.mock('@/context/AuditContext', () => ({
@@ -29,6 +25,8 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 type Actions = ReturnType<typeof useHandoffManagement>;
+
+const renderHook = createUIRenderHook(createTestUIValue({ error: mockNotifyError }));
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 

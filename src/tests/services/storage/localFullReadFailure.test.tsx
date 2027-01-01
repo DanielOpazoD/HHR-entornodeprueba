@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { act, render, renderHook, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render as renderBare, screen, waitFor, fireEvent } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import * as core from '@/services/storage/indexeddb/indexedDbCore';
@@ -9,6 +10,15 @@ import { exportDataJSONWithResult } from '@/services/exporters/exportService';
 import { useFileOperations } from '@/hooks/useFileOperations';
 import { PatientHistoryModal } from '@/features/census/components/PatientHistoryModal';
 import { RecoverCensusStaffButton } from '@/features/census/components/staff-catalog/RecoverCensusStaffButton';
+import {
+  createTestUIValue,
+  createUIRenderHook,
+  createUIWrapper,
+} from '@/tests/support/uiTestContext';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const mocks = vi.hoisted(() => ({
   download: vi.fn(),
@@ -23,16 +33,15 @@ vi.mock('firebase/firestore', async importOriginal => ({
   query: vi.fn(),
 }));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.download }));
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: mocks.success, error: mocks.error, warning: vi.fn() }),
-}));
+const ui = createTestUIValue({ success: mocks.success, error: mocks.error });
+const renderHook = createUIRenderHook(ui);
+const render = (element: ReactElement) => renderBare(element, { wrapper: createUIWrapper(ui) });
 vi.mock('@/services/storage/firestore', () => ({
   getRecordPagesFromFirestore: async function* () {
     yield* [];
     throw new Error('synthetic remote failure');
   },
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { ready: Promise.resolve(), getDb: vi.fn() },
 }));

@@ -11,7 +11,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordFromFirestore: remote.read,
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: { batchSyncMasterEntries: vi.fn() },
 }));
@@ -19,6 +18,10 @@ vi.mock('@/services/repositories/PatientMasterRepository', () => ({
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const date = '2026-10-27';
 const localRecord = async () => {

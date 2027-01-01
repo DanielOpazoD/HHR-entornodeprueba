@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const confirm = vi.fn();
 const logEvent = vi.fn();
 
-vi.mock('@/context/UIContext', () => ({ useUI: () => ({ confirm }) }));
 vi.mock('@/context/AuditContext', () => ({ useAuditContext: () => ({ logEvent }) }));
 
 import { useStaleDayEditGuard } from '@/hooks/useStaleDayEditGuard';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
+
+const renderHook = createUIRenderHook(createTestUIValue({ confirm }));
 
 const CLINICAL_TODAY = '2026-06-29';
 

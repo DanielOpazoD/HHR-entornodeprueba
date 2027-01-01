@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
   repositorySave: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDocs: vi.fn(),
   readClinicalDerivedBackupDay: mocks.readBackup,
@@ -57,6 +56,10 @@ import {
   type MonthBackup,
   type YearToDateBackup,
 } from '@/features/admin/services/dataMaintenanceService';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const GENERATION = 'gen_synthetic_a';
 

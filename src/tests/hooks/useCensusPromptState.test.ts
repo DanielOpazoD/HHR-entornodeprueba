@@ -1,23 +1,31 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook as renderHookBare, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { useCensusPromptState } from '@/features/census/hooks/useCensusPromptState';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 
-const { local, remote, previous, dates } = vi.hoisted(() => ({
-  local: vi.fn(),
-  remote: vi.fn(),
-  previous: vi.fn(),
-  dates: vi.fn(),
-}));
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: {
+const local = vi.fn();
+const remote = vi.fn();
+const previous = vi.fn();
+const dates = vi.fn();
+const repositories = createRepositoryContainer({
+  dailyRecord: {
+    ...buildMockDailyRecordRepository(),
     getLocalForDate: local,
     getForDateWithMeta: remote,
     getPreviousDayWithMeta: previous,
     getAvailableDates: dates,
   },
-}));
+});
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(RepositoryProvider, { value: repositories }, children);
+const renderHook = <Result, Props>(
+  callback: (props: Props) => Result,
+  options?: { initialProps: Props }
+) => renderHookBare(callback, { wrapper, ...options });
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void;

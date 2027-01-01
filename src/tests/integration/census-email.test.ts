@@ -5,10 +5,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { useCensusEmail } from '@/features/census/email/hooks/useCensusEmail';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 // ============================================================================
 // MOCKS
@@ -19,12 +20,9 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 // Mock UI Context
-vi.mock('../../context/UIContext', () => ({
-  useConfirmDialog: () => ({
-    confirm: vi.fn(() => Promise.resolve(true)),
-    alert: vi.fn(),
-  }),
-}));
+const renderHook = createUIRenderHook(
+  createTestUIValue({ confirm: vi.fn(() => Promise.resolve(true)), alert: vi.fn() })
+);
 
 // Mock Audit / Password saving
 vi.mock('firebase/firestore', async importOriginal => {

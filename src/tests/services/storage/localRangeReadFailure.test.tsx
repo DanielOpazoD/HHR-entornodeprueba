@@ -14,8 +14,11 @@ import { loadPatientHistoryRecords } from '@/features/census/services/patientHis
 import { useExistingDaysQuery } from '@/hooks/useExistingDaysQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
+
 const date = '2026-04-02';
 const failRead = () => {
   const error = new Error('synthetic range failure');

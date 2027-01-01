@@ -1,39 +1,34 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { usePatientAnalysis } from '@/features/admin/hooks/usePatientAnalysis';
 import {
-  defaultDailyRecordAnalysisPort,
-  defaultDailyRecordReadPort,
-  defaultDailyRecordWritePort,
-} from '@/application/ports/dailyRecordPort';
-import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
+  usePatientAnalysis as usePatientAnalysisWithDependencies,
+  type PatientAnalysisDependencies,
+} from '@/features/admin/hooks/usePatientAnalysis';
+import type { DailyRecordAnalysisPort } from '@/application/ports/dailyRecordPort';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: {
-    getAvailableDates: vi.fn(),
-    getForDate: vi.fn(),
-  },
-  defaultDailyRecordWritePort: {
-    updatePartial: vi.fn(),
-  },
-  defaultDailyRecordAnalysisPort: {
-    getAvailableDates: vi.fn(),
-    getForDate: vi.fn(),
-    updatePartial: vi.fn(),
-  },
-}));
+// The hook's defaults come from the real port module; the shared setup double lacks the analysis port.
+vi.unmock('@/application/ports/dailyRecordPort');
 
-vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: {
-    bulkUpsertPatients: vi.fn(),
-  },
-}));
-
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: vi.fn().mockReturnValue('test@test.com'),
-}));
+const dailyRecordReadPort = {
+  getAvailableDates: vi.fn<DailyRecordAnalysisPort['getAvailableDates']>(),
+  getForDate: vi.fn<DailyRecordAnalysisPort['getForDate']>(),
+};
+const dailyRecordAnalysisPort = {
+  getAvailableDates: vi.fn<DailyRecordAnalysisPort['getAvailableDates']>(),
+  getForDate: vi.fn<DailyRecordAnalysisPort['getForDate']>(),
+  getAuthoritativeForDate: vi.fn<DailyRecordAnalysisPort['getAuthoritativeForDate']>(),
+  updatePartial: vi.fn<DailyRecordAnalysisPort['updatePartial']>(),
+};
+const write = vi.fn<PatientAnalysisDependencies['patientMasterRepository']['bulkUpsertPatients']>();
+// One stable object: the hook memoizes on its identity.
+const dependencies: Partial<PatientAnalysisDependencies> = {
+  dailyRecordRepository: dailyRecordAnalysisPort,
+  patientMasterRepository: { bulkUpsertPatients: write },
+  getCurrentUserEmail: () => 'test@test.com',
+};
+const usePatientAnalysis = () => usePatientAnalysisWithDependencies(dependencies);
 
 const createDeferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -45,13 +40,7 @@ const createDeferred = <T>() => {
 
 describe('usePatientAnalysis — detection & event tracking', () => {
   const asRepoRecord = <T>(value: T) =>
-    value as unknown as Awaited<ReturnType<typeof defaultDailyRecordReadPort.getForDate>>;
-
-  const dailyRecordAnalysisPort = vi.mocked(defaultDailyRecordAnalysisPort);
-  const dailyRecordReadPort = vi.mocked(defaultDailyRecordReadPort);
-  // referenced so the mock handle is created even if this file doesn't assert on it
-  void vi.mocked(defaultDailyRecordWritePort);
-  const write = vi.mocked(PatientMasterRepository.bulkUpsertPatients);
+    value as unknown as Awaited<ReturnType<DailyRecordAnalysisPort['getForDate']>>;
 
   beforeEach(() => {
     vi.clearAllMocks();

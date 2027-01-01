@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserHealthStatus } from '@/services/admin/healthService';
 import { SystemHealthDashboard } from '@/features/admin/components/SystemHealthDashboard';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const mocks = vi.hoisted(() => ({
   deleteUserHealthSnapshot: vi.fn(),
@@ -22,10 +23,9 @@ const timestampMinutesAgo = (minutes: number): string =>
 const recentIncidentTimestamp = timestampMinutesAgo(20);
 const recentLastSeenTimestamp = timestampMinutesAgo(10);
 
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => ({ confirm: mocks.confirm }),
-  useNotification: () => ({ success: mocks.success, error: mocks.error }),
-}));
+const render = createUIRender(
+  createTestUIValue({ confirm: mocks.confirm, success: mocks.success, error: mocks.error })
+);
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({

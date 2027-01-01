@@ -17,13 +17,16 @@ vi.mock('@/services/storage/sync', async original => {
     },
   };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: { batchSyncMasterEntries: vi.fn() },
 }));
 
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 const date = '2026-10-27';
 beforeEach(async () => {

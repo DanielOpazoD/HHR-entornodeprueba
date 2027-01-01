@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
@@ -26,10 +26,13 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ currentUser: mocks.currentUser, role: 'admin' }),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: mocks.notifySuccess, error: mocks.notifyError }),
-  useConfirmDialog: () => ({ confirm: mocks.confirm }),
-}));
+const renderHook = createUIRenderHook(
+  createTestUIValue({
+    success: mocks.notifySuccess,
+    error: mocks.notifyError,
+    confirm: mocks.confirm,
+  })
+);
 
 vi.mock('@/features/reminders/application/reminderUseCases', () => ({
   createReminderUseCases: () => ({
@@ -68,6 +71,7 @@ vi.mock('@/services/session/sessionStorageTransition', () => ({
 }));
 
 import { useReminderAdmin } from '@/features/reminders/hooks/useReminderAdmin';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const createDeferred = <T,>() => {
   let resolve!: (value: T) => void;

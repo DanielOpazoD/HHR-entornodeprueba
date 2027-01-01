@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { useExportManager } from '@/hooks/useExportManager';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import * as backupExportArchiveUseCases from '@/application/backup-export/backupExportArchiveUseCases';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const notificationApi = {
   success: vi.fn(),
@@ -12,9 +13,7 @@ const notificationApi = {
   warning: vi.fn(),
 };
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => notificationApi,
-}));
+const renderHook = createUIRenderHook(createTestUIValue(notificationApi));
 
 vi.mock('@/application/backup-export/backupExportArchiveUseCases', async () => {
   const actual = await vi.importActual<
