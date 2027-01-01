@@ -1,11 +1,5 @@
 export type OperationalNoticeState =
-  | 'ok'
-  | 'degraded'
-  | 'pending'
-  | 'retrying'
-  | 'blocked'
-  | 'read_only'
-  | 'not_verified';
+  'ok' | 'degraded' | 'pending' | 'retrying' | 'blocked' | 'read_only' | 'not_verified';
 
 export interface OperationalNotice {
   channel: 'info' | 'warning' | 'error';
@@ -45,16 +39,6 @@ export const createErrorNotice = (
   message,
   state: options.state || 'blocked',
   actionRequired: options.actionRequired ?? true,
-});
-
-export const createPassiveVerificationPermissionNotice = (
-  artifactLabel: string
-): OperationalNotice => ({
-  ...createInfoNotice(
-    'Respaldo no verificable',
-    `No se pudo confirmar ${artifactLabel} por permisos de Storage.`
-  ),
-  state: 'not_verified',
 });
 
 export const createRetryingNotice = (title: string, message: string): OperationalNotice =>

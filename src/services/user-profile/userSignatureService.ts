@@ -1,7 +1,8 @@
 import type { FirebaseStorage } from 'firebase/storage';
-import { DEFAULT_FILES_TIMEOUT_MS } from '@/services/backup/storageListSupport';
 import { withStorageDeadline } from '@/services/backup/storageLookupContracts';
 import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
+
+const SIGNATURE_FILES_TIMEOUT_MS = 15_000;
 
 /**
  * The signature and professional stamp images each person prints on their own requests.
@@ -79,7 +80,7 @@ export const createUserSignatureService = (
       // Bound the whole read, including SDK startup. A late response cannot replace a retry.
       const read = assetRef(uid, kind).then(({ storageModule, ref }) => storageModule.getBlob(ref));
       try {
-        return await withStorageDeadline(read, DEFAULT_FILES_TIMEOUT_MS, () => {
+        return await withStorageDeadline(read, SIGNATURE_FILES_TIMEOUT_MS, () => {
           throw new Error('Se agotó el tiempo de espera para consultar la firma o el timbre.');
         });
       } catch (error) {
