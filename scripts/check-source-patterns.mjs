@@ -4,7 +4,6 @@
 // alongside the AST empty-on-failure-reads dataflow guard and the own-module mock ceiling.
 // Standard syntax/import/console/dialog/marker rules live in eslint.config.js.
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { checkEmptyOnFailureReads } from './lib/emptyOnFailureReads.mjs';
@@ -13,7 +12,7 @@ import {
   checkOwnModuleMockCeiling,
   lowerOwnModuleMockCeiling,
 } from './lib/ownModuleMockCeiling.mjs';
-import { walkFiles } from './lib/sourceModules.mjs';
+import { createSourceCache, walkFiles } from './lib/sourceModules.mjs';
 
 const SOURCE_FILE = /\.(?:[jt]sx?)$/;
 
@@ -178,13 +177,21 @@ const walkSourceFiles = (root, relativeDir, pattern = SOURCE_FILE) =>
   });
 
 export const checkSourcePatterns = (root = process.cwd()) => {
-  const files = walkSourceFiles(root, 'src').sort();
+  const cache = createSourceCache(root);
+  const allSrcFiles = walkFiles(root, 'src', {
+    skipNodeModules: true,
+    accept: file => /\.[cm]?[jt]sx?$/.test(file),
+  }).sort();
+  const files = allSrcFiles.filter(
+    file =>
+      !file.includes('/dist/') && SOURCE_FILE.test(path.basename(file)) && !file.endsWith('.d.ts')
+  );
   const violations = [];
   for (const file of files) {
     const rules = RULES.filter(rule => rule.files(file));
     const checkFormatters = isProduction(file);
     if (rules.length === 0 && !checkFormatters) continue;
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    const source = cache.readText(file);
     for (const rule of rules) {
       for (const pattern of rule.patterns) {
         for (const match of source.matchAll(pattern)) {
@@ -199,7 +206,7 @@ export const checkSourcePatterns = (root = process.cwd()) => {
   // Check functions/lib/ for 24-hour clock formatters and AM/PM literals.
   for (const file of walkSourceFiles(root, 'functions/lib', /\.(?:[cm]?js|ts)$/)) {
     if (isTestNamed(file)) continue;
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    const source = cache.readText(file);
     checkTimeFormatterCalls(file, source, violations);
     const amPm = /\b\d{1,2}:\d{2}\s*(?:AM|PM|a\.\s*m\.|p\.\s*m\.)\b|\b[ap]\.\s*m\./gi;
     for (const match of source.matchAll(amPm)) {
@@ -208,8 +215,8 @@ export const checkSourcePatterns = (root = process.cwd()) => {
     }
   }
 
-  const emptyReads = checkEmptyOnFailureReads(root);
-  const mockCeiling = checkOwnModuleMockCeiling(root);
+  const emptyReads = checkEmptyOnFailureReads(root, { cache, files });
+  const mockCeiling = checkOwnModuleMockCeiling(root, { cache, files: allSrcFiles });
 
   if (violations.length === 0 && emptyReads.status === 0 && mockCeiling.status === 0) {
     return {

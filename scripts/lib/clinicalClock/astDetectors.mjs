@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { parseSourceFile, unwrapExpression } from '../sourceModules.mjs';
 
 export const lineOf = (source, index) => source.slice(0, index).split('\n').length;
 
@@ -7,9 +8,9 @@ const HAS_INSTANT_SLICE_CANDIDATE =
 
 // Follow syntax and local aliases so assertions, fallbacks and arbitrary alias names cannot
 // conceal an instant. Explicit UTC calendar arithmetic stays calendar; ambiguous fields need a local reason.
-export const instantCalendarSliceLines = (source, relativePath) => {
+export const instantCalendarSliceLines = (source, relativePath, getTree) => {
   if (!HAS_INSTANT_SLICE_CANDIDATE.test(source)) return [];
-  const tree = ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true);
+  const tree = getTree ? getTree() : parseSourceFile(relativePath, source, true);
   const scopes = new Map();
   const isScope = node => ts.isSourceFile(node) || ts.isBlock(node) || ts.isFunctionLike(node);
   const scopeOf = node => {
@@ -34,89 +35,75 @@ export const instantCalendarSliceLines = (source, relativePath) => {
     }
   };
   const isCalendar = (node, seen = new Set()) => {
-    if (!node || seen.has(node)) return false;
-    seen.add(node);
-    if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isNonNullExpression(node) ||
-      ts.isAsExpression(node)
-    ) {
-      return isCalendar(node.expression, seen);
-    }
-    if (ts.isIdentifier(node)) return isCalendar(initializerOf(node), seen);
-    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
+    const expr = unwrapExpression(node);
+    if (!expr || seen.has(expr)) return false;
+    seen.add(expr);
+    if (ts.isIdentifier(expr)) return isCalendar(initializerOf(expr), seen);
+    if (ts.isStringLiteralLike(expr) || ts.isTemplateExpression(expr)) {
       return /T(?:00|12):00:00(?:\.000)?Z$/.test(
-        ts.isStringLiteralLike(node) ? node.text : (node.templateSpans.at(-1)?.literal.text ?? '')
+        ts.isStringLiteralLike(expr) ? expr.text : (expr.templateSpans.at(-1)?.literal.text ?? '')
       );
     }
     if (
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'Date'
+      ts.isNewExpression(expr) &&
+      ts.isIdentifier(expr.expression) &&
+      expr.expression.text === 'Date'
     ) {
-      return node.arguments?.length === 1 && isCalendar(node.arguments[0], seen);
+      return expr.arguments?.length === 1 && isCalendar(expr.arguments[0], seen);
     }
-    if (ts.isCallExpression(node)) {
-      if (ts.isIdentifier(node.expression))
-        return ['parseCalendarDateUtcNoon', 'calendarDayAtUtcNoon'].includes(node.expression.text);
-      if (ts.isPropertyAccessExpression(node.expression)) {
-        const { expression, name } = node.expression;
+    if (ts.isCallExpression(expr)) {
+      if (ts.isIdentifier(expr.expression))
+        return ['parseCalendarDateUtcNoon', 'calendarDayAtUtcNoon'].includes(expr.expression.text);
+      if (ts.isPropertyAccessExpression(expr.expression)) {
+        const { expression, name } = expr.expression;
         if (ts.isIdentifier(expression) && expression.text === 'Date') {
           return (
             (name.text === 'UTC' &&
-              node.arguments.length >= 3 &&
-              node.arguments
+              expr.arguments.length >= 3 &&
+              expr.arguments
                 .slice(3)
                 .every(
                   (arg, index) =>
                     arg.getText(tree) === '0' || (index === 0 && arg.getText(tree) === '12')
                 )) ||
-            (name.text === 'parse' && isCalendar(node.arguments[0], seen))
+            (name.text === 'parse' && isCalendar(expr.arguments[0], seen))
           );
         }
         if (name.text === 'getTime') return isCalendar(expression, seen);
       }
     }
     if (
-      ts.isBinaryExpression(node) &&
-      [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(node.operatorToken.kind)
+      ts.isBinaryExpression(expr) &&
+      [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(expr.operatorToken.kind)
     ) {
-      return isCalendar(node.left, seen) || isCalendar(node.right, seen);
+      return isCalendar(expr.left, seen) || isCalendar(expr.right, seen);
     }
     return false;
   };
 
   const instantName = /(?:At|[tT]imestamp|lastUpdated|isoNow)$/;
   const isInstant = (node, seen = new Set()) => {
-    if (!node || seen.has(node)) return false;
-    seen.add(node);
-    if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isNonNullExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isTypeAssertionExpression(node) ||
-      ts.isSatisfiesExpression(node)
-    ) {
-      return isInstant(node.expression, seen);
+    const expr = unwrapExpression(node);
+    if (!expr || seen.has(expr)) return false;
+    seen.add(expr);
+    if (ts.isIdentifier(expr)) {
+      if (instantName.test(expr.text)) return true;
+      return isInstant(initializerOf(expr), seen);
     }
-    if (ts.isIdentifier(node)) {
-      if (instantName.test(node.text)) return true;
-      return isInstant(initializerOf(node), seen);
+    if (ts.isPropertyAccessExpression(expr)) return instantName.test(expr.name.text);
+    if (ts.isElementAccessExpression(expr) && ts.isStringLiteral(expr.argumentExpression)) {
+      return instantName.test(expr.argumentExpression.text);
     }
-    if (ts.isPropertyAccessExpression(node)) return instantName.test(node.name.text);
-    if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression)) {
-      return instantName.test(node.argumentExpression.text);
-    }
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+    if (ts.isCallExpression(expr) && ts.isPropertyAccessExpression(expr.expression)) {
       return (
-        ['toISOString', 'toJSON'].includes(node.expression.name.text) &&
-        !isCalendar(node.expression.expression)
+        ['toISOString', 'toJSON'].includes(expr.expression.name.text) &&
+        !isCalendar(expr.expression.expression)
       );
     }
-    if (ts.isBinaryExpression(node))
-      return isInstant(node.left, seen) || isInstant(node.right, seen);
-    if (ts.isConditionalExpression(node))
-      return isInstant(node.whenTrue, seen) || isInstant(node.whenFalse, seen);
+    if (ts.isBinaryExpression(expr))
+      return isInstant(expr.left, seen) || isInstant(expr.right, seen);
+    if (ts.isConditionalExpression(expr))
+      return isInstant(expr.whenTrue, seen) || isInstant(expr.whenFalse, seen);
     return false;
   };
 
@@ -165,9 +152,9 @@ const INSTANT_OPERATORS = new Set(
 // A zone-less wall-clock time read as an instant: an operand of arithmetic or a comparison,
 // directly, through `.getTime()`/`.valueOf()` or through a local. Reading it back with local
 // getters is calendar.
-export const deviceWallClockInstantLines = (source, relativePath) => {
+export const deviceWallClockInstantLines = (source, relativePath, getTree) => {
   if (!source.includes('Date') || !/T\d{2}:\d{2}/.test(source)) return [];
-  const tree = ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true);
+  const tree = getTree ? getTree() : parseSourceFile(relativePath, source, true);
   const initializers = new Map();
   const lines = new Set();
   // The text a string ends with: a literal, the tail of a template or of a concatenation.
@@ -180,27 +167,22 @@ export const deviceWallClockInstantLines = (source, relativePath) => {
           ? endText(node.right)
           : '';
   const readsDeviceWallClock = (node, seen = new Set()) => {
-    if (!node || seen.has(node)) return false;
-    seen.add(node);
+    const expr = unwrapExpression(node);
+    if (!expr || seen.has(expr)) return false;
+    seen.add(expr);
+    if (ts.isIdentifier(expr)) return readsDeviceWallClock(initializers.get(expr.text), seen);
+    const callee = expr.expression?.getText(tree);
     if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isNonNullExpression(node)
-    )
-      return readsDeviceWallClock(node.expression, seen);
-    if (ts.isIdentifier(node)) return readsDeviceWallClock(initializers.get(node.text), seen);
-    const callee = node.expression?.getText(tree);
-    if (
-      (ts.isNewExpression(node) && callee === 'Date') ||
-      (ts.isCallExpression(node) && callee === 'Date.parse')
+      (ts.isNewExpression(expr) && callee === 'Date') ||
+      (ts.isCallExpression(expr) && callee === 'Date.parse')
     ) {
-      return node.arguments?.length === 1 && DEVICE_WALL_CLOCK.test(endText(node.arguments[0]));
+      return expr.arguments?.length === 1 && DEVICE_WALL_CLOCK.test(endText(expr.arguments[0]));
     }
     return (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ['getTime', 'valueOf'].includes(node.expression.name.text) &&
-      readsDeviceWallClock(node.expression.expression, seen)
+      ts.isCallExpression(expr) &&
+      ts.isPropertyAccessExpression(expr.expression) &&
+      ['getTime', 'valueOf'].includes(expr.expression.name.text) &&
+      readsDeviceWallClock(expr.expression.expression, seen)
     );
   };
   const visit = node => {
@@ -225,7 +207,8 @@ const HAS_RAW_OFFSET_CLOCK_CANDIDATE =
 // This bounded syntax check does not infer external timestamp contracts: local reports need a reason.
 export const rawOffsetClockLines = (source, relativePath) => {
   if (!HAS_RAW_OFFSET_CLOCK_CANDIDATE.test(source)) return [];
-  const tree = ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true);
+  // Fresh SourceFile because ts.createProgram below binds symbols onto the tree.
+  const tree = parseSourceFile(relativePath, source, true);
   const lines = new Set();
   const sourceLines = source.split('\n');
   // Bind this file only: the compiler handles lexical shadowing, loops and destructuring.
@@ -254,19 +237,12 @@ export const rawOffsetClockLines = (source, relativePath) => {
     )
     .getTypeChecker();
   const converted = (node, seen = new Set()) => {
-    if (!node || seen.has(node)) return false;
-    seen.add(node);
-    if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isNonNullExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isTypeAssertionExpression(node)
-    )
-      return converted(node.expression, seen);
-    if (ts.isIdentifier(node)) {
-      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
-      if (node.text === 'undefined' && !declaration) return true;
+    const expr = unwrapExpression(node);
+    if (!expr || seen.has(expr)) return false;
+    seen.add(expr);
+    if (ts.isIdentifier(expr)) {
+      const declaration = checker.getSymbolAtLocation(expr)?.valueDeclaration;
+      if (expr.text === 'undefined' && !declaration) return true;
       return Boolean(
         declaration &&
         ts.isVariableDeclaration(declaration) &&
@@ -277,27 +253,27 @@ export const rawOffsetClockLines = (source, relativePath) => {
       );
     }
     if (
-      node.kind === ts.SyntaxKind.NullKeyword ||
-      (ts.isStringLiteralLike(node) && node.text === '')
+      expr.kind === ts.SyntaxKind.NullKeyword ||
+      (ts.isStringLiteralLike(expr) && expr.text === '')
     )
       return true;
-    if (ts.isConditionalExpression(node))
-      return converted(node.whenTrue, new Set(seen)) && converted(node.whenFalse, new Set(seen));
-    if (ts.isCallExpression(node)) {
+    if (ts.isConditionalExpression(expr))
+      return converted(expr.whenTrue, new Set(seen)) && converted(expr.whenFalse, new Set(seen));
+    if (ts.isCallExpression(expr)) {
       if (
-        ts.isIdentifier(node.expression) &&
+        ts.isIdentifier(expr.expression) &&
         [
           'encounterWallClockInRapaNui',
           'absoluteInstantInRapaNui',
           'buildSortableLocalTimestamp',
-        ].includes(node.expression.text)
+        ].includes(expr.expression.text)
       )
         return true;
       if (
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'format'
+        ts.isPropertyAccessExpression(expr.expression) &&
+        expr.expression.name.text === 'format'
       ) {
-        const formatter = node.expression.expression;
+        const formatter = expr.expression.expression;
         if (
           !ts.isNewExpression(formatter) ||
           formatter.expression.getText(tree) !== 'Intl.DateTimeFormat'

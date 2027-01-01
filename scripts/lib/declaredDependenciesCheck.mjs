@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import { isDirectCliEntry } from './cliEntry.mjs';
-import { walkFiles } from './sourceModules.mjs';
+import { createSourceCache, walkFiles } from './sourceModules.mjs';
 
 const AREAS = ['src', 'netlify', 'e2e', 'scripts'];
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
@@ -31,12 +31,15 @@ const packageNameOf = specifier => {
 
 const lineOf = (source, index) => source.slice(0, index).split('\n').length;
 
-export const checkDeclaredDependencies = (root = process.cwd()) => {
+export const checkDeclaredDependencies = (
+  root = process.cwd(),
+  { cache = createSourceCache(root) } = {}
+) => {
   const rootConfigs = fs
     .readdirSync(root)
     .filter(name => /\.config\.(?:ts|js|mjs|cjs)$/.test(name) || name === 'eslint.config.js');
 
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const manifest = JSON.parse(cache.readText('package.json'));
   const declared = new Set([
     manifest.name,
     ...Object.keys(manifest.dependencies ?? {}),
@@ -47,7 +50,7 @@ export const checkDeclaredDependencies = (root = process.cwd()) => {
 
   const violations = [];
   for (const file of [...AREAS.flatMap(area => walk(root, area)), ...rootConfigs]) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    const source = cache.readText(file);
     for (const match of source.matchAll(SPECIFIER)) {
       const specifier = match[1] ?? match[2] ?? match[3] ?? match[4];
       const name = packageNameOf(specifier);

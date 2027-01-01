@@ -1,34 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { isDirectCliEntry } from './cliEntry.mjs';
-import { listProductionSources, resolveSpecifier } from './sourceModules.mjs';
+import { createSourceCache, resolveSpecifier } from './sourceModules.mjs';
 
 const ROOTS = ['src', 'functions/lib', 'netlify/functions'];
-const STATEMENT =
-  /^[ \t]*(?:import|export)[ \t]+([^;]*?)[ \t]*\bfrom[ \t]*['"]([^'"]+)['"]|^[ \t]*import[ \t]*['"]([^'"]+)['"]|\brequire\([ \t]*['"]([^'"]+)['"][ \t]*\)/gm;
 
-const isTypeOnly = clause => {
-  if (/^type\b/.test(clause)) return true;
-  const named = clause.match(/^\{([\s\S]*)\}$/);
-  if (!named) return false;
-  const specifiers = named[1]
-    .split(',')
-    .map(specifier => specifier.trim())
-    .filter(Boolean);
-  return specifiers.length > 0 && specifiers.every(specifier => /^type\b/.test(specifier));
-};
-
-const buildRuntimeImportGraph = (root, files) => {
+const buildRuntimeImportGraph = (files, cache) => {
   const fileSet = new Set(files);
   const graph = new Map();
   for (const file of files) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
     const targets = new Set();
-    for (const match of source.matchAll(STATEMENT)) {
-      const clause = (match[1] ?? '').trim();
-      const specifier = match[2] ?? match[3] ?? match[4];
-      if (match[2] && isTypeOnly(clause)) continue;
-      const target = resolveSpecifier(file, specifier, fileSet);
+    for (const reference of cache.getClassifiedReferences(file)) {
+      if (reference.kind !== 'value') continue;
+      const target = resolveSpecifier(file, reference.specifier, fileSet);
       if (target) targets.add(target);
     }
     graph.set(file, targets);
@@ -73,9 +55,12 @@ const findCycles = graph => {
   return cycles;
 };
 
-export const checkImportCycles = (root = process.cwd()) => {
-  const files = ROOTS.flatMap(dir => listProductionSources(root, dir));
-  const graph = buildRuntimeImportGraph(root, files);
+export const checkImportCycles = (
+  root = process.cwd(),
+  { cache = createSourceCache(root) } = {}
+) => {
+  const files = ROOTS.flatMap(dir => cache.listProduction(dir));
+  const graph = buildRuntimeImportGraph(files, cache);
   const cycles = findCycles(graph);
 
   if (cycles.length === 0) {

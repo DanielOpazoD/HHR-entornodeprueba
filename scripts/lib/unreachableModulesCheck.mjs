@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectCliEntry } from './cliEntry.mjs';
-import { listProductionSources, readModuleReferences, resolveSpecifier } from './sourceModules.mjs';
+import { createSourceCache, resolveSpecifier } from './sourceModules.mjs';
 
 const CONFIG_PATH = 'scripts/config/unreachable-modules.json';
 const HTML_ENTRY = 'index.html';
@@ -10,21 +10,22 @@ const CLOUD_FUNCTIONS_ENTRY = 'functions/index.js';
 const CLOUD_FUNCTIONS_LIB_DIR = 'functions/lib';
 const CLOUD_FUNCTIONS_SCRIPTS_DIR = 'functions/scripts';
 const HTML_MODULE_SOURCE = /<script\b[^>]*\bsrc=["']\/(src\/[^"']+)["']/g;
-const URL_REFERENCE = /new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g;
 
-export const checkUnreachableModules = (root = process.cwd()) => {
-  const read = relativePath => fs.readFileSync(path.join(root, relativePath), 'utf8');
+export const checkUnreachableModules = (
+  root = process.cwd(),
+  { cache = createSourceCache(root) } = {}
+) => {
   const exists = relativePath => fs.existsSync(path.join(root, relativePath));
 
-  const config = exists(CONFIG_PATH) ? JSON.parse(read(CONFIG_PATH)) : {};
+  const config = exists(CONFIG_PATH) ? JSON.parse(cache.readText(CONFIG_PATH)) : {};
   const declaredEntries = (config.entryPoints ?? []).map(entry => entry.file);
   const retained = (config.retained ?? []).flatMap(group => group.files);
 
-  const appModules = listProductionSources(root, 'src');
-  const functionModules = listProductionSources(root, FUNCTIONS_DIR);
+  const appModules = cache.listProduction('src');
+  const functionModules = cache.listProduction(FUNCTIONS_DIR);
   const cloudFunctionEntry = exists(CLOUD_FUNCTIONS_ENTRY) ? [CLOUD_FUNCTIONS_ENTRY] : [];
-  const cloudFunctionLibModules = listProductionSources(root, CLOUD_FUNCTIONS_LIB_DIR);
-  const cloudFunctionScriptModules = listProductionSources(root, CLOUD_FUNCTIONS_SCRIPTS_DIR);
+  const cloudFunctionLibModules = cache.listProduction(CLOUD_FUNCTIONS_LIB_DIR);
+  const cloudFunctionScriptModules = cache.listProduction(CLOUD_FUNCTIONS_SCRIPTS_DIR);
   const modules = new Set([
     ...appModules,
     ...functionModules,
@@ -33,17 +34,14 @@ export const checkUnreachableModules = (root = process.cwd()) => {
     ...cloudFunctionScriptModules,
   ]);
 
-  const importsOf = file => {
-    const source = read(file);
-    const specifiers = [
-      ...readModuleReferences(source).map(imported => imported.fileName),
-      ...[...source.matchAll(URL_REFERENCE)].map(match => match[1]),
-    ];
-    return specifiers.map(specifier => resolveSpecifier(file, specifier, modules)).filter(Boolean);
-  };
+  const importsOf = file =>
+    cache
+      .getClassifiedReferences(file)
+      .map(reference => resolveSpecifier(file, reference.specifier, modules))
+      .filter(Boolean);
 
   const htmlEntries = exists(HTML_ENTRY)
-    ? [...read(HTML_ENTRY).matchAll(HTML_MODULE_SOURCE)].map(match => match[1])
+    ? [...cache.readText(HTML_ENTRY).matchAll(HTML_MODULE_SOURCE)].map(match => match[1])
     : [];
   const entries = [
     ...htmlEntries,

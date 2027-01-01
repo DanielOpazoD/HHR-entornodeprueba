@@ -7,11 +7,14 @@
  * This local exception is never for data reads. No inherited exceptions are accepted.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
 import ts from 'typescript';
 import { isDirectCliEntry } from './cliEntry.mjs';
-import { walkFiles } from './sourceModules.mjs';
+import {
+  createSourceCache,
+  parseSourceFile,
+  unwrapExpression,
+  walkFiles,
+} from './sourceModules.mjs';
 
 const AREAS = [
   'src/features/audit-documents/services',
@@ -45,6 +48,11 @@ const AREAS = [
 ];
 const ALLOW_COMMENT = /^\s*\/\/ empty-on-failure-allow optional-capability: [^\S\r\n]*\S.*$/;
 
+const isTrackedAreaFile = relativePath =>
+  /\.(ts|tsx)$/.test(relativePath) &&
+  !/\.(test|spec)\./.test(relativePath) &&
+  AREAS.some(area => relativePath === area || relativePath.startsWith(`${area}/`));
+
 const walk = (root, relativeDir) =>
   walkFiles(root, relativeDir, {
     accept: relativePath =>
@@ -61,21 +69,6 @@ const readPropertyName = name => {
 
 const isFunctionLike = node =>
   Boolean(node && (ts.isArrowFunction(node) || ts.isFunctionExpression(node)));
-
-const unwrapExpression = node => {
-  let current = node;
-  while (
-    current &&
-    (ts.isParenthesizedExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isSatisfiesExpression(current) ||
-      ts.isTypeAssertionExpression(current) ||
-      ts.isNonNullExpression(current))
-  ) {
-    current = current.expression;
-  }
-  return current;
-};
 
 /** Name of the closest enclosing named declaration via AST parent traversal. */
 const enclosingDeclarationName = node => {
@@ -164,15 +157,19 @@ const inspectCatchBlock = (block, tree, lines) => {
   return !hasThrow && hasUnreasonedEmptyReturn;
 };
 
-const findEntries = root => {
+const findEntries = (root, { cache = createSourceCache(root), files } = {}) => {
   const entries = [];
-  for (const file of AREAS.flatMap(area => walk(root, area))) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
+  const candidateFiles = files
+    ? files.filter(isTrackedAreaFile)
+    : AREAS.flatMap(area => walk(root, area));
+  for (const file of candidateFiles) {
+    const source = cache.readText(file);
+    if (!source.includes('catch') && !source.includes('onSnapshot')) continue;
     const lines = source.split('\n');
     // Subscription error callbacks and catch blocks are reads too: turning failure into an empty
     // result masks failure. Both are walked on the same TypeScript AST so comments and strings
     // can never confuse brace boundaries or throw/return checks.
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    const tree = parseSourceFile(file, source, true);
     const visit = node => {
       if (ts.isCallExpression(node) && node.expression.getText(tree) === 'onSnapshot') {
         // Firestore accepts options, next/error/complete callbacks, or an observer object.
@@ -229,8 +226,8 @@ const findEntries = root => {
 };
 
 /** Checks the data-layer reads in the repository at `root`, as the command prints and exits. */
-export const checkEmptyOnFailureReads = (root = process.cwd()) => {
-  const current = findEntries(root);
+export const checkEmptyOnFailureReads = (root = process.cwd(), options = {}) => {
+  const current = findEntries(root, options);
   if (current.length === 0) {
     return {
       status: 0,

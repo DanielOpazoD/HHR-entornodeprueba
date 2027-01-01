@@ -24,10 +24,10 @@ import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { checkDeclaredDependencies } from './lib/declaredDependenciesCheck.mjs';
 import { checkImportCycles } from './lib/importCyclesCheck.mjs';
 import {
-  listProductionSources,
-  readClassifiedReferences,
+  createSourceCache,
+  findUsedGlobals,
+  parseSourceFile,
   resolveSpecifier,
-  usesGlobal,
 } from './lib/sourceModules.mjs';
 import { checkUnreachableModules } from './lib/unreachableModulesCheck.mjs';
 
@@ -124,26 +124,36 @@ const readPolicy = root => {
   return { problems, layerOf, nameOf, dataAccess, netlifyBoundary, policy };
 };
 
-const readGraph = (root, dataGlobals = []) => {
-  const appFiles = listProductionSources(root, 'src');
-  const netlifyFiles = listProductionSources(root, NETLIFY_DIR);
+const readGraph = (root, dataGlobals = [], cache = createSourceCache(root)) => {
+  const appFiles = cache.listProduction('src');
+  const netlifyFiles = cache.listProduction(NETLIFY_DIR);
   const known = new Set([...appFiles, ...netlifyFiles]);
   const edges = [];
   const packageReferences = [];
   const domainGlobalViolations = [];
+  const domainGlobalsToCheck = [...new Set([...dataGlobals, ...DOMAIN_FORBIDDEN_GLOBALS])];
   for (const from of [...appFiles, ...netlifyFiles]) {
-    const source = fs.readFileSync(path.join(root, from), 'utf8');
-    for (const name of dataGlobals)
-      if (usesGlobal(from, source, [name]))
-        packageReferences.push({ from, specifier: name, kind: 'global' });
-    if (isDomainFile(from)) {
-      for (const globalName of DOMAIN_FORBIDDEN_GLOBALS) {
-        if (usesGlobal(from, source, [globalName])) {
-          domainGlobalViolations.push({ file: from, global: globalName });
+    const source = cache.readText(from);
+    const domainFile = isDomainFile(from);
+    const globalsToCheck = domainFile ? domainGlobalsToCheck : dataGlobals;
+    let tree;
+    if (globalsToCheck.some(name => source.includes(name))) {
+      tree = parseSourceFile(from, source, true);
+      const usedGlobals = findUsedGlobals(from, source, globalsToCheck, tree);
+      for (const name of dataGlobals) {
+        if (usedGlobals.has(name)) {
+          packageReferences.push({ from, specifier: name, kind: 'global' });
+        }
+      }
+      if (domainFile) {
+        for (const globalName of DOMAIN_FORBIDDEN_GLOBALS) {
+          if (usedGlobals.has(globalName)) {
+            domainGlobalViolations.push({ file: from, global: globalName });
+          }
         }
       }
     }
-    for (const reference of readClassifiedReferences(from, source)) {
+    for (const reference of cache.getClassifiedReferences(from, tree)) {
       const to = resolveSpecifier(from, reference.specifier, known);
       if (to && to !== from) edges.push({ from, to, ...reference });
       else if (!to && !/^[./@]/.test(reference.specifier) && reference.kind !== 'type')
@@ -285,14 +295,15 @@ const collectIntraLayerViolations = edges => {
   return violations;
 };
 
-export const analyzeFolderDependencies = (root = process.cwd()) => {
+export const analyzeFolderDependencies = (root = process.cwd(), { cache } = {}) => {
   const policy = readPolicy(root);
   if (policy.problems.length > 0) return { problems: policy.problems };
   const { layerOf, nameOf, dataAccess, netlifyBoundary } = policy;
   const featureLayer = layerOf.get('features');
   const { appFiles, edges, packageReferences, domainGlobalViolations } = readGraph(
     root,
-    dataAccess.globals ?? []
+    dataAccess.globals ?? [],
+    cache
   );
   const problems = [];
   const unknownFolders = [
@@ -437,8 +448,8 @@ const formatOwnership = analysis => {
   return `${lines.join('\n')}\n`;
 };
 
-export const checkFolderDependencies = (root = process.cwd()) => {
-  const analysis = analyzeFolderDependencies(root);
+export const checkFolderDependencies = (root = process.cwd(), options = {}) => {
+  const analysis = analyzeFolderDependencies(root, options);
   if (analysis.problems.length > 0) {
     return { status: 1, stdout: '', stderr: `${analysis.problems.join('\n')}\n` };
   }
@@ -488,11 +499,12 @@ export const checkFolderDependencies = (root = process.cwd()) => {
 };
 
 export const runBoundaryChecks = (root = process.cwd()) => {
+  const cache = createSourceCache(root);
   const checks = [
-    checkFolderDependencies(root),
-    checkImportCycles(root),
-    checkDeclaredDependencies(root),
-    checkUnreachableModules(root),
+    checkFolderDependencies(root, { cache }),
+    checkImportCycles(root, { cache }),
+    checkDeclaredDependencies(root, { cache }),
+    checkUnreachableModules(root, { cache }),
   ];
   return {
     status: checks.some(result => result.status !== 0) ? 1 : 0,
