@@ -3,6 +3,7 @@ import {
   defaultDailyRecordRepositoryPort,
   type DailyRecordRepositoryPort,
 } from '@/application/ports/dailyRecordPort';
+import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   tombstoneMovementsWhere,
@@ -84,16 +85,15 @@ export const cleanInvalidEpisodeFromPreviousDay = async ({
       const occupant = current.beds[bedId];
       if (occupant?.clinicalEpisodeId !== clinicalEpisodeId) continue;
       assertDailyRecordWriteAccepted(
-        await repository.updatePartial(day, buildClearPatientPatches(current, bedId), {
-          requireConfirmedRecord: true,
-          requireRemoteAuthorityFirst: true,
-          optimisticRemoteConfirmed: true,
-          intentionalBedClear: {
+        await repository.updatePartial(
+          day,
+          buildClearPatientPatches(current, bedId),
+          serverDecidedWrite.bedClearShownAtOnce({
             bedId,
             confirmedLastUpdated: current.lastUpdated,
             confirmedOccupant: buildConfirmedBedOccupantIdentity(occupant),
-          },
-        })
+          })
+        )
       );
       record = (await repository.getAuthoritativeForDate(day)) ?? current;
     }
@@ -114,7 +114,7 @@ export const cleanInvalidEpisodeFromPreviousDay = async ({
         await repository.updatePartial(
           day,
           buildAtomicPatientMovementPatch({ updatedRecord, movementKey: key, sourceBedIds: [] }),
-          { requireConfirmedRecord: true, requireRemoteAuthorityFirst: true }
+          serverDecidedWrite.confirmed()
         )
       );
     }

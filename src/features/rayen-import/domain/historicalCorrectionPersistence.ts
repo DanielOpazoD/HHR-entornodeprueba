@@ -6,7 +6,10 @@ import {
   toDailyRecordWriteError,
   type DailyRecordWriteResult,
 } from '@/services/repositories/contracts/dailyRecordResults';
-import { assertRayenCensusPersistenceConfirmed } from './rayenCensusPersistenceGuard';
+import {
+  assertRayenCensusPersistenceConfirmed,
+  rayenStructuralSaveOptions,
+} from './rayenCensusPersistenceGuard';
 
 /**
  * Whether a cross-day patch waits in this computer's queue instead of counting as applied: the
@@ -28,8 +31,7 @@ export const persistHistoricalOccupancyCorrection = async (
 ): Promise<void> => {
   const result = await repository.save(corrected, base.lastUpdated, {
     authoringSession,
-    rayenStructuralWriteGuard: true,
-    requireConfirmedRecord: true,
+    ...rayenStructuralSaveOptions,
   });
   assertRayenCensusPersistenceConfirmed({ record: corrected, result });
   if (result.state !== 'confirmed' || result.confirmedRecord?.date !== base.date)

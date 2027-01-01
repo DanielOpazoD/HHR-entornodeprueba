@@ -276,6 +276,58 @@ describe('chunkingPolicy', () => {
     expect(isOnlineOnlyImporter('/repo/src/services/admin/adminService.ts')).toBe(false);
   });
 
+  it('fills the offline bundle of an area with exactly the files declared in the feature matrix', () => {
+    const matrix: { offlineBundleFilesByOfflineFeature: Record<string, string[]> } = JSON.parse(
+      fs.readFileSync('scripts/feature-dependency-matrix.json', 'utf8')
+    );
+    // The chunk name belongs to the policy. An area declared without one here has no bundle yet:
+    // name its chunk in chunkingPolicy.ts and precache it in pwaPrecacheGraph.ts.
+    const bundleChunkByArea: Record<string, string> = {
+      'clinical-library': 'clinical-library-offline',
+    };
+    expect(Object.keys(matrix.offlineBundleFilesByOfflineFeature)).toEqual(
+      Object.keys(bundleChunkByArea)
+    );
+    const declaredBundle = (file: string): string | undefined => {
+      const [, area, rest] = /^src\/features\/([^/]+)\/(.*)$/.exec(file) ?? [];
+      if (area === undefined) return undefined;
+      return matrix.offlineBundleFilesByOfflineFeature[area]?.includes(rest)
+        ? bundleChunkByArea[area]
+        : undefined;
+    };
+    const graph = {
+      getModuleIds: () => [].values(),
+      getModuleInfo: () => null,
+    } as unknown as Parameters<typeof chunkForModule>[1];
+    const assignedBundle = (id: string): string | undefined => {
+      const chunk = chunkForModule(id, graph);
+      return chunk !== undefined && Object.values(bundleChunkByArea).includes(chunk)
+        ? chunk
+        : undefined;
+    };
+    const files: string[] = listProductionSources('.', 'src');
+    const declared = files.filter(file => declaredBundle(file) !== undefined);
+    expect(declared).toHaveLength(
+      Object.values(matrix.offlineBundleFilesByOfflineFeature).flat().length
+    );
+    expect(declared.length).toBeGreaterThan(0);
+    expect(files.filter(file => assignedBundle(`/repo/${file}`) !== declaredBundle(file))).toEqual(
+      []
+    );
+
+    for (const file of declared) {
+      const chunk = declaredBundle(file);
+      expect(assignedBundle(`C:\\repo\\${file.replace(/\//g, '\\')}`), file).toBe(chunk);
+      expect(assignedBundle(`/repo/${file}?raw`), file).toBe(chunk);
+      expect(assignedBundle(file), file).toBeUndefined();
+      expect(assignedBundle(`/repo/${file}x`), file).toBeUndefined();
+      // A declared file is a whole path, not the start of one.
+      expect(assignedBundle(`/repo/${file.replace(/(\.\w+)$/, 'Extra$1')}`), file).toBeUndefined();
+      // The bundle needs the module graph of a real build.
+      expect(chunkForModule(`/repo/${file}`), file).toBeUndefined();
+    }
+  });
+
   it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {
     const exportMap = new Map([
       ['AlertCircle', 'lucide-react/dist/esm/icons/circle-alert.js'],

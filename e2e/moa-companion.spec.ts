@@ -79,7 +79,7 @@ test.describe('Moa decorative companion (nightly)', () => {
     });
   }
 
-  test('plays surprise scenes without selectors, rests on each figure and respects reduced motion', async ({
+  test('plays surprise scenes in continuous loop without selectors and respects reduced motion', async ({
     page,
   }) => {
     // This regression exercises the original offline fallback, not the independent live release.
@@ -96,10 +96,10 @@ test.describe('Moa decorative companion (nightly)', () => {
     const character = companion.getByRole('button', { name: 'Jugar con Moa' });
     const figure = companion.locator('.moa-scene-frames');
     await expect(companion.getByRole('button', { name: /Pausar|Reanudar/ })).toHaveCount(0);
-    // The figure plays once, rests on its own pose and stays until Moa is clicked.
+    // The figure stays playing in a continuous loop until Moa is clicked or hidden.
     await expect(character).toHaveAttribute('data-gesture', 'happy');
-    await expect(character).toHaveAttribute('data-resting', 'true', { timeout: 8000 });
-    await expect(figure).toHaveCSS('animation-name', 'none');
+    await expect(figure).toHaveAttribute('data-ready', 'true');
+    await expect(figure).toHaveCSS('animation-iteration-count', 'infinite');
     await character.hover();
     await character.focus();
     await expect(character).toHaveAttribute('data-gesture', 'happy');
@@ -192,15 +192,8 @@ test.describe('Moa decorative companion (nightly)', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await character.click();
     const activeFrames = companion.locator('.moa-scene-frames');
-    await expect(activeFrames).toHaveCSS('animation-name', 'moa-still');
-    const stillTransform = await activeFrames.evaluate(image => getComputedStyle(image).transform);
-    await activeFrames.evaluate(image => {
-      const clock = image.getAnimations()[0];
-      clock.currentTime = 700;
-    });
-    await expect(activeFrames).toHaveCSS('transform', stillTransform);
-    await expect(character).toHaveAttribute('data-resting', 'true', { timeout: 8000 });
     await expect(activeFrames).toHaveCSS('animation-name', 'none');
+    const stillTransform = await activeFrames.evaluate(image => getComputedStyle(image).transform);
     await expect(activeFrames).toHaveCSS('transform', stillTransform);
     await character.focus();
     await page.keyboard.press('Escape');
@@ -219,7 +212,7 @@ test.describe('Moa decorative companion (nightly)', () => {
     await page.locator('[data-moa-toggle]').click();
     const companion = page.getByRole('region', { name: 'Moa', exact: true });
     const character = companion.getByRole('button', { name: 'Jugar con Moa' });
-    await expect(character).toHaveAttribute('data-resting', 'true', { timeout: 8000 });
+    await expect(companion.locator('.moa-scene-frames')).toHaveAttribute('data-ready', 'true');
     const figure = (await character.getAttribute('data-gesture'))!;
     const docked = (await companion.boundingBox())!;
 
@@ -426,22 +419,8 @@ for (const width of [1440, 375]) {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect
-      .poll(() =>
-        frames.evaluate(img => {
-          const effect = img.getAnimations()[0]?.effect as KeyframeEffect | null;
-          return new Set(effect?.getKeyframes().map(frame => frame.transform)).size;
-        })
-      )
-      .toBe(1);
+    await expect.poll(() => frames.evaluate(img => img.getAnimations().length)).toBe(0);
     const still = await frames.evaluate(img => getComputedStyle(img).transform);
-    await frames.evaluate(img => {
-      img.getAnimations()[0].currentTime = 1000;
-    });
-    await expect(frames).toHaveCSS('transform', still);
-    await frames.evaluate(img => img.getAnimations()[0].finish());
-    // The finished figure stays on its resting pose instead of going back to a neutral portrait.
-    await expect(character).toHaveAttribute('data-resting', 'true');
     await expect(character).toHaveAttribute('data-gesture', hd.id);
     await expect(frames).toHaveCSS('transform', still);
     await test.info().attach(`moa-surprise-${width}px`, {

@@ -379,6 +379,7 @@ service cloud.firestore {
         'pauta-braden-lpp',
         'medif-latam',
         'registro-glicemia',
+        'registro-cnaf',
         'planilla-monitorizacion-ventilatoria',
         'informe-traslado-hospital-salvador',
         'clinical-checklists',

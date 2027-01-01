@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import type { Reminder } from '@/types/reminders';
 import { ReminderImage } from '@/features/reminders/components/ReminderImage';
 import { formatReminderDateRange } from '@/features/reminders/domain/reminderPresentation';
+import { parseReminderMessageSegments } from '@/features/reminders/domain/reminderLinks';
 import {
   buildReminderPanels,
   hasReminderTabs,
@@ -18,6 +19,34 @@ interface ReminderCardProps {
 }
 
 const MESSAGE_CLASS = 'whitespace-pre-wrap text-[15px] font-medium leading-relaxed text-slate-600';
+const LINK_CLASS =
+  'font-semibold text-teal-700 underline decoration-teal-700/40 underline-offset-2 transition-colors hover:text-teal-800 hover:decoration-teal-800 break-words';
+
+const ReminderMessageText: React.FC<{ message: string; className?: string }> = ({
+  message,
+  className,
+}) => {
+  const segments = React.useMemo(() => parseReminderMessageSegments(message), [message]);
+  return (
+    <p className={clsx(MESSAGE_CLASS, className)}>
+      {segments.map((segment, index) =>
+        segment.type === 'link' ? (
+          <a
+            key={`${segment.href}-${index}`}
+            href={segment.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={LINK_CLASS}
+          >
+            {segment.label}
+          </a>
+        ) : (
+          <React.Fragment key={index}>{segment.text}</React.Fragment>
+        )
+      )}
+    </p>
+  );
+};
 
 interface ReminderTabListProps {
   panels: ReminderPanel[];
@@ -151,7 +180,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
             tabIndex={0}
             className="mt-3 space-y-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
           >
-            {activePanel.message && <p className={MESSAGE_CLASS}>{activePanel.message}</p>}
+            {activePanel.message && <ReminderMessageText message={activePanel.message} />}
             {activePanel.imageUrl && (
               <ReminderImage src={activePanel.imageUrl} alt={activePanel.imageAlt} />
             )}
@@ -168,7 +197,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
                 <h3 className="text-lg font-black tracking-tight text-slate-900">
                   {reminder.title}
                 </h3>
-                <p className={clsx('mt-2', MESSAGE_CLASS)}>{reminder.message}</p>
+                <ReminderMessageText message={reminder.message} className="mt-2" />
               </div>
             </div>
             {markAsReadButton}

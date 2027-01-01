@@ -12,7 +12,10 @@
  * - the online-only areas and paths that `chunkingPolicy.ts` reads from
  *   `scripts/feature-dependency-matrix.json` are checked the same way, and every area that ships
  *   source under `src/features/` must be declared there once, as online-only or as offline, so a
- *   new area cannot ship without that decision.
+ *   new area cannot ship without that decision;
+ * - the files of an offline area that `chunkingPolicy.ts` reads from the same declaration to fill
+ *   that area's offline bundle must each be a shipped source of an offline area, and none may sit
+ *   under a path the area declares online-only.
  *
  * Chunk names, precached public assets and the regular expressions written inline in a function
  * describe the build output or a general shape, not a source path; only a build can check them.
@@ -130,7 +133,9 @@ const readPolicyPaths = file => {
 /**
  * What is wrong with the offline declaration of the areas: `onlineOnlyFeatures` lists the areas
  * that need the network, `onlineOnlyPathsByOfflineFeature` the offline ones, each with the paths
- * inside it (a folder ending in `/`, or the start of a file name) that need the network.
+ * inside it (a folder ending in `/`, or the start of a file name) that need the network, and
+ * `offlineBundleFilesByOfflineFeature` the files of an offline area (whole paths, with extension)
+ * that travel together in its precached offline bundle.
  */
 const areaDeclarationProblems = (matrix, ids) => {
   const areas = [...new Set(ids.map(id => /^\/src\/features\/([^/]+)\//.exec(id)?.[1]))].filter(
@@ -138,6 +143,15 @@ const areaDeclarationProblems = (matrix, ids) => {
   );
   const offline = Object.entries(matrix.onlineOnlyPathsByOfflineFeature);
   const declared = [...matrix.onlineOnlyFeatures, ...offline.map(([area]) => area)];
+  const bundleFileProblem = (area, file) => {
+    const onlineOnlyPaths = matrix.onlineOnlyPathsByOfflineFeature[area];
+    if (!onlineOnlyPaths) return 'offline bundle file of an area not declared offline';
+    if (!ids.includes(`/src/features/${area}/${file}`)) return 'is not a shipped source';
+    if (onlineOnlyPaths.some(path => file.startsWith(path))) {
+      return 'offline bundle file under an online-only path';
+    }
+    return undefined;
+  };
   return [
     ...areas
       .filter(area => !declared.includes(area))
@@ -152,6 +166,12 @@ const areaDeclarationProblems = (matrix, ids) => {
       paths
         .filter(path => !ids.some(id => id.includes(`/src/features/${area}/${path}`)))
         .map(path => `${area}/${path}: matches no shipped source`)
+    ),
+    ...Object.entries(matrix.offlineBundleFilesByOfflineFeature).flatMap(([area, files]) =>
+      files.flatMap(file => {
+        const problem = bundleFileProblem(area, file);
+        return problem ? [`${area}/${file}: ${problem}`] : [];
+      })
     ),
   ];
 };
@@ -188,6 +208,7 @@ describe('chunking and precache policy paths', () => {
     const matrix = {
       onlineOnlyFeatures: ['admin', 'census', 'gone'],
       onlineOnlyPathsByOfflineFeature: { census: ['components/explorer/', 'components/Dead'] },
+      offlineBundleFilesByOfflineFeature: {},
     };
     const ids = [
       '/src/App.tsx',
@@ -203,11 +224,44 @@ describe('chunking and precache policy paths', () => {
     ]);
   });
 
-  it(`${FEATURE_MATRIX_FILE} declares every area of src/features as online-only or offline`, () => {
+  it('reports an offline bundle file that is gone, online-only or outside an offline area', () => {
+    const matrix = {
+      onlineOnlyFeatures: ['admin'],
+      onlineOnlyPathsByOfflineFeature: { library: ['tools/Form', 'tools/pharmacy/'] },
+      offlineBundleFilesByOfflineFeature: {
+        library: [
+          'tools/Frame.tsx',
+          'tools/Frame',
+          'tools/Gone.tsx',
+          'tools/FormTool.tsx',
+          'tools/pharmacy/Act.tsx',
+        ],
+        admin: ['index.ts'],
+        nowhere: ['index.ts'],
+      },
+    };
+    const ids = [
+      '/src/features/admin/index.ts',
+      '/src/features/library/tools/Frame.tsx',
+      '/src/features/library/tools/FormTool.tsx',
+      '/src/features/library/tools/pharmacy/Act.tsx',
+      '/src/services/library/tools/Gone.tsx',
+    ];
+    assert.deepEqual(areaDeclarationProblems(matrix, ids), [
+      'library/tools/Frame: is not a shipped source',
+      'library/tools/Gone.tsx: is not a shipped source',
+      'library/tools/FormTool.tsx: offline bundle file under an online-only path',
+      'library/tools/pharmacy/Act.tsx: offline bundle file under an online-only path',
+      'admin/index.ts: offline bundle file of an area not declared offline',
+      'nowhere/index.ts: offline bundle file of an area not declared offline',
+    ]);
+  });
+
+  it(`${FEATURE_MATRIX_FILE} declares every area of src/features as online-only or offline, with paths that exist`, () => {
     assert.deepEqual(
       areaDeclarationProblems(JSON.parse(fs.readFileSync(FEATURE_MATRIX_FILE, 'utf8')), sourceIds),
       [],
-      'List each area once: in onlineOnlyFeatures if it needs the network, or as a key of onlineOnlyPathsByOfflineFeature with the paths inside it that do. Remove what no longer exists.'
+      'List each area once: in onlineOnlyFeatures if it needs the network, or as a key of onlineOnlyPathsByOfflineFeature with the paths inside it that do. A file in offlineBundleFilesByOfflineFeature must exist in an offline area, outside its online-only paths. Remove what no longer exists.'
     );
   });
 

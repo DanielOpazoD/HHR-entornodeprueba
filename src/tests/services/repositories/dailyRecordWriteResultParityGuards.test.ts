@@ -362,4 +362,35 @@ describe('write-result parity: server-first edits, blocks and the hook result', 
     if (process.env.PARITY_DUMP) process.stdout.write(`PARITY ${JSON.stringify(observed)}\n`);
     expect(observed).toEqual(GUARDED_CASES[name].expected);
   });
+  // The manual specialty goes straight to the write service: this is all it asks of it.
+  it('la especialidad manual pide al servicio de escritura una decisión exacta confirmada', async () => {
+    const writeService = await import('@/services/repositories/dailyRecordRepositoryWriteService');
+    const { assignSpecialtyManually } =
+      await import('@/features/census/services/specialtyJevClient');
+    vi.mocked(writeService.updatePartialDetailed).mockResolvedValueOnce({
+      date: PARITY_DATE,
+      savedHere: true,
+      state: 'confirmed',
+      localCopy: 'current',
+    } as never);
+    const { specialtyIntent } = specialty();
+
+    await assignSpecialtyManually(
+      { date: PARITY_DATE, bedId: 'R1', target: 'bed', episodeId: 'ep_synthetic_parity_R1' },
+      'Medicina',
+      null
+    );
+
+    expect(vi.mocked(writeService.updatePartialDetailed)).toHaveBeenLastCalledWith(
+      PARITY_DATE,
+      specialtyPatch,
+      {
+        authoringSession: expect.anything(),
+        specialtyIntent,
+        requireAtomicCas: true,
+        requireRemoteAuthorityFirst: true,
+        requireConfirmedRecord: true,
+      }
+    );
+  });
 });

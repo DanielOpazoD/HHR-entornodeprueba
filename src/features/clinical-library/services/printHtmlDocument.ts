@@ -8,19 +8,13 @@ import {
   defaultBrowserWindowRuntime,
   type BrowserWindowRuntime,
 } from '@/shared/runtime/browserWindowRuntimeCore';
-import { escapeHtml } from '@/utils/htmlEscape';
+import { buildPrintableHtml, type PrintableHtmlDocument } from '@/shared/printing/printableHtml';
 
-export { escapeHtml };
-
-export interface PrintableHtmlDocument {
-  title: string;
-  /** HTML del <body>; los estilos van en `styles` para poder declarar `@page`. */
-  body: string;
-  styles: string;
-}
-
-export const buildPrintableHtml = (document: PrintableHtmlDocument): string =>
-  `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(document.title)}</title><style>${document.styles}</style></head><body>${document.body}</body></html>`;
+export {
+  buildPrintableHtml,
+  escapeHtml,
+  type PrintableHtmlDocument,
+} from '@/shared/printing/printableHtml';
 
 export type PrintHtmlOutcome = 'printed' | 'blocked';
 

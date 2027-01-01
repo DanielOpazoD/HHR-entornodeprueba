@@ -15,6 +15,7 @@ import {
   isIndefiniteReminder,
 } from '@/features/reminders/domain/reminderValidity';
 import { ReminderTabsEditor } from '@/features/reminders/components/admin/ReminderTabsEditor';
+import { ReminderLinkComposer } from '@/features/reminders/components/admin/ReminderLinkComposer';
 import type { ReminderTabImageChange } from '@/features/reminders/controllers/reminderAdminSaveController';
 import type { ReminderAdminSubmission } from '@/features/reminders/hooks/useReminderAdmin';
 import { getTodayISO } from '@/utils/dateCoreUtils';
@@ -61,6 +62,7 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
   const [tabImages, setTabImages] = React.useState<Record<string, ReminderTabImageChange>>({});
   const [previewImageUrl, setPreviewImageUrl] = React.useState<string>('');
   const endDateFieldId = React.useId();
+  const messageFieldRef = React.useRef<HTMLTextAreaElement>(null);
   const isIndefinite = isIndefiniteReminder(draft.endDate);
 
   if (useChangedOnRender([reminder])) {
@@ -149,8 +151,19 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600">Mensaje</label>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-600">Mensaje</label>
+              <ReminderLinkComposer
+                key={reminder?.id ?? 'new'}
+                message={draft.message}
+                textareaRef={messageFieldRef}
+                onChangeMessage={nextMessage =>
+                  setDraft(previous => ({ ...previous, message: nextMessage }))
+                }
+              />
+            </div>
             <textarea
+              ref={messageFieldRef}
               required
               rows={5}
               maxLength={2000}

@@ -6,6 +6,7 @@ import type { ToolComponentProps } from './tools/ToolFrame';
 
 export const loadMedifTool = () => import('./tools/MedifTool');
 export const loadPharmacyTool = () => import('./tools/pharmacy/PharmacyActTool');
+export const loadCnafSheetTool = () => import('./tools/CnafSheetTool');
 export const loadGlycemiaLogTool = () => import('./tools/GlycemiaLogTool');
 
 const MedifTool = lazyWithRetry(() =>
@@ -55,6 +56,12 @@ export const TOOL_REGISTRY: Readonly<Record<LibraryToolId, ToolRegistration>> = 
   infusion: { icon: <Syringe size={16} aria-hidden="true" />, Component: InfusionCalculatorTool },
   dosing: { icon: <Calculator size={16} aria-hidden="true" />, Component: DosingCalculatorTool },
   scores: { icon: <ListChecks size={16} aria-hidden="true" />, Component: ScoresTool },
+  'registro-cnaf': {
+    icon: <FileText size={16} aria-hidden="true" />,
+    Component: lazyWithRetry(() =>
+      loadCnafSheetTool().then(module => ({ default: module.CnafSheetTool }))
+    ),
+  },
   'registro-glicemia': {
     icon: <FileText size={16} aria-hidden="true" />,
     Component: lazyWithRetry(() =>
