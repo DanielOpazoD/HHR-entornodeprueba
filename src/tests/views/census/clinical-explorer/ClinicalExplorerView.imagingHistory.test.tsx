@@ -9,12 +9,6 @@ vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => {
   const actual = await importOriginal<typeof import('@/features/rayen-import/clinical-panel')>();
   return { ...actual, requestClinicalPanel: (...args: unknown[]) => mocks.request(...args) };
 });
-vi.mock('@/features/census/components/imaging-request/ImagingRequestDialog', () => ({
-  ImagingRequestDialog: () => <div role="dialog" aria-label="Orden de imágenes" />,
-}));
-vi.mock('@/features/clinical-documents', () => ({
-  ClinicalDocumentsModal: () => <div role="dialog" aria-label="Documentos clínicos" />,
-}));
 vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
   const actual =
     await importOriginal<typeof import('@/features/radiology/services/mmradService')>();
@@ -25,9 +19,6 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
       Promise.resolve({ rut, examenes: [] }),
   };
 });
-vi.mock('@/features/radiology/dicom-viewer/useDicomReviewCache', () => ({
-  useDicomReviewCache: () => undefined,
-}));
 vi.mock('@/features/laboratory/hooks/useSyslabAccess', () => ({
   useSyslabAccess: () => ({
     state: 'unavailable',

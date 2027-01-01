@@ -4,7 +4,10 @@ import { createDailyRecordQueryResult } from '@/services/repositories/contracts/
 import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import {
   clearPostDeployRecentRecordRefreshMarker,
   executePostDeployRecentRecordRefresh,
@@ -12,10 +15,6 @@ import {
   writePostDeployRecentRecordRefreshMarker,
   type PostDeployRecentRecordRefreshMarker,
 } from '@/services/config/postDeployRecentRecordRefresh';
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const today = '2026-11-10';
 const yesterday = '2026-11-09';
@@ -43,6 +42,7 @@ const refreshArgs = () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  clearOperationalTelemetryEvents();
   localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-A');
   setSessionGeneration('synthetic-A');
 });
@@ -107,6 +107,6 @@ it.each(['owner change', 'same-owner readmission', 'owner key change'] as const)
     expect((await executePostDeployRecentRecordRefresh(args)).status).toBe('interrupted');
     expect(args.readRemoteRecord.mock.calls).toEqual([[today]]);
     expect(args.clearMarker).not.toHaveBeenCalled();
-    expect(recordOperationalTelemetry).not.toHaveBeenCalled();
+    expect(getOperationalTelemetryEvents()).toEqual([]);
   }
 );

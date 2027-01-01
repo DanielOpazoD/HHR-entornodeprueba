@@ -2,10 +2,6 @@ import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import * as downloadBlobModule from '@/utils/downloadBlob';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
-vi.mock('@/services/storage/firestore/dailyRecordSizeTelemetry', () => ({
-  observeDailyRecordServerSnapshot: vi.fn(),
-}));
-
 vi.mock('firebase/firestore', async () => {
   const actual = await vi.importActual('firebase/firestore');
   return {

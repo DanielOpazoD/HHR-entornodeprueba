@@ -499,11 +499,11 @@ export const putCudyrCapture = (
 export const readControlMonth = (
   hospital: ControllableHospitalEnv['hospital'],
   month: string,
-  now: Date
+  now: Date | (() => Date)
 ) => readMonthProjection(hospital, { month, detail: 'control' }, now);
 
 export const readFullMonth = (
   hospital: ControllableHospitalEnv['hospital'],
   month: string,
-  now: Date
+  now: Date | (() => Date)
 ) => readMonthProjection(hospital, { month, detail: 'full' }, now);

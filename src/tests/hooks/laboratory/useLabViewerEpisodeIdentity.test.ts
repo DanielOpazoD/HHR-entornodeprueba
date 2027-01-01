@@ -20,15 +20,6 @@ vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   getPatientByRut: (...args: unknown[]) => mockGetPatientByRut(...args),
 }));
 
-vi.mock('@/config/queryClient', () => ({
-  queryKeys: {
-    laboratory: {
-      all: ['laboratory'],
-      byPatient: (rut: string) => ['laboratory', 'patient', rut],
-    },
-  },
-}));
-
 import { useLabViewer } from '@/features/laboratory/hooks/useLabViewer';
 import type { LabPatient, SyslabExamItem } from '@/types/domain/labExamTypes';
 

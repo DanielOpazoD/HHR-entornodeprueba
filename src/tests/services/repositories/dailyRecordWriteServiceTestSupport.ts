@@ -71,10 +71,6 @@ vi.mock('@/services/storage/sync', () => ({
   renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
 vi.mock('@/utils/recordInvariants', () => ({
   normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
 }));

@@ -52,31 +52,11 @@ vi.mock('@/context/AuthContext', async importOriginal => ({
 vi.mock('@/context/AuthProvider', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock('@/components/layout/AuthSessionOverlays', () => ({ AuthSessionOverlays: () => null }));
-vi.mock('@/components/ui/FunctionsRecovery', () => ({ FunctionsRecovery: () => null }));
-vi.mock('@/context/AuditContext', async importOriginal => ({
-  ...(await importOriginal<object>()),
-  AuditProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-vi.mock('@/components/shared/VersionMismatchOverlay', () => ({
-  VersionMismatchOverlay: () => null,
-}));
 vi.mock('@/app-shell/bootstrap/useVersionCheck', () => ({ useVersionCheck: () => {} }));
-vi.mock('@/hooks/useStalenessGuard', () => ({ useStalenessGuard: () => {} }));
-vi.mock('@/hooks/useWarmDailyRecordSavePath', () => ({ useWarmDailyRecordSavePath: () => {} }));
-vi.mock('@/app-shell/runtime/DeferredSystemHealthReporter', () => ({
-  DeferredSystemHealthReporter: () => null,
-}));
-vi.mock('@/components/layout/Navbar', () => ({ Navbar: () => null }));
 vi.mock('@/components/layout/AppContent', () => ({
   AppContent: () => <div>Registro abierto</div>,
 }));
-vi.mock('@/hooks/useStaleDayEditGuard', () => ({ useStaleDayEditGuard: () => async () => true }));
 vi.mock('@/hooks/useExistingDaysQuery', () => ({ useExistingDaysQuery: () => ({ data: [] }) }));
-vi.mock('@/app-shell/runtime/useDeferredCensusEmail', () => ({
-  useDeferredCensusEmail: () => ({ censusEmail: {}, censusEmailBridge: null }),
-}));
-vi.mock('@/hooks/useFileOperations', () => ({ useFileOperations: () => ({}) }));
 vi.mock('@/hooks/useDailyRecord', () => ({
   useDailyRecord: (date: string) => {
     reads.push(date);
@@ -127,12 +107,15 @@ it.each([
       vi.spyOn(preload, 'preloadPostLoginRoute').mockImplementation(() => undefined);
       await import('@/index');
     });
-    await waitFor(() => {
-      const header = document.querySelector<HTMLButtonElement>(
-        '.hhr-toolbar-day[aria-pressed="true"]'
-      );
-      expect(header?.title).toContain(`${day} de`);
-    });
+    await waitFor(
+      () => {
+        const header = document.querySelector<HTMLButtonElement>(
+          '.hhr-toolbar-day[aria-pressed="true"]'
+        );
+        expect(header?.title).toContain(`${day} de`);
+      },
+      { timeout: 10_000 }
+    );
 
     vi.setSystemTime(new Date(startedAt));
     await act(async () => {

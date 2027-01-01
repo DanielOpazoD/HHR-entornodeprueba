@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
 import { ReminderBadge } from '@/features/reminders/components/ReminderBadge';
 import { ReminderModal } from '@/features/reminders/components/ReminderModal';
 import type { Reminder } from '@/types/reminders';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   createAuthRender,
   createTestAuthUser,
@@ -17,7 +22,6 @@ const mocks = vi.hoisted(() => ({
     docs: { id: string; data: () => Reminder }[];
   }) => {},
   fail: (_error: unknown) => {},
-  recordEvent: vi.fn(),
   shift: 'day' as 'day' | 'night',
 }));
 vi.mock('firebase/firestore', async importOriginal => ({
@@ -34,12 +38,6 @@ vi.mock('firebase/firestore', async importOriginal => ({
 vi.mock('@/features/reminders/services/reminderShared', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getRemindersCollectionRef: vi.fn(),
-}));
-vi.mock('@/features/reminders/services/reminderObservability', () => ({
-  reminderObservability: {
-    logger: { error: vi.fn(), info: vi.fn() },
-    recordEvent: mocks.recordEvent,
-  },
 }));
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(
@@ -93,6 +91,13 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.shift = 'day';
+    setSessionGeneration('test-reminder-feed', 'user:synthetic-user');
+    clearOperationalTelemetryEvents();
+  });
+
+  afterEach(() => {
+    clearOperationalTelemetryEvents();
+    setSessionGeneration(null);
   });
 
   it.each([{ code: 'permission-denied' }, { code: 'unavailable' }])(
@@ -115,10 +120,13 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
       expect(
         screen.queryByText('No hay avisos activos para tu rol y turno.')
       ).not.toBeInTheDocument();
-      expect(mocks.recordEvent).toHaveBeenCalledWith(
-        'subscribe_reminders',
-        'degraded',
-        expect.anything()
+      expect(getOperationalTelemetryEvents()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            operation: 'subscribe_reminders',
+            status: 'degraded',
+          }),
+        ])
       );
     }
   );

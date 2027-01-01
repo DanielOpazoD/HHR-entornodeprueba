@@ -66,10 +66,6 @@ vi.mock('@/services/storage/sync', () => ({
   releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
   renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-  getFirestoreSyncState: vi.fn(() => ({ mode: 'enabled', reason: 'ready' })),
-}));
 const buildRecord = (date: string): DailyRecord => ({
   date,
   beds: {},

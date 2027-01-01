@@ -5,18 +5,14 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 vi.unmock('@/application/ports/dailyRecordPort');
 
 const remote = vi.hoisted(() => ({
-  enabled: false,
   dates: vi.fn(async (): Promise<string[]> => []),
-}));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<object>()),
-  isFirestoreEnabled: () => remote.enabled,
 }));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<object>()),
   getAvailableDatesFromFirestore: remote.dates,
 }));
 
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getAvailableDates } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { executeAnalyzePatients } from '@/features/admin/patient-flow/patientAnalysisUseCase';
@@ -29,12 +25,13 @@ const failLocalIndex = () =>
   });
 
 beforeEach(async () => {
-  remote.enabled = false;
+  setFirestoreEnabled(false);
   remote.dates.mockReset();
   remote.dates.mockResolvedValue([]);
   await hospitalDB.dailyRecords.clear();
 });
 afterEach(async () => {
+  setFirestoreEnabled(true);
   vi.restoreAllMocks();
   await hospitalDB.dailyRecords.clear();
 });
@@ -63,7 +60,7 @@ describe('census date index that could not be read', () => {
   });
 
   it('does not hand out the local days alone as the whole history when the server list fails', async () => {
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     remote.dates.mockRejectedValue(new Error('synthetic server list unavailable'));
     await hospitalDB.dailyRecords.put(DataFactory.createMockDailyRecord('2026-10-01'));
 
@@ -74,7 +71,7 @@ describe('census date index that could not be read', () => {
   });
 
   it('does not hand out the server days alone as the whole history when the local list fails', async () => {
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     remote.dates.mockResolvedValue(['2026-10-02']);
     failLocalIndex();
 
@@ -85,7 +82,7 @@ describe('census date index that could not be read', () => {
   });
 
   it('reports the index unavailable when neither list can be read', async () => {
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     remote.dates.mockRejectedValue(new Error('synthetic server list unavailable'));
     failLocalIndex();
 
@@ -111,7 +108,7 @@ describe('census date index that was read', () => {
   });
 
   it('merges local and server days when both lists are read', async () => {
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     remote.dates.mockResolvedValue(['2026-10-02', '2026-10-01']);
     await hospitalDB.dailyRecords.put(DataFactory.createMockDailyRecord('2026-10-03'));
 
@@ -119,7 +116,7 @@ describe('census date index that was read', () => {
   });
 
   it('starts local and remote date-index reads concurrently when Firestore is enabled', async () => {
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     let releaseLocal!: (dates: string[]) => void;
     vi.spyOn(hospitalDB.dailyRecords, 'orderBy').mockReturnValue({
       reverse: () => ({

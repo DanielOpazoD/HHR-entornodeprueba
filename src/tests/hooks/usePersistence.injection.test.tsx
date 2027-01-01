@@ -10,8 +10,11 @@ import {
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { usePersistence } from '@/hooks/usePersistence';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
-import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const mocks = vi.hoisted(() => ({
@@ -33,20 +36,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   auditEmailSpy?.mockRestore();
+  setSessionGeneration(null);
 });
 
 vi.mock('@/application/audit/writeAuditEventUseCaseLoader', () => ({
   loadExecuteWriteAuditEvent: async () => mocks.audit,
 }));
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalOutcome: vi.fn(),
-}));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  setSessionGeneration('test-persistence', 'user:test');
+  clearOperationalTelemetryEvents();
   mocks.repository.getForDateWithMeta.mockResolvedValue({
     record: { date: '2026-07-16', beds: {} },
     compatibilityIntensity: 'none',
@@ -124,14 +124,12 @@ it('emits only one failed operational telemetry event when day initialization fa
   });
 
   expect(created).toBe(false);
-  expect(recordOperationalOutcome).not.toHaveBeenCalled();
-  expect(recordOperationalTelemetry).toHaveBeenCalledTimes(1);
-  expect(recordOperationalTelemetry).toHaveBeenCalledWith(
-    expect.objectContaining({
-      category: 'create_day',
-      status: 'failed',
-      operation: 'initialize_daily_record',
-      date: '2026-07-17',
-    })
-  );
+  const events = getOperationalTelemetryEvents();
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({
+    category: 'create_day',
+    status: 'failed',
+    operation: 'initialize_daily_record',
+    date: '2026-07-17',
+  });
 });

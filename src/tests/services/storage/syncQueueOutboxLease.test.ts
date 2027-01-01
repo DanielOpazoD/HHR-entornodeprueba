@@ -23,10 +23,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
   };
 });
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 vi.mock('@/shared/runtime/e2eRuntime', async importOriginal => ({
   ...(await importOriginal<typeof import('@/shared/runtime/e2eRuntime')>()),
   isE2ERuntimeEnabled: () => true,
@@ -34,7 +30,10 @@ vi.mock('@/shared/runtime/e2eRuntime', async importOriginal => ({
 
 import { getDoc, setDoc } from 'firebase/firestore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { processSyncQueue, queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';
@@ -43,6 +42,7 @@ import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueu
 import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
@@ -66,6 +66,7 @@ describe('sync queue transactional outbox and leases', () => {
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();
     localStorage.clear();
+    clearOperationalTelemetryEvents();
     window.__HHR_E2E_OVERRIDE__ = undefined;
     vi.clearAllMocks();
     vi.mocked(getDoc).mockResolvedValue({
@@ -74,6 +75,10 @@ describe('sync queue transactional outbox and leases', () => {
     } as Awaited<ReturnType<typeof getDoc>>);
     vi.mocked(setDoc).mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  });
+
+  afterEach(() => {
+    clearSyntheticSession();
   });
 
   it('keeps the outbox projection intact when a server snapshot arrives before write acknowledgement', async () => {
@@ -460,6 +465,8 @@ describe('sync queue transactional outbox and leases', () => {
   });
 
   it('records telemetry when a worker completion no longer owns the claimed task', async () => {
+    admitSyntheticSession('user:test', 'test-lease');
+    clearOperationalTelemetryEvents();
     await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord('2025-01-24', 'v1'));
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     vi.mocked(setDoc).mockImplementationOnce(async () => {
@@ -471,7 +478,7 @@ describe('sync queue transactional outbox and leases', () => {
         throw new Error('Expected a processing task to be claimed before transport completes.');
       }
       await hospitalDB.syncQueue.update(processingTask.id, { leaseUntil: 1 });
-      await createDexieSyncQueueStore().claimReadyPending(FRESH_WORKER_NOW_MS, 1, null, {
+      await createDexieSyncQueueStore().claimReadyPending(FRESH_WORKER_NOW_MS, 1, 'user:test', {
         leaseOwner: 'worker-fresh',
         leaseUntil: FRESH_WORKER_LEASE_UNTIL_MS,
         attemptId: 'attempt-fresh',
@@ -486,7 +493,7 @@ describe('sync queue transactional outbox and leases', () => {
       leaseOwner: 'worker-fresh',
       attemptId: 'attempt-fresh',
     });
-    expect(recordOperationalTelemetry).toHaveBeenCalledWith(
+    expect(getOperationalTelemetryEvents()).toContainEqual(
       expect.objectContaining({
         category: 'sync',
         operation: 'sync_queue_stale_claim_noop',

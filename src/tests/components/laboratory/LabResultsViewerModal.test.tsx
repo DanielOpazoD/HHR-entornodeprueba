@@ -20,28 +20,6 @@ vi.unmock('@/features/laboratory/components/LabExportConfigDialog');
 vi.unmock('@/features/laboratory/components/SyslabAccessPrompt');
 vi.unmock('@/features/laboratory/types/labViewerTypes');
 
-// Mock BaseModal to render title + children
-vi.mock('@/components/shared/BaseModal', () => ({
-  BaseModal: ({
-    isOpen,
-    title,
-    headerActions,
-    children,
-  }: {
-    isOpen: boolean;
-    title: React.ReactNode;
-    headerActions?: React.ReactNode;
-    children: React.ReactNode;
-  }) =>
-    isOpen ? (
-      <div data-testid="base-modal">
-        <div>{title}</div>
-        {headerActions}
-        {children}
-      </div>
-    ) : null,
-}));
-
 // Mock recharts to avoid canvas issues in jsdom
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -64,24 +42,6 @@ vi.mock('@/features/laboratory/hooks/useLabViewer', () => ({
 const mockUseSyslabAccess = vi.fn();
 vi.mock('@/features/laboratory/hooks/useSyslabAccess', () => ({
   useSyslabAccess: (...args: unknown[]) => mockUseSyslabAccess(...args),
-}));
-
-vi.mock('@/features/laboratory/controllers/labFormattingController', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/features/laboratory/controllers/labFormattingController')
-  >()),
-  isOutOfRange: (result: string, ref: string) => {
-    const m = ref.match(/([\d.]+)-([\d.]+)/);
-    if (!m) return null;
-    const v = parseFloat(result);
-    if (isNaN(v)) return null;
-    return v < parseFloat(m[1]) || v > parseFloat(m[2]);
-  },
-  formatLabResult: (result: string, unit: string) => ({ display: result, displayUnit: unit }),
-}));
-
-vi.mock('@/features/laboratory/services/labExcelService', () => ({
-  exportComparisonToExcel: vi.fn(),
 }));
 
 vi.mock('@/features/laboratory/services/syslabService', () => ({

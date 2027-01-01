@@ -15,16 +15,6 @@ vi.mock('@/context/AuditContext', () => ({
   useAuditContext: vi.fn(),
 }));
 
-vi.mock('@/domain/patient/patientFactory', () => ({
-  createEmptyPatient: (bedId: string) => ({
-    bedId,
-    patientName: '',
-    rut: '',
-    pathology: '',
-    location: '',
-  }),
-}));
-
 type ClinicalRole = 'admin' | 'nurse_hospital';
 type MovementScenario = 'cma' | 'discharge' | 'transfer';
 
