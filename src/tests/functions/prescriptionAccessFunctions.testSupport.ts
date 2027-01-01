@@ -2,8 +2,8 @@ import { createRequire } from 'node:module';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const prescriptionAccess = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
-const prescriptionPinAuth = require('../../../functions/lib/prescriptions/prescriptionPinAuth.js');
+const prescriptionAccess = require('../../../functions/lib/document-scanner/scannerAccessFunctions.js');
+const prescriptionPinAuth = require('../../../functions/lib/document-scanner/scannerPinAuth.js');
 
 export const {
   createListUploadPatientOptionsHandler,

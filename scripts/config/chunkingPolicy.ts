@@ -77,7 +77,7 @@ const ONLINE_ONLY_IMPORTER_PATHS: readonly string[] = [
 
 // Clinical documents entrypoints and independently lazy services stay outside the workspace chunk.
 const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
-  /\/src\/features\/clinical-documents\/(?:index\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:ieehPdfService|clinicalDocumentPdfService)\.ts)|clinicalDocumentAi/;
+  /\/src\/features\/clinical-documents\/(?:index\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/clinicalDocumentPdfService\.ts)|clinicalDocumentAi/;
 
 // Offline clinical library calculators & shared tool frame (excludes drawer/quick-action barrels and
 // online PDF/form tools). The files are declared in scripts/feature-dependency-matrix.json, next to

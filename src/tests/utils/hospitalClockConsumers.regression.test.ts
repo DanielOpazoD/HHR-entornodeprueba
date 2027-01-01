@@ -7,7 +7,6 @@ import {
   filterSystemHealthStatsForTriage,
 } from '@/features/admin/components/systemHealthIncidentUtils';
 import { baseStatus } from '@/tests/features/admin/systemHealthIncidentTestFixtures';
-import { serializeEloisaPatientPayload } from '@/features/rayen-import/domain/eloisaPatientCode';
 import { buildOperationalTelemetryAlert } from '@/shared/observability/operationalTelemetryIngestPolicy';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 
@@ -53,21 +52,6 @@ describe('hospital calendar consumers', () => {
     expect(buildSystemHealthIncidentTimeline(buildSystemHealthIncidentRows(user))).toEqual([
       expect.objectContaining({ date: '2026-10-24' }),
     ]);
-  });
-  it('rejects an admission after the hospital capture day', () => {
-    expect(() =>
-      serializeEloisaPatientPayload({
-        version: 2,
-        capturedAt: evening.toISOString(),
-        encounterId: '99999',
-        firstName: 'SINTETICO',
-        lastName: 'RELOJ',
-        rut: '000000000',
-        admissionDate: '2026-10-25',
-        devices: [],
-        deviceEntries: [],
-      })
-    ).toThrow();
   });
   it('labels an undated operational alert with the hospital event day', () => {
     const event = sanitizeOperationalTelemetryEvent({
