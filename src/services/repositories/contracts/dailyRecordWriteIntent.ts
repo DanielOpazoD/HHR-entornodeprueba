@@ -1,3 +1,5 @@
+import type { IntentionalBedClearRequest } from '@/types/domain/intentionalBedClear';
+import type { SpecialtyManualIntent } from '@/types/domain/specialtyDecision';
 import type { PartialUpdateDailyRecordOptions } from './dailyRecordCommands';
 
 /**
@@ -60,4 +62,30 @@ export const resolveDailyRecordWriteIntent = (
         flags.requireRemoteAuthorityFirst === true &&
         flags.requireAtomicCas === true),
   };
+};
+
+/** The server commits before anything is stored locally and returns the record it accepted. */
+const confirmed = { requireConfirmedRecord: true, requireRemoteAuthorityFirst: true } as const;
+
+/**
+ * The options of each write the server decides, for callers that go straight to the repository.
+ * A caller names the write and adds what is its own: the session, the base record, a write lease.
+ */
+export const serverDecidedWrite = {
+  confirmed: () => confirmed,
+
+  /** Rejected, never merged, if the day changed since the caller's base record. */
+  exactRevision: () => ({ ...confirmed, requireAtomicCas: true }) as const,
+
+  /** A confirmed clear of an occupied bed or crib; the screen waits for the server. */
+  bedClear: (intentionalBedClear: IntentionalBedClearRequest) =>
+    ({ ...confirmed, intentionalBedClear }) as const,
+
+  /** The same clear, shown at once and rolled back if the server rejects it. */
+  bedClearShownAtOnce: (intentionalBedClear: IntentionalBedClearRequest) =>
+    ({ ...confirmed, optimisticRemoteConfirmed: true, intentionalBedClear }) as const,
+
+  /** An exact online specialty decision. */
+  specialtyDecision: (specialtyIntent: SpecialtyManualIntent) =>
+    ({ ...confirmed, requireAtomicCas: true, specialtyIntent }) as const,
 };

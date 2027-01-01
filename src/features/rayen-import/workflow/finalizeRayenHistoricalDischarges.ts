@@ -13,6 +13,7 @@ import {
 import { markDailyRecordRemoteConfirmed } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { setRemoteConfirmedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
+import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
 import { assertRayenCensusPersistenceConfirmed } from '../domain/rayenCensusPersistenceGuard';
 import { matchesDischargeSubject } from '../domain/dischargeSubjectIdentity';
@@ -135,16 +136,14 @@ export const finalizeRayenHistoricalDischarges = async (
           const write = await repository.updatePartial(fresh.date, patch, {
             authoringSession: session.session,
             baseRecord: fresh,
-            intentionalBedClear: {
+            ...serverDecidedWrite.bedClear({
               bedId,
               confirmedLastUpdated: fresh.lastUpdated,
               confirmedOccupant: buildConfirmedBedOccupantIdentity(patient),
               confirmedAssociatedCrib: patient.clinicalCrib
                 ? buildConfirmedAssociatedCribIdentity(patient.clinicalCrib)
                 : null,
-            },
-            requireRemoteAuthorityFirst: true,
-            requireConfirmedRecord: true,
+            }),
             dailyRecordWriteLease: historicalLease,
           });
           session.check();
@@ -230,9 +229,7 @@ export const finalizeRayenHistoricalDischarges = async (
       const write = await repository.updatePartial(current.date, patch, {
         authoringSession: session.session,
         baseRecord: current,
-        intentionalBedClear: intent,
-        requireRemoteAuthorityFirst: true,
-        requireConfirmedRecord: true,
+        ...serverDecidedWrite.bedClear(intent),
         dailyRecordWriteLease,
       });
       session.check();
