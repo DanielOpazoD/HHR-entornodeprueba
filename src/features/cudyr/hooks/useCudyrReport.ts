@@ -193,6 +193,7 @@ export const useCudyrReport = (
         for (let attempt = 0; attempt < 2; attempt += 1) {
           inFlightRange.current = { month, from, to: currentTo };
           const readStartedAt = new Date().toISOString();
+          const startedEpoch = scope ? store.epochFor(month) : undefined;
           const loaded = await loader(from, currentTo, request.signal);
           const result: CudyrReportDataset = {
             ...loaded,
@@ -254,6 +255,7 @@ export const useCudyrReport = (
           }
 
           // Cache clean result when the loader itself did not already populate the full month.
+          let supersededByCache = false;
           if (scope && !result.localPendingApplied) {
             const fullCached =
               from.slice(0, 7) === currentTo.slice(0, 7) ? store.getFullMonth(month) : undefined;
@@ -264,9 +266,30 @@ export const useCudyrReport = (
               fullCached.policyVersion === 3 &&
               fullCached.monthRevision === result.monthRevision
             );
-            if (!alreadyFreshFull) {
-              store.put({ ...result, readStartedAt } as CudyrReportDataset);
+            if (alreadyFreshFull) {
+              if (startedEpoch !== undefined && store.epochFor(month) !== startedEpoch) {
+                supersededByCache = true;
+              }
+            } else if (
+              !store.put({ ...result, readStartedAt } as CudyrReportDataset, startedEpoch)
+            ) {
+              supersededByCache = true;
             }
+          }
+
+          if (supersededByCache) {
+            const fallback = fallbackForDesiredRange();
+            setData(
+              markDatasetInvalidated(
+                fallback ||
+                  (targetFitsResult
+                    ? sliceCudyrReportDataset(result, target.from, target.to)
+                    : result)
+              )
+            );
+            setError(INVALIDATED_ERROR);
+            recordCudyrOperation('cudyr_report_read', startedAt, 'failed');
+            return;
           }
 
           const displayed = targetFitsResult

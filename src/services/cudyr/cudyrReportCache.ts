@@ -294,7 +294,10 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
         reports.set(id, { ...report, cacheVerificationRequired: true });
       }
       save();
-      if (options?.notifyConsumers) notify('*', 'revalidate');
+      if (options?.notifyConsumers) {
+        bumpMonthEpoch('*');
+        notify('*', 'revalidate');
+      }
     },
 
     clear() {

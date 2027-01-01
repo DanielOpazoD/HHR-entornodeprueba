@@ -399,4 +399,58 @@ describe('Interactive census CUDYR card (1-call aggregate indicator)', () => {
     );
     expect(screen.getByText('9/10 elegibles')).toBeVisible();
   });
+
+  it('refreshes on remount when a month was invalidated while the indicator was unmounted', async () => {
+    const first = render(<CudyrMonthlyIndicator date="2026-10-10" />);
+    await screen.findByText('50/100 elegibles');
+    expect(readCudyrIndicatorSummary).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    cudyrReportCache(loadCudyrReport, `owner-a:${generation}`, true).invalidateMonth('2026-10');
+    vi.mocked(readCudyrIndicatorSummary).mockResolvedValueOnce({
+      generatedAt: '2026-10-10T20:10:00Z',
+      months: {
+        '2026-08': monthEntry(10, 8, '2026-08-31'),
+        '2026-09': monthEntry(10, 9, '2026-09-30'),
+        '2026-10': monthEntry(100, 80, '2026-10-08'),
+      },
+    });
+    render(<CudyrMonthlyIndicator date="2026-10-10" />);
+    await screen.findByText('80/100 elegibles');
+    expect(readCudyrIndicatorSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not invalidate healthy selectedMonth when a prior missing month repair fails with data-loss', async () => {
+    const shared = cudyrReportCache(loadCudyrReport, `owner-a:${generation}`, true);
+    shared.put({
+      schemaVersion: 1,
+      policyVersion: 3,
+      monthRevision: 2,
+      from: '2026-10-01',
+      to: '2026-10-31',
+      generatedAt: '2026-10-10T20:00:00Z',
+      rows: [],
+      observations: [],
+      captures: [],
+      corrections: [],
+      dischargeAudit: [],
+      coverage: [],
+      issues: [],
+    });
+    vi.mocked(readCudyrIndicatorSummary).mockResolvedValueOnce({
+      generatedAt: '2026-10-10T20:00:00Z',
+      months: {
+        '2026-08': monthEntry(10, 8, '2026-08-31'),
+        '2026-09': monthEntry(0, 0, '', 'missing'),
+        '2026-10': monthEntry(100, 50, '2026-10-08'),
+      },
+    });
+    vi.mocked(readCudyrMonthProjection).mockRejectedValueOnce(
+      Object.assign(new Error('Respaldo dañado en sep'), { code: 'functions/data-loss' })
+    );
+    render(<CudyrMonthlyIndicator date="2026-10-10" />);
+    await waitFor(() => expect(readCudyrMonthProjection).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText(/Acum\. 2026/)).toHaveTextContent('No disponible'));
+    expect(shared.getFullMonth('2026-10')).toBeDefined();
+  });
 });

@@ -23,6 +23,7 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 interface CachedIndicatorEntry {
   day: string;
   firstSyncAt: string;
+  cacheEpoch?: number;
   summary: CudyrIndicatorSummary;
 }
 
@@ -96,6 +97,7 @@ const loadSessionCache = (scope: string): Map<string, CachedIndicatorEntry> => {
       indicatorCache.set(month, {
         day: value.day,
         firstSyncAt: value.firstSyncAt,
+        ...(typeof value.cacheEpoch === 'number' ? { cacheEpoch: value.cacheEpoch } : {}),
         summary: {
           ...s,
           through: typeof s.through === 'string' ? s.through : undefined,
@@ -154,8 +156,15 @@ const cacheKeyForSync = (
 const isEntryFresh = (
   hit: CachedIndicatorEntry | undefined,
   slot: string,
-  syncMarker: string
-): boolean => Boolean(hit && hit.day === slot && hit.firstSyncAt === syncMarker);
+  syncMarker: string,
+  currentEpoch: number
+): boolean =>
+  Boolean(
+    hit &&
+    hit.day === slot &&
+    hit.firstSyncAt === syncMarker &&
+    (hit.cacheEpoch ?? 0) === currentEpoch
+  );
 
 const isDataLossError = (error: unknown): boolean => {
   const code =
@@ -258,7 +267,9 @@ export const useCudyrYearIndicatorSummary = (
   const allFresh =
     Boolean(scope) &&
     yearMonths.length > 0 &&
-    yearMonths.every(m => isEntryFresh(storeForRender.get(m), slot, syncMarkers[m] || ''));
+    yearMonths.every(m =>
+      isEntryFresh(storeForRender.get(m), slot, syncMarkers[m] || '', sharedCache?.epochFor(m) ?? 0)
+    );
 
   useEffect(() => {
     if (!scope || !yearMonths.length || allFresh) return;
@@ -282,7 +293,8 @@ export const useCudyrYearIndicatorSummary = (
 
     const applyReply = (
       reply: Awaited<ReturnType<typeof readCudyrIndicatorSummary>>,
-      keepMissingBusy: boolean
+      keepMissingBusy: boolean,
+      startedEpochs: Record<string, number>
     ) => {
       const nextReads: Record<string, CudyrIndicatorRead> = {};
       for (const m of yearMonths) {
@@ -308,7 +320,12 @@ export const useCudyrYearIndicatorSummary = (
           continue;
         }
         const summary = toIndicatorSummary(entry, m);
-        store.set(m, { day: slot, firstSyncAt: syncMarkers[m] || '', summary });
+        store.set(m, {
+          day: slot,
+          firstSyncAt: syncMarkers[m] || '',
+          cacheEpoch: startedEpochs[m] ?? cache.epochFor(m),
+          summary,
+        });
         nextReads[m] = { summary, busy: false, error: '' };
       }
       saveSessionCache(scope, store);
@@ -330,7 +347,7 @@ export const useCudyrYearIndicatorSummary = (
         const base = prev.scope === scope ? { ...prev.reads } : {};
         for (const m of yearMonths) {
           const hit = store.get(m);
-          if (!isEntryFresh(hit, slot, syncMarkers[m] || '')) {
+          if (!isEntryFresh(hit, slot, syncMarkers[m] || '', cache.epochFor(m))) {
             base[m] = {
               summary: base[m]?.summary ?? hit?.summary ?? null,
               busy: true,
@@ -343,18 +360,21 @@ export const useCudyrYearIndicatorSummary = (
         return { scope, reads: base };
       });
 
+      let handledPriorDataLoss = false;
       try {
+        const firstEpochs = Object.fromEntries(yearMonths.map(m => [m, cache.epochFor(m)]));
         let reply = await readCudyrIndicatorSummary(selectedMonth, guard);
         if (controller.signal.aborted || authoringSessionScope() !== scope) return;
 
         const missingPrior = yearMonths.filter(
           m => m !== selectedMonth && reply.months[m]?.state === 'missing'
         );
-        applyReply(reply, missingPrior.length > 0);
+        applyReply(reply, missingPrior.length > 0, firstEpochs);
 
         if (missingPrior.length > 0) {
           for (const missingMonth of missingPrior) {
             if (controller.signal.aborted || authoringSessionScope() !== scope) return;
+            const matEpoch = cache.epochFor(missingMonth);
             try {
               const matReply = await readCudyrMonthProjection(
                 { month: missingMonth, detail: 'control' },
@@ -366,27 +386,31 @@ export const useCudyrYearIndicatorSummary = (
                 matReply.official.state === 'ready'
               ) {
                 const decoded = await decodeOfficialCudyrReport(matReply.official);
-                if (authoringSessionScope() === scope) cache.put(decoded);
+                if (authoringSessionScope() === scope) cache.put(decoded, matEpoch);
               }
             } catch (matErr) {
-              if (isDataLossError(matErr)) invalidateShared(missingMonth);
+              if (isDataLossError(matErr)) {
+                invalidateShared(missingMonth);
+                handledPriorDataLoss = true;
+              }
               throw matErr;
             }
           }
           if (controller.signal.aborted || authoringSessionScope() !== scope) return;
+          const secondEpochs = Object.fromEntries(yearMonths.map(m => [m, cache.epochFor(m)]));
           reply = await readCudyrIndicatorSummary(selectedMonth, guard);
           if (controller.signal.aborted || authoringSessionScope() !== scope) return;
-          applyReply(reply, false);
+          applyReply(reply, false, secondEpochs);
         }
       } catch (caught) {
-        if (isDataLossError(caught)) invalidateShared(selectedMonth);
+        if (!handledPriorDataLoss && isDataLossError(caught)) invalidateShared(selectedMonth);
         if (controller.signal.aborted || authoringSessionScope() !== scope) return;
         const message = caught instanceof Error ? caught.message : 'No se pudo leer CUDYR';
         setState(prev => {
           const base = prev.scope === scope ? { ...prev.reads } : {};
           for (const m of yearMonths) {
             const hit = store.get(m);
-            if (!isEntryFresh(hit, slot, syncMarkers[m] || '')) {
+            if (!isEntryFresh(hit, slot, syncMarkers[m] || '', cache.epochFor(m))) {
               base[m] = {
                 summary: hit?.summary ?? base[m]?.summary ?? null,
                 busy: false,
@@ -409,7 +433,7 @@ export const useCudyrYearIndicatorSummary = (
     state.scope === scope ? { ...state.reads } : {};
   for (const m of yearMonths) {
     const hit = storeForRender.get(m);
-    if (hit && isEntryFresh(hit, slot, syncMarkers[m] || '')) {
+    if (hit && isEntryFresh(hit, slot, syncMarkers[m] || '', sharedCache?.epochFor(m) ?? 0)) {
       effectiveReads[m] = { summary: hit.summary, busy: false, error: '' };
     }
   }
