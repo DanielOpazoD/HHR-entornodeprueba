@@ -6,6 +6,7 @@ import {
   BellRing,
   ClipboardCheck,
   Database,
+  Image as ImageIcon,
   ShieldCheck,
   SlidersHorizontal,
   Users,
@@ -85,6 +86,13 @@ const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
         icon: SlidersHorizontal,
         module: 'CONFIGURATION',
         matches: ['CONFIGURATION'],
+      },
+      {
+        id: 'login-appearance',
+        label: 'Inicio de sesión',
+        icon: ImageIcon,
+        module: 'LOGIN_APPEARANCE',
+        matches: ['LOGIN_APPEARANCE'],
       },
       {
         id: 'roles',

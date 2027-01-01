@@ -42,6 +42,7 @@ const ROLE_ACCESS_MATRIX = {
       'DATA_MAINTENANCE',
       'DIAGNOSTICS',
       'FUNCTIONS_TELEMETRY',
+      'LOGIN_APPEARANCE',
       'CONFIGURATION',
       'DATA',
       'COMMUNICATIONS',
@@ -51,6 +52,7 @@ const ROLE_ACCESS_MATRIX = {
       'ADMISSION_AUDIT',
     ],
     canEdit: [
+      'LOGIN_APPEARANCE',
       'CENSUS',
       'ANALYTICS',
       'CUDYR',

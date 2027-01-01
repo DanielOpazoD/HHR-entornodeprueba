@@ -1,13 +1,9 @@
-import React, { lazy, Suspense, useState } from 'react';
-import { ErrorBoundary } from 'react-error-boundary';
-import { LoginLandscape } from './LoginLandscape';
+import React, { useState } from 'react';
+import { LoginScenery } from './LoginScenery';
+import { useLoginAppearance } from './useLoginAppearance';
 import { useNewYearCelebrationDay } from './newYearCelebration';
 import { LoginPageCard } from './LoginPageCard';
 import { useLoginPageController } from './useLoginPageController';
-import { LoginScreenLayout } from '@/components/ui/LoginScreenLayout';
-
-// Seasonal decoration: fetched only on the celebration days and never allowed to block login.
-const LoginNewYearFireworks = lazy(() => import('./LoginNewYearFireworks'));
 
 export interface LoginPageProps {
   onLoginSuccess: () => void;
@@ -37,22 +33,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   } = useLoginPageController(onLoginSuccess, initialAuthError, onPreloadPostLoginRoute);
   const mode = isDayGradient ? 'day' : 'night';
   const signingIn = isGoogleLoading || individualBusy;
+  const { scene, image } = useLoginAppearance(mode, signingIn);
   return (
-    <LoginScreenLayout
+    <LoginScenery
       mode={mode}
-      scenery={
-        <>
-          <LoginLandscape mode={mode} signingIn={signingIn} />
-          {celebratingNewYear && (
-            <ErrorBoundary fallback={null}>
-              <Suspense fallback={null}>
-                <LoginNewYearFireworks mode={mode} paused={signingIn} />
-              </Suspense>
-            </ErrorBoundary>
-          )}
-        </>
-      }
-      testId="login-page"
+      scene={image ? scene : undefined}
+      image={image}
+      signingIn={signingIn}
+      fireworks={scene?.fireworks ?? celebratingNewYear}
       authState={isGoogleLoading ? 'google-loading' : individualBusy ? 'rut-loading' : 'idle'}
       onToggleMode={toggleBackgroundMode}
     >
@@ -68,6 +56,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         canRetryGoogleSignIn={canRetryGoogleSignIn}
         onGoogleSignIn={() => handleGoogleSignIn()}
       />
-    </LoginScreenLayout>
+    </LoginScenery>
   );
 };

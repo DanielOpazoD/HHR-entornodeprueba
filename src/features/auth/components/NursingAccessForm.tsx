@@ -18,6 +18,7 @@ import {
 
 interface Props {
   onSuccess: () => void;
+  preview?: boolean;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onPreloadPostLoginRoute?: () => void;
@@ -30,6 +31,7 @@ const LABEL_CLASS = 'block font-medium text-slate-800';
 
 export default function NursingAccessForm({
   onSuccess,
+  preview,
   disabled,
   onBusyChange,
   onPreloadPostLoginRoute,
@@ -38,6 +40,7 @@ export default function NursingAccessForm({
   const mounted = useRef(true);
   const prepared = useRef(false);
   useEffect(() => {
+    if (preview) return;
     mounted.current = true;
     // Overlap cold start and CORS with typing. Submission never waits for this request.
     if (!prepared.current && navigator.onLine) {
@@ -47,7 +50,7 @@ export default function NursingAccessForm({
     return () => {
       mounted.current = false;
     };
-  }, []);
+  }, [preview]);
   const [mode, setMode] = useState<Mode>('login');
   const [rut, setRut] = useState('');
   const [password, setPassword] = useState('');
