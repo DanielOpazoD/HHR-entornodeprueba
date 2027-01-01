@@ -5,7 +5,8 @@ import { LAYER_Z_INDEX } from '@/shared/ui/layering';
  * Escalera interna de la tabla del censo, de abajo hacia arriba.
  *
  * adornos de celda < columna fija de cama < cabecera que se desplaza con la tabla
- *   < celda de acciones < (cabecera fija: `LAYER_Z_INDEX.censusHeader`)
+ *   < celda de acciones < (barras de vista: `LAYER_Z_INDEX.stickyContent`)
+ *   < (cabecera fija: `LAYER_Z_INDEX.censusHeader`)
  *   < dotación con nombre a la vista < dotación con desplegable abierto.
  *
  * Ni la tabla ni sus filas crean un contexto de apilamiento: las capas de sus celdas, de su
@@ -24,13 +25,13 @@ export const CENSUS_TABLE_LAYER = {
   bedColumn: 20,
   /** Cabecera cuando la tabla desborda: se desplaza con ella dentro de su marco, sin pegarse a la página. */
   scrollingHeader: 30,
-  /** Celda de acciones de la fila: sobre la columna fija de cama, bajo la cabecera fija. */
+  /** Celda de acciones de la fila: sobre la columna fija de cama, bajo el aviso de día antiguo. */
   rowActions: 36,
   /** Dotación mientras muestra el nombre completo de un selector: sobre la cabecera fija del censo. */
   staffHeaderHint: 39,
   /**
    * Dotación con un desplegable propio abierto (monitor de Eloísa): sobre la cabecera fija del
-   * censo. Comparte valor con la barra de fecha (`LAYER_Z_INDEX.dateStrip`); no debe superarla.
+   * censo, siempre bajo la barra de fecha (`LAYER_Z_INDEX.dateStrip`).
    */
   staffHeaderOverlay: 40,
 } as const;
