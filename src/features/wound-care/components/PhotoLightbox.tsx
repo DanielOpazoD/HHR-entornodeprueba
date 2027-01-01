@@ -25,6 +25,7 @@ import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
 import { woundCareStorageService } from '@/features/wound-care/services/woundCareStorageService';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface PhotoLightboxProps {
   photos: WoundCarePhoto[];
@@ -254,8 +255,8 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Visor de fotografías de curaciones"
-      className="fixed inset-0 z-[9999] bg-black flex flex-col outline-none animate-[fadeIn_200ms_ease-out]"
-      style={{ width: '100vw', height: '100vh' }}
+      className="fixed inset-0 bg-black flex flex-col outline-none animate-[fadeIn_200ms_ease-out]"
+      style={{ width: '100vw', height: '100vh', zIndex: LAYER_Z_INDEX.modalViewer }}
       onClick={() => {
         if (!zoom.isZoomed) onClose();
       }}

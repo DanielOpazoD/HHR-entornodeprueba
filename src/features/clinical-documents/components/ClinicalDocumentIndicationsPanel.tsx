@@ -12,6 +12,7 @@ import { ClinicalDocumentIndicationsItems } from '@/features/clinical-documents/
 import { ClinicalDocumentIndicationsTabSettings } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsTabSettings';
 import { useDraftValue } from '@/hooks/useChangedOnRender';
 import { downloadBlob } from '@/utils/downloadBlob';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface ClinicalDocumentIndicationsPanelProps {
   isOpen: boolean;
@@ -131,7 +132,11 @@ export const ClinicalDocumentIndicationsPanel: React.FC<ClinicalDocumentIndicati
   };
 
   const panel = isOpen ? (
-    <div className="clinical-document-indications-portal-layer" aria-hidden={false}>
+    <div
+      className="clinical-document-indications-portal-layer"
+      style={{ zIndex: LAYER_Z_INDEX.modalPopover }}
+      aria-hidden={false}
+    >
       <div className="clinical-document-indications-backdrop" onClick={onToggle} />
       <aside className="clinical-document-indications-panel" aria-label="Panel de indicaciones">
         <ClinicalDocumentIndicationsPanelHeader

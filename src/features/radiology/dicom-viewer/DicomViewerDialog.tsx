@@ -26,7 +26,7 @@ export interface DicomViewerDialogProps {
 export const DicomViewerDialog: React.FC<DicomViewerDialogProps> = props => (
   <BaseModal
     isOpen
-    backdropZIndex={LAYER_Z_INDEX.modal + 1}
+    backdropZIndex={LAYER_Z_INDEX.modalViewer}
     onClose={props.onClose}
     title={`Visor DICOM · ${props.title}`}
     size="3xl"

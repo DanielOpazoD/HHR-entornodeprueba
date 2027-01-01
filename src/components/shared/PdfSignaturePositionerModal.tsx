@@ -116,7 +116,6 @@ export default function PdfSignaturePositionerModal({
       title={`Posición y tamaño · ${target.documentTitle}`}
       icon={<Move size={17} />}
       size="3xl"
-      backdropZIndex={80}
       closeOnBackdrop={false}
       dataTestId="pdf-signature-positioner-modal"
     >

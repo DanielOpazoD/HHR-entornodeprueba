@@ -35,6 +35,7 @@ import type {
 } from '@/domain/clinical-documents/entities';
 import { formatClinicalDocumentDate } from '@/features/clinical-documents/domain/clinicalDocumentPresentation';
 import { readClinicalTimestamp } from '@/utils/dateDisplayUtils';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface ClinicalDocumentVersionHistoryProps {
   versions: ClinicalDocumentVersionMeta[];
@@ -94,7 +95,10 @@ export const ClinicalDocumentVersionHistory: React.FC<ClinicalDocumentVersionHis
   const versionByNumber = new Map(versions.map(version => [version.version, version]));
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+    <div
+      style={{ zIndex: LAYER_Z_INDEX.modal }}
+      className="fixed inset-0 flex items-center justify-center px-4"
+    >
       <div className="fixed inset-0 bg-black/20 backdrop-blur-[2px]" onClick={onClose} />
       <div
         ref={modalRef}
