@@ -64,6 +64,8 @@ export function useLoginAppearance(mode: LoginBackgroundMode, signingIn: boolean
     return () => {
       photo.onload = null;
     };
-  }, [url, loaded, signingIn]);
+    // Each successful poll or reconnect supplies a fresh scene. Only an
+    // image that still hasn't loaded needs another attempt.
+  }, [scene, url, loaded, signingIn]);
   return { scene, image: url && loaded === url ? url : undefined };
 }

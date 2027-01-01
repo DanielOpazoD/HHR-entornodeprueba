@@ -24,6 +24,9 @@ const scene = z.object({
 });
 const scenes = z.object({ day: scene, night: scene });
 export const maxAssets = 24;
+// A single atomic save can include the entire catalog. Base64 plus metadata
+// must fit within Firestore's 10 MiB request, even for a brand new catalog.
+export const maxEncodedImageLength = 380000;
 export const maxPeriods = 36;
 const config = z.object({
   schemaVersion: z.literal(1),
@@ -187,6 +190,9 @@ export async function saveAppearance(draft: Appearance, images: Images) {
     for (const id of newIds) {
       if (!images[id]) throw new Error('Falta una imagen. Vuelve a cargarla.');
       if (oldIds.has(id)) continue;
+      if (images[id].length > maxEncodedImageLength) {
+        throw new Error('La imagen supera el tamaño permitido. Vuelve a cargarla.');
+      }
       const bytes = Bytes.fromBase64String(images[id].slice('data:image/webp;base64,'.length));
       transaction.set(asset(id), { bytes });
     }

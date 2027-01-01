@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Check, Pencil, Trash2, Upload } from 'lucide-react';
 import { landscapes } from '@/shared/loginAppearance/model';
 import type { Appearance, Images } from './appearanceStore';
-import { maxAssets } from './appearanceStore';
+import { maxAssets, maxEncodedImageLength } from './appearanceStore';
 
 async function convert(file: File) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 15000000) {
@@ -10,16 +10,23 @@ async function convert(file: File) {
   }
   const photo = await createImageBitmap(file);
   const canvas = document.createElement('canvas');
-  const factor = Math.min(1, 1920 / Math.max(photo.width, photo.height));
-  canvas.width = Math.max(1, Math.round(photo.width * factor));
-  canvas.height = Math.max(1, Math.round(photo.height * factor));
+
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No se pudo preparar la imagen.');
-  ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
-  photo.close();
-  for (const quality of [0.88, 0.77, 0.65, 0.5]) {
-    const src = canvas.toDataURL('image/webp', quality);
-    if (src.startsWith('data:image/webp;base64,') && src.length < 930000) return src;
+  try {
+    for (const edge of [1920, 1600, 1280, 960]) {
+      const factor = Math.min(1, edge / Math.max(photo.width, photo.height));
+      canvas.width = Math.max(1, Math.round(photo.width * factor));
+      canvas.height = Math.max(1, Math.round(photo.height * factor));
+      ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.88, 0.77, 0.65]) {
+        const src = canvas.toDataURL('image/webp', quality);
+        if (src.startsWith('data:image/webp;base64,') && src.length <= maxEncodedImageLength)
+          return src;
+      }
+    }
+  } finally {
+    photo.close();
   }
   throw new Error('La imagen es demasiado compleja. Prueba con una resolución menor.');
 }
