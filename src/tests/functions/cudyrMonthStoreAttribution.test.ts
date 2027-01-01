@@ -3,7 +3,13 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { supplementBytes, supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
 import {
+  buildBedOccupant,
   createControllableHospital,
+  putCudyrCapture,
+  putCudyrObservation,
+  putDailyRecord,
+  readControlMonth,
+  readFullMonth,
   seedDay,
   seedObservedBedDay,
 } from '@/tests/support/cudyrMonthStoreHospital';
@@ -38,11 +44,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     seedDay(env01, '2026-09-01', ep01, 'C2', '2026-09-05T18:00:00.000Z');
     seedDay(env01, '2026-09-03', ep01, 'C2', '2026-09-05T18:00:00.000Z');
     const now01 = new Date('2026-09-06T19:00:00.000Z');
-    const r01Init = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-09', detail: 'control' },
-      now01
-    );
+    const r01Init = await readControlMonth(env01.hospital, '2026-09', now01);
     expect(r01Init.days['2026-09-02'].eligible).toBe(1);
     const d01Orig = env01.docs.get('hospitals/hanga_roa/dailyRecords/2026-09-01')!.data;
     env01.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
@@ -61,11 +63,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         },
       ],
     });
-    const r01Excl = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-09', detail: 'control' },
-      now01
-    );
+    const r01Excl = await readControlMonth(env01.hospital, '2026-09', now01);
     expect(r01Excl.days['2026-09-02'].eligible).toBe(0);
     // Now REMOVE the discharge from D01 -> D02 retained flanking episodeSourceStamps and MUST restore 1 eligible!
     env01.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
@@ -73,54 +71,28 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       lastUpdated: '2026-09-06T19:20:00.000Z',
       discharges: [],
     });
-    const r01Restored = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-09', detail: 'control' },
-      now01
-    );
-    const r01Clean = await readMonthProjection(
-      env01.cloneCleanSources().hospital,
-      { month: '2026-09', detail: 'control' },
-      now01
-    );
+    const r01Restored = await readControlMonth(env01.hospital, '2026-09', now01);
+    const r01Clean = await readControlMonth(env01.cloneCleanSources().hospital, '2026-09', now01);
     expect(r01Restored.days['2026-09-02'].eligible).toBe(1);
     expect(r01Clean.days['2026-09-02'].eligible).toBe(1);
 
     // R7-02: First-night recovered D01 (mutable) + conforme D02 -> add 00:30 discharge on D02 -> D01 MUST drop to 0 eligible!
     const env02 = createControllableHospital();
     const ep02 = 'ep-r702-fn';
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-10-02', {
-      date: '2026-10-02',
-      lastUpdated: '2026-10-02T23:00:00.000Z',
+    putDailyRecord(env02, '2026-10-02', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep02, {
           patientName: 'Paciente R702',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
           admissionDate: '2026-10-01',
           admissionTime: '10:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env02.put('hospitals/hanga_roa/cudyrHistory/obs-r702-02', {
-      schemaVersion: 1,
-      id: 'obs-r702-02',
+    putCudyrObservation(env02, 'obs-r702-02', {
       eventKey: 'ev-r702-02',
       censusDate: '2026-10-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-10-03T18:00:00.000Z',
-      lastVerifiedAt: '2026-10-03T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r702',
-      lastVerifiedRunId: 'run-r702',
-      captureCensusDate: '2026-10-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: ep02,
         source: 'gestion_camas',
@@ -130,15 +102,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env02.put('hospitals/hanga_roa/cudyrCaptures/cap-r702-02', {
-      schemaVersion: 1,
-      id: 'cap-r702-02',
+    putCudyrCapture(env02, 'cap-r702-02', {
       censusDate: '2026-10-02',
       observationIds: ['obs-r702-02'],
       receivedAt: '2026-10-03T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r702',
-      captureContexts: [],
       capture: {
         id: 'cap-r702-02-grp1',
         clinicalEpisodeId: ep02,
@@ -189,11 +157,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       importedAt: '2026-10-03T18:00:00.000Z',
     });
     const now02 = new Date('2026-10-05T19:00:00.000Z');
-    const r02Before = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-10', detail: 'control' },
-      now02
-    );
+    const r02Before = await readControlMonth(env02.hospital, '2026-10', now02);
     expect(r02Before.days['2026-10-01'].eligible).toBe(1);
     expect(r02Before.days['2026-10-02'].state).toBe('conforme');
     // Now add a 00:30 discharge on 2026-10-02 (before the 01:00 cutoff for 2026-10-01!)
@@ -214,16 +178,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         },
       ],
     });
-    const r02After = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-10', detail: 'control' },
-      now02
-    );
-    const r02Clean = await readMonthProjection(
-      env02.cloneCleanSources().hospital,
-      { month: '2026-10', detail: 'control' },
-      now02
-    );
+    const r02After = await readControlMonth(env02.hospital, '2026-10', now02);
+    const r02Clean = await readControlMonth(env02.cloneCleanSources().hospital, '2026-10', now02);
     expect(r02After.days['2026-10-01'].eligible).toBe(0);
     expect(r02Clean.days['2026-10-01'].eligible).toBe(0);
 
@@ -231,16 +187,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const env03 = createControllableHospital();
     const ep03 = 'ep-r703-ctx';
     seedDay(env03, '2026-08-01', ep03, 'C2', '2026-08-04T18:00:00.000Z');
-    env03.put('hospitals/hanga_roa/dailyRecords/2026-08-02', {
-      date: '2026-08-02',
-      lastUpdated: '2026-08-02T23:00:00.000Z',
-      beds: {},
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
+    putDailyRecord(env03, '2026-08-02');
     const now03 = new Date('2026-08-05T19:00:00.000Z');
-    await readMonthProjection(env03.hospital, { month: '2026-08', detail: 'control' }, now03);
+    await readControlMonth(env03.hospital, '2026-08', now03);
     // Reopen D02 (dirty) + add captureContexts-only observation/capture for ep03 on D02 + add 17:15 discharge on D01!
     const idx03 = env03.docs.get('hospitals/hanga_roa/cudyrMonths/2026-08')!.data as {
       days: Record<string, Record<string, unknown>>;
@@ -250,18 +199,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       operationId: 'op-703',
       at: now03.toISOString(),
     };
-    env03.put('hospitals/hanga_roa/cudyrHistory/obs-r703-02', {
-      schemaVersion: 1,
-      id: 'obs-r703-02',
+    putCudyrObservation(env03, 'obs-r703-02', {
       eventKey: 'ev-r703-02',
       censusDate: '2026-08-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-08-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-08-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r703',
-      lastVerifiedRunId: 'run-r703',
-      captureCensusDate: '2026-08-02',
       captureContexts: [
         {
           clinicalEpisodeId: ep03,
@@ -284,13 +226,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env03.put('hospitals/hanga_roa/cudyrCaptures/cap-r703-02', {
-      schemaVersion: 1,
-      id: 'cap-r703-02',
+    putCudyrCapture(env03, 'cap-r703-02', {
       censusDate: '2026-08-02',
       observationIds: ['obs-r703-02'],
       receivedAt: '2026-08-04T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r703',
       captureContexts: [
         {
@@ -334,16 +273,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         },
       ],
     });
-    const inc03 = await readMonthProjection(
-      env03.hospital,
-      { month: '2026-08', detail: 'control' },
-      now03
-    );
-    const clean03 = await readMonthProjection(
-      env03.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      now03
-    );
+    const inc03 = await readControlMonth(env03.hospital, '2026-08', now03);
+    const clean03 = await readControlMonth(env03.cloneCleanSources().hospital, '2026-08', now03);
     expect(inc03.days['2026-08-02'].eligible).toBe(0);
     expect(clean03.days['2026-08-02'].eligible).toBe(0);
 
@@ -387,32 +318,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         admissionTime: '08:00',
       },
     };
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-08-29', {
-      date: '2026-08-29',
-      lastUpdated: '2026-08-29T23:00:00.000Z',
-      beds: bedOther29,
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-      date: '2026-08-30',
-      lastUpdated: '2026-08-30T23:00:00.000Z',
-      beds: bed30Init,
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
+    putDailyRecord(env04, '2026-08-29', { beds: bedOther29 });
+    putDailyRecord(env04, '2026-08-30', { beds: bed30Init });
     const now04 = new Date('2026-09-02T19:00:00.000Z');
     // Pre-existing authority census on 2026-09-01 + correction for ep04New (actual discharge 2026-08-31 14:00)!
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-      date: '2026-09-01',
-      lastUpdated: '2026-09-01T23:00:00.000Z',
-      beds: bed30NewR4,
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
+    putDailyRecord(env04, '2026-09-01', { beds: bed30NewR4 });
     await saveDischargeCorrection({
       hospital: env04.hospital,
       runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
@@ -430,10 +340,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         operationId: '00000000-0000-4000-8000-000000070401',
       },
     });
-    await readMonthProjection(env04.hospital, { month: '2026-08', detail: 'control' }, now04);
+    await readControlMonth(env04.hospital, '2026-08', now04);
     // Discharge ep04Shared on D29 -> Pass A reads D29 + D30(neighbor), Pass B promotes D30 where R4 appears!
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-08-29', {
-      date: '2026-08-29',
+    putDailyRecord(env04, '2026-08-29', {
       lastUpdated: '2026-09-02T20:00:00.000Z',
       beds: bedOther29,
       discharges: [
@@ -448,8 +357,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           clinicalEpisodeId: ep04Shared,
         },
       ],
-      transfers: [],
-      cma: [],
     });
     let d30Reads04 = 0;
     const origGetAll04 = env04.hospital.firestore.getAll;
@@ -462,8 +369,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ) {
         d30Reads04 += 1;
         if (d30Reads04 === 2) {
-          env04.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-            date: '2026-08-30',
+          putDailyRecord(env04, '2026-08-30', {
             lastUpdated: '2026-09-02T20:05:00.000Z',
             beds: { ...bed30Init, ...bed30NewR4 },
             discharges: [
@@ -478,23 +384,13 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
                 clinicalEpisodeId: ep04New,
               },
             ],
-            transfers: [],
-            cma: [],
           });
         }
       }
       return origGetAll04(...args);
     };
-    const inc04 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-08', detail: 'control' },
-      now04
-    );
-    const clean04 = await readMonthProjection(
-      env04.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      now04
-    );
+    const inc04 = await readControlMonth(env04.hospital, '2026-08', now04);
+    const clean04 = await readControlMonth(env04.cloneCleanSources().hospital, '2026-08', now04);
     // R4's correction (31/08 14:00) overrides the 30/08 system discharge -> 1 eligible, pending!
     expect(inc04.days['2026-08-30'].eligible).toBe(1);
     expect(clean04.days['2026-08-30'].eligible).toBe(1);
@@ -505,38 +401,26 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const curRevDoc = env04.docs.get(revPathMutable)?.data;
     if (curRevDoc) {
       env04.put(revPathMutable, { ...curRevDoc, payload: Buffer.from('bad-gzip') });
-      const healed15 = await readMonthProjection(
-        env04.hospital,
-        { month: '2026-08', detail: 'control' },
-        now04
-      );
+      const healed15 = await readControlMonth(env04.hospital, '2026-08', now04);
       expect(healed15.days['2026-08-30'].revision).toBeGreaterThan(2);
     }
     const revPathConforme = 'hospitals/hanga_roa/cudyrMonths/2026-08/days/2026-08-01_r1';
     const confDoc = env03.docs.get(revPathConforme)!.data;
     env03.put(revPathConforme, { ...confDoc, payload: Buffer.from('bad-gzip') });
-    await expect(
-      readMonthProjection(env03.hospital, { month: '2026-08', detail: 'control' }, now03)
-    ).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(readControlMonth(env03.hospital, '2026-08', now03)).rejects.toMatchObject({
+      code: 'data-loss',
+    });
   });
 
   it('catches evaluationScores evening attribution conflict (R7-05), guards concurrent v2 prevMonth publish (R7-06), verifies v2 report digest (R7-07), and rejects missing capture observations or correction audit from initial materialization (R7-08)', async () => {
     // R7-05 + R7-06 + R7-07: Cross-month Policy v2 official report checks!
     const env05 = createControllableHospital();
     const ep05 = 'ep-r705-evalscore';
-    env05.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env05, '2026-10-01', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep05, {
           patientName: 'Paciente R705',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep05,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
           evaluationScores: {
             cudyr: {
               category: 'C2',
@@ -546,11 +430,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
               author: 'Enf',
             },
           },
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     const v2Payload05 = {
       schemaVersion: 1,
@@ -592,11 +473,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     env05.setBeforeNextTx(async () => {
       env05.put('hospitals/hanga_roa/cudyrOfficialReports/2026-09', v2Doc05);
     });
-    const octR705 = await readMonthProjection(
-      env05.hospital,
-      { month: '2026-10', detail: 'control' },
-      now05
-    );
+    const octR705 = await readControlMonth(env05.hospital, '2026-10', now05);
     // R7-05 & R7-06: Retried with newly published v2 predecessor AND caught evaluationScores.cudyr evening conflict!
     expect(octR705.days['2026-10-01'].state).toBe('pending');
     expect(octR705.days['2026-10-01'].reason).toBe('identity_conflict');
@@ -623,9 +500,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       operationId: 'op-707',
       at: now05.toISOString(),
     };
-    await expect(
-      readMonthProjection(env05.hospital, { month: '2026-10', detail: 'control' }, now05)
-    ).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(readControlMonth(env05.hospital, '2026-10', now05)).rejects.toMatchObject({
+      code: 'data-loss',
+    });
 
     // R7-08: Pre-materialization missing observation referenced by capture AND missing audit for correction rev 1!
     const env08 = createControllableHospital();
@@ -633,9 +510,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     seedDay(env08, '2026-10-01', ep08, 'C2', '2026-10-04T18:00:00.000Z');
     // Delete the observation BEFORE first materialization while capture still lists `observationIds: ['obs-2026-10-01']`!
     env08.del('hospitals/hanga_roa/cudyrHistory/obs-2026-10-01');
-    const fullMissingObs08 = await readMonthProjection(
+    const fullMissingObs08 = await readFullMonth(
       env08.hospital,
-      { month: '2026-10', detail: 'full' },
+      '2026-10',
       new Date('2026-10-05T19:00:00.000Z')
     );
     expect(fullMissingObs08.readIncomplete).toBe(true);
@@ -664,9 +541,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     for (const k of [...env08b.docs.keys()]) {
       if (k.includes('/cudyrDischargeAudit/')) env08b.del(k);
     }
-    const fullMissingAudit08 = await readMonthProjection(
+    const fullMissingAudit08 = await readFullMonth(
       env08b.hospital,
-      { month: '2026-10', detail: 'full' },
+      '2026-10',
       new Date('2026-10-05T19:00:00.000Z')
     );
     expect(fullMissingAudit08.readIncomplete).toBe(true);
@@ -698,9 +575,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       admissionDate: '2026-09-28',
       admissionTime: '08:00',
     };
-    env01.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env01, '2026-10-01', {
       beds: { R1: bedEpA, R2: bedPend },
       discharges: [
         {
@@ -714,40 +589,22 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           clinicalEpisodeId: epA,
         },
       ],
-      transfers: [],
-      cma: [],
     });
     // D02 intentionally absent (`sin_censo`)
     seedDay(env01, '2026-10-03', epA, 'C2', '2026-10-05T18:00:00.000Z');
     const now01 = new Date('2026-10-06T19:00:00.000Z');
-    const init01 = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-10', detail: 'control' },
-      now01
-    );
+    const init01 = await readControlMonth(env01.hospital, '2026-10', now01);
     expect(init01.days['2026-10-01'].state).toBe('pending');
     expect(init01.days['2026-10-03'].state).toBe('conforme');
     expect(init01.days['2026-10-02'].eligible).toBe(0);
 
     // Remove epA's discharge from mutable D01 while D03 remains frozen conforme!
-    env01.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
+    putDailyRecord(env01, '2026-10-01', {
       lastUpdated: '2026-10-06T19:30:00.000Z',
       beds: { R1: bedEpA, R2: bedPend },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const inc01 = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-10', detail: 'control' },
-      now01
-    );
-    const clean01 = await readMonthProjection(
-      env01.cloneCleanSources().hospital,
-      { month: '2026-10', detail: 'control' },
-      now01
-    );
+    const inc01 = await readControlMonth(env01.hospital, '2026-10', now01);
+    const clean01 = await readControlMonth(env01.cloneCleanSources().hospital, '2026-10', now01);
     expect(inc01.days['2026-10-02'].eligible).toBe(1);
     expect(clean01.days['2026-10-02'].eligible).toBe(1);
 
@@ -801,9 +658,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       admissionDate: '',
       admissionTime: '',
     };
-    env01b.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env01b, '2026-10-01', {
       beds: { R2: bedPendReview },
       discharges: [
         {
@@ -817,30 +672,13 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           clinicalEpisodeId: epB,
         },
       ],
-      transfers: [],
-      cma: [],
     });
-    env01b.put('hospitals/hanga_roa/dailyRecords/2026-10-02', {
-      date: '2026-10-02',
-      lastUpdated: '2026-10-02T23:00:00.000Z',
-      beds: { R1: bedEpB },
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env01b.put('hospitals/hanga_roa/cudyrHistory/obs-r801b-02', {
-      schemaVersion: 1,
-      id: 'obs-r801b-02',
+    putDailyRecord(env01b, '2026-10-02', { beds: { R1: bedEpB } });
+    putCudyrObservation(env01b, 'obs-r801b-02', {
       eventKey: 'ev-r801b-02',
       censusDate: '2026-10-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-10-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-10-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r801b',
-      lastVerifiedRunId: 'run-r801b',
-      captureCensusDate: '2026-10-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: epB,
         source: 'gestion_camas',
@@ -850,15 +688,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env01b.put('hospitals/hanga_roa/cudyrCaptures/cap-r801b-02', {
-      schemaVersion: 1,
-      id: 'cap-r801b-02',
+    putCudyrCapture(env01b, 'cap-r801b-02', {
       censusDate: '2026-10-02',
       observationIds: ['obs-r801b-02'],
       receivedAt: '2026-10-04T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r801b',
-      captureContexts: [],
       capture: {
         id: 'cg-r801b-02',
         clinicalEpisodeId: epB,
@@ -871,33 +705,17 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         totalEvaluations: 1,
       },
     });
-    const init01b = await readMonthProjection(
-      env01b.hospital,
-      { month: '2026-10', detail: 'control' },
-      now01
-    );
+    const init01b = await readControlMonth(env01b.hospital, '2026-10', now01);
     expect(init01b.days['2026-10-01'].state).toBe('pending');
     expect(init01b.days['2026-10-02'].state).toBe('conforme');
     expect(init01b.days['2026-10-01'].eligible).toBe(0);
     // Remove epB's discharge from mutable D01!
-    env01b.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
+    putDailyRecord(env01b, '2026-10-01', {
       lastUpdated: '2026-10-06T19:30:00.000Z',
       beds: { R2: bedPendReview },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const inc01b = await readMonthProjection(
-      env01b.hospital,
-      { month: '2026-10', detail: 'control' },
-      now01
-    );
-    const clean01b = await readMonthProjection(
-      env01b.cloneCleanSources().hospital,
-      { month: '2026-10', detail: 'control' },
-      now01
-    );
+    const inc01b = await readControlMonth(env01b.hospital, '2026-10', now01);
+    const clean01b = await readControlMonth(env01b.cloneCleanSources().hospital, '2026-10', now01);
     expect(inc01b.days['2026-10-01'].eligible).toBe(clean01b.days['2026-10-01'].eligible);
     expect(inc01b.days['2026-10-01'].eligible).toBe(1);
 
@@ -905,47 +723,20 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     // Adding 17:15 discharge for ep02 on D01 + completing D02 capture MUST yield 0/0 (matching clean rebuild)!
     const env02 = createControllableHospital();
     const ep02 = 'ep-r802-late';
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-      date: '2026-08-01',
-      lastUpdated: '2026-08-01T23:00:00.000Z',
-      beds: {},
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-08-02', {
-      date: '2026-08-02',
-      lastUpdated: '2026-08-02T23:00:00.000Z',
+    putDailyRecord(env02, '2026-08-01');
+    putDailyRecord(env02, '2026-08-02', {
       beds: {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente R802',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
-          admissionDate: '2026-07-30',
-          admissionTime: '08:00',
-        },
+        R1: buildBedOccupant(ep02, { patientName: 'Paciente R802', admissionDate: '2026-07-30' }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     const now02 = new Date('2026-08-05T19:00:00.000Z');
-    const init02 = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-08', detail: 'control' },
-      now02
-    );
+    const init02 = await readControlMonth(env02.hospital, '2026-08', now02);
     expect(init02.days['2026-08-01'].state).toBe('conforme');
     expect(init02.days['2026-08-02'].state).toBe('pending');
 
     // Edit initially-empty conforme D01 to add a 17:15 discharge for ep02, AND complete capture on D02!
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-      date: '2026-08-01',
+    putDailyRecord(env02, '2026-08-01', {
       lastUpdated: '2026-08-05T19:30:00.000Z',
-      beds: {},
       discharges: [
         {
           id: 'dis-r802-01',
@@ -958,22 +749,12 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           clinicalEpisodeId: ep02,
         },
       ],
-      transfers: [],
-      cma: [],
     });
-    env02.put('hospitals/hanga_roa/cudyrHistory/obs-r802-02', {
-      schemaVersion: 1,
-      id: 'obs-r802-02',
+    putCudyrObservation(env02, 'obs-r802-02', {
       eventKey: 'ev-r802-02',
       censusDate: '2026-08-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-08-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-08-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r802',
-      lastVerifiedRunId: 'run-r802',
-      captureCensusDate: '2026-08-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: ep02,
         source: 'gestion_camas',
@@ -983,15 +764,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env02.put('hospitals/hanga_roa/cudyrCaptures/cap-r802-02', {
-      schemaVersion: 1,
-      id: 'cap-r802-02',
+    putCudyrCapture(env02, 'cap-r802-02', {
       censusDate: '2026-08-02',
       observationIds: ['obs-r802-02'],
       receivedAt: '2026-08-04T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r802',
-      captureContexts: [],
       capture: {
         id: 'cg-r802-02',
         clinicalEpisodeId: ep02,
@@ -1004,16 +781,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         totalEvaluations: 1,
       },
     });
-    const inc02 = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-08', detail: 'control' },
-      now02
-    );
-    const clean02 = await readMonthProjection(
-      env02.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      now02
-    );
+    const inc02 = await readControlMonth(env02.hospital, '2026-08', now02);
+    const clean02 = await readControlMonth(env02.cloneCleanSources().hospital, '2026-08', now02);
     expect(inc02.days['2026-08-02'].eligible).toBe(0);
     expect(inc02.days['2026-08-02'].categorized).toBe(0);
     expect(clean02.days['2026-08-02'].eligible).toBe(0);
@@ -1049,38 +818,16 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     // R8-03: October materialized BEFORE September with `evaluationScores.cudyr` at 20:15 on 01/10 + XLS C2!
     const env03 = createControllableHospital();
     const ep03 = 'ep-r803-ord';
-    env03.put('hospitals/hanga_roa/dailyRecords/2026-09-30', {
-      date: '2026-09-30',
-      lastUpdated: '2026-09-30T23:00:00.000Z',
+    putDailyRecord(env03, '2026-09-30', {
       beds: {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente R803',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep03,
-          bedMode: 'Cama',
-          admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        R1: buildBedOccupant(ep03, { patientName: 'Paciente R803', admissionDate: '2026-09-25' }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env03.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env03, '2026-10-01', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep03, {
           patientName: 'Paciente R803',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep03,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
           evaluationScores: {
             cudyr: {
               category: 'C2',
@@ -1090,11 +837,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
               author: 'Enf',
             },
           },
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     const savedSup03 = await saveCudyrSupplement({
       hospital: env03.hospital,
@@ -1109,16 +853,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       importedAt: '2026-10-05T18:00:00.000Z',
     });
     // Materialize October FIRST, then September SECOND!
-    const oct03 = await readMonthProjection(
-      env03.hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
-    const sep03 = await readMonthProjection(
-      env03.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const oct03 = await readControlMonth(env03.hospital, '2026-10', nowOct);
+    const sep03 = await readControlMonth(env03.hospital, '2026-09', nowOct);
     expect(oct03.days['2026-10-01'].categorized).toBe(1);
     // September MUST NOT steal 01/10's C2 cell!
     expect(sep03.days['2026-09-30'].categorized).toBe(0);
@@ -1127,43 +863,24 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     // `evaluationScores.cudyr` B1 at 20:15 + XLS C2 (XLS replacement clears recordedAt!) -> MUST flag identity_conflict!
     const env04 = createControllableHospital();
     const ep04 = 'ep-r804-b1c2';
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-09-30', {
-      date: '2026-09-30',
-      lastUpdated: '2026-09-30T23:00:00.000Z',
+    putDailyRecord(env04, '2026-09-30', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep04, {
           patientName: 'Paciente R804',
           rut: '12.121.212-2',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
+    putDailyRecord(env04, '2026-10-01', {
       lastUpdated: '2026-10-01T22:00:00.000Z',
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep04, {
           patientName: 'Paciente R804',
           rut: '12.121.212-2',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     const savedSup04 = await saveCudyrSupplement({
       hospital: env04.hospital,
@@ -1177,27 +894,17 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ...env04.docs.get(sup04Path)!.data,
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    const sep04 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const sep04 = await readControlMonth(env04.hospital, '2026-09', nowOct);
     expect(sep04.days['2026-09-30'].state).toBe('conforme');
     expect(sep04.days['2026-09-30'].categorized).toBe(1);
     // Now add evening B1 (20:15) to 01/10 before materializing October!
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
+    putDailyRecord(env04, '2026-10-01', {
       lastUpdated: '2026-10-06T19:15:00.000Z',
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep04, {
           patientName: 'Paciente R804',
           rut: '12.121.212-2',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
           evaluationScores: {
             cudyr: {
               category: 'B1',
@@ -1207,17 +914,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
               author: 'Enf',
             },
           },
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const oct04 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
+    const oct04 = await readControlMonth(env04.hospital, '2026-10', nowOct);
     expect(oct04.days['2026-10-01'].state).toBe('pending');
     expect(oct04.days['2026-10-01'].reason).toBe('identity_conflict');
 
@@ -1228,11 +928,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     seedDay(env05, '2026-10-01', ep05, 'C2', '2026-10-04T18:00:00.000Z');
     const savedObs05 = env05.docs.get('hospitals/hanga_roa/cudyrHistory/obs-2026-10-01')!.data;
     env05.del('hospitals/hanga_roa/cudyrHistory/obs-2026-10-01');
-    const missing05 = await readMonthProjection(
-      env05.hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
+    const missing05 = await readControlMonth(env05.hospital, '2026-10', nowOct);
     expect(missing05.days['2026-10-01'].state).not.toBe('conforme');
     // Restore observation and apply ordinary `onlyMutable: true` invalidation!
     env05.put('hospitals/hanga_roa/cudyrHistory/obs-2026-10-01', savedObs05);
@@ -1245,11 +941,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         onlyMutable: true,
       });
     });
-    const restored05 = await readMonthProjection(
-      env05.hospital,
-      { month: '2026-10', detail: 'full' },
-      nowOct
-    );
+    const restored05 = await readFullMonth(env05.hospital, '2026-10', nowOct);
     expect(restored05.readIncomplete).toBe(false);
     expect(restored05.days['2026-10-01'].categorized).toBe(1);
     expect(restored05.evidence.observations).toHaveLength(1);
@@ -1296,11 +988,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     for (const [k, v] of [...env06a.docs.entries()]) {
       if (k.includes('/cudyrDischargeAudit/') && v.data.revision === 1) env06a.del(k);
     }
-    const res06a = await readMonthProjection(
-      env06a.hospital,
-      { month: '2026-10', detail: 'full' },
-      nowOct
-    );
+    const res06a = await readFullMonth(env06a.hospital, '2026-10', nowOct);
     expect(res06a.days['2026-10-01'].state).not.toBe('conforme');
     expect(res06a.readIncomplete).toBe(true);
 
@@ -1333,11 +1021,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         });
       }
     }
-    const res06b = await readMonthProjection(
-      env06b.hospital,
-      { month: '2026-10', detail: 'full' },
-      nowOct
-    );
+    const res06b = await readFullMonth(env06b.hospital, '2026-10', nowOct);
     expect(res06b.days['2026-10-01'].state).not.toBe('conforme');
     expect(res06b.readIncomplete).toBe(true);
 
@@ -1385,20 +1069,16 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const mutPath12 = `hospitals/hanga_roa/cudyrMonths/2026-10/days/2026-10-01_r${oct04.days['2026-10-01'].revision}`;
     const mutDoc12 = env04.docs.get(mutPath12)!.data;
     env04.put(mutPath12, { ...mutDoc12, payload: badShapePacked });
-    const healed12 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
+    const healed12 = await readControlMonth(env04.hospital, '2026-10', nowOct);
     expect(healed12.days['2026-10-01'].revision).toBeGreaterThan(oct04.days['2026-10-01'].revision);
 
     // Conforme day (2026-09-30 in env04 is `conforme`!)
     const confPath12 = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-30_r${sep04.days['2026-09-30'].revision}`;
     const confDoc12 = env04.docs.get(confPath12)!.data;
     env04.put(confPath12, { ...confDoc12, payload: badShapePacked });
-    await expect(
-      readMonthProjection(env04.hospital, { month: '2026-09', detail: 'control' }, nowOct)
-    ).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(readControlMonth(env04.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+      code: 'data-loss',
+    });
   });
 
   it('closes empty-conforme TOCTOU (R9-01), blocked-bed first-night (R9-02), captureContexts continuity (R9-03), Pass-B D+1 evals (R9-04), and frozen next-month XLS claims (R9-05)', async () => {
@@ -1435,55 +1115,22 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     // R9-01: Empty conforme D01 edited mid-prepare via setBeforeNextTx to add 17:15 discharge!
     const env01 = createControllableHospital();
     const ep01 = 'ep-r901-toctou';
-    env01.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-      date: '2026-08-01',
-      lastUpdated: '2026-08-01T23:00:00.000Z',
-      beds: {},
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env01.put('hospitals/hanga_roa/dailyRecords/2026-08-02', {
-      date: '2026-08-02',
-      lastUpdated: '2026-08-02T23:00:00.000Z',
+    putDailyRecord(env01, '2026-08-01');
+    putDailyRecord(env01, '2026-08-02', {
       beds: {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente R901',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep01,
-          bedMode: 'Cama',
-          admissionDate: '2026-07-30',
-          admissionTime: '08:00',
-        },
+        R1: buildBedOccupant(ep01, { patientName: 'Paciente R901', admissionDate: '2026-07-30' }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     const nowAug = new Date('2026-09-05T19:00:00.000Z');
-    const init01 = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const init01 = await readControlMonth(env01.hospital, '2026-08', nowAug);
     expect(init01.days['2026-08-01'].state).toBe('conforme');
     expect(init01.days['2026-08-02'].state).toBe('pending');
     // Restore capture+obs on D02, and inject 17:15 discharge on empty-conforme D01 AFTER metadata poll!
-    env01.put('hospitals/hanga_roa/cudyrHistory/obs-r901-02', {
-      schemaVersion: 1,
-      id: 'obs-r901-02',
+    putCudyrObservation(env01, 'obs-r901-02', {
       eventKey: 'ev-r901-02',
       censusDate: '2026-08-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-08-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-08-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r901',
-      lastVerifiedRunId: 'run-r901',
-      captureCensusDate: '2026-08-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: ep01,
         source: 'gestion_camas',
@@ -1493,15 +1140,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env01.put('hospitals/hanga_roa/cudyrCaptures/cap-r901-02', {
-      schemaVersion: 1,
-      id: 'cap-r901-02',
+    putCudyrCapture(env01, 'cap-r901-02', {
       censusDate: '2026-08-02',
       observationIds: ['obs-r901-02'],
       receivedAt: '2026-08-04T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r901',
-      captureContexts: [],
       capture: {
         id: 'cg-r901-02',
         clinicalEpisodeId: ep01,
@@ -1524,10 +1167,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       });
     });
     env01.setBeforeNextTx(async () => {
-      env01.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-        date: '2026-08-01',
+      putDailyRecord(env01, '2026-08-01', {
         lastUpdated: '2026-09-05T19:30:00.000Z',
-        beds: {},
         discharges: [
           {
             id: 'dis-r901-01',
@@ -1540,20 +1181,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
             clinicalEpisodeId: ep01,
           },
         ],
-        transfers: [],
-        cma: [],
       });
     });
-    const inc01 = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
-    const clean01 = await readMonthProjection(
-      env01.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const inc01 = await readControlMonth(env01.hospital, '2026-08', nowAug);
+    const clean01 = await readControlMonth(env01.cloneCleanSources().hospital, '2026-08', nowAug);
     expect(inc01.days['2026-08-02'].eligible).toBe(0);
     expect(inc01.days['2026-08-02'].categorized).toBe(0);
     expect(clean01.days['2026-08-02'].eligible).toBe(0);
@@ -1574,54 +1205,22 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ...env02.docs.get(sup02Path)!.data,
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
-      beds: {},
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-10-02', {
-      date: '2026-10-02',
-      lastUpdated: '2026-10-02T23:00:00.000Z',
+    putDailyRecord(env02, '2026-10-01');
+    putDailyRecord(env02, '2026-10-02', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep02, {
           patientName: 'Paciente R902',
           rut: '33.333.333-3',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
           isBlocked: true,
           admissionDate: '2026-10-01',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    await readMonthProjection(env02.hospital, { month: '2026-10', detail: 'control' }, nowOct);
+    await readControlMonth(env02.hospital, '2026-10', nowOct);
     // Touch ONLY lastUpdated of 2026-10-01!
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-06T19:20:00.000Z',
-      beds: {},
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    const inc02 = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
-    const clean02 = await readMonthProjection(
-      env02.cloneCleanSources().hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
+    putDailyRecord(env02, '2026-10-01', { lastUpdated: '2026-10-06T19:20:00.000Z' });
+    const inc02 = await readControlMonth(env02.hospital, '2026-10', nowOct);
+    const clean02 = await readControlMonth(env02.cloneCleanSources().hospital, '2026-10', nowOct);
     expect(inc02.days['2026-10-01'].eligible).toBe(clean02.days['2026-10-01'].eligible);
     expect(inc02.days['2026-10-01'].eligible).toBe(0);
     expect(inc02.days['2026-10-01'].state).toBe('pending');
@@ -1651,11 +1250,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         },
       ],
     });
-    const init03 = await readMonthProjection(
-      env03.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const init03 = await readControlMonth(env03.hospital, '2026-08', nowAug);
     expect(init03.days['2026-08-02'].eligible).toBe(0);
     // Mark D02 dirty and re-materialize!
     const idx03 = env03.docs.get('hospitals/hanga_roa/cudyrMonths/2026-08')!.data as {
@@ -1666,16 +1261,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       operationId: 'op-r903',
       at: nowAug.toISOString(),
     };
-    const inc03 = await readMonthProjection(
-      env03.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
-    const clean03 = await readMonthProjection(
-      env03.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const inc03 = await readControlMonth(env03.hospital, '2026-08', nowAug);
+    const clean03 = await readControlMonth(env03.cloneCleanSources().hospital, '2026-08', nowAug);
     expect(inc03.days['2026-08-02'].eligible).toBe(0);
     expect(clean03.days['2026-08-02'].eligible).toBe(0);
 
@@ -1696,67 +1283,32 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ...env04.docs.get(sup04Path)!.data,
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-09-28', {
-      date: '2026-09-28',
-      lastUpdated: '2026-09-28T23:00:00.000Z',
+    putDailyRecord(env04, '2026-09-28', {
       beds: {
-        R2: {
+        R2: buildBedOccupant(epC04, {
           bedId: 'R2',
           patientName: 'Paciente R904C',
           rut: '33.333.333-3',
-          documentType: 'RUT',
-          clinicalEpisodeId: epC04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-09-30', {
-      date: '2026-09-30',
-      lastUpdated: '2026-09-30T23:00:00.000Z',
+    putDailyRecord(env04, '2026-09-30', {
       beds: {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente R904A',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: epA04,
-          bedMode: 'Cama',
-          admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
-        R2: {
+        R1: buildBedOccupant(epA04, { patientName: 'Paciente R904A', admissionDate: '2026-09-25' }),
+        R2: buildBedOccupant(epB04, {
           bedId: 'R2',
           patientName: 'Paciente R904B',
           rut: '22.222.222-2',
-          documentType: 'RUT',
-          clinicalEpisodeId: epB04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env04, '2026-10-01', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(epA04, {
           patientName: 'Paciente R904A',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: epA04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
           evaluationScores: {
             cudyr: {
               category: 'C2',
@@ -1766,28 +1318,20 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
               author: 'Enf',
             },
           },
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    await readMonthProjection(env04.hospital, { month: '2026-09', detail: 'control' }, nowOct);
+    await readControlMonth(env04.hospital, '2026-09', nowOct);
     // Add discharge of epB04 on 28/09 -> Pass B promotes 30/09 (mutable) and reads 01/10!
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-09-28', {
-      date: '2026-09-28',
+    putDailyRecord(env04, '2026-09-28', {
       lastUpdated: '2026-10-06T19:10:00.000Z',
       beds: {
-        R2: {
+        R2: buildBedOccupant(epC04, {
           bedId: 'R2',
           patientName: 'Paciente R904C',
           rut: '33.333.333-3',
-          documentType: 'RUT',
-          clinicalEpisodeId: epC04,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
       discharges: [
         {
@@ -1801,19 +1345,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           clinicalEpisodeId: epB04,
         },
       ],
-      transfers: [],
-      cma: [],
     });
-    const inc04 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
-    const clean04 = await readMonthProjection(
-      env04.cloneCleanSources().hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const inc04 = await readControlMonth(env04.hospital, '2026-09', nowOct);
+    const clean04 = await readControlMonth(env04.cloneCleanSources().hospital, '2026-09', nowOct);
     expect(inc04.days['2026-09-30'].categorized).toBe(0);
     expect(clean04.days['2026-09-30'].categorized).toBe(0);
 
@@ -1833,38 +1367,21 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ...env05.docs.get(sup05Path)!.data,
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    env05.put('hospitals/hanga_roa/dailyRecords/2026-09-30', {
-      date: '2026-09-30',
-      lastUpdated: '2026-09-30T23:00:00.000Z',
+    putDailyRecord(env05, '2026-09-30', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep05, {
           patientName: 'Paciente R905',
           rut: '14.141.414-4',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep05,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env05.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env05, '2026-10-01', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep05, {
           patientName: 'Paciente R905',
           rut: '14.141.414-4',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep05,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
           evaluationScores: {
             cudyr: {
               category: 'C2',
@@ -1874,44 +1391,24 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
               author: 'Enf',
             },
           },
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const oct05 = await readMonthProjection(
-      env05.hospital,
-      { month: '2026-10', detail: 'control' },
-      nowOct
-    );
+    const oct05 = await readControlMonth(env05.hospital, '2026-10', nowOct);
     expect(oct05.days['2026-10-01'].state).toBe('conforme');
     expect(oct05.days['2026-10-01'].categorized).toBe(1);
     // Delete evaluationScores from live dailyRecords/2026-10-01!
-    env05.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
+    putDailyRecord(env05, '2026-10-01', {
       lastUpdated: '2026-10-06T19:15:00.000Z',
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep05, {
           patientName: 'Paciente R905',
           rut: '14.141.414-4',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep05,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const sep05 = await readMonthProjection(
-      env05.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const sep05 = await readControlMonth(env05.hospital, '2026-09', nowOct);
     expect(sep05.days['2026-09-30'].categorized).toBe(0);
   });
 
@@ -1924,24 +1421,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const env06 = createControllableHospital();
     const ep06 = 'ep-r906-midnight';
     for (const d of ['2026-08-31', '2026-09-01']) {
-      env06.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-        date: d,
-        lastUpdated: `${d}T23:00:00.000Z`,
+      putDailyRecord(env06, d, {
         beds: {
-          R1: {
-            bedId: 'R1',
-            patientName: 'Paciente R906',
-            rut: '11.111.111-1',
-            documentType: 'RUT',
-            clinicalEpisodeId: ep06,
-            bedMode: 'Cama',
-            admissionDate: '2026-08-25',
-            admissionTime: '08:00',
-          },
+          R1: buildBedOccupant(ep06, { patientName: 'Paciente R906', admissionDate: '2026-08-25' }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
     }
     const obsAug31 = {
@@ -1978,15 +1461,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         recordedAt: '2026-09-01T23:00:00-06:00',
       },
     });
-    env06.put('hospitals/hanga_roa/cudyrCaptures/cap-r906-sep01', {
-      schemaVersion: 1,
-      id: 'cap-r906-sep01',
+    putCudyrCapture(env06, 'cap-r906-sep01', {
       censusDate: '2026-09-01',
       observationIds: ['obs-r906-aug31', 'obs-r906-sep01'],
       receivedAt: '2026-09-03T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r906',
-      captureContexts: [],
       capture: {
         id: 'cg-r906-sep01',
         clinicalEpisodeId: ep06,
@@ -2000,22 +1479,14 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       },
     });
     // R9-06: Legitimate cross-month capture MUST allow 2026-09-01 to close conforme 1/1!
-    const sep06 = await readMonthProjection(
-      env06.hospital,
-      { month: '2026-09', detail: 'full' },
-      nowSep
-    );
+    const sep06 = await readFullMonth(env06.hospital, '2026-09', nowSep);
     expect(sep06.days['2026-09-01'].state).toBe('conforme');
     expect(sep06.days['2026-09-01'].categorized).toBe(1);
     expect(sep06.readIncomplete).toBe(false);
 
     // R9-07: Delete obs-r906-aug31 BEFORE materializing August -> 31/08 MUST NOT freeze conforme!
     env06.del('hospitals/hanga_roa/cudyrHistory/obs-r906-aug31');
-    const aug07Missing = await readMonthProjection(
-      env06.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowSep
-    );
+    const aug07Missing = await readControlMonth(env06.hospital, '2026-08', nowSep);
     expect(aug07Missing.days['2026-08-31'].state).not.toBe('conforme');
     // Restore obs-r906-aug31 + `onlyMutable: true` -> MUST recover to 1/1 conforme!
     env06.put('hospitals/hanga_roa/cudyrHistory/obs-r906-aug31', obsAug31);
@@ -2028,11 +1499,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         onlyMutable: true,
       });
     });
-    const aug07Restored = await readMonthProjection(
-      env06.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const aug07Restored = await readFullMonth(env06.hospital, '2026-08', nowSep);
     expect(aug07Restored.days['2026-08-31'].state).toBe('conforme');
     expect(aug07Restored.days['2026-08-31'].categorized).toBe(1);
     expect(aug07Restored.readIncomplete).toBe(false);
@@ -2047,11 +1514,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ...env08.docs.get(cap08aPath)!.data,
       observationIds: ['obs-2026-08-02'],
     });
-    const res08 = await readMonthProjection(
-      env08.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const res08 = await readFullMonth(env08.hospital, '2026-08', nowSep);
     expect(res08.days['2026-08-01'].state).not.toBe('conforme');
     expect(res08.readIncomplete).toBe(true);
 
@@ -2097,11 +1560,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     // Roll back ONLY the correction doc to rev 1 while keeping BOTH audit docs!
     const corrKey09 = [...env09.docs.keys()].find(k => k.includes('/cudyrDischargeCorrections/'))!;
     env09.put(corrKey09, r909c1.correction as Record<string, unknown>);
-    const res09 = await readMonthProjection(
-      env09.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const res09 = await readFullMonth(env09.hospital, '2026-08', nowSep);
     expect(res09.days['2026-08-02'].state).not.toBe('conforme');
     expect(res09.readIncomplete).toBe(true);
 
@@ -2110,22 +1569,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     seedDay(env10, '2026-08-01', 'ep-r910-idx', 'C2', '2026-08-04T18:00:00.000Z');
     for (let day = 2; day <= 31; day += 1) {
       const d = `2026-08-${String(day).padStart(2, '0')}`;
-      env10.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-        date: d,
-        lastUpdated: `${d}T23:00:00.000Z`,
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env10, d);
     }
     env10.del('hospitals/hanga_roa/cudyrCaptures/cap-2026-08-01');
     env10.del('hospitals/hanga_roa/cudyrHistory/obs-2026-08-01');
-    const init10 = await readMonthProjection(
-      env10.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowSep
-    );
+    const init10 = await readControlMonth(env10.hospital, '2026-08', nowSep);
     expect(init10.days['2026-08-01'].approvable).toBe(false);
     expect(init10.days['2026-08-02'].approvable).toBe(true);
     // Tamper ONLY index metadata on 2026-08-01!
@@ -2166,20 +1614,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     seedDay(env14, '2026-09-01', 'ep-r914-audit', 'C2', '2026-09-04T18:00:00.000Z');
     for (let day = 2; day <= 30; day += 1) {
       const d = `2026-09-${String(day).padStart(2, '0')}`;
-      env14.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-        date: d,
-        lastUpdated: `${d}T23:00:00.000Z`,
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env14, d);
     }
-    const init14 = await readMonthProjection(
-      env14.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const init14 = await readControlMonth(env14.hospital, '2026-09', nowOct);
     const approvalDays14 = Object.values(
       init14.days as Record<string, { date: string; revision: number; fingerprint: string }>
     )
@@ -2240,11 +1677,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     )!;
     expect(revAuditKey14).toBeTruthy();
     env14.del(revAuditKey14);
-    const full14 = await readMonthProjection(
-      env14.hospital,
-      { month: '2026-09', detail: 'full' },
-      nowOct
-    );
+    const full14 = await readFullMonth(env14.hospital, '2026-09', nowOct);
     expect(full14.readIncomplete).toBe(true);
     const ind14 = await readIndicatorSummary(env14.hospital, { throughMonth: '2026-09' }, nowOct);
     expect(ind14.months['2026-09'].quality).not.toBe('Oficial');
@@ -2255,20 +1688,16 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     );
     const mutPath16 = `hospitals/hanga_roa/cudyrMonths/2026-08/days/2026-08-01_r${init10.days['2026-08-01'].revision}`;
     env10.put(mutPath16, { ...env10.docs.get(mutPath16)!.data, payload: nullRowsPacked });
-    const healed16 = await readMonthProjection(
-      env10.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowSep
-    );
+    const healed16 = await readControlMonth(env10.hospital, '2026-08', nowSep);
     expect(healed16.days['2026-08-01'].revision).toBeGreaterThan(
       init10.days['2026-08-01'].revision
     );
 
     const confPath16 = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-01_r${init14.days['2026-09-01'].revision}`;
     env14.put(confPath16, { ...env14.docs.get(confPath16)!.data, payload: nullRowsPacked });
-    await expect(
-      readMonthProjection(env14.hospital, { month: '2026-09', detail: 'control' }, nowOct)
-    ).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(readControlMonth(env14.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+      code: 'data-loss',
+    });
   });
 
   it('guards all window dates in tx (R10-01), falls through stale v2 to v3 (R10-02), blocks reviewed_documentary double claim (R10-03), loads monthTo+1 live (R10-04), and projects nextDayObs captureContexts movements (R10-05)', async () => {
@@ -2308,59 +1737,31 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const env01 = createControllableHospital();
     const epA01 = 'ep-r1001-a';
     const epB01 = 'ep-r1001-b';
-    env01.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-      date: '2026-08-01',
-      lastUpdated: '2026-08-01T23:00:00.000Z',
+    putDailyRecord(env01, '2026-08-01', {
       beds: {
-        R2: {
+        R2: buildBedOccupant(epB01, {
           bedId: 'R2',
           patientName: 'Paciente R1001B',
           rut: '22.222.222-2',
-          documentType: 'RUT',
-          clinicalEpisodeId: epB01,
-          bedMode: 'Cama',
           admissionDate: '2026-07-30',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env01.put('hospitals/hanga_roa/dailyRecords/2026-08-02', {
-      date: '2026-08-02',
-      lastUpdated: '2026-08-02T23:00:00.000Z',
+    putDailyRecord(env01, '2026-08-02', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(epA01, {
           patientName: 'Paciente R1001A',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: epA01,
-          bedMode: 'Cama',
           admissionDate: '2026-07-30',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    await readMonthProjection(env01.hospital, { month: '2026-08', detail: 'control' }, nowAug);
+    await readControlMonth(env01.hospital, '2026-08', nowAug);
     // Give D02 capture+obs & mark D02 dirty; inject epA discharge on pending D01 via setBeforeNextTx!
-    env01.put('hospitals/hanga_roa/cudyrHistory/obs-r1001-02', {
-      schemaVersion: 1,
-      id: 'obs-r1001-02',
+    putCudyrObservation(env01, 'obs-r1001-02', {
       eventKey: 'ev-r1001-02',
       censusDate: '2026-08-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-08-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-08-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r1001',
-      lastVerifiedRunId: 'run-r1001',
-      captureCensusDate: '2026-08-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: epA01,
         source: 'gestion_camas',
@@ -2370,15 +1771,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env01.put('hospitals/hanga_roa/cudyrCaptures/cap-r1001-02', {
-      schemaVersion: 1,
-      id: 'cap-r1001-02',
+    putCudyrCapture(env01, 'cap-r1001-02', {
       censusDate: '2026-08-02',
       observationIds: ['obs-r1001-02'],
       receivedAt: '2026-08-04T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r1001',
-      captureContexts: [],
       capture: {
         id: 'cg-r1001-02',
         clinicalEpisodeId: epA01,
@@ -2419,16 +1816,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         ],
       });
     });
-    const inc01 = await readMonthProjection(
-      env01.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
-    const clean01 = await readMonthProjection(
-      env01.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const inc01 = await readControlMonth(env01.hospital, '2026-08', nowAug);
+    const clean01 = await readControlMonth(env01.cloneCleanSources().hospital, '2026-08', nowAug);
     expect(inc01.days['2026-08-02'].eligible).toBe(0);
     expect(clean01.days['2026-08-02'].eligible).toBe(0);
 
@@ -2447,38 +1836,21 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       ...env02.docs.get(sup02Path)!.data,
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-09-30', {
-      date: '2026-09-30',
-      lastUpdated: '2026-09-30T23:00:00.000Z',
+    putDailyRecord(env02, '2026-09-30', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep02, {
           patientName: 'Paciente R1002',
           rut: '15.151.515-5',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
-      lastUpdated: '2026-10-01T23:00:00.000Z',
+    putDailyRecord(env02, '2026-10-01', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep02, {
           patientName: 'Paciente R1002',
           rut: '15.151.515-5',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
           evaluationScores: {
             cudyr: {
               category: 'C2',
@@ -2488,32 +1860,20 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
               author: 'Enf',
             },
           },
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    await readMonthProjection(env02.hospital, { month: '2026-10', detail: 'control' }, nowOct);
+    await readControlMonth(env02.hospital, '2026-10', nowOct);
     // Remove evaluationScores from live 01/10 AND leave an expired stale Policy v2 doc on 2026-10!
-    env02.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      date: '2026-10-01',
+    putDailyRecord(env02, '2026-10-01', {
       lastUpdated: '2026-10-06T19:10:00.000Z',
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep02, {
           patientName: 'Paciente R1002',
           rut: '15.151.515-5',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
           admissionDate: '2026-09-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     env02.put('hospitals/hanga_roa/cudyrOfficialReports/2026-10', {
       schemaVersion: 1,
@@ -2525,11 +1885,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       encoding: 'gzip-base64',
       report: gzipSync(Buffer.from(JSON.stringify({ rows: [] }), 'utf8')).toString('base64'),
     });
-    const sep02 = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const sep02 = await readControlMonth(env02.hospital, '2026-09', nowOct);
     expect(sep02.days['2026-09-30'].categorized).toBe(0);
 
     // R10-03: Now add `reviewed_documentary_context` for 30/09 pointing to same reportId & sourceRow=5!
@@ -2572,11 +1928,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         onlyMutable: false,
       });
     });
-    const sep03 = await readMonthProjection(
-      env02.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const sep03 = await readControlMonth(env02.hospital, '2026-09', nowOct);
     expect(sep03.days['2026-09-30'].state).toBe('pending');
     expect(sep03.days['2026-09-30'].categorized).toBe(0);
 
@@ -2605,26 +1957,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       admissionDate: '2026-08-25',
       admissionTime: '08:00',
     };
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-      date: '2026-08-30',
-      lastUpdated: '2026-08-30T23:00:00.000Z',
-      beds: { R1: bedA04, R2: bedB04 },
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-08-31', {
-      date: '2026-08-31',
-      lastUpdated: '2026-08-31T23:00:00.000Z',
-      beds: { R1: bedA04 },
-      discharges: [],
-      transfers: [],
-      cma: [],
-    });
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-      date: '2026-09-01',
-      lastUpdated: '2026-09-01T23:00:00.000Z',
-      beds: {},
+    putDailyRecord(env04, '2026-08-30', { beds: { R1: bedA04, R2: bedB04 } });
+    putDailyRecord(env04, '2026-08-31', { beds: { R1: bedA04 } });
+    putDailyRecord(env04, '2026-09-01', {
       discharges: [
         {
           id: 'dis-r1004-sep01',
@@ -2637,72 +1972,37 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           clinicalEpisodeId: epA04,
         },
       ],
-      transfers: [],
-      cma: [],
     });
-    const init04 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const init04 = await readControlMonth(env04.hospital, '2026-08', nowAug);
     expect(init04.days['2026-08-30'].eligible).toBe(1);
     expect(init04.days['2026-08-31'].state).toBe('conforme');
     // Touch ONLY lastUpdated of 30/08!
-    env04.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-      date: '2026-08-30',
+    putDailyRecord(env04, '2026-08-30', {
       lastUpdated: '2026-09-05T19:15:00.000Z',
       beds: { R1: bedA04, R2: bedB04 },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const inc04 = await readMonthProjection(
-      env04.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
-    const clean04 = await readMonthProjection(
-      env04.cloneCleanSources().hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const inc04 = await readControlMonth(env04.hospital, '2026-08', nowAug);
+    const clean04 = await readControlMonth(env04.cloneCleanSources().hospital, '2026-08', nowAug);
     expect(inc04.days['2026-08-30'].eligible).toBe(1);
     expect(clean04.days['2026-08-30'].eligible).toBe(1);
 
     // R10-05: Discharge 01/09 00:30 recorded ONLY in `obs-sep01.captureContexts` MUST exclude 31/08!
     const env05 = createControllableHospital();
     const ep05 = 'ep-r1005-obsctx';
-    env05.put('hospitals/hanga_roa/dailyRecords/2026-08-31', {
-      date: '2026-08-31',
-      lastUpdated: '2026-08-31T23:00:00.000Z',
+    putDailyRecord(env05, '2026-08-31', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant(ep05, {
           patientName: 'Paciente R1005',
           rut: '16.161.616-6',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep05,
-          bedMode: 'Cama',
           admissionDate: '2026-08-25',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env05.put('hospitals/hanga_roa/cudyrHistory/obs-r1005-sep01', {
-      schemaVersion: 1,
-      id: 'obs-r1005-sep01',
+    putCudyrObservation(env05, 'obs-r1005-sep01', {
       eventKey: 'ev-r1005-sep01',
       censusDate: '2026-09-01',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-09-03T18:00:00.000Z',
-      lastVerifiedAt: '2026-09-03T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r1005',
-      lastVerifiedRunId: 'run-r1005',
-      captureCensusDate: '2026-09-01',
       captureContexts: [
         {
           clinicalEpisodeId: ep05,
@@ -2727,11 +2027,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    const aug05 = await readMonthProjection(
-      env05.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowAug
-    );
+    const aug05 = await readControlMonth(env05.hospital, '2026-08', nowAug);
     expect(aug05.days['2026-08-31'].eligible).toBe(0);
   });
 
@@ -2744,57 +2040,25 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const env06 = createControllableHospital();
     const ep06 = 'ep-r1006-d02cap';
     seedDay(env06, '2026-08-01', ep06, 'C2', '2026-08-03T18:00:00.000Z');
-    env06.put('hospitals/hanga_roa/dailyRecords/2026-08-02', {
-      date: '2026-08-02',
-      lastUpdated: '2026-08-02T23:00:00.000Z',
+    putDailyRecord(env06, '2026-08-02', {
       beds: {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente Concurrencia',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep06,
-          bedMode: 'Cama',
-          admissionDate: '2026-08-01',
-          admissionTime: '08:00',
-        },
+        R1: buildBedOccupant(ep06, { patientName: 'Paciente Concurrencia' }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
     for (let day = 3; day <= 31; day += 1) {
       const d = `2026-08-${String(day).padStart(2, '0')}`;
-      env06.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-        date: d,
-        lastUpdated: `${d}T23:00:00.000Z`,
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env06, d);
     }
-    const init06 = await readMonthProjection(
-      env06.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowSep
-    );
+    const init06 = await readControlMonth(env06.hospital, '2026-08', nowSep);
     expect(init06.days['2026-08-01'].state).toBe('conforme');
     expect(init06.days['2026-08-02'].state).toBe('pending');
     // Now add D02 capture containing a brand-new 01:00 obs owned by D01 AND a 23:15 obs owned by D02!
-    env06.put('hospitals/hanga_roa/cudyrHistory/obs-r1006-0100', {
-      schemaVersion: 1,
-      id: 'obs-r1006-0100',
+    putCudyrObservation(env06, 'obs-r1006-0100', {
       eventKey: 'ev-r1006-0100',
       censusDate: '2026-08-01',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-08-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-08-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r1006',
-      lastVerifiedRunId: 'run-r1006',
       captureCensusDate: '2026-08-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: ep06,
         source: 'gestion_camas',
@@ -2804,19 +2068,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env06.put('hospitals/hanga_roa/cudyrHistory/obs-r1006-2315', {
-      schemaVersion: 1,
-      id: 'obs-r1006-2315',
+    putCudyrObservation(env06, 'obs-r1006-2315', {
       eventKey: 'ev-r1006-2315',
       censusDate: '2026-08-02',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-08-04T18:00:00.000Z',
-      lastVerifiedAt: '2026-08-04T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r1006',
-      lastVerifiedRunId: 'run-r1006',
-      captureCensusDate: '2026-08-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: ep06,
         source: 'gestion_camas',
@@ -2826,15 +2082,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env06.put('hospitals/hanga_roa/cudyrCaptures/cap-r1006-02', {
-      schemaVersion: 1,
-      id: 'cap-r1006-02',
+    putCudyrCapture(env06, 'cap-r1006-02', {
       censusDate: '2026-08-02',
       observationIds: ['obs-r1006-0100', 'obs-r1006-2315'],
       receivedAt: '2026-08-04T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r1006',
-      captureContexts: [],
       capture: {
         id: 'cg-r1006-02',
         clinicalEpisodeId: ep06,
@@ -2859,11 +2111,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         onlyMutable: true,
       });
     });
-    const full06 = await readMonthProjection(
-      env06.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const full06 = await readFullMonth(env06.hospital, '2026-08', nowSep);
     expect(full06.days['2026-08-01'].state).toBe('conforme');
     expect(full06.days['2026-08-02'].state).toBe('conforme');
     expect(full06.readIncomplete).toBe(false);
@@ -2871,38 +2119,17 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     // R10-07: Only capture for 31/08 is a D+2 (`02/09`) capture with one missing obs -> MUST NOT freeze conforme!
     const env07 = createControllableHospital();
     const ep07 = 'ep-r1007-dplus2';
-    env07.put('hospitals/hanga_roa/dailyRecords/2026-08-31', {
-      date: '2026-08-31',
-      lastUpdated: '2026-08-31T23:00:00.000Z',
+    putDailyRecord(env07, '2026-08-31', {
       beds: {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente R1007',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep07,
-          bedMode: 'Cama',
-          admissionDate: '2026-08-25',
-          admissionTime: '08:00',
-        },
+        R1: buildBedOccupant(ep07, { patientName: 'Paciente R1007', admissionDate: '2026-08-25' }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    env07.put('hospitals/hanga_roa/cudyrHistory/obs-r1007-valid', {
-      schemaVersion: 1,
-      id: 'obs-r1007-valid',
+    putCudyrObservation(env07, 'obs-r1007-valid', {
       eventKey: 'ev-r1007-valid',
       censusDate: '2026-08-31',
-      attributionRule: 'hhr-night-v1',
       firstCapturedAt: '2026-09-03T18:00:00.000Z',
-      lastVerifiedAt: '2026-09-03T18:00:00.000Z',
-      firstCapturedBy: 'n@example.com',
       firstCaptureRunId: 'run-r1007',
-      lastVerifiedRunId: 'run-r1007',
       captureCensusDate: '2026-09-02',
-      captureContexts: [],
       evaluation: {
         clinicalEpisodeId: ep07,
         source: 'gestion_camas',
@@ -2912,15 +2139,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         author: 'Enf',
       },
     });
-    env07.put('hospitals/hanga_roa/cudyrCaptures/cap-r1007-d2', {
-      schemaVersion: 1,
-      id: 'cap-r1007-d2',
+    putCudyrCapture(env07, 'cap-r1007-d2', {
       censusDate: '2026-09-02',
       observationIds: ['obs-r1007-valid', 'obs-r1007-missing'],
       receivedAt: '2026-09-03T18:00:00.000Z',
-      receivedBy: 'n@example.com',
       verifiedRunId: 'run-r1007',
-      captureContexts: [],
       capture: {
         id: 'cg-r1007-d2',
         clinicalEpisodeId: ep07,
@@ -2933,11 +2156,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         totalEvaluations: 2,
       },
     });
-    const aug07 = await readMonthProjection(
-      env07.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowSep
-    );
+    const aug07 = await readControlMonth(env07.hospital, '2026-08', nowSep);
     expect(aug07.days['2026-08-31'].state).not.toBe('conforme');
 
     // R10-08a: Delete ONLY `cudyrDischargeCorrections/{ep}` while audits & marker exist before materialization!
@@ -2965,11 +2184,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const corrKey08 = [...env08.docs.keys()].find(k => k.includes('/cudyrDischargeCorrections/'))!;
     const savedCorr08 = env08.docs.get(corrKey08)!.data;
     env08.del(corrKey08);
-    const res08a = await readMonthProjection(
-      env08.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const res08a = await readFullMonth(env08.hospital, '2026-08', nowSep);
     expect(res08a.days['2026-08-02'].state).not.toBe('conforme');
     expect(res08a.readIncomplete).toBe(true);
 
@@ -2982,11 +2197,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       id: `${origAudit08.id}-dup`,
       actualDischarge: { date: '2026-08-03', time: '14:00', timeZone: 'Pacific/Easter' },
     });
-    const res08b = await readMonthProjection(
-      env08.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const res08b = await readFullMonth(env08.hospital, '2026-08', nowSep);
     expect(res08b.days['2026-08-02'].state).not.toBe('conforme');
     expect(res08b.readIncomplete).toBe(true);
 
@@ -2995,20 +2206,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     seedDay(env09, '2026-09-01', 'ep-r1009-copy', 'C2', '2026-09-04T18:00:00.000Z');
     for (let day = 2; day <= 30; day += 1) {
       const d = `2026-09-${String(day).padStart(2, '0')}`;
-      env09.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-        date: d,
-        lastUpdated: `${d}T23:00:00.000Z`,
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env09, d);
     }
-    const init09 = await readMonthProjection(
-      env09.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const init09 = await readControlMonth(env09.hospital, '2026-09', nowOct);
     const approvalDays09 = Object.values(
       init09.days as Record<string, { date: string; revision: number; fingerprint: string }>
     )
@@ -3038,11 +2238,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     )!;
     const savedAudit10 = env09.docs.get(revAuditKey10)!.data;
     env09.put(revAuditKey10, {});
-    const full10a = await readMonthProjection(
-      env09.hospital,
-      { month: '2026-09', detail: 'full' },
-      nowOct
-    );
+    const full10a = await readFullMonth(env09.hospital, '2026-09', nowOct);
     expect(full10a.readIncomplete).toBe(true);
     const ind10a = await readIndicatorSummary(env09.hospital, { throughMonth: '2026-09' }, nowOct);
     expect(ind10a.months['2026-09'].quality).not.toBe('Oficial');
@@ -3054,11 +2250,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     const strippedOfficial = { ...(savedIdx09.official as Record<string, unknown>) };
     delete strippedOfficial.approvalId;
     env09.put(idx09Path, { ...savedIdx09, official: strippedOfficial });
-    const full10b = await readMonthProjection(
-      env09.hospital,
-      { month: '2026-09', detail: 'full' },
-      nowOct
-    );
+    const full10b = await readFullMonth(env09.hospital, '2026-09', nowOct);
     expect(full10b.readIncomplete).toBe(true);
     const ind10b = await readIndicatorSummary(env09.hospital, { throughMonth: '2026-09' }, nowOct);
     expect(ind10b.months['2026-09'].quality).not.toBe('Oficial');
@@ -3068,11 +2260,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
 
     // R10-09: Copying 01/09 index entry & revision doc onto 02/09 MUST fail closed with `data-loss`!
     const env09Copy = env09.cloneCleanSources();
-    const init09c = await readMonthProjection(
-      env09Copy.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const init09c = await readControlMonth(env09Copy.hospital, '2026-09', nowOct);
     const rev1Path = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-01_r${init09c.days['2026-09-01'].revision}`;
     const rev2Path = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-02_r${init09c.days['2026-09-01'].revision}`;
     env09Copy.put(rev2Path, env09Copy.docs.get(rev1Path)!.data);
@@ -3081,19 +2269,15 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
     };
     idx09c.days['2026-09-02'] = { ...idx09c.days['2026-09-01'] };
     env09Copy.put(idx09Path, idx09c as unknown as Record<string, unknown>);
-    await expect(
-      readMonthProjection(env09Copy.hospital, { month: '2026-09', detail: 'full' }, nowOct)
-    ).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(readFullMonth(env09Copy.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+      code: 'data-loss',
+    });
 
     // R10-16: Corrupt `rows:[null]` on a `conforme` day marked dirty (`onlyMutable:false`) without
     // source changes MUST fail `data-loss` immediately on the VERY FIRST read!
     const env16c = createControllableHospital();
     seedDay(env16c, '2026-09-01', 'ep-r1016-c', 'C2', '2026-09-04T18:00:00.000Z');
-    const init16c = await readMonthProjection(
-      env16c.hospital,
-      { month: '2026-09', detail: 'control' },
-      nowOct
-    );
+    const init16c = await readControlMonth(env16c.hospital, '2026-09', nowOct);
     expect(init16c.days['2026-09-01'].state).toBe('conforme');
     const nullPacked16 = gzipSync(
       Buffer.from(JSON.stringify({ rows: [null], coverage: {}, archive: {} }), 'utf8')
@@ -3109,36 +2293,21 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         onlyMutable: false,
       });
     });
-    await expect(
-      readMonthProjection(env16c.hospital, { month: '2026-09', detail: 'full' }, nowOct)
-    ).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(readFullMonth(env16c.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+      code: 'data-loss',
+    });
 
     // R10-16b: On a `mutable` day marked dirty without source changes, Read 1 MUST immediately repair & bump revision!
     const env16m = createControllableHospital();
-    env16m.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-      date: '2026-08-01',
-      lastUpdated: '2026-08-01T23:00:00.000Z',
+    putDailyRecord(env16m, '2026-08-01', {
       beds: {
-        R1: {
-          bedId: 'R1',
+        R1: buildBedOccupant('ep-r1016-m', {
           patientName: 'Paciente R1016M',
-          rut: '11.111.111-1',
-          documentType: 'RUT',
-          clinicalEpisodeId: 'ep-r1016-m',
-          bedMode: 'Cama',
           admissionDate: '2026-07-30',
-          admissionTime: '08:00',
-        },
+        }),
       },
-      discharges: [],
-      transfers: [],
-      cma: [],
     });
-    const init16m = await readMonthProjection(
-      env16m.hospital,
-      { month: '2026-08', detail: 'control' },
-      nowSep
-    );
+    const init16m = await readControlMonth(env16m.hospital, '2026-08', nowSep);
     expect(init16m.days['2026-08-01'].state).toBe('pending');
     const rev16mPath = `hospitals/hanga_roa/cudyrMonths/2026-08/days/2026-08-01_r${init16m.days['2026-08-01'].revision}`;
     env16m.put(rev16mPath, { ...env16m.docs.get(rev16mPath)!.data, payload: nullPacked16 });
@@ -3151,11 +2320,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         onlyMutable: false,
       });
     });
-    const firstRead16m = await readMonthProjection(
-      env16m.hospital,
-      { month: '2026-08', detail: 'full' },
-      nowSep
-    );
+    const firstRead16m = await readFullMonth(env16m.hospital, '2026-08', nowSep);
     expect(firstRead16m.days['2026-08-01'].revision).toBeGreaterThan(
       init16m.days['2026-08-01'].revision
     );
@@ -3227,11 +2392,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         '2026-10-04T18:00:00.000Z',
         '2026-10-02T20:15:00-05:00'
       );
-      const pre01 = await readMonthProjection(
-        env01.hospital,
-        { month: '2026-10', detail: 'control' },
-        nowNov
-      );
+      const pre01 = await readControlMonth(env01.hospital, '2026-10', nowNov);
       expect(pre01.days['2026-10-02'].state).toBe('conforme');
       // Now add reviewed_documentary_context on 01/10 pointing to the exact same 02/10 XLS cell!
       env01.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-10', {
@@ -3274,20 +2435,12 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           onlyMutable: false,
         });
       });
-      const res01 = await readMonthProjection(
-        env01.hospital,
-        { month: '2026-10', detail: 'control' },
-        nowNov
-      );
+      const res01 = await readControlMonth(env01.hospital, '2026-10', nowNov);
       expect(res01.days['2026-10-01'].state).not.toBe('conforme');
       expect(res01.days['2026-10-01'].approvable).toBe(false);
       expect(res01.days['2026-10-01'].categorized).toBe(0);
       // Clean recalc (both days together, unfrozen) MUST also block 01/10!
-      const clean01 = await readMonthProjection(
-        env01.cloneCleanSources().hospital,
-        { month: '2026-10', detail: 'control' },
-        nowNov
-      );
+      const clean01 = await readControlMonth(env01.cloneCleanSources().hospital, '2026-10', nowNov);
       expect(clean01.days['2026-10-01'].state).not.toBe('conforme');
       expect(clean01.days['2026-10-01'].approvable).toBe(false);
       expect(clean01.days['2026-10-01'].categorized).toBe(0);
@@ -3300,34 +2453,16 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       for (let day = 1; day <= 31; day += 1) {
         const d = `2026-08-${String(day).padStart(2, '0')}`;
         if (d === '2026-08-30') continue;
-        env02.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
-          beds: {},
-          discharges: [],
-          transfers: [],
-          cma: [],
-        });
+        putDailyRecord(env02, d);
       }
       // 2026-08-30 has 1 patient (`ep-r1102`) in a reconstructed day (state='pending', approvable=true when discharged before cutoff!)
-      env02.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-        date: '2026-08-30',
-        lastUpdated: '2026-08-30T23:00:00.000Z',
+      putDailyRecord(env02, '2026-08-30', {
         beds: {
-          R1: {
-            bedId: 'R1',
+          R1: buildBedOccupant('ep-r1102', {
             patientName: 'Paciente R1102',
-            rut: '11.111.111-1',
-            documentType: 'RUT',
-            clinicalEpisodeId: 'ep-r1102',
-            bedMode: 'Cama',
             admissionDate: '2026-08-25',
-            admissionTime: '08:00',
-          },
+          }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
       env02.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-08', {
         schemaVersion: 1,
@@ -3339,10 +2474,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           { date: '2026-08-30', reason: 'Reconstruido R11-02', evidenceHashes: [] },
         ],
       });
-      env02.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-        date: '2026-09-01',
-        lastUpdated: '2026-09-01T23:00:00.000Z',
-        beds: {},
+      putDailyRecord(env02, '2026-09-01', {
         discharges: [
           {
             id: 'dis-r1102',
@@ -3355,14 +2487,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
             clinicalEpisodeId: 'ep-r1102',
           },
         ],
-        transfers: [],
-        cma: [],
       });
-      const init02 = await readMonthProjection(
-        env02.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const init02 = await readControlMonth(env02.hospital, '2026-08', nowSep);
       expect(init02.days['2026-08-30'].eligible).toBe(0);
       expect(init02.days['2026-08-30'].approvable).toBe(true);
       const staleApprovalDays02 = Object.values(
@@ -3371,14 +2497,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         .map(d => ({ date: d.date, revision: d.revision, fingerprint: d.fingerprint }))
         .sort((a, b) => a.date.localeCompare(b.date));
       // Now remove ONLY the discharge from 2026-09-01!
-      env02.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-        date: '2026-09-01',
-        lastUpdated: '2026-09-02T10:00:00.000Z',
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env02, '2026-09-01', { lastUpdated: '2026-09-02T10:00:00.000Z' });
       await expect(
         saveCudyrCensusApproval({
           hospital: env02.hospital,
@@ -3398,11 +2517,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           },
         })
       ).rejects.toMatchObject({ code: 'aborted' });
-      const after02 = await readMonthProjection(
-        env02.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const after02 = await readControlMonth(env02.hospital, '2026-08', nowSep);
       expect(after02.days['2026-08-30'].eligible).toBe(1);
       expect(after02.days['2026-08-30'].approvable).toBe(false);
     });
@@ -3413,9 +2528,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       const env03 = createControllableHospital();
       for (let day = 1; day <= 31; day += 1) {
         const d = `2026-08-${String(day).padStart(2, '0')}`;
-        env03.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
+        putDailyRecord(env03, d, {
           beds:
             d === '2026-08-30'
               ? {
@@ -3431,9 +2544,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
                   },
                 }
               : {},
-          discharges: [],
-          transfers: [],
-          cma: [],
         });
       }
       env03.put('hospitals/hanga_roa/cudyrHistory/obs-r1103-0901', {
@@ -3462,11 +2572,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           isDeleted: false,
         },
       });
-      const init03 = await readMonthProjection(
-        env03.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const init03 = await readControlMonth(env03.hospital, '2026-08', nowSep);
       expect(init03.days['2026-08-30'].eligible).toBe(0);
       expect(init03.days['2026-08-30'].state).toBe('conforme');
       const approvalDays03 = Object.values(
@@ -3476,11 +2582,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         .sort((a, b) => a.date.localeCompare(b.date));
       // Delete the determinant 2026-09-01 observation!
       env03.del('hospitals/hanga_roa/cudyrHistory/obs-r1103-0901');
-      const full03 = await readMonthProjection(
-        env03.hospital,
-        { month: '2026-08', detail: 'full' },
-        nowSep
-      );
+      const full03 = await readFullMonth(env03.hospital, '2026-08', nowSep);
       expect(full03.readIncomplete).toBe(true);
       await expect(
         saveCudyrCensusApproval({
@@ -3509,12 +2611,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       const env04 = createControllableHospital();
       seedRoundDay(env04, '2026-08-31', 'ep-r1104', 'C2', '2026-09-02T18:00:00.000Z');
       env04.del('hospitals/hanga_roa/cudyrCaptures/cap-ep-r1104-2026-08-31');
-      env04.put('hospitals/hanga_roa/cudyrCaptures/cap-r1104-blank', {
-        id: 'cap-r1104-blank',
+      putCudyrCapture(env04, 'cap-r1104-blank', {
         censusDate: '2026-09-02',
         receivedAt: '2026-09-02T18:00:00.000Z',
         observationIds: ['obs-ep-r1104-2026-08-31', ''],
-        captureContexts: [],
         capture: {
           id: 'run-r1104-blank',
           clinicalEpisodeId: 'ep-r1104',
@@ -3525,24 +2625,19 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           totalParts: 1,
           totalEvaluations: 2,
         },
+        minimal: true,
       });
-      const res04 = await readMonthProjection(
-        env04.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const res04 = await readControlMonth(env04.hospital, '2026-08', nowSep);
       expect(res04.days['2026-08-31'].state).not.toBe('conforme');
       expect(res04.days['2026-08-31'].approvable).toBe(false);
 
       const env13 = createControllableHospital();
       seedRoundDay(env13, '2026-08-31', 'ep-r1113', 'C2', '2026-09-02T18:00:00.000Z');
       env13.del('hospitals/hanga_roa/cudyrCaptures/cap-ep-r1113-2026-08-31');
-      env13.put('hospitals/hanga_roa/cudyrCaptures/cap-r1113-earlier', {
-        id: 'cap-r1113-earlier',
+      putCudyrCapture(env13, 'cap-r1113-earlier', {
         censusDate: '2026-08-30',
         receivedAt: '2026-09-02T18:00:00.000Z',
         observationIds: ['obs-ep-r1113-2026-08-31', 'obs-r1113-missing'],
-        captureContexts: [],
         capture: {
           id: 'run-r1113-earlier',
           clinicalEpisodeId: 'ep-r1113',
@@ -3553,12 +2648,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           totalParts: 1,
           totalEvaluations: 2,
         },
+        minimal: true,
       });
-      const res13 = await readMonthProjection(
-        env13.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const res13 = await readControlMonth(env13.hospital, '2026-08', nowSep);
       expect(res13.days['2026-08-31'].state).not.toBe('conforme');
       expect(res13.days['2026-08-31'].approvable).toBe(false);
     });
@@ -3572,14 +2664,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         if (d === '2026-09-01') {
           seedRoundDay(env05, d, 'ep-r1105', 'C2', '2026-09-04T18:00:00.000Z');
         } else {
-          env05.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-            date: d,
-            lastUpdated: `${d}T23:00:00.000Z`,
-            beds: {},
-            discharges: [],
-            transfers: [],
-            cma: [],
-          });
+          putDailyRecord(env05, d);
         }
       }
       await saveDischargeCorrection({
@@ -3599,11 +2684,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           operationId: '00000000-0000-4000-8000-000000110501',
         },
       });
-      const init05 = await readMonthProjection(
-        env05.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const init05 = await readControlMonth(env05.hospital, '2026-09', nowOct);
       expect(init05.days['2026-09-01'].state).toBe('conforme');
       const approvalDays05 = Object.values(
         init05.days as Record<string, { date: string; revision: number; fingerprint: string }>
@@ -3621,11 +2702,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         operationId: '00000000-0000-4000-8000-000000110599',
         actualDischarge: { date: '2026-09-01', time: '00:10', timeZone: 'Pacific/Easter' },
       });
-      const full05 = await readMonthProjection(
-        env05.hospital,
-        { month: '2026-09', detail: 'full' },
-        nowOct
-      );
+      const full05 = await readFullMonth(env05.hospital, '2026-09', nowOct);
       expect(full05.readIncomplete).toBe(true);
       await expect(
         saveCudyrCensusApproval({
@@ -3654,11 +2731,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         ...origAudit05,
         actualDischarge: { date: '2026-09-01', time: '00:10', timeZone: 'Pacific/Easter' },
       });
-      const ctrl06 = await readMonthProjection(
-        env06.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const ctrl06 = await readControlMonth(env06.hospital, '2026-09', nowOct);
       expect(ctrl06.days['2026-09-01'].state).not.toBe('conforme');
       expect(ctrl06.days['2026-09-01'].approvable).toBe(false);
 
@@ -3668,11 +2741,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         k.includes('/cudyrArchiveVersions/discharge-')
       )!;
       env14.put(markerPath14, { ...env14.docs.get(markerPath14)!.data, operation: 'other-op' });
-      const ctrl14 = await readMonthProjection(
-        env14.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const ctrl14 = await readControlMonth(env14.hospital, '2026-09', nowOct);
       expect(ctrl14.days['2026-09-01'].state).not.toBe('conforme');
       expect(ctrl14.days['2026-09-01'].approvable).toBe(false);
     });
@@ -3684,20 +2753,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       seedRoundDay(env07, '2026-09-01', 'ep-r1107', 'C2', '2026-09-04T18:00:00.000Z');
       for (let day = 2; day <= 30; day += 1) {
         const d = `2026-09-${String(day).padStart(2, '0')}`;
-        env07.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
-          beds: {},
-          discharges: [],
-          transfers: [],
-          cma: [],
-        });
+        putDailyRecord(env07, d);
       }
-      const init07 = await readMonthProjection(
-        env07.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const init07 = await readControlMonth(env07.hospital, '2026-09', nowOct);
       const approvalDays07 = Object.values(
         init07.days as Record<string, { date: string; revision: number; fingerprint: string }>
       )
@@ -3735,11 +2793,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       delete noVerOfficial.version;
       env07.put(idx07Path, { ...savedIdx07, official: noVerOfficial });
       env07.put(revAuditKey07, {});
-      const full07 = await readMonthProjection(
-        env07.hospital,
-        { month: '2026-09', detail: 'full' },
-        nowOct
-      );
+      const full07 = await readFullMonth(env07.hospital, '2026-09', nowOct);
       expect(full07.readIncomplete).toBe(true);
       expect(full07.official).toBeUndefined();
       const ind07 = await readIndicatorSummary(env07.hospital, { throughMonth: '2026-09' }, nowOct);
@@ -3800,11 +2854,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           },
         },
       } as unknown as Record<string, unknown>);
-      const full08a = await readMonthProjection(
-        env07.hospital,
-        { month: '2026-09', detail: 'full' },
-        nowOct
-      );
+      const full08a = await readFullMonth(env07.hospital, '2026-09', nowOct);
       expect(full08a.readIncomplete).toBe(true);
       expect(full08a.official).toBeUndefined();
       const ind08a = await readIndicatorSummary(
@@ -3835,9 +2885,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       );
       expect(ind08b.months['2026-09'].quality).not.toBe('Oficial');
       expect(ind08b.months['2026-09'].categorized).not.toBe(7);
-      await expect(
-        readMonthProjection(env07.hospital, { month: '2026-09', detail: 'full' }, nowOct)
-      ).rejects.toMatchObject({ code: 'data-loss' });
+      await expect(readFullMonth(env07.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+        code: 'data-loss',
+      });
     });
 
     it('hydrates allCaptureObsById for Pass B newly discovered episodes without false missing-observation issues (R11-12)', async () => {
@@ -3846,43 +2896,24 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       const env12 = createControllableHospital();
       const ep12Shared = 'ep-r1112-shared';
       const ep12New = 'ep-r1112-new';
-      env12.put('hospitals/hanga_roa/dailyRecords/2026-08-29', {
-        date: '2026-08-29',
-        lastUpdated: '2026-08-29T23:00:00.000Z',
+      putDailyRecord(env12, '2026-08-29', {
         beds: {
-          R2: {
+          R2: buildBedOccupant('ep-r1112-other', {
             bedId: 'R2',
             patientName: 'Otro 29',
             rut: '99.999.999-9',
-            documentType: 'RUT',
-            clinicalEpisodeId: 'ep-r1112-other',
-            bedMode: 'Cama',
             admissionDate: '2026-08-25',
-            admissionTime: '08:00',
-          },
+          }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
-      env12.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-        date: '2026-08-30',
-        lastUpdated: '2026-08-30T23:00:00.000Z',
+      putDailyRecord(env12, '2026-08-30', {
         beds: {
-          R1: {
-            bedId: 'R1',
+          R1: buildBedOccupant(ep12Shared, {
             patientName: 'Shared 12',
             rut: '22.222.222-2',
-            documentType: 'RUT',
-            clinicalEpisodeId: ep12Shared,
-            bedMode: 'Cama',
             admissionDate: '2026-08-25',
-            admissionTime: '08:00',
-          },
+          }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
       env12.put('hospitals/hanga_roa/cudyrHistory/obs-r1112-0902', {
         id: 'obs-r1112-0902',
@@ -3908,12 +2939,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           isDeleted: false,
         },
       });
-      env12.put('hospitals/hanga_roa/cudyrCaptures/cap-r1112-0902', {
-        id: 'cap-r1112-0902',
+      putCudyrCapture(env12, 'cap-r1112-0902', {
         censusDate: '2026-09-02',
         receivedAt: '2026-09-02T18:00:00.000Z',
         observationIds: ['obs-r1112-0902'],
-        captureContexts: [],
         capture: {
           id: 'run-r1112-0902',
           clinicalEpisodeId: ep12New,
@@ -3924,22 +2953,18 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           totalParts: 1,
           totalEvaluations: 1,
         },
+        minimal: true,
       });
-      await readMonthProjection(env12.hospital, { month: '2026-08', detail: 'control' }, nowSep);
-      env12.put('hospitals/hanga_roa/dailyRecords/2026-08-29', {
-        date: '2026-08-29',
+      await readControlMonth(env12.hospital, '2026-08', nowSep);
+      putDailyRecord(env12, '2026-08-29', {
         lastUpdated: '2026-09-02T20:00:00.000Z',
         beds: {
-          R2: {
+          R2: buildBedOccupant('ep-r1112-other', {
             bedId: 'R2',
             patientName: 'Otro 29',
             rut: '99.999.999-9',
-            documentType: 'RUT',
-            clinicalEpisodeId: 'ep-r1112-other',
-            bedMode: 'Cama',
             admissionDate: '2026-08-25',
-            admissionTime: '08:00',
-          },
+          }),
         },
         discharges: [
           {
@@ -3953,8 +2978,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
             clinicalEpisodeId: ep12Shared,
           },
         ],
-        transfers: [],
-        cma: [],
       });
       let d30Reads12 = 0;
       const origGetAll12 = env12.hospital.firestore.getAll;
@@ -3967,44 +2990,27 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         ) {
           d30Reads12 += 1;
           if (d30Reads12 === 2) {
-            env12.put('hospitals/hanga_roa/dailyRecords/2026-08-30', {
-              date: '2026-08-30',
+            putDailyRecord(env12, '2026-08-30', {
               lastUpdated: '2026-09-02T20:05:00.000Z',
               beds: {
-                R1: {
-                  bedId: 'R1',
+                R1: buildBedOccupant(ep12Shared, {
                   patientName: 'Shared 12',
                   rut: '22.222.222-2',
-                  documentType: 'RUT',
-                  clinicalEpisodeId: ep12Shared,
-                  bedMode: 'Cama',
                   admissionDate: '2026-08-25',
-                  admissionTime: '08:00',
-                },
-                R4: {
+                }),
+                R4: buildBedOccupant(ep12New, {
                   bedId: 'R4',
                   patientName: 'Nuevo 12',
                   rut: '77.777.777-7',
-                  documentType: 'RUT',
-                  clinicalEpisodeId: ep12New,
-                  bedMode: 'Cama',
                   admissionDate: '2026-08-25',
-                  admissionTime: '08:00',
-                },
+                }),
               },
-              discharges: [],
-              transfers: [],
-              cma: [],
             });
           }
         }
         return origGetAll12(...args);
       };
-      const inc12 = await readMonthProjection(
-        env12.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const inc12 = await readControlMonth(env12.hospital, '2026-08', nowSep);
       const d30Changed12 = inc12.changedDays.find((d: { date: string }) => d.date === '2026-08-30');
       expect(d30Changed12?.issues || []).toEqual([]);
     });
@@ -4013,11 +3019,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       // R11-15: Exclusion without `date` (even with recalculated fingerprint!) MUST fail `data-loss`!
       const env15 = createControllableHospital();
       seedRoundDay(env15, '2026-09-01', 'ep-r1115', 'C2', '2026-09-04T18:00:00.000Z');
-      const init15 = await readMonthProjection(
-        env15.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const init15 = await readControlMonth(env15.hospital, '2026-09', nowOct);
       const rev15Path = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-01_r${init15.days['2026-09-01'].revision}`;
       const rev15Doc = env15.docs.get(rev15Path)!.data as { payload: Buffer };
       const unpacked15 = JSON.parse(gunzipSync(rev15Doc.payload).toString('utf8'));
@@ -4034,9 +3036,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       };
       idx15.days['2026-09-01'].fingerprint = fp15;
       env15.put(idx15Path, idx15 as unknown as Record<string, unknown>);
-      await expect(
-        readMonthProjection(env15.hospital, { month: '2026-09', detail: 'full' }, nowOct)
-      ).rejects.toMatchObject({ code: 'data-loss' });
+      await expect(readFullMonth(env15.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+        code: 'data-loss',
+      });
     });
 
     it('fails immediately with data-loss when a conforme revision doc is deleted right before publish tx (R11-19)', async () => {
@@ -4044,11 +3046,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       // MUST fail `data-loss` immediately on the VERY FIRST read!
       const env19 = createControllableHospital();
       seedRoundDay(env19, '2026-09-01', 'ep-r1119', 'C2', '2026-09-04T18:00:00.000Z');
-      const init19 = await readMonthProjection(
-        env19.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const init19 = await readControlMonth(env19.hospital, '2026-09', nowOct);
       expect(init19.days['2026-09-01'].state).toBe('conforme');
       await env19.hospital.firestore.runTransaction(async (tx: unknown) => {
         const mMap = await readMonthIndicesForDatesInTx(tx, env19.hospital, ['2026-09-01']);
@@ -4063,9 +3061,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       env19.setBeforeNextTx(async () => {
         env19.del(rev19Path);
       });
-      await expect(
-        readMonthProjection(env19.hospital, { month: '2026-09', detail: 'control' }, nowOct)
-      ).rejects.toMatchObject({ code: 'data-loss' });
+      await expect(readControlMonth(env19.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+        code: 'data-loss',
+      });
     });
   });
 
@@ -4090,9 +3088,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       const env01 = createControllableHospital();
       for (let day = 1; day <= 31; day += 1) {
         const d = `2026-08-${String(day).padStart(2, '0')}`;
-        env01.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
+        putDailyRecord(env01, d, {
           beds:
             d === '2026-08-30'
               ? {
@@ -4108,9 +3104,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
                   },
                 }
               : {},
-          discharges: [],
-          transfers: [],
-          cma: [],
         });
       }
       const policy01 = {
@@ -4120,14 +3113,11 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         revision: 1,
       };
       env01.put('hospitals/hanga_roa/settings/rayenImportPolicy', policy01);
-      env01.put('hospitals/hanga_roa/dailyRecords/2026-09-02', {
-        date: '2026-09-02',
-        lastUpdated: '2026-09-02T23:00:00.000Z',
+      putDailyRecord(env01, '2026-09-02', {
         rayenSync: { runId: 'run-r1201-late', at: '2026-09-02T20:00:00.000Z', status: 'applied' },
         rayenSyncHistory: [
           { id: 'run-r1201-late', sourceDate: '2026-09-02', status: 'applied', policy: policy01 },
         ],
-        beds: {},
         discharges: [
           {
             id: 'dis-r1201',
@@ -4140,14 +3130,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
             clinicalEpisodeId: 'ep-r1201',
           },
         ],
-        transfers: [],
-        cma: [],
       });
-      const init01 = await readMonthProjection(
-        env01.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const init01 = await readControlMonth(env01.hospital, '2026-08', nowSep);
       expect(init01.days['2026-08-30'].eligible).toBe(1);
       const fns01 = createCudyrHistoryFunctions({
         firestore: env01.hospital.firestore,
@@ -4174,16 +3158,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         },
         auth: { uid: 'u1', token: { email: 'n@example.com', role: 'nurse_hospital' } },
       });
-      const after01 = await readMonthProjection(
-        env01.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
-      const clean01 = await readMonthProjection(
-        env01.cloneCleanSources().hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const after01 = await readControlMonth(env01.hospital, '2026-08', nowSep);
+      const clean01 = await readControlMonth(env01.cloneCleanSources().hospital, '2026-08', nowSep);
       expect(after01.days['2026-08-30'].eligible).toBe(0);
       expect(clean01.days['2026-08-30'].eligible).toBe(0);
     });
@@ -4222,38 +3198,19 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         ...env02.docs.get(`hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup02.id}`)!.data,
         importedAt: '2026-10-05T18:00:00.000Z',
       });
-      env02.put('hospitals/hanga_roa/dailyRecords/2026-09-30', {
-        date: '2026-09-30',
-        lastUpdated: '2026-09-30T23:00:00.000Z',
+      putDailyRecord(env02, '2026-09-30', {
         beds: {
-          R1: {
-            bedId: 'R1',
+          R1: buildBedOccupant('ep-r1202', {
             patientName: 'Paciente R1202',
-            rut: '11.111.111-1',
-            documentType: 'RUT',
-            clinicalEpisodeId: 'ep-r1202',
-            bedMode: 'Cama',
             admissionDate: '2026-09-25',
-            admissionTime: '08:00',
-          },
+          }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
-      env02.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-        date: '2026-10-01',
-        lastUpdated: '2026-10-01T23:00:00.000Z',
+      putDailyRecord(env02, '2026-10-01', {
         beds: {
-          R1: {
-            bedId: 'R1',
+          R1: buildBedOccupant('ep-r1202', {
             patientName: 'Paciente R1202',
-            rut: '11.111.111-1',
-            documentType: 'RUT',
-            clinicalEpisodeId: 'ep-r1202',
-            bedMode: 'Cama',
             admissionDate: '2026-09-25',
-            admissionTime: '08:00',
             evaluationScores: {
               cudyr: {
                 category: 'C2',
@@ -4263,11 +3220,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
                 author: 'Enf',
               },
             },
-          },
+          }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
       // Dawn observation on censusDate 2026-10-01 (`2026-10-02T01:00` -> appDate = 2026-10-02, NOT 2026-10-01!)
       env02.put('hospitals/hanga_roa/cudyrHistory/obs-r1202-dawn', {
@@ -4285,11 +3239,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           isDeleted: false,
         },
       });
-      const sep02 = await readMonthProjection(
-        env02.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const sep02 = await readControlMonth(env02.hospital, '2026-09', nowOct);
       expect(sep02.days['2026-09-30'].categorized).toBe(0);
     });
 
@@ -4298,9 +3248,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       const env03 = createControllableHospital();
       for (let day = 1; day <= 31; day += 1) {
         const d = `2026-08-${String(day).padStart(2, '0')}`;
-        env03.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
+        putDailyRecord(env03, d, {
           beds:
             d === '2026-08-30'
               ? {
@@ -4316,9 +3264,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
                   },
                 }
               : {},
-          discharges: [],
-          transfers: [],
-          cma: [],
         });
       }
       env03.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-08', {
@@ -4331,10 +3276,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           { date: '2026-08-30', reason: 'Reconstruido R12-03', evidenceHashes: [] },
         ],
       });
-      env03.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-        date: '2026-09-01',
-        lastUpdated: '2026-09-01T23:00:00.000Z',
-        beds: {},
+      putDailyRecord(env03, '2026-09-01', {
         discharges: [
           {
             id: 'dis-r1203',
@@ -4347,14 +3289,8 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
             clinicalEpisodeId: 'ep-r1203',
           },
         ],
-        transfers: [],
-        cma: [],
       });
-      const init03 = await readMonthProjection(
-        env03.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const init03 = await readControlMonth(env03.hospital, '2026-08', nowSep);
       const approvalDays03 = Object.values(
         init03.days as Record<string, { date: string; revision: number; fingerprint: string }>
       )
@@ -4367,14 +3303,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       };
       delete idx03.days['2026-08-30'].episodeSourceStamps;
       env03.put(idx03Path, idx03 as unknown as Record<string, unknown>);
-      env03.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-        date: '2026-09-01',
-        lastUpdated: '2026-09-02T10:00:00.000Z',
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env03, '2026-09-01', { lastUpdated: '2026-09-02T10:00:00.000Z' });
       await expect(
         saveCudyrCensusApproval({
           hospital: env03.hospital,
@@ -4394,11 +3323,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           },
         })
       ).rejects.toMatchObject({ code: 'aborted' });
-      const after03 = await readMonthProjection(
-        env03.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const after03 = await readControlMonth(env03.hospital, '2026-08', nowSep);
       expect(after03.days['2026-08-30'].eligible).toBe(1);
     });
 
@@ -4407,9 +3332,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       const env04 = createControllableHospital();
       for (let day = 1; day <= 31; day += 1) {
         const d = `2026-08-${String(day).padStart(2, '0')}`;
-        env04.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
+        putDailyRecord(env04, d, {
           beds:
             d === '2026-08-30'
               ? {
@@ -4425,9 +3348,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
                   },
                 }
               : {},
-          discharges: [],
-          transfers: [],
-          cma: [],
         });
       }
       env04.put('hospitals/hanga_roa/cudyrHistory/obs-r1204-noid', {
@@ -4455,18 +3375,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           isDeleted: false,
         },
       });
-      const init04 = await readMonthProjection(
-        env04.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const init04 = await readControlMonth(env04.hospital, '2026-08', nowSep);
       expect(init04.days['2026-08-30'].eligible).toBe(0);
       env04.del('hospitals/hanga_roa/cudyrHistory/obs-r1204-noid');
-      const full04 = await readMonthProjection(
-        env04.hospital,
-        { month: '2026-08', detail: 'full' },
-        nowSep
-      );
+      const full04 = await readFullMonth(env04.hospital, '2026-08', nowSep);
       expect(full04.readIncomplete).toBe(true);
     });
 
@@ -4475,12 +3387,10 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       // `totalEvaluations` MUST BOTH fail `conforme` and approval!
       const env05a = createControllableHospital();
       seedRoundDay(env05a, '2026-08-31', 'ep-r1205a', 'C2', '2026-09-02T18:00:00.000Z');
-      env05a.put('hospitals/hanga_roa/cudyrCaptures/cap-ep-r1205a-2026-08-31', {
-        id: 'cap-ep-r1205a-2026-08-31',
+      putCudyrCapture(env05a, 'cap-ep-r1205a-2026-08-31', {
         censusDate: '2026-08-31',
         receivedAt: '2026-09-02T18:00:00.000Z',
         observationIds: ['obs-ep-r1205a-2026-08-31', 'obs-ep-r1205a-2026-08-31'],
-        captureContexts: [],
         capture: {
           id: 'run-r1205a',
           clinicalEpisodeId: 'ep-r1205a',
@@ -4491,24 +3401,19 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           totalParts: 1,
           totalEvaluations: 1,
         },
+        minimal: true,
       });
-      const res05a = await readMonthProjection(
-        env05a.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const res05a = await readControlMonth(env05a.hospital, '2026-08', nowSep);
       expect(res05a.days['2026-08-31'].state).not.toBe('conforme');
       expect(res05a.days['2026-08-31'].approvable).toBe(false);
 
       const env05b = createControllableHospital();
       seedRoundDay(env05b, '2026-08-31', 'ep-r1205b', 'C2', '2026-09-02T18:00:00.000Z');
       env05b.del('hospitals/hanga_roa/cudyrCaptures/cap-ep-r1205b-2026-08-31');
-      env05b.put('hospitals/hanga_roa/cudyrCaptures/cap-r1205b-p0', {
-        id: 'cap-r1205b-p0',
+      putCudyrCapture(env05b, 'cap-r1205b-p0', {
         censusDate: '2026-08-31',
         receivedAt: '2026-09-02T18:00:00.000Z',
         observationIds: ['obs-ep-r1205b-2026-08-31'],
-        captureContexts: [],
         capture: {
           id: 'run-r1205b',
           clinicalEpisodeId: 'ep-r1205b',
@@ -4519,13 +3424,12 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           totalParts: 2,
           totalEvaluations: 2,
         },
+        minimal: true,
       });
-      env05b.put('hospitals/hanga_roa/cudyrCaptures/cap-r1205b-p1', {
-        id: 'cap-r1205b-p1',
+      putCudyrCapture(env05b, 'cap-r1205b-p1', {
         censusDate: '2026-08-31',
         receivedAt: '2026-09-02T18:00:00.000Z',
         observationIds: [],
-        captureContexts: [],
         capture: {
           id: 'run-r1205b',
           clinicalEpisodeId: 'ep-r1205b',
@@ -4536,12 +3440,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           totalParts: 2,
           totalEvaluations: 1,
         },
+        minimal: true,
       });
-      const res05b = await readMonthProjection(
-        env05b.hospital,
-        { month: '2026-08', detail: 'control' },
-        nowSep
-      );
+      const res05b = await readControlMonth(env05b.hospital, '2026-08', nowSep);
       expect(res05b.days['2026-08-31'].state).not.toBe('conforme');
       expect(res05b.days['2026-08-31'].approvable).toBe(false);
     });
@@ -4558,11 +3459,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         actualDischarge: { date: '2026-09-01', time: '00:15', timeZone: 'Pacific/Easter' },
         reason: 'Revisión tipo string.',
       });
-      const res06 = await readMonthProjection(
-        env06.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const res06 = await readControlMonth(env06.hospital, '2026-09', nowOct);
       expect(res06.days['2026-09-01'].state).not.toBe('conforme');
       expect(res06.days['2026-09-01'].approvable).toBe(false);
 
@@ -4589,11 +3486,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         k.includes('/cudyrArchiveVersions/discharge-')
       )!;
       env15.del(marker15);
-      const res15 = await readMonthProjection(
-        env15.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const res15 = await readControlMonth(env15.hospital, '2026-09', nowOct);
       expect(res15.days['2026-09-01'].state).not.toBe('conforme');
       expect(res15.days['2026-09-01'].approvable).toBe(false);
     });
@@ -4606,20 +3499,9 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       seedRoundDay(env07, '2026-09-01', 'ep-r1207', 'C2', '2026-09-04T18:00:00.000Z');
       for (let day = 2; day <= 30; day += 1) {
         const d = `2026-09-${String(day).padStart(2, '0')}`;
-        env07.put(`hospitals/hanga_roa/dailyRecords/${d}`, {
-          date: d,
-          lastUpdated: `${d}T23:00:00.000Z`,
-          beds: {},
-          discharges: [],
-          transfers: [],
-          cma: [],
-        });
+        putDailyRecord(env07, d);
       }
-      const init07 = await readMonthProjection(
-        env07.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const init07 = await readControlMonth(env07.hospital, '2026-09', nowOct);
       const approvalDays07 = Object.values(
         init07.days as Record<string, { date: string; revision: number; fingerprint: string }>
       )
@@ -4642,11 +3524,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           days: approvalDays07,
         },
       });
-      const approvedCtrl07 = await readMonthProjection(
-        env07.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const approvedCtrl07 = await readControlMonth(env07.hospital, '2026-09', nowOct);
       expect(approvedCtrl07.official?.version).toBeTruthy();
       const knownDays07 = Object.fromEntries(
         Object.values(
@@ -4726,11 +3604,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           },
         },
       } as unknown as Record<string, unknown>);
-      const ctrl16 = await readMonthProjection(
-        env07.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const ctrl16 = await readControlMonth(env07.hospital, '2026-09', nowOct);
       expect(ctrl16.official).toBeUndefined();
       expect(ctrl16.readIncomplete).toBe(true);
       const ind16 = await readIndicatorSummary(env07.hospital, { throughMonth: '2026-09' }, nowOct);
@@ -4742,48 +3616,28 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
       // MUST fail `data-loss` immediately on Read 1!
       const env17 = createControllableHospital();
       seedRoundDay(env17, '2026-09-01', 'ep-r1217-1', 'C2', '2026-09-04T18:00:00.000Z');
-      env17.put('hospitals/hanga_roa/dailyRecords/2026-09-02', {
-        date: '2026-09-02',
-        lastUpdated: '2026-09-02T23:00:00.000Z',
+      putDailyRecord(env17, '2026-09-02', {
         beds: {
-          R2: {
+          R2: buildBedOccupant('ep-r1217-2', {
             bedId: 'R2',
             patientName: 'Pendiente 02',
             rut: '22.222.222-2',
-            documentType: 'RUT',
-            clinicalEpisodeId: 'ep-r1217-2',
-            bedMode: 'Cama',
             admissionDate: '2026-09-01',
-            admissionTime: '08:00',
-          },
+          }),
         },
-        discharges: [],
-        transfers: [],
-        cma: [],
       });
-      const init17 = await readMonthProjection(
-        env17.hospital,
-        { month: '2026-09', detail: 'control' },
-        nowOct
-      );
+      const init17 = await readControlMonth(env17.hospital, '2026-09', nowOct);
       expect(init17.days['2026-09-01'].state).toBe('conforme');
       expect(init17.days['2026-09-02'].state).toBe('pending');
       // Update pending day 02 so it re-materializes while 01 is frozen, and delete 01's revision right before tx!
-      env17.put('hospitals/hanga_roa/dailyRecords/2026-09-02', {
-        date: '2026-09-02',
-        lastUpdated: '2026-09-05T10:00:00.000Z',
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-      });
+      putDailyRecord(env17, '2026-09-02', { lastUpdated: '2026-09-05T10:00:00.000Z' });
       const rev17FrozenPath = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-01_r${init17.days['2026-09-01'].revision}`;
       env17.setBeforeNextTx(async () => {
         env17.del(rev17FrozenPath);
       });
-      await expect(
-        readMonthProjection(env17.hospital, { month: '2026-09', detail: 'control' }, nowOct)
-      ).rejects.toMatchObject({ code: 'data-loss' });
+      await expect(readControlMonth(env17.hospital, '2026-09', nowOct)).rejects.toMatchObject({
+        code: 'data-loss',
+      });
     });
 
     it('isolates documentary conflict on 01/10 without contaminating 02/10 on clean recalculation (R12-19)', async () => {
@@ -4858,11 +3712,7 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
         reviewedBy: actor,
         updatedAt: '2026-10-06T19:20:00.000Z',
       });
-      const clean19 = await readMonthProjection(
-        env19b.hospital,
-        { month: '2026-10', detail: 'control' },
-        nowNov
-      );
+      const clean19 = await readControlMonth(env19b.hospital, '2026-10', nowNov);
       expect(clean19.days['2026-10-01'].state).toBe('pending');
       expect(clean19.days['2026-10-02'].state).toBe('conforme');
     });

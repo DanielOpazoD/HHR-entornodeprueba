@@ -1,3 +1,8 @@
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { readMonthProjection } = require('../../../functions/lib/cudyr/cudyrMonthStore.js');
+
 export interface StoredDoc {
   data: Record<string, unknown>;
   updateTime: { seconds: number; nanoseconds: number };
@@ -367,3 +372,138 @@ export const seedObservedBedDay = (
     },
   });
 };
+
+export type ControllableHospitalEnv = ReturnType<typeof createControllableHospital>;
+
+export const putDailyRecord = (
+  env: ControllableHospitalEnv,
+  date: string,
+  overrides: Record<string, unknown> = {}
+) =>
+  env.put(`hospitals/hanga_roa/dailyRecords/${date}`, {
+    date,
+    lastUpdated: `${date}T23:00:00.000Z`,
+    beds: {},
+    discharges: [],
+    transfers: [],
+    cma: [],
+    ...overrides,
+  });
+
+export const buildBedOccupant = (
+  clinicalEpisodeId: string,
+  overrides: Record<string, unknown> = {}
+) => ({
+  bedId: 'R1',
+  patientName: 'Paciente Prueba',
+  rut: '11.111.111-1',
+  documentType: 'RUT',
+  clinicalEpisodeId,
+  bedMode: 'Cama',
+  admissionDate: '2026-08-01',
+  admissionTime: '08:00',
+  ...overrides,
+});
+
+export const putCudyrObservation = (
+  env: ControllableHospitalEnv,
+  id: string,
+  data: {
+    censusDate: string;
+    eventKey?: string;
+    firstCapturedAt?: string;
+    lastVerifiedAt?: string;
+    firstCapturedBy?: string;
+    firstCaptureRunId?: string;
+    lastVerifiedRunId?: string;
+    captureCensusDate?: string;
+    captureContexts?: unknown[];
+    evaluation: Record<string, unknown>;
+    [key: string]: unknown;
+  }
+) => {
+  const {
+    censusDate,
+    eventKey = `ev-${id}`,
+    firstCapturedAt = `${censusDate}T23:30:00.000Z`,
+    lastVerifiedAt = firstCapturedAt,
+    firstCapturedBy = 'n@example.com',
+    firstCaptureRunId = 'run-1',
+    lastVerifiedRunId = firstCaptureRunId,
+    captureCensusDate = censusDate,
+    captureContexts = [],
+    evaluation,
+    ...rest
+  } = data;
+  env.put(`hospitals/hanga_roa/cudyrHistory/${id}`, {
+    schemaVersion: 1,
+    id,
+    eventKey,
+    censusDate,
+    attributionRule: 'hhr-night-v1',
+    firstCapturedAt,
+    lastVerifiedAt,
+    firstCapturedBy,
+    firstCaptureRunId,
+    lastVerifiedRunId,
+    captureCensusDate,
+    captureContexts,
+    evaluation,
+    ...rest,
+  });
+};
+
+export const putCudyrCapture = (
+  env: ControllableHospitalEnv,
+  id: string,
+  data: {
+    censusDate: string;
+    observationIds: string[];
+    receivedAt: string;
+    receivedBy?: string;
+    verifiedRunId?: string;
+    captureContexts?: unknown[];
+    capture: Record<string, unknown>;
+    minimal?: boolean;
+    [key: string]: unknown;
+  }
+) => {
+  const {
+    censusDate,
+    observationIds,
+    receivedAt,
+    receivedBy = 'n@example.com',
+    verifiedRunId = 'run-1',
+    captureContexts = [],
+    capture,
+    minimal = false,
+    ...rest
+  } = data;
+  const doc = minimal
+    ? { id, censusDate, observationIds, receivedAt, captureContexts, capture, ...rest }
+    : {
+        schemaVersion: 1,
+        id,
+        censusDate,
+        observationIds,
+        receivedAt,
+        receivedBy,
+        verifiedRunId,
+        captureContexts,
+        capture,
+        ...rest,
+      };
+  env.put(`hospitals/hanga_roa/cudyrCaptures/${id}`, doc);
+};
+
+export const readControlMonth = (
+  hospital: ControllableHospitalEnv['hospital'],
+  month: string,
+  now: Date
+) => readMonthProjection(hospital, { month, detail: 'control' }, now);
+
+export const readFullMonth = (
+  hospital: ControllableHospitalEnv['hospital'],
+  month: string,
+  now: Date
+) => readMonthProjection(hospital, { month, detail: 'full' }, now);
