@@ -43,6 +43,8 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/src/components/layout/date-strip/actions/EmailDropdown.tsx')).toBe(
       'toolbar-controls'
     );
+    // The menu controls read the layer scale: left in the login bundle it closes a chunk cycle.
+    expect(chunkForModule('/repo/src/shared/ui/layering.ts')).toBe('toolbar-controls');
     expect(chunkForModule('/repo/src/components/ui/Time24Input.tsx')).toBe('offline-shared-ui');
     expect(chunkForModule('/repo/src/features/census/controllers/controllerResult.ts')).toBe(
       'offline-shared-core'

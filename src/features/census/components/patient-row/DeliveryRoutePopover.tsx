@@ -22,6 +22,7 @@ import {
   useDeliveryRoutePopoverState,
   type DeliveryRouteFields,
 } from './useDeliveryRoutePopoverState';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const LazyDeliveryRoutePopoverPanel = lazyWithRetry(() =>
   import('@/features/census/components/patient-row/DeliveryRoutePopoverPanel').then(module => ({
@@ -60,10 +61,11 @@ export const DeliveryRoutePopover = ({
         createPortal(
           <div
             ref={popoverRef}
-            className="fixed z-[120]"
+            className="fixed"
             style={{
               top: position.top,
               left: position.left,
+              zIndex: LAYER_Z_INDEX.pagePopover,
             }}
             onClick={e => e.stopPropagation()}
           >

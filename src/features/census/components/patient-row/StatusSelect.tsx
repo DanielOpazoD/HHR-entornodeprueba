@@ -12,6 +12,7 @@ import { STATUS_OPTIONS } from '@/constants/clinicalSpecialtyConstants';
 import { BaseCellProps, EventTextHandler } from './inputCellTypes';
 import { PatientEmptyCell } from './PatientEmptyCell';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface StatusSelectProps extends BaseCellProps {
   onChange: EventTextHandler;
@@ -141,8 +142,8 @@ export const StatusSelect: React.FC<StatusSelectProps> = ({
               ref={popoverRef}
               role="dialog"
               aria-label="Estado clínico"
-              className="fixed z-[110] max-h-[calc(100vh-16px)] w-32 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left shadow-md print:hidden"
-              style={position}
+              className="fixed max-h-[calc(100vh-16px)] w-32 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left shadow-md print:hidden"
+              style={{ ...position, zIndex: LAYER_Z_INDEX.pagePopover }}
             >
               <div className="px-1.5 py-1 text-[11px] font-semibold text-slate-700">
                 {status || 'Sin estado'}

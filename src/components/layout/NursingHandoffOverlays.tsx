@@ -4,6 +4,7 @@ import {
   useRetainedNursingHandoffOwners,
   type NursingLogoutPrompt,
 } from '@/hooks/useNursingHandoffLogout';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export const NursingHandoffLogoutDialog = ({ choose }: NursingLogoutPrompt) => {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,7 +66,8 @@ export const NursingHandoffSessionNotice = ({ uid }: { uid: string }) => {
   return (
     <div
       role="status"
-      className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800 shadow-md"
+      style={{ zIndex: LAYER_Z_INDEX.pageNotice }}
+      className="fixed bottom-4 right-4 max-w-sm rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800 shadow-md"
     >
       Hay una entrega de turno de {owners.join(', ')} sin enviar en este equipo.
       <button

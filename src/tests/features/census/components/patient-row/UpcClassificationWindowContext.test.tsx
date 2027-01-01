@@ -7,6 +7,7 @@ import {
   type MockUpcWindowProps,
   UPC_WINDOW_MODULE_PATH,
 } from './upcClassificationWindowTestSupport';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 describe('UpcClassificationWindowProvider · lifecycle, recovery and focus', () => {
   beforeEach(() => {
@@ -324,6 +325,9 @@ describe('UpcClassificationWindowProvider · lifecycle, recovery and focus', () 
 
     const loadingModal = screen.getByTestId('upc-window-module-loading');
     expect(loadingModal).toBeInTheDocument();
+    // Su velo va por portal y en la capa modal: cubre también la navegación.
+    expect(loadingModal.parentElement).toHaveStyle({ zIndex: String(LAYER_Z_INDEX.modal) });
+    expect(loadingModal.parentElement?.parentElement).toBe(document.body);
 
     fireEvent.keyDown(loadingModal, { key: 'Escape' });
     expect(screen.queryByTestId('upc-window-module-loading')).toBeNull();

@@ -6,6 +6,7 @@ import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { CensusStaffHeader } from '@/features/census/components/CensusStaffHeader';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { BedDefinition } from '@/types/domain/beds';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const staffModule = vi.hoisted(() => ({ loaded: false, pending: null as Promise<void> | null }));
 
@@ -199,6 +200,10 @@ describe('CensusStaffHeader', () => {
     staffModule.pending = pending;
     fireEvent.click(screen.getByRole('button', { name: 'Detalle enfermería' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Cargando dotación');
+    // El aviso de carga va por portal y en la capa modal: la cabecera lo recortaba y lo tapaba.
+    const loadingDialog = screen.getByRole('dialog');
+    expect(loadingDialog).toHaveStyle({ zIndex: String(LAYER_Z_INDEX.modal) });
+    expect(loadingDialog.parentElement).toBe(document.body);
     rerender(<CensusStaffHeader stats={null} readOnly />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     rerender(<CensusStaffHeader stats={null} />);

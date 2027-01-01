@@ -10,7 +10,8 @@
   position: fixed;
   left: var(--moa-x);
   top: var(--moa-y);
-  z-index: 45;
+  /* LAYER_Z_INDEX.companion, set with the placement. */
+  z-index: var(--moa-layer);
   flex: none;
   width: var(--moa-w);
   height: calc(var(--moa-w) * 7 / 12);

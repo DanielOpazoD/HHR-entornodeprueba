@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 /** Keep the page's sticky header when the table fits; preserve horizontal access on narrow screens. */
 export const CensusTableViewport: React.FC<
@@ -32,6 +33,8 @@ export const CensusTableViewport: React.FC<
     <div
       ref={viewportRef}
       className="census-table-scroll"
+      // censusLayout.css fija con esta capa la cabecera cuando la tabla cabe y se pega a la página.
+      style={{ '--census-header-layer': LAYER_Z_INDEX.censusHeader } as React.CSSProperties}
       data-access-profile={accessProfile}
       data-horizontal-overflow={overflows}
       role="region"

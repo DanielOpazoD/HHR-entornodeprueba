@@ -19,6 +19,7 @@ import {
 import { ClinicalInitialBlockEditor } from './ClinicalInitialBlockEditor';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import { DeliveryRoutePopover } from './DeliveryRoutePopover';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface ClinicalInitialBlockCellsProps {
   data: PatientData;
@@ -96,8 +97,8 @@ const GinecobstetriciaSubtypeControl: React.FC<GinecobstetriciaSubtypeControlPro
         createPortal(
           <div
             ref={popoverRef}
-            className="fixed z-[120]"
-            style={{ top: position.top, left: position.left }}
+            className="fixed"
+            style={{ top: position.top, left: position.left, zIndex: LAYER_Z_INDEX.pagePopover }}
             onClick={event => event.stopPropagation()}
           >
             <div className="w-60 rounded-xl border border-slate-200 bg-white shadow-2xl animate-in fade-in slide-in-from-top-1 duration-150">

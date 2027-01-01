@@ -22,7 +22,6 @@ import {
   resolveTransferPaperworkTemplateValues,
   TransferPaperworkDownloadError,
 } from '../../../services/transfer-paperwork/templateValues';
-import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
 import {
   describePaperworkDocument,
@@ -336,7 +335,6 @@ export function TransferPaperworkDialog({
             <Minus size={16} aria-hidden="true" />
           </button>
         }
-        backdropZIndex={LAYER_Z_INDEX.modal}
         dataTestId="transfer-paperwork-dialog"
         className="transfer-paperwork-dialog"
         bodyClassName="transfer-paperwork-body"

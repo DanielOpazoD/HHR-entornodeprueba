@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
 import type { RowMenuAlign } from './patientRowContracts';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface PatientRowMenuPortalProps {
   anchorRef: React.RefObject<HTMLDivElement | null>;
@@ -61,8 +62,8 @@ export const PatientRowMenuPortal: React.FC<PatientRowMenuPortalProps> = ({
     <div
       ref={popoverRef}
       role="menu"
-      className="fixed z-[100] max-h-[calc(100vh-16px)] overflow-y-auto print:hidden"
-      style={position}
+      className="fixed max-h-[calc(100vh-16px)] overflow-y-auto print:hidden"
+      style={{ ...position, zIndex: LAYER_Z_INDEX.pagePopover }}
       data-testid="patient-row-menu-portal"
       // Preserve the anchor's existing outside-click handling, including lazy loading.
       onMouseDown={event => event.stopPropagation()}

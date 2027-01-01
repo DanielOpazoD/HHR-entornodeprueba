@@ -29,6 +29,7 @@ import {
 } from './clinicalAccessRadialGeometry';
 import { CLINICAL_ACCESS_ICON_SRC } from './patientClinicalAccessIcons';
 import './clinicalAccessRadial.css';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export interface ClinicalAccessRadialItem {
   key: ClinicalAccessSector;
@@ -230,15 +231,22 @@ export const ClinicalAccessRadialMenu: React.FC<ClinicalAccessRadialMenuProps> =
       onClick={event => event.stopPropagation()}
       onKeyDown={handleKeyDown}
     >
-      <div aria-hidden="true" className="fixed inset-0 z-[60]" onClick={onClose} />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0"
+        style={{ zIndex: LAYER_Z_INDEX.pagePopover }}
+        onClick={onClose}
+      />
       <div
         ref={menuRef}
         role="menu"
         tabIndex={-1}
         aria-label={`Accesos de ${patientName}`}
         data-testid="clinical-access-menu"
-        className="clinical-access-radial pointer-events-none fixed z-[61] outline-none"
+        className="clinical-access-radial pointer-events-none fixed outline-none"
         style={{
+          // Un paso sobre su velo transparente, que cierra el anillo al pulsar fuera.
+          zIndex: LAYER_Z_INDEX.pagePopover + 1,
           left: center.x - RADIAL_VIEW_RADIUS,
           top: center.y - RADIAL_VIEW_RADIUS,
           width: VIEW_SIZE,

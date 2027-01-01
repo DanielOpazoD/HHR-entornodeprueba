@@ -10,6 +10,7 @@ import type { DeviceDetails } from '@/types/domain/devices';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
 import { DeviceBadge } from './DeviceBadge';
 import { resolveDeviceMenuPosition, type DeviceMenuPosition } from './deviceMenuPositionController';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const CARD_WIDTH = 176;
 const CARD_MAX_HEIGHT = 240;
@@ -80,8 +81,9 @@ export const DeviceOverflowButton: React.FC<DeviceOverflowButtonProps> = ({
             aria-label="Dispositivos del paciente"
             data-testid="device-overflow-card"
             onClick={event => event.stopPropagation()}
-            className="fixed z-50 flex flex-col items-start gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg"
+            className="fixed flex flex-col items-start gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg"
             style={{
+              zIndex: LAYER_Z_INDEX.pagePopover,
               top: position.top,
               left: position.left,
               width: CARD_WIDTH,
