@@ -20,6 +20,8 @@ El único check requerido en `main` es **`ci-summary`**, que verifica fail-close
 | `census-startup-performance`                         | `push` o PR que toca censo/shell/storage/bundle/CI     | `npm run test:e2e:census-performance` (5 muestras en PR, 30 en `push`).                                                                                                      |
 | `validated-functions-deployment`                     | Solo `push` a `main` tras `ci-summary` verde           | Despliega Cloud Functions Gen 2 solo si `function-deploy-scope` detecta cambios en `functions/` o contratos compartidos.                                                     |
 
+**`main` hereda la corrida de la PR.** En un `push` a `main`, `ci-scope` salta los gates de prueba y compilación cuando la PR fusionada ya probó ese mismo árbol: el commit es la fusión de una sola PR hacia `main`, la cabeza de la PR contenía la punta anterior de `main`, el árbol es idéntico y la última corrida de `ci-cd` de esa cabeza terminó verde con `ci-summary` en éxito. `ci-summary` nombra la corrida heredada. Siempre corren `quality-checks`, `census-startup-performance` (30 muestras, si aplica) y el despliegue de Functions. `main` corre completo si cambian `package.json`, `package-lock.json`, `.npmrc` o `.github/` (así republica las cachés que usan las PR), y ante cualquier duda o error de consulta.
+
 ## 2. Verificación rápida antes de subir
 
 ```bash

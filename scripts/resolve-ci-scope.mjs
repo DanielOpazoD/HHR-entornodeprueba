@@ -209,12 +209,125 @@ export const fetchPushCompareFiles = async ({
   return { files, truncated };
 };
 
-const writeOutputs = (outputPath, scope) => {
+// A change to these inputs alters what CI installs or runs, so main always runs in full and
+// republishes the dependency, browser and emulator caches that later pull requests restore.
+const REUSE_BLOCKING_PATTERNS = [/^package(?:-lock)?\.json$/, /^\.npmrc$/, /^\.github\//];
+const CI_WORKFLOW_PATH = '.github/workflows/ci-cd.yml';
+
+/**
+ * Decides whether a push to main may inherit the test gates of the pull request it merged.
+ *
+ * Only when the pull request's latest CI run tested this exact tree and ended green:
+ * - the push is the merge commit of exactly one pull request into main;
+ * - the pull request head already contained the previous main tip, so the tree GitHub tested
+ *   for it was the head's own tree;
+ * - that tree is identical to the tree now on main;
+ * - the newest ci-cd run of that head finished successfully and its ci-summary passed.
+ *
+ * Anything else, including a lookup error, answers `reuse: false` and main runs in full.
+ */
+export const findReusablePullRequestRun = async ({
+  repository,
+  ref,
+  before,
+  sha,
+  token,
+  changedFiles,
+  truncated = false,
+  fetchImpl = globalThis.fetch,
+}) => {
+  const no = reason => ({ reuse: false, reason });
+  if (ref !== 'refs/heads/main') return no('not-main');
+  if (
+    !repository ||
+    !token ||
+    typeof fetchImpl !== 'function' ||
+    !COMMIT_SHA_RE.test(before || '') ||
+    ZERO_SHA_RE.test(before || '') ||
+    !COMMIT_SHA_RE.test(sha || '')
+  ) {
+    return no('context-incomplete');
+  }
+  const files = Array.isArray(changedFiles) ? changedFiles.map(normalizePath).filter(Boolean) : [];
+  if (truncated || files.length === 0) return no('files-unavailable');
+  if (files.some(file => matchesAnyPattern(file, REUSE_BLOCKING_PATTERNS))) {
+    return no('ci-inputs-changed');
+  }
+
+  const api = async route => {
+    const response = await fetchImpl(`https://api.github.com/repos/${repository}${route}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    });
+    if (!response.ok) throw new Error(`GitHub API returned HTTP ${response.status} for ${route}`);
+    return response.json();
+  };
+
+  const pulls = await api(`/commits/${sha}/pulls?per_page=100`);
+  const merged = (Array.isArray(pulls) ? pulls : []).filter(
+    pull => pull?.merged_at && pull.merge_commit_sha === sha && pull.base?.ref === 'main'
+  );
+  if (merged.length !== 1) return no('no-single-merged-pull-request');
+  const pull = merged[0];
+  const headSha = pull.head?.sha;
+  if (!COMMIT_SHA_RE.test(headSha || '')) return no('pull-request-head-unknown');
+
+  const [mainCommit, headCommit] = await Promise.all([
+    api(`/git/commits/${sha}`),
+    api(`/git/commits/${headSha}`),
+  ]);
+  const tree = mainCommit?.tree?.sha;
+  if (!COMMIT_SHA_RE.test(tree || '') || tree !== headCommit?.tree?.sha) return no('tree-differs');
+
+  const comparison = await api(`/compare/${before}...${headSha}`);
+  if (comparison?.behind_by !== 0) return no('pull-request-behind-main');
+
+  const runs = await api(
+    `/actions/workflows/ci-cd.yml/runs?head_sha=${headSha}&event=pull_request&per_page=100`
+  );
+  const latest = (runs?.workflow_runs || [])
+    .filter(
+      run =>
+        run?.head_sha === headSha &&
+        run.event === 'pull_request' &&
+        run.path?.split('@')[0] === CI_WORKFLOW_PATH &&
+        Number.isSafeInteger(run.id) &&
+        Number.isSafeInteger(run.run_attempt)
+    )
+    .sort((a, b) => b.id - a.id)[0];
+  if (!latest || latest.status !== 'completed' || latest.conclusion !== 'success') {
+    return no('pull-request-run-not-green');
+  }
+  const attempt = await api(
+    `/actions/runs/${latest.id}/attempts/${latest.run_attempt}/jobs?per_page=100`
+  );
+  const summaries = (attempt?.jobs || []).filter(job => job?.name === 'ci-summary');
+  if (summaries.length !== 1 || summaries[0].conclusion !== 'success') {
+    return no('pull-request-summary-not-green');
+  }
+
+  return {
+    reuse: true,
+    reason: 'pull-request-run-reused',
+    pullRequest: pull.number,
+    runId: latest.id,
+    runAttempt: latest.run_attempt,
+    tree,
+  };
+};
+
+const writeOutputs = (outputPath, scope, evidence = { reuse: false, reason: 'not-evaluated' }) => {
   const lines = [
     `docs_only=${scope.docsOnly ? 'true' : 'false'}`,
     `run_dicom=${scope.runDicom ? 'true' : 'false'}`,
     `run_perf=${scope.runPerf ? 'true' : 'false'}`,
     `reason=${scope.reason}`,
+    `reuse_pr_run=${evidence.reuse ? 'true' : 'false'}`,
+    `reuse_reason=${evidence.reason}`,
+    `reused_run=${evidence.reuse ? `pr-${evidence.pullRequest}/run-${evidence.runId}/attempt-${evidence.runAttempt}/tree-${evidence.tree}` : ''}`,
   ];
   if (outputPath) {
     fs.appendFileSync(outputPath, `${lines.join('\n')}\n`, 'utf8');
@@ -225,6 +338,7 @@ const writeOutputs = (outputPath, scope) => {
 const main = async () => {
   const eventName = process.env.GITHUB_EVENT_NAME || '';
   let scope;
+  let evidence;
 
   if (eventName === 'push') {
     try {
@@ -235,6 +349,24 @@ const main = async () => {
         token: process.env.GITHUB_TOKEN,
       });
       scope = classifyCiScope({ eventName, changedFiles: files, truncated });
+      if (!scope.docsOnly) {
+        try {
+          evidence = await findReusablePullRequestRun({
+            repository: process.env.GITHUB_REPOSITORY,
+            ref: process.env.GITHUB_REF,
+            before: process.env.PUSH_BEFORE,
+            sha: process.env.PUSH_AFTER,
+            token: process.env.GITHUB_TOKEN,
+            changedFiles: files,
+            truncated,
+          });
+        } catch (error) {
+          console.warn(
+            `[ci-scope] Running main in full after evidence lookup error: ${error?.message || error}`
+          );
+          evidence = { reuse: false, reason: 'lookup-error' };
+        }
+      }
     } catch (error) {
       console.warn(
         `[ci-scope] Falling back to full CI scope after push compare lookup error: ${error?.message || error}`
@@ -259,7 +391,7 @@ const main = async () => {
     }
   }
 
-  writeOutputs(process.env.GITHUB_OUTPUT, scope);
+  writeOutputs(process.env.GITHUB_OUTPUT, scope, evidence);
 };
 
 // Keep self-contained (no relative imports): ci-scope checks out only this file via sparse-checkout.
