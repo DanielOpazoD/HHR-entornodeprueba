@@ -17,6 +17,7 @@ import {
   type MoaPlacement,
   type MoaViewport,
 } from './moaPlacement';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 /** A press that travels less than this is a click on Moa, not a drag. */
 const DRAG_THRESHOLD_PX = 5;
@@ -244,6 +245,7 @@ const MoaCompanion = () => {
               '--moa-x': `${placement.x}px`,
               '--moa-y': `${placement.y}px`,
               '--moa-w': `${placement.width}px`,
+              '--moa-layer': LAYER_Z_INDEX.companion,
             } as CSSProperties)
           : undefined
       }

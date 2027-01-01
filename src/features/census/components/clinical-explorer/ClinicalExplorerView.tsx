@@ -15,6 +15,7 @@ import { ClinicalExplorerVitals } from './ClinicalExplorerVitals';
 import { ClinicalExplorerNotes } from './ClinicalExplorerNotes';
 import { ClinicalExplorerPatientPanel } from './ClinicalExplorerPatientPanel';
 import { EXPLORER_TABS, type ClinicalExplorerTab } from './clinicalExplorerUi';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export interface ClinicalExplorerViewProps {
   censusDate: string;
@@ -96,7 +97,8 @@ export const ClinicalExplorerView: React.FC<ClinicalExplorerViewProps> = ({
           <>
             <div
               data-testid="clinical-explorer-reading-header"
-              className="sticky top-[var(--hhr-chrome-height)] z-30 flex flex-col gap-1 bg-slate-100 pb-1"
+              style={{ zIndex: LAYER_Z_INDEX.stickyContent }}
+              className="sticky top-[var(--hhr-chrome-height)] flex flex-col gap-1 bg-slate-100 pb-1"
             >
               <ClinicalExplorerHeader
                 patient={patient}

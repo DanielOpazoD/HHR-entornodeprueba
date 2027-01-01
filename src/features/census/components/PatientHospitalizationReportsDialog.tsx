@@ -6,7 +6,6 @@ import {
   type RayenHospitalizationReportResult,
 } from '@/features/rayen-import/census-status';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 import { useHospitalizationReportDownload } from '@/features/census/components/useHospitalizationReportDownload';
 
@@ -86,7 +85,6 @@ export const PatientHospitalizationReportsDialog: React.FC<
       icon={<FileClock size={18} />}
       size="lg"
       dataTestId="patient-hospitalization-reports-dialog"
-      backdropZIndex={LAYER_Z_INDEX.modal}
       bodyClassName="p-0"
     >
       <div className="border-b border-slate-100 px-5 py-3">

@@ -10,6 +10,7 @@ import {
   useExamOrderRequest,
   useExamOrderSelection,
 } from './examOrderSelectionStore';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface CensusExamOrderLauncherProps {
   censusDate: string;
@@ -79,7 +80,8 @@ export const CensusExamOrderLauncher: React.FC<CensusExamOrderLauncherProps> = (
           {...{ [BAR_ATTRIBUTE]: '' }}
           role="region"
           aria-label="Pacientes elegidos para orden de exámenes"
-          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 shadow-md print:hidden"
+          style={{ zIndex: LAYER_Z_INDEX.pageNotice }}
+          className="fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 shadow-md print:hidden"
         >
           <span aria-live="polite" className="text-[12px] font-medium text-slate-600">
             {selected.length === 1 ? '1 paciente' : `${selected.length} pacientes`}

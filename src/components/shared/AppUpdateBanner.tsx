@@ -1,6 +1,7 @@
 import React from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { useVersion } from '@/context/VersionContext';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 /**
  * Compact, non-blocking update pill rendered when a newer deploy is detected while the
@@ -29,7 +30,8 @@ export const AppUpdateBanner: React.FC = () => {
       role="status"
       aria-live="polite"
       data-app-update-banner
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-[90] flex justify-start print:hidden sm:inset-x-auto sm:bottom-4 sm:left-4"
+      style={{ zIndex: LAYER_Z_INDEX.pageNotice }}
+      className="pointer-events-none fixed inset-x-3 bottom-3 flex justify-start print:hidden sm:inset-x-auto sm:bottom-4 sm:left-4"
     >
       <div
         className={`pointer-events-auto flex items-center gap-2.5 rounded-xl border bg-white/95 px-3 py-2 text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-sm ${

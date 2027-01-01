@@ -254,7 +254,8 @@
 
   .census-table-scroll[data-horizontal-overflow='false'] > table > thead {
     top: var(--hhr-chrome-height); /* Matches navigation and date strip, including refresh. */
-    z-index: 38;
+    /* LAYER_Z_INDEX.censusHeader, set by CensusTableViewport. */
+    z-index: var(--census-header-layer);
   }
 
   /* The stale-day banner sticks under the date strip too:

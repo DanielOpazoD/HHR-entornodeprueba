@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { closeClinicalExplorer, restoreClinicalExplorerFocus } from './clinicalExplorerStore';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface ClinicalExplorerBarProps {
   bedId: string;
@@ -33,7 +34,10 @@ export const ClinicalExplorerBar: React.FC<ClinicalExplorerBarProps> = ({ bedId 
   }, [close]);
 
   return (
-    <div className="sticky top-[var(--hhr-chrome-height)] z-30 self-start lg:col-start-1 lg:row-start-1">
+    <div
+      style={{ zIndex: LAYER_Z_INDEX.stickyContent }}
+      className="sticky top-[var(--hhr-chrome-height)] self-start lg:col-start-1 lg:row-start-1"
+    >
       <button
         ref={backRef}
         type="button"

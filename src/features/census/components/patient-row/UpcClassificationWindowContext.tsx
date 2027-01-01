@@ -13,6 +13,8 @@ import {
   recordLegacyCensusObservation,
   type LegacyCensusObservation,
 } from './upcPendingOpenGuard';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
+import { createPortal } from 'react-dom';
 
 const DeferredUpcClassificationWindow = createRecoverablePanel(() =>
   import('./UpcClassificationWindow').then(module => module.UpcClassificationWindow)
@@ -76,9 +78,11 @@ const UpcFallbackDialog: React.FC<{
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  return (
+  // Por portal y en la capa modal, como la ventana que sustituye: el velo cubre también la navegación.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      style={{ zIndex: LAYER_Z_INDEX.modal }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -109,7 +113,8 @@ const UpcFallbackDialog: React.FC<{
         </div>
         <div className="p-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

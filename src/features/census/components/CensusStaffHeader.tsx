@@ -43,6 +43,7 @@ import type {
   CensusMedicalHandoffActionContext,
   RenderCensusMedicalHandoffAction,
 } from '@/features/census/types/censusMedicalHandoffAction';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 type CensusMedicalHandoffPortalProps = Pick<
   CensusMedicalHandoffActionContext,
@@ -221,9 +222,12 @@ const StaffShifts = React.memo(function StaffShifts({
       </fieldset>
       {role && !readOnly && staff?.date && staffDetailsState && (
         <Suspense
-          fallback={
+          // Por portal y en la capa modal: dentro de la cabecera (contexto propio por su animación)
+          // el velo quedaba recortado a ella y bajo la barra de fecha y la navegación.
+          fallback={createPortal(
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+              style={{ zIndex: LAYER_Z_INDEX.modal }}
+              className="fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
               role="dialog"
               aria-modal="true"
               aria-label={`Configuración detallada ${role === 'nurse' ? 'Enfermería' : 'TENS'}`}
@@ -249,8 +253,9 @@ const StaffShifts = React.memo(function StaffShifts({
                   Cargando dotación…
                 </p>
               </div>
-            </div>
-          }
+            </div>,
+            document.body
+          )}
         >
           <StaffShiftDetailsModal
             isOpen={true}
