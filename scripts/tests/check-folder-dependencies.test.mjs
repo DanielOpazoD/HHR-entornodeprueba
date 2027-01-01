@@ -389,6 +389,172 @@ describe('one direction rule between the folders of src/', () => {
     });
   });
 
+  describe('domain purity guard (AST)', () => {
+    for (const [label, targetFile] of [
+      ['src/services', 'src/services/storage/store.ts'],
+      ['src/hooks', 'src/hooks/useCensus.ts'],
+      ['src/context', 'src/context/AuthContext.tsx'],
+      ['src/components', 'src/components/shared/Card.tsx'],
+      ['same-feature services', 'src/features/alpha/services/alphaService.ts'],
+      ['same-feature hooks', 'src/features/alpha/hooks/useAlpha.ts'],
+      ['same-feature bridge', 'src/features/alpha/bridge/alphaBridge.ts'],
+      ['same-feature workflow', 'src/features/alpha/workflow/alphaWorkflow.ts'],
+      ['same-feature components', 'src/features/alpha/components/AlphaCard.tsx'],
+    ]) {
+      it(`rejects runtime import from feature domain into ${label}`, () => {
+        const alias = `@/${targetFile.replace(/^src\//, '').replace(/\.tsx?$/, '')}`;
+        const result = check({
+          'src/features/alpha/domain/purePolicy.ts': `import { x } from '${alias}';\nexport const y = x;\n`,
+          ...target(targetFile),
+        });
+        assert.equal(result.status, 1, result.output);
+        assert.ok(
+          result.stderr.includes(
+            `[domain-must-not-import-impure-layer] src/features/alpha/domain/purePolicy.ts -> ${targetFile}`
+          ),
+          result.stderr
+        );
+      });
+    }
+
+    it('rejects deferred import() from feature domain into impure layer', () => {
+      const result = check({
+        'src/features/alpha/domain/purePolicy.ts':
+          "export const load = () => import('@/services/storage/store');\n",
+        ...target('src/services/storage/store.ts'),
+      });
+      assert.equal(result.status, 1, result.output);
+      assert.ok(
+        result.stderr.includes(
+          '[domain-must-not-import-impure-layer] src/features/alpha/domain/purePolicy.ts -> src/services/storage/store.ts'
+        )
+      );
+    });
+
+    it('allows type-only imports and pure sibling imports from feature domain', () => {
+      const result = check({
+        'src/features/alpha/domain/purePolicy.ts': [
+          "import type { x } from '@/services/storage/store';",
+          "import type { s } from '../services/alphaService';",
+          "import { helper } from './helper';",
+          "import { contract } from '../contracts/alphaContract';",
+          'export type T = typeof x | typeof s;',
+          'export const out = helper + contract;',
+        ].join('\n'),
+        ...target('src/services/storage/store.ts'),
+        'src/features/alpha/services/alphaService.ts': 'export const s = 1;\n',
+        'src/features/alpha/domain/helper.ts': 'export const helper = 1;\n',
+        'src/features/alpha/contracts/alphaContract.ts': 'export const contract = 2;\n',
+      });
+      assert.equal(result.status, 0, result.output);
+    });
+
+    for (const [file, globalName, snippet] of [
+      [
+        'src/domain/census/rule.ts',
+        'document',
+        'export const parse = (s: string) => document.createElement("div");\n',
+      ],
+      [
+        'src/domain/census/rule.ts',
+        'fetch',
+        'export const load = () => fetch("https://example.invalid");\n',
+      ],
+      [
+        'src/features/alpha/domain/prefs.ts',
+        'localStorage',
+        'export const read = () => localStorage.getItem("k");\n',
+      ],
+      [
+        'src/features/alpha/domain/prefs.ts',
+        'sessionStorage',
+        'export const read = () => globalThis.sessionStorage.getItem("k");\n',
+      ],
+      [
+        'src/features/alpha/domain/prefs.ts',
+        'window',
+        'export const width = () => window.innerWidth;\n',
+      ],
+    ]) {
+      it(`rejects ${globalName} global in ${file}`, () => {
+        const result = check({ [file]: snippet });
+        assert.equal(result.status, 1, result.output);
+        assert.ok(
+          result.stderr.includes(
+            `[domain-must-not-use-browser-globals] ${file} usa global «${globalName}»`
+          ),
+          result.stderr
+        );
+      });
+    }
+
+    it('allows local variables, parameters, and property names matching browser global names in domain', () => {
+      const result = check({
+        'src/features/alpha/domain/safe.ts': [
+          'export interface Doc { document: string; window: number; }',
+          'export const read = (document: Doc, fetch: boolean) => ({ localStorage: document.document, fetch });',
+        ].join('\n'),
+      });
+      assert.equal(result.status, 0, result.output);
+    });
+
+    it('still rejects a browser global when an unrelated sibling function has a parameter of the same name', () => {
+      const result = check({
+        'src/domain/census/rule.ts': [
+          'export const id = (document: { id: string }) => document.id;',
+          'export const load = () => document.createElement("div");',
+        ].join('\n'),
+      });
+      assert.equal(result.status, 1, result.output);
+      assert.ok(
+        result.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/domain/census/rule.ts usa global «document»'
+        ),
+        result.stderr
+      );
+    });
+
+    it('rejects a concise arrow expression returning a bare global or window member', () => {
+      const bare = check({
+        'src/domain/census/bare.ts': 'export const getDoc = () => document;\n',
+      });
+      assert.equal(bare.status, 1, bare.output);
+      assert.ok(
+        bare.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/domain/census/bare.ts usa global «document»'
+        )
+      );
+
+      const member = check({
+        'src/domain/census/member.ts': 'export const getStorage = () => globalThis.localStorage;\n',
+      });
+      assert.equal(member.status, 1, member.output);
+      assert.ok(
+        member.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/domain/census/member.ts usa global «localStorage»'
+        )
+      );
+    });
+
+    it('still rejects a browser global shadowed only inside a nested block', () => {
+      const result = check({
+        'src/features/alpha/domain/rule.ts': [
+          'export const run = () => {',
+          '  { const localStorage = { getItem: () => null }; localStorage.getItem("a"); }',
+          '  return localStorage.getItem("b");',
+          '};',
+        ].join('\n'),
+      });
+      assert.equal(result.status, 1, result.output);
+      assert.ok(
+        result.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/features/alpha/domain/rule.ts usa global «localStorage»'
+        ),
+        result.stderr
+      );
+    });
+  });
+
   it('rejects a top-level folder without a layer', () => {
     const result = check({ 'src/platform/probe.ts': 'export const x = 1;' });
     assert.equal(result.status, 1);

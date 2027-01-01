@@ -1,6 +1,6 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

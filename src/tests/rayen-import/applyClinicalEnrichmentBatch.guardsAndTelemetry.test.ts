@@ -3,7 +3,7 @@ import {
   applyClinicalEnrichmentBatch,
   applyClinicalFillBatch,
 } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
-import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
+import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
 import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 import {
   getDailyRecordWriteState,

@@ -12,7 +12,7 @@ import {
   movementPatch,
   reversibleMove,
   type RecentMove,
-} from '../domain/movementReview';
+} from '../workflow/movementReview';
 import type { ReviewExit } from '../domain/rayenRecoveryCases';
 import { applyPatches } from '@/utils/patchUtils';
 import { useMemo, useRef, useState } from 'react';

@@ -37,7 +37,7 @@ vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
 }));
 
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 

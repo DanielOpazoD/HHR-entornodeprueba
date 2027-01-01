@@ -14,7 +14,7 @@ import type {
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { createClinicalCudyrCoordinator } from '@/features/rayen-import/domain/clinicalCudyrCoordinator';
+import { createClinicalCudyrCoordinator } from '@/features/rayen-import/services/clinicalCudyrCoordinator';
 import {
   dedupeDischargesByBed,
   finalizeDischargePlan,

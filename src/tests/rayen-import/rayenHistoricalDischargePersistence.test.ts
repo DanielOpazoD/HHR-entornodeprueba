@@ -16,14 +16,14 @@ import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
+import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { createRayenCensusDiffApplication } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
 import { finalizeRayenHistoricalDischarges } from '@/features/rayen-import/workflow/finalizeRayenHistoricalDischarges';
 import { applyConfirmedRayenImport } from '@/features/rayen-import/workflow/confirmRayenImport';
 import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 import { checkRegression } from '@/utils/integrityGuard';
 import { evaluateDailyRecordClinicalAuthority } from '@/services/repositories/dailyRecordClinicalAuthorityPolicy';
-import { computePreviousDayEdits } from '@/features/rayen-import/domain/previousDayCorrections';
+import { computePreviousDayEdits } from '@/features/rayen-import/workflow/previousDayCorrections';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
 import { buildDischarge } from '@/features/rayen-import/domain/applyCensusImportDiff';
 

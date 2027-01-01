@@ -3,12 +3,12 @@ import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnap
 import {
   isHistoricalPatchOnlyQueued,
   persistHistoricalOccupancyCorrection,
-} from '@/features/rayen-import/domain/historicalCorrectionPersistence';
-import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
+} from '@/features/rayen-import/workflow/historicalCorrectionPersistence';
+import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
 import {
   assertRayenCensusPersistenceConfirmed,
   isRayenCensusWriteSettled,
-} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import {
   ageFromBirthDate,
   cleanDiagnosis,

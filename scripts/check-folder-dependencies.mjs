@@ -10,6 +10,10 @@
  * 3. Netlify Functions import only Layer 0 (pure core) from `src/`.
  * 4. Controllers and hooks never import component implementations (`.tsx`/`.jsx` under `/components/`),
  *    and feature-restricted layers (`controllers`, `hooks`, `domain`, `types`) never cross features.
+ * 5. Domain modules (`src/domain/` and `src/features/<feature>/domain/`) stay pure: no browser/storage/network
+ *    globals (`window`, `document`, `localStorage`, `sessionStorage`, `fetch`) and no runtime imports
+ *    from impure layers (`services`, `hooks`, `context`, `components`, `views`, `app-shell`, or
+ *    same-feature `services`, `hooks`, `bridge`, `workflow`, `components`).
  *
  * `--ownership` prints shared modules reached by a single feature (informational report).
  */
@@ -40,6 +44,27 @@ const FEATURE_RESTRICTED_CROSS_IMPORT_LAYERS = new Set([
   'types',
   'workflow',
 ]);
+const DOMAIN_FORBIDDEN_GLOBALS = ['window', 'document', 'localStorage', 'sessionStorage', 'fetch'];
+const DOMAIN_FORBIDDEN_TOP_LEVEL_FOLDERS = new Set([
+  'services',
+  'hooks',
+  'context',
+  'components',
+  'views',
+  'app-shell',
+  ROOT_FOLDER,
+]);
+const DOMAIN_FORBIDDEN_FEATURE_SUBLAYERS = [
+  '/services/',
+  '/hooks/',
+  '/bridge/',
+  '/workflow/',
+  '/components/',
+];
+
+const isFeatureDomainFile = relativePath => /^src\/features\/[^/]+\/domain\//.test(relativePath);
+const isDomainFile = relativePath =>
+  relativePath.startsWith('src/domain/') || isFeatureDomainFile(relativePath);
 
 const relationKey = ({ from, to, kind }) => `${from}|${to}|${kind}`;
 
@@ -105,11 +130,19 @@ const readGraph = (root, dataGlobals = []) => {
   const known = new Set([...appFiles, ...netlifyFiles]);
   const edges = [];
   const packageReferences = [];
+  const domainGlobalViolations = [];
   for (const from of [...appFiles, ...netlifyFiles]) {
     const source = fs.readFileSync(path.join(root, from), 'utf8');
     for (const name of dataGlobals)
       if (usesGlobal(from, source, [name]))
         packageReferences.push({ from, specifier: name, kind: 'global' });
+    if (isDomainFile(from)) {
+      for (const globalName of DOMAIN_FORBIDDEN_GLOBALS) {
+        if (usesGlobal(from, source, [globalName])) {
+          domainGlobalViolations.push({ file: from, global: globalName });
+        }
+      }
+    }
     for (const reference of readClassifiedReferences(from, source)) {
       const to = resolveSpecifier(from, reference.specifier, known);
       if (to && to !== from) edges.push({ from, to, ...reference });
@@ -117,7 +150,7 @@ const readGraph = (root, dataGlobals = []) => {
         packageReferences.push({ from, ...reference });
     }
   }
-  return { appFiles, edges, packageReferences };
+  return { appFiles, edges, packageReferences, domainGlobalViolations };
 };
 
 const computeConsumers = (root, appFiles, edges, layerOf, featureLayer) => {
@@ -235,6 +268,18 @@ const collectIntraLayerViolations = edges => {
     ) {
       pushUnique('feature-restricted-layers-must-not-cross-import', importer, imported);
     }
+
+    if (BOUND_KINDS.has(edge.kind) && isFeatureDomainFile(importer)) {
+      const importedFolder = folderOf(imported);
+      const isImpureTopLevel =
+        importedFolder !== null && DOMAIN_FORBIDDEN_TOP_LEVEL_FOLDERS.has(importedFolder);
+      const isImpureFeatureSublayer =
+        importedFolder === 'features' &&
+        DOMAIN_FORBIDDEN_FEATURE_SUBLAYERS.some(sublayer => imported.includes(sublayer));
+      if (isImpureTopLevel || isImpureFeatureSublayer) {
+        pushUnique('domain-must-not-import-impure-layer', importer, imported);
+      }
+    }
   }
 
   return violations;
@@ -245,7 +290,10 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
   if (policy.problems.length > 0) return { problems: policy.problems };
   const { layerOf, nameOf, dataAccess, netlifyBoundary } = policy;
   const featureLayer = layerOf.get('features');
-  const { appFiles, edges, packageReferences } = readGraph(root, dataAccess.globals ?? []);
+  const { appFiles, edges, packageReferences, domainGlobalViolations } = readGraph(
+    root,
+    dataAccess.globals ?? []
+  );
   const problems = [];
   const unknownFolders = [
     ...new Set(appFiles.map(folderOf).filter(folder => !layerOf.has(folder))),
@@ -313,6 +361,7 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
     netlifyCrossings: [...netlifyCrossings.values()],
     netlifyAllowedMaxLayer: netlifyBoundary?.allowedMaxLayer ?? null,
     layerViolations,
+    domainGlobalViolations,
     policy: policy.policy,
     get consumersOf() {
       cachedConsumersOf ??= computeConsumers(root, appFiles, edges, layerOf, featureLayer);
@@ -393,7 +442,8 @@ export const checkFolderDependencies = (root = process.cwd()) => {
   if (analysis.problems.length > 0) {
     return { status: 1, stdout: '', stderr: `${analysis.problems.join('\n')}\n` };
   }
-  const { counts, upward, dataReads, netlifyCrossings, layerViolations } = analysis;
+  const { counts, upward, dataReads, netlifyCrossings, layerViolations, domainGlobalViolations } =
+    analysis;
   const lines = [];
   if (upward.length > 0) {
     lines.push(`\nDependencias hacia arriba prohibidas (regla en ${POLICY_PATH}):`);
@@ -414,6 +464,14 @@ export const checkFolderDependencies = (root = process.cwd()) => {
     lines.push('\nViolaciones de capa interna:');
     for (const { rule, importer, imported } of layerViolations) {
       lines.push(`- [${rule}] ${importer} -> ${imported}`);
+    }
+  }
+  if (domainGlobalViolations.length > 0) {
+    lines.push(
+      `\nMódulos de dominio usando globales impuros (${DOMAIN_FORBIDDEN_GLOBALS.join(', ')}):`
+    );
+    for (const { file, global: globalName } of domainGlobalViolations) {
+      lines.push(`- [domain-must-not-use-browser-globals] ${file} usa global «${globalName}»`);
     }
   }
   if (lines.length > 0) return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };

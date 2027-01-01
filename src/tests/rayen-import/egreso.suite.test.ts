@@ -22,7 +22,7 @@ import {
   reportEgresoFromRow,
   reportPredatesAdmission,
 } from '@/features/rayen-import/domain/egresoReportPolicy';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import {
   latestReportRowsByEpisode,
   reportClinicalStamp,

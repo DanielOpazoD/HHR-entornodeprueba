@@ -3,8 +3,8 @@ import { buildRayenSyncDiagnosticReport } from '@/features/rayen-import/domain/r
 import {
   buildAppliedRayenSyncEvent,
   buildRayenSyncCoverage,
-} from '@/features/rayen-import/domain/rayenSyncHistory';
-import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
+} from '@/features/rayen-import/workflow/rayenSyncHistory';
+import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
   isRayenSyncExecutionCancellableBeforeCommit,

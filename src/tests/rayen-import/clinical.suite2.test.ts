@@ -19,13 +19,13 @@ import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensu
 import {
   CLINICAL_BATCH_TRANSPORT_RETRY_DELAY_MS,
   persistClinicalBatch,
-} from '@/features/rayen-import/domain/clinicalBatchPersistence';
+} from '@/features/rayen-import/workflow/clinicalBatchPersistence';
 import {
   applyClinicalCribDischargeRepairs,
   planClinicalCribDischargeRepairs,
 } from '@/features/rayen-import/domain/clinicalCribDischargeRepairs';
 import { hasApplicableCensusChanges } from '@/features/rayen-import/domain/rayenPreviewClosePolicy';
-import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/workflow/confirmRayenImport';

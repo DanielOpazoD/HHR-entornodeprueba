@@ -8,12 +8,12 @@ import type {
 } from '../contracts/nursingShiftInference';
 import { RayenStaffingActivity } from './RayenStaffingActivity';
 import { SYNC_TONE } from './syncTone';
-import { buildRayenStaffingObservation } from '../domain/rayenSyncHistory';
+import { buildRayenStaffingObservation } from '../workflow/rayenSyncHistory';
 import {
   hasUnresolvedStaffingAmbiguity,
   replacedStaffingNames,
   NURSING_STAFFING_STANDARD_SLOTS,
-} from '../domain/staffingSlotPolicy';
+} from '../workflow/staffingSlotPolicy';
 
 interface RayenNursingShiftProposalModalProps {
   proposal: NursingStaffingProposal | null;

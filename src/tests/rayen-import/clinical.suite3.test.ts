@@ -13,7 +13,7 @@ import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensu
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { resolveClinicalEnrichmentBatchPolicyForRun } from '@/features/rayen-import/domain/clinicalEnrichmentBatchMode';
 import { clinicalCensusDayInRapaNui } from '@/features/rayen-import/domain/historicalCensusSync';
-import { countRayenSyncIssueCauses } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { countRayenSyncIssueCauses } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { mergeClinicalDeviceRead } from '@/features/rayen-import/domain/mergeClinicalDeviceRead';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';

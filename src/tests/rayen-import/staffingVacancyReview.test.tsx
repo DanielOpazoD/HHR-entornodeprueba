@@ -6,7 +6,7 @@ import {
   hasNursingShiftReview,
   hasPendingStaffingDecision,
   buildNursingShiftProposalPatch,
-} from '@/features/rayen-import/domain/applyNursingShiftProposal';
+} from '@/features/rayen-import/workflow/applyNursingShiftProposal';
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
 import { DataFactory } from '@/tests/factories/DataFactory';

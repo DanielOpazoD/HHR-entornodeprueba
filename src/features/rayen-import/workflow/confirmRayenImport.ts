@@ -4,7 +4,7 @@ import {
 } from '@/services/session/authoringSession';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { ApplyResult } from '../domain/applyCensusImportDiff';
-import type { RayenSyncRun } from '../domain/rayenSyncHistory';
+import type { RayenSyncRun } from './rayenSyncHistory';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRayenImportErrorMessage } from './rayenImportState';
@@ -265,7 +265,7 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
       .deferredHistoricalDependentsCount ?? 0;
   if (writesPreviousDays) {
     const run = ensureRun();
-    const { fileCrossDayCorrections } = await import('../domain/previousDayCorrections');
+    const { fileCrossDayCorrections } = await import('./previousDayCorrections');
     let lastHistoricalConflict: unknown;
     for (let attempt = 0; attempt <= MAX_FRESH_RECORD_RETRIES; attempt += 1) {
       try {

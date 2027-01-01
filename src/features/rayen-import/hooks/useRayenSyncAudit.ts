@@ -1,4 +1,4 @@
-import { rayenCheckpointOptions } from '../domain/rayenCensusPersistenceGuard';
+import { rayenCheckpointOptions } from '../workflow/rayenCensusPersistenceGuard';
 import {
   guardAuthoringSession,
   type AuthoringSession,
@@ -31,7 +31,7 @@ import {
   rayenSyncMetaFromEvent,
   upsertRayenSyncEvent,
   type RayenSyncRun,
-} from '../domain/rayenSyncHistory';
+} from '../workflow/rayenSyncHistory';
 import { mergeRayenSyncPerformance } from '../domain/rayenSyncPerformance';
 import {
   isDailyRecordWriteRejectedResult,

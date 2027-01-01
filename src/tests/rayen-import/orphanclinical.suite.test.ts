@@ -10,7 +10,7 @@ import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/pre
 import {
   collectSafeClinicalEpisodeIds,
   describeStructuralConflicts,
-} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import { parseAdmissionVitalSigns } from '@/features/rayen-import/mapping/parseAdmissionVitalSigns';
 import { parseClinicalAlerts } from '@/features/rayen-import/mapping/parseClinicalAlerts';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';

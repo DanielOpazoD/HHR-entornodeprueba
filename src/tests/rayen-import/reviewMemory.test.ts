@@ -15,14 +15,14 @@ import {
   movementPatch,
   movementOptions,
   reversibleMove,
-} from '@/features/rayen-import/domain/movementReview';
+} from '@/features/rayen-import/workflow/movementReview';
 import { reviewHistory } from '@/features/rayen-import/domain/reviewHistory';
 import { identityPatch, canConfirmIdentity } from '@/features/rayen-import/domain/identityReview';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import {
   describeStructuralConflicts,
   collectSafeClinicalEpisodeIds,
-} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import { recurringIssues } from '@/features/rayen-import/domain/recurringIssues';
 import { reviewDevices } from '@/features/rayen-import/domain/deviceReview';
 import { applyPatches } from '@/utils/patchUtils';

@@ -12,7 +12,7 @@ import { clinicalAdmissionDay } from '@/features/rayen-import/domain/censusDayPo
 import { createDischargedEncounterMatcher } from '@/features/rayen-import/domain/censusDischargeHistory';
 import { filterRecordedOutcomeActions } from '@/features/rayen-import/domain/filterRecordedOutcomeActions';
 import { historicalEncounterFromLocal } from '@/features/rayen-import/domain/historicalEncounterFromLocal';
-import { verifyPreviousDayAdmissionPlacements } from '@/features/rayen-import/domain/previousDayCorrections';
+import { verifyPreviousDayAdmissionPlacements } from '@/features/rayen-import/workflow/previousDayCorrections';
 import {
   blockedPrincipalMoveConflict,
   feasiblePrincipalMoveSourceBedIds,

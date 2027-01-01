@@ -12,9 +12,9 @@ import { RayenImportPreviewModal } from '@/features/rayen-import/components/Raye
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import type { RayenSyncBundle } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { ApplyResult } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
-import { computePreviousDayEdits } from '@/features/rayen-import/domain/previousDayCorrections';
-import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
+import { computePreviousDayEdits } from '@/features/rayen-import/workflow/previousDayCorrections';
+import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import {
   applyConfirmedRayenImport,
   hasSkippedPreviousDayCorrections,

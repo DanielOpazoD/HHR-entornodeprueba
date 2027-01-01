@@ -6,12 +6,12 @@ import {
 } from './previousDayAdmissionCorrections.fixtures';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import { previousDayAdmissionDays } from '@/features/rayen-import/domain/previousDayAdmissionCorrections';
+import { previousDayAdmissionDays } from '@/features/rayen-import/workflow/previousDayAdmissionCorrections';
 import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
   verifyPreviousDayAdmissionPlacements,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

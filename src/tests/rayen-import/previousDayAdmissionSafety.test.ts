@@ -6,7 +6,7 @@ import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
   verifyPreviousDayAdmissionPlacements,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import {
   historicalRecord,
   motherAndNewbornDiff,

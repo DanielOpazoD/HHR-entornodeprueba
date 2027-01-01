@@ -1,7 +1,7 @@
 import type { RayenPersistenceContext } from './rayenSnapshotPreviewContracts';
 import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
-import { raceWithTimeout } from '../domain/raceWithTimeout';
+import { raceWithTimeout } from './raceWithTimeout';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
 import { classifyRayenApplyFailureReason } from '../observability/rayenSyncDiagnostics';
 import { applyConfirmedRayenImport, isRayenStructuralPlanChangedError } from './confirmRayenImport';

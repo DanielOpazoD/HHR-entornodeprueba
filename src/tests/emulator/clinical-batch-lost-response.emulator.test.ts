@@ -14,7 +14,7 @@ import {
 import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 
-import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
+import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
 import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/workflow/applyHistoricalCudyr';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { DailyRecordSchema } from '@/schemas/zodSchemas';

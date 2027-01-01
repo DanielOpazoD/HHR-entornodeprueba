@@ -1,6 +1,6 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { collectClinicalFillStaffing } from './domain/clinicalFillStaffing';
+import { collectClinicalFillStaffing } from './services/clinicalFillStaffing';
 import { needsClinicalRead } from './contracts/clinicalReadSelection';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { mergeClinicalDeviceRead } from './domain/mergeClinicalDeviceRead';
@@ -12,7 +12,7 @@ import { parseVitalSigns } from './mapping/parseVitalSigns';
 import { mergeVitalSources, parseHistoryVitalSigns } from './mapping/parseHistoryVitalSigns';
 import { parseClinicalAlerts } from './mapping/parseClinicalAlerts';
 import { mergeReportVitals } from './domain/mergeReportVitals';
-import { inferNursingShifts, type NursingActivityObservation } from './domain/inferNursingShifts';
+import { inferNursingShifts, type NursingActivityObservation } from './workflow/inferNursingShifts';
 import { createConcurrencyGate } from './domain/concurrencyGate';
 import { parseFluidBalance } from './mapping/parseFluidBalance';
 import { decodeClinicalReadRejection } from './domain/clinicalReadRetry';
@@ -32,17 +32,17 @@ import {
   createClinicalFillPerformance,
   createClinicalFillSummary,
 } from './domain/clinicalFillPerformance';
-import { persistClinicalBatch } from './domain/clinicalBatchPersistence';
+import { persistClinicalBatch } from './workflow/clinicalBatchPersistence';
 import {
   confirmAuthoritativeHistoryResponse,
   createClinicalHistoryReadPolicy,
   type ClinicalHistoryReadPolicy,
 } from './domain/clinicalHistoryReadPolicy';
 import { buildClinicalPatientPatch } from './domain/clinicalPatientPatch';
-import { createClinicalCudyrCoordinator } from './domain/clinicalCudyrCoordinator';
+import { createClinicalCudyrCoordinator } from './services/clinicalCudyrCoordinator';
 import { buildClinicalFillError } from './observability/rayenSyncDiagnostics';
 import { planCudyrReads } from './domain/cudyrCapturePlan';
-import { startCudyrSyncCapture } from './domain/startCudyrSyncCapture';
+import { startCudyrSyncCapture } from './workflow/startCudyrSyncCapture';
 
 export type {
   ClinicalFillDeps,
@@ -74,7 +74,7 @@ const readFailure = (result: PromiseSettledResult<ClinicalReadFailure> | { statu
 };
 
 export { countClinicalFillEligiblePatients } from './domain/clinicalFillCandidates';
-export { createClinicalFillWatchdog } from './domain/clinicalFillWatchdog';
+export { createClinicalFillWatchdog } from './services/clinicalFillWatchdog';
 export { retryFieldConflicts } from './workflow/clinicalFieldConflictRetry';
 export { extractDeviceTextItems } from './mapping/extractDeviceTextItems';
 export {

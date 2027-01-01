@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildNursingShiftProposalPatch,
   reconcileNursingShiftProposal,
-} from '@/features/rayen-import/domain/applyNursingShiftProposal';
+} from '@/features/rayen-import/workflow/applyNursingShiftProposal';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

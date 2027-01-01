@@ -9,7 +9,7 @@ import {
   CLINICAL_FILL_TIMEOUT_MESSAGE,
   RAYEN_CLINICAL_STAGE_TIMEOUT_MS,
   createClinicalFillWatchdog,
-} from '@/features/rayen-import/domain/clinicalFillWatchdog';
+} from '@/features/rayen-import/services/clinicalFillWatchdog';
 import { createConcurrencyGate } from '@/features/rayen-import/domain/concurrencyGate';
 import { createClinicalFillReaders } from '@/features/rayen-import/bridge/clinicalFillReaders';
 import { requestEgresoLookup } from '@/features/rayen-import/bridge/rayenImportBridge';

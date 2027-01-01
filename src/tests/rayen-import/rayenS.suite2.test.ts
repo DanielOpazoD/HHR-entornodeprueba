@@ -5,7 +5,7 @@ import '~/eloisa-extension/clinico/clinical-day-runtime.js';
 import '~/eloisa-extension/fichamedico/fichamedico-read-resilience.js';
 import '~/eloisa-extension/censo/rayen-sync-bundle-runtime.js';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/domain/rayenStructuralPersistenceBase';
+import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/workflow/rayenStructuralPersistenceBase';
 import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/workflow/confirmRayenImport';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

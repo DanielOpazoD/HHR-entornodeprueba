@@ -1,6 +1,6 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoReportRow } from '../contracts/egresoReport';
-import type { HistoricalSnapshotReconstruction } from './historicalSnapshotReconstruction';
+import type { HistoricalSnapshotReconstruction } from '../workflow/historicalSnapshotReconstruction';
 import { RayenPlanningStop } from './rayenPlanningStop';
 
 /**

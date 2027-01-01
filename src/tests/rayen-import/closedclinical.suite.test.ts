@@ -7,13 +7,13 @@ import type {
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { ApplyResult } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { collectNursingStaffingProposal } from '@/features/rayen-import/domain/collectNursingStaffingProposal';
+import { collectNursingStaffingProposal } from '@/features/rayen-import/workflow/collectNursingStaffingProposal';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import {
   applyConfirmedRayenImport,
   RayenStructuralPlanChangedError,
 } from '@/features/rayen-import/workflow/confirmRayenImport';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

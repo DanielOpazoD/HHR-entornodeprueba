@@ -1,10 +1,10 @@
 import { coalesceClinicalBatchOperations } from './clinicalEnrichmentBatchExecutionSupport';
 import type { PatientData } from '@/types/domain/patient';
 
-import { clinicalValuesEqual } from './clinicalIncrementalSync';
+import { clinicalValuesEqual } from '../domain/clinicalIncrementalSync';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalFillPatchOperation } from '../contracts/clinicalFillContracts';
-import { clinicalFieldValuesEqual } from './clinicalFieldCanonicalization';
+import { clinicalFieldValuesEqual } from '../domain/clinicalFieldCanonicalization';
 import {
   isRayenOwnedClinicalField,
   type RayenOwnedClinicalField as CanonicalClinicalField,

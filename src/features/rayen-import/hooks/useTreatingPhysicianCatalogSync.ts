@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useProfessionalsQuery, useSaveProfessionalsMutation } from '@/hooks/useStaffQuery';
-import { enrichSnapshotWithTreatingPhysicianSpecialties } from '../domain/enrichTreatingPhysicianSnapshot';
+import { enrichSnapshotWithTreatingPhysicianSpecialties } from '../workflow/enrichTreatingPhysicianSnapshot';
 import { mergeDiscoveredTreatingPhysicians } from '@/services/staff/treatingPhysicianCatalog';
 import type { RayenCensusSnapshot } from '../contracts/rayenSnapshot';
 

@@ -11,7 +11,7 @@ import {
   planDailyCudyrGaps,
 } from '@/features/rayen-import/services/dailyCudyrRecoveryPlan';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
-import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
+import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
 import { applyPatches } from '@/utils/patchUtils';
 import { DailyRecordSchema } from '@/schemas/zodSchemas';
 import { buildScoresCellModel } from '@/features/census/controllers/evaluationScoresCellController';

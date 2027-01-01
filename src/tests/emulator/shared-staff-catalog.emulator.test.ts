@@ -408,7 +408,7 @@ describe('shared staff catalog emulator', () => {
         role
       );
       const { collectClinicalFillStaffing } =
-        await import('@/features/rayen-import/domain/clinicalFillStaffing');
+        await import('@/features/rayen-import/services/clinicalFillStaffing');
       const { proposal, error } = await collectClinicalFillStaffing(
         activity.map(observation => ({
           ...observation,
@@ -433,7 +433,7 @@ describe('shared staff catalog emulator', () => {
       await registerEloisaStaff([observe('Luz Pena', 'syn1')]);
       const proposal = await proposeAgainstRoster(twice(observe('Luz Peña', 'syn2')));
       const { reconcileNursingShiftProposal, buildNursingShiftProposalPatch } =
-        await import('@/features/rayen-import/domain/applyNursingShiftProposal');
+        await import('@/features/rayen-import/workflow/applyNursingShiftProposal');
       const slot = role === 'nurse' ? 'nursesDayShift' : 'tensDayShift';
       const record = { date: '2026-11-12', beds: {}, [slot]: ['Luz Pena'] };
       const reviewed = reconcileNursingShiftProposal(record as never, proposal);
@@ -446,7 +446,7 @@ describe('shared staff catalog emulator', () => {
       await seed(listDoc, { list: ['Ana Pena'] });
       const proposal = await proposeAgainstRoster(twice(observe('Ana Peña', 'syn1')));
       const { reconcileNursingShiftProposal, buildNursingShiftProposalPatch } =
-        await import('@/features/rayen-import/domain/applyNursingShiftProposal');
+        await import('@/features/rayen-import/workflow/applyNursingShiftProposal');
       const slot = role === 'nurse' ? 'nursesDayShift' : 'tensDayShift';
       const record = { date: '2026-11-12', beds: {}, [slot]: ['Ana Pena'] };
       const reviewed = reconcileNursingShiftProposal(record as never, proposal);
@@ -471,9 +471,9 @@ describe('shared staff catalog emulator', () => {
       await seed(listDoc, { list: ['Ana Peña'] });
       await registerEloisaStaff([observe('Ana Pena', 'syn1'), observe('Ana Peña', 'syn2')]);
       const { collectClinicalFillStaffing } =
-        await import('@/features/rayen-import/domain/clinicalFillStaffing');
+        await import('@/features/rayen-import/services/clinicalFillStaffing');
       const { reconcileNursingShiftProposal, buildNursingShiftProposalPatch } =
-        await import('@/features/rayen-import/domain/applyNursingShiftProposal');
+        await import('@/features/rayen-import/workflow/applyNursingShiftProposal');
       const catalog = ((await stored(listDoc))?.list ?? []) as string[];
       const { proposal, error } = await collectClinicalFillStaffing(
         [{ ...observe('Ana Pena'), source: 'vital-signs', encounterId: 'syn-encounter' }],

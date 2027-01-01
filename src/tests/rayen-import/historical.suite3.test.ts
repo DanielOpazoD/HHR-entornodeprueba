@@ -11,7 +11,7 @@ import type {
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { createClinicalHistoryReadPolicy } from '@/features/rayen-import/domain/clinicalHistoryReadPolicy';
 import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historicalCensusSync';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveSyncReportRequest } from '@/features/rayen-import/workflow/reportDateHelpers';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';

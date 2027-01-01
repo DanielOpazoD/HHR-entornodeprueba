@@ -1,4 +1,4 @@
-import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
+import { isOccupiedCensusPatient as isOccupied } from '../domain/censusReconciliationPredicates';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { PatientData } from '@/types/domain/patient';
 
@@ -7,15 +7,15 @@ import type { PatientData } from '@/types/domain/patient';
  * Reads authoritative records, preserves existing outcomes and nurse/admin editing limits,
  * Applies verified night admissions after ordinary sync confirmation; other corrections need acknowledgment.
  */
-import { assertPreviousCensusDate, RayenPlanningStop } from './rayenPlanningStop';
-import { planPreviousDayEdits } from './planPreviousDayEdits';
+import { assertPreviousCensusDate, RayenPlanningStop } from '../domain/rayenPlanningStop';
+import { planPreviousDayEdits } from '../domain/planPreviousDayEdits';
 import {
   buildHistoricalAdmissionPatch,
   buildHistoricalAdmissionDiagnosisPatch,
 } from './historicalAdmissionPatch';
-import { applyCrossDayDiff, type CrossDayEntry } from './applyCrossDayDiff';
+import { applyCrossDayDiff, type CrossDayEntry } from '../domain/applyCrossDayDiff';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
-import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
+import { recordedOutcomeEpisodeId } from '../domain/censusDischargeHistory';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type {

@@ -8,7 +8,7 @@ import type { CrossDayEntry } from '@/features/rayen-import/domain/applyCrossDay
 import {
   buildNursingShiftProposalPatch,
   reconcileNursingShiftProposal,
-} from '@/features/rayen-import/domain/applyNursingShiftProposal';
+} from '@/features/rayen-import/workflow/applyNursingShiftProposal';
 import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/workflow/applyHistoricalCudyr';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';

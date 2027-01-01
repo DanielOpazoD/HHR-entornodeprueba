@@ -8,10 +8,10 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { canReviewCase } from '../domain/reviewHistory';
-import { rayenStructuralSaveOptions } from '../domain/rayenCensusPersistenceGuard';
+import { rayenStructuralSaveOptions } from '../workflow/rayenCensusPersistenceGuard';
 import { ownerKey } from '../domain/reviewReceipt';
 import type { RecoveryCase } from '../domain/rayenRecoveryCases';
-import { movementPatch } from '../domain/movementReview';
+import { movementPatch } from '../workflow/movementReview';
 
 // A partial update flattens bed objects and can leave the old episode behind.
 // Replace both occupants on the exact server revision, as for a structural import.

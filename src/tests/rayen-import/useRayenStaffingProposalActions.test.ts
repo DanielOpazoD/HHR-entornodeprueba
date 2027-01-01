@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
   ensureFreshDailyRecordQuery: mocks.ensureFresh,
 }));
-vi.mock('@/features/rayen-import/domain/applyNursingShiftProposal', () => ({
+vi.mock('@/features/rayen-import/workflow/applyNursingShiftProposal', () => ({
   reconcileNursingShiftProposal: (_record: unknown, proposal: unknown) => proposal,
   buildNursingShiftProposalPatch: () => ({ nursesDayShift: ['ENFERMERA SINTETICA'] }),
 }));

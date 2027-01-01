@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import { presentRayenCoverageIssue } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { DailyRecordSchema } from '@/schemas/zodSchemas';
 import { rayenClinicalIssueTarget } from '@/features/rayen-import/components/rayenSyncIssueSupport';
 import {

@@ -4,7 +4,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { NursingStaffingProposal } from '../contracts/nursingShiftInference';
-import type { RayenSyncRun } from '../domain/rayenSyncHistory';
+import type { RayenSyncRun } from '../workflow/rayenSyncHistory';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import type { RayenExtensionHealthState } from './useRayenExtensionHealth';
 import { resetRayenFillProgress } from './useRayenFillStatus';
