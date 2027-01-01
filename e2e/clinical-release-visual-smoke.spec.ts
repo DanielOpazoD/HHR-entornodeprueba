@@ -357,7 +357,6 @@ const createCudyrEvidence = async (page: Page) => {
       'read-view': { state: 'missing' },
       'official-report': { state: 'missing', sourceVersion: 'visual-source' },
       'monthly-supplements': { reports: [], nextCursor: null },
-      'daily-census-sources': { reports: [], nextCursor: null },
       'verified-context': { review: null },
       history: { observations: [observation], nextCursor: null },
       captures: { captures: [], nextCursor: null },

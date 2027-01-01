@@ -25,6 +25,7 @@ import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { DeferredSystemHealthReporter } from '@/app-shell/runtime/DeferredSystemHealthReporter';
 import { useClinicalChecklistBridge } from './useClinicalChecklistBridge';
 import { useEloisaExtensionPolicyBridge } from './useEloisaExtensionPolicyBridge';
+import { useActiveFeaturesSync } from './useActiveFeaturesSync';
 import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { markPerf } from '@/shared/runtime/perfAudit';
@@ -97,6 +98,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
   useStalenessGuard();
   useClinicalChecklistBridge(auth);
   useEloisaExtensionPolicyBridge(auth);
+  useActiveFeaturesSync(auth);
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
     { auth, dateNav }
   );

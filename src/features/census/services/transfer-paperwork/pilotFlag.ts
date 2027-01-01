@@ -1,3 +1,6 @@
+import { isActiveFeatureEnabledForRole } from '@/shared/access/activeFeaturesPolicy';
+import { getActiveFeaturesPolicySnapshot } from '@/services/storage/activeFeaturesStore';
+
 const pilotHosts = new Set([
   'hhr-hospitalizados.app',
   'testinghhr.netlify.app',
@@ -7,5 +10,10 @@ const pilotHosts = new Set([
   '[::1]',
 ]);
 
-export const isTransferPaperworkEnabled = (hostname = globalThis.location?.hostname) =>
-  import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true' && pilotHosts.has(hostname);
+export const isTransferPaperworkEnabled = (
+  hostname = globalThis.location?.hostname,
+  role?: string
+) =>
+  import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true' &&
+  pilotHosts.has(hostname) &&
+  isActiveFeatureEnabledForRole(getActiveFeaturesPolicySnapshot(), 'transferPaperwork', role);

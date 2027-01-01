@@ -11,7 +11,6 @@ import {
 } from '@/features/cudyr/services/cudyrOfficialReport';
 import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
 import { loadCudyrVerifiedContexts } from '@/features/cudyr/services/cudyrVerifiedContextService';
-import { loadCudyrCensusSources } from '@/services/cudyr/cudyrCensusSourceService';
 import { loadCudyrSupplements } from '@/services/cudyr/cudyrSupplementService';
 import { readCudyrExclusions } from '@/features/cudyr/services/cudyrExclusionService';
 import {
@@ -63,7 +62,6 @@ export interface CudyrReportLoaderPorts {
   readExclusions?: typeof readCudyrExclusions;
   readSupplements?: typeof loadCudyrSupplements;
   readVerifiedContexts?: typeof loadCudyrVerifiedContexts;
-  readCensusSources?: typeof loadCudyrCensusSources;
 }
 export const cudyrReportLoaderPorts: CudyrReportLoaderPorts = {
   readRecord: getRecordFromFirestoreDetailed,
@@ -77,13 +75,11 @@ export const cudyrReportLoaderPorts: CudyrReportLoaderPorts = {
   readPending: readPendingCudyrEpisodes,
   readExclusions: readCudyrExclusions,
   readSupplements: loadCudyrSupplements,
-  readCensusSources: loadCudyrCensusSources,
   readVerifiedContexts: loadCudyrVerifiedContexts,
 };
 
 export interface CudyrReportSources {
   supplements: Awaited<ReturnType<typeof loadCudyrSupplements>>;
-  censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>>;
 }
 
 /** Only HHR persisted data is read. No extension, Eloísa request or write is available to this loader. */
@@ -236,7 +232,6 @@ export const loadCudyrReport = async (
     });
   };
   let supplements: Awaited<ReturnType<typeof loadCudyrSupplements>> = [];
-  let censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>> = [];
   let reviews: Awaited<ReturnType<typeof loadCudyrVerifiedContexts>> = [];
   let nextDayObservations: CudyrReportInput['observations'] = [];
   const exclusionMonths = [...new Set(dates.map(date => date.slice(0, 7)))];
@@ -334,15 +329,6 @@ export const loadCudyrReport = async (
       check();
       if (ports.readSupplements)
         supplements = await ports.readSupplements(
-          from,
-          nextDay,
-          signal || new AbortController().signal
-        );
-    }),
-    collect('Censo histórico Eloísa', async () => {
-      check();
-      if (ports.readCensusSources)
-        censusSources = await ports.readCensusSources(
           from,
           nextDay,
           signal || new AbortController().signal
@@ -456,13 +442,12 @@ export const loadCudyrReport = async (
     input,
     supplements,
     reviews,
-    censusSources,
     nextDayObservations,
   });
   const readIncomplete = input.issues.length > 0;
   check();
   // Recovery can use the exact archive read for this projection, without caching the source files.
-  if (!readIncomplete) onSources?.({ supplements, censusSources });
+  if (!readIncomplete) onSources?.({ supplements });
   if (native && sourceVersion) {
     try {
       const saved = await saveOfficialCudyrReport(approved, sourceVersion, guard);

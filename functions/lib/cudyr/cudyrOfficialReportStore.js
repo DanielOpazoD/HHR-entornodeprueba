@@ -52,12 +52,6 @@ const sourceDocuments = async (
   // documentary revisions or daily exceptions require a new approved report revision.
   const queries = [
     hospital.collection('cudyrMonthlySupplements').where('month', 'in', b.months),
-    // Immutable report archives written only by explicit Complete/verify month,
-    // not the routine dailyRecords census synchronization.
-    hospital
-      .collection('cudyrCensusSources')
-      .where('date', '>=', b.from)
-      .where('date', '<=', b.next),
     hospital.collection('cudyrDailyExclusions').where('month', '==', month),
   ];
   const pages = await Promise.all(
@@ -130,12 +124,18 @@ const publicationVersion = async (hospital, month, transaction) => {
   const progress = transaction ? await transaction.get(ref) : await ref.get();
   return progress.exists ? hash([base, stamp(progress)]) : base;
 };
-const fingerprint = (report, date) => {
+const LEGACY_PENDING_CENSUS_VERIFICATION = {
+  state: 'pending',
+  missing: 0,
+  extra: 0,
+  reason: 'Falta contrastar los pacientes con el censo histórico de Eloísa.',
+};
+const fingerprint = (report, date, censusVerificationOverride) => {
   const coverage = report.coverage.find(d => d.date === date);
   const day = {
     date,
     state: coverage?.state,
-    censusVerification: coverage?.censusVerification,
+    censusVerification: censusVerificationOverride ?? coverage?.censusVerification,
     documentaryReconstruction: coverage?.documentaryReconstruction,
   };
   return hash([
@@ -185,11 +185,17 @@ const validateReport = (report, approval, month) => {
   if (local < b.next + ' 12:00') fail('La ventana de aplicación del mes sigue abierta.');
   for (let i = 1; i <= Number(b.to.slice(-2)); i++) {
     const date = month + '-' + String(i).padStart(2, '0');
+    const dayCoverage = report.coverage.find(d => d.date === date);
+    const expectedFingerprint = approval.days.find(d => d.date === date)?.fingerprint;
+    const fingerprintMatches =
+      expectedFingerprint === fingerprint(report, date) ||
+      (!dayCoverage?.censusVerification &&
+        expectedFingerprint === fingerprint(report, date, LEGACY_PENDING_CENSUS_VERIFICATION));
     if (
       report.coverage.filter(
         d => d.date === date && d.state === 'disponible' && d.reconstructionApproval
       ).length !== 1 ||
-      approval.days.find(d => d.date === date)?.fingerprint !== fingerprint(report, date)
+      !fingerprintMatches
     )
       fail('El contenido cambió respecto del cierre aprobado.');
   }

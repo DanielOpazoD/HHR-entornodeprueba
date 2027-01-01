@@ -58,6 +58,7 @@ const KEYS_SURVIVING_LOGOUT = new Set([
   'hhr_storage_auto_recovery_attempted_v1',
   'hhr_storage_persistent_fallback_count_v1',
   'hhr_feature_flags',
+  'hhr:active-features:v1',
   'hhr_chunk_reload_count',
   // Device view preferences (no user identity or patient data).
   'hhr_audit_trail_view_v1',

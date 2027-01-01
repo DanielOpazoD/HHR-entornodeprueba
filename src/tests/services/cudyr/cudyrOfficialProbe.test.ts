@@ -34,7 +34,6 @@ it('keeps ordinary Firebase reads available when the optional official probe fai
   vi.spyOn(cudyrReportLoaderPorts, 'readPending').mockResolvedValue([]);
   vi.spyOn(cudyrReportLoaderPorts, 'readExclusions').mockResolvedValue([]);
   vi.spyOn(cudyrReportLoaderPorts, 'readSupplements').mockResolvedValue([]);
-  vi.spyOn(cudyrReportLoaderPorts, 'readCensusSources').mockResolvedValue([]);
   vi.spyOn(cudyrReportLoaderPorts, 'readVerifiedContexts').mockResolvedValue([]);
   const result = await loadCudyrReport('2026-08-01', '2026-08-31');
   expect(cudyrReportLoaderPorts.readRecord).toHaveBeenCalledTimes(31);

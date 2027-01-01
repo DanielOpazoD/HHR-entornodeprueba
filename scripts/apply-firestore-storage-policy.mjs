@@ -70,7 +70,6 @@ const allowed = new Set([
   'cudyrCaptures/observationIds',
   'cudyrHistory/evaluation',
   'cudyrHistory/captureContexts',
-  'cudyrCensusSources/source',
   'cudyrOfficialReports/report',
   'versions/report',
   'cudyrReadViews/report',

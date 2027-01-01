@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { CensusActionHeaderCell } from '@/features/census/components/CensusActionHeaderCell';
 import { ClinicalExplorerLaunchContext } from '@/features/census/components/clinical-explorer/clinicalExplorerLaunch';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
 
 vi.mock('@/features/census/components/ResizableHeader', () => ({
   ResizableHeader: ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -31,6 +33,23 @@ const renderCorner = (launch: (() => void) | null, specialist = true) =>
   );
 
 describe('CensusActionHeaderCell', () => {
+  beforeEach(() => {
+    resetActiveFeaturesPolicyStoreForTests({
+      ...DEFAULT_ACTIVE_FEATURES_POLICY,
+      features: { ...DEFAULT_ACTIVE_FEATURES_POLICY.features, clinicalExplorer: 'active' },
+    });
+  });
+
+  afterEach(() => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+  });
+
+  it('hides the clinical explorer shortcut by default when the feature is hidden', () => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+    renderCorner(vi.fn());
+    expect(screen.queryByRole('button', { name: 'Abrir explorador clínico' })).toBeNull();
+  });
+
   it('offers the guide in the regular census even on an empty day', () => {
     renderCorner(null, false);
     expect(screen.getByRole('button', { name: /Guía de trabajo diario/ })).toBeEnabled();

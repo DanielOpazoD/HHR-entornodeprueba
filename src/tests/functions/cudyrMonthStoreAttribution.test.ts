@@ -3760,7 +3760,6 @@ describe('cudyrMonthStore: atribución nocturna, altas tardías y aprobación co
           captureDigests: [],
           correctionAuditIds: [],
           supplementIds: [],
-          censusSourceIds: [],
         },
         context: { neonatalContexts: {} },
       };

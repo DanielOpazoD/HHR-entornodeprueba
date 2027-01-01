@@ -385,7 +385,6 @@ const prepareCandidateDayPayloads = async ({
     corrections: sources.corrections,
     dischargeAudit: sources.dischargeAudit,
     supplements: sources.supplements,
-    censusSources: sources.censusSources,
   });
   const sharedCaptureCheck =
     typeof engine.createCudyrCaptureCheck === 'function'
@@ -486,7 +485,6 @@ const prepareCandidateDayPayloads = async ({
       corrections: sources.corrections,
       dischargeAudit: sources.dischargeAudit,
       supplements: sources.supplements,
-      censusSources: sources.censusSources,
       reviews: sources.reviews,
       evidenceCache,
       selectedItems,
