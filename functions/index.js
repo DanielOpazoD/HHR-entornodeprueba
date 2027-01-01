@@ -284,7 +284,7 @@ const FUNCTION_GROUPS = [
         createDocumentScannerPickerFunctions,
         validatePinAgainstConfig,
         resolveUploadPatientOptionForExactDate,
-      } = require('./lib/prescriptions/prescriptionAccessFunctions');
+      } = require('./lib/document-scanner/scannerAccessFunctions');
       const {
         createDocumentScannerFunctions,
       } = require('./lib/document-scanner/documentScannerFunctions');

@@ -27,18 +27,6 @@
       "files": ["src/services/exporters/excelJsModuleLoader.node.ts"]
     },
     {
-      "reason": "Generador independiente del formulario oficial IEEH. Se conserva con las pruebas de calibración de la plantilla MINSAL, fuera del editor de epicrisis.",
-      "files": [
-        "src/features/clinical-documents/services/ieehPdfCoordinates.ts",
-        "src/features/clinical-documents/services/ieehPdfService.ts",
-        "src/features/clinical-documents/services/ieehPdfSupport.ts"
-      ]
-    },
-    {
-      "reason": "Contrato de paridad compartido con la extensión Eloísa (contratos/eloisa-patient-code-contract.js); el flujo manual en el modal de ingreso fue retirado.",
-      "files": ["src/features/rayen-import/domain/eloisaPatientCode.ts"]
-    },
-    {
       "reason": "Verificador de atestación/restauración DR de reportes oficiales CUDYR; se conserva para auditoría operativa y pruebas de recuperación fuera del arranque de Cloud Functions.",
       "files": ["functions/lib/cudyr/cudyrOfficialRestore.js"]
     }

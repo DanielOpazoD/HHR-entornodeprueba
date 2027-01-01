@@ -1,5 +1,5 @@
 // Shared strict type definitions for critical backend modules checked by functions/tsconfig.strict.json
-// (functions/lib/daily-record/, functions/lib/accounts/, functions/lib/prescriptions/ and their imports).
+// (functions/lib/daily-record/, functions/lib/accounts/, functions/lib/document-scanner/scanner*.js and their imports).
 
 declare global {
   type JsonRecord = Record<string, unknown>;
