@@ -3,8 +3,8 @@ export type ReminderMessageSegment =
 
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
 const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':', '!', '?', '"', "'"]);
-const TOKEN_RE =
-  /\[([^\]\r\n]+)\]\((https?:\/\/(?:[^\s()<>]+|\([^\s()<>]*\))+)\)|(https?:\/\/[^\s<>]+)/g;
+
+const isUrlStopChar = (char: string): boolean => char === '<' || char === '>' || /\s/.test(char);
 
 const countChar = (value: string, target: string): number => {
   let count = 0;
@@ -78,47 +78,93 @@ const pushText = (segments: ReminderMessageSegment[], text: string) => {
   segments.push({ type: 'text', text });
 };
 
+const findNextBareUrlStart = (message: string, fromIndex: number): number => {
+  const httpsIndex = message.indexOf('https://', fromIndex);
+  const httpIndex = message.indexOf('http://', fromIndex);
+  if (httpsIndex === -1) return httpIndex;
+  if (httpIndex === -1) return httpsIndex;
+  return Math.min(httpsIndex, httpIndex);
+};
+
 /**
- * Splits a reminder message into safe plain-text and http(s) link segments.
- * Supports both `[Label](https://...)` links and plain `https://...` URLs.
+ * Linear-time (`O(n)`) scanner that splits a reminder message into safe plain-text and http(s)
+ * link segments without backtracking. Supports both `[Label](https://...)` and bare `https://...`.
  */
 export const parseReminderMessageSegments = (message: string): ReminderMessageSegment[] => {
   if (!message) return [];
   const segments: ReminderMessageSegment[] = [];
   let cursor = 0;
-  TOKEN_RE.lastIndex = 0;
 
-  let match: RegExpExecArray | null;
-  while ((match = TOKEN_RE.exec(message)) !== null) {
-    const [fullMatch, markdownLabel, markdownUrl, bareUrl] = match;
-    if (match.index > cursor) {
-      pushText(segments, message.slice(cursor, match.index));
+  while (cursor < message.length) {
+    const bracketIndex = message.indexOf('[', cursor);
+    const bareUrlIndex = findNextBareUrlStart(message, cursor);
+
+    if (bracketIndex === -1 && bareUrlIndex === -1) {
+      pushText(segments, message.slice(cursor));
+      break;
     }
 
-    if (markdownLabel !== undefined && markdownUrl !== undefined) {
-      const href = normalizeReminderLinkHref(markdownUrl);
-      const cleanLabel = markdownLabel.trim();
-      if (href && cleanLabel) {
-        segments.push({ type: 'link', label: cleanLabel, href });
-      } else {
-        pushText(segments, fullMatch);
+    const useBracket = bracketIndex !== -1 && (bareUrlIndex === -1 || bracketIndex < bareUrlIndex);
+    if (useBracket) {
+      if (bracketIndex > cursor) pushText(segments, message.slice(cursor, bracketIndex));
+      const closeBracket = message.indexOf(']', bracketIndex + 1);
+      const rawLabel = closeBracket !== -1 ? message.slice(bracketIndex + 1, closeBracket) : '';
+      const hasValidLabel =
+        closeBracket !== -1 &&
+        !rawLabel.includes('\n') &&
+        !rawLabel.includes('\r') &&
+        !rawLabel.includes('[') &&
+        message[closeBracket + 1] === '(';
+
+      if (hasValidLabel) {
+        const urlStart = closeBracket + 2;
+        const startsHttp =
+          message.startsWith('https://', urlStart) || message.startsWith('http://', urlStart);
+        if (startsHttp) {
+          let depth = 0;
+          let pos = urlStart;
+          while (pos < message.length) {
+            const ch = message[pos] ?? '';
+            if (isUrlStopChar(ch)) break;
+            if (ch === '(') {
+              depth += 1;
+            } else if (ch === ')') {
+              if (depth === 0) break;
+              depth -= 1;
+            }
+            pos += 1;
+          }
+          if (message[pos] === ')' && depth === 0) {
+            const href = normalizeReminderLinkHref(message.slice(urlStart, pos));
+            const cleanLabel = rawLabel.trim();
+            if (href && cleanLabel) {
+              segments.push({ type: 'link', label: cleanLabel, href });
+              cursor = pos + 1;
+              continue;
+            }
+          }
+        }
       }
-    } else if (bareUrl !== undefined) {
-      const { url, trailing } = splitTrailingPunctuation(bareUrl);
-      const href = normalizeReminderLinkHref(url);
-      if (href) {
-        segments.push({ type: 'link', label: url, href });
-        pushText(segments, trailing);
-      } else {
-        pushText(segments, fullMatch);
-      }
+      pushText(segments, '[');
+      cursor = bracketIndex + 1;
+      continue;
     }
 
-    cursor = match.index + fullMatch.length;
-  }
-
-  if (cursor < message.length) {
-    pushText(segments, message.slice(cursor));
+    if (bareUrlIndex > cursor) pushText(segments, message.slice(cursor, bareUrlIndex));
+    let pos = bareUrlIndex;
+    while (pos < message.length && !isUrlStopChar(message[pos] ?? '')) {
+      pos += 1;
+    }
+    const rawCandidate = message.slice(bareUrlIndex, pos);
+    const { url, trailing } = splitTrailingPunctuation(rawCandidate);
+    const href = normalizeReminderLinkHref(url);
+    if (href) {
+      segments.push({ type: 'link', label: url, href });
+      pushText(segments, trailing);
+    } else {
+      pushText(segments, rawCandidate);
+    }
+    cursor = pos;
   }
 
   return segments;

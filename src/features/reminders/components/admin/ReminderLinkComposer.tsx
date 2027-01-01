@@ -84,10 +84,14 @@ export const ReminderLinkComposer: React.FC<ReminderLinkComposerProps> = ({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
+      event.stopPropagation();
       handleInsert();
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
+      event.nativeEvent.stopPropagation();
       closeComposer();
+      requestAnimationFrame(() => textareaRef.current?.focus());
     }
   };
 

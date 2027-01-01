@@ -98,4 +98,17 @@ describe('reminderLinks', () => {
     });
     expect(overflow).toBeNull();
   });
+
+  it('procesa en tiempo lineal enlaces Markdown incompletos largos sin bloquear el render', () => {
+    const longUnfinished = `[Guía](https://example.com/${'a'.repeat(1900)}`;
+    const segments = parseReminderMessageSegments(longUnfinished);
+    expect(segments).toEqual([
+      { type: 'text', text: '[Guía](' },
+      {
+        type: 'link',
+        label: `https://example.com/${'a'.repeat(1900)}`,
+        href: `https://example.com/${'a'.repeat(1900)}`,
+      },
+    ]);
+  });
 });
