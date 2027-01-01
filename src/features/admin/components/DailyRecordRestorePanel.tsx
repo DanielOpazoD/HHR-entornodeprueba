@@ -150,10 +150,10 @@ export const DailyRecordRestorePanel = () => {
           }
         }}
       >
-        <label>
+        <label className="text-sm font-medium text-slate-700">
           Fecha del censo
           <input
-            className="block rounded border p-2"
+            className="hhr-field mt-1"
             type="date"
             required
             value={date}
@@ -164,10 +164,10 @@ export const DailyRecordRestorePanel = () => {
             }}
           />
         </label>
-        <label>
+        <label className="text-sm font-medium text-slate-700">
           Momento a recuperar (hora de Rapa Nui)
           <input
-            className="block rounded border p-2"
+            className="hhr-field mt-1"
             type="datetime-local"
             required={!backupId}
             step="60"
@@ -179,10 +179,10 @@ export const DailyRecordRestorePanel = () => {
             }}
           />
         </label>
-        <label>
+        <label className="text-sm font-medium text-slate-700">
           Copia previa para deshacer (opcional)
           <input
-            className="block rounded border p-2"
+            className="hhr-field mt-1"
             value={backupId}
             disabled={busy}
             onChange={event => {
@@ -213,10 +213,10 @@ export const DailyRecordRestorePanel = () => {
             Se guardará una copia previa durante 48 horas. Esta decisión también reemplaza cierres,
             CUDYR saneado y horas oficiales presentes en el documento.
           </p>
-          <label>
+          <label className="text-sm font-medium text-slate-700">
             Escriba {state.source.date} para confirmar
             <input
-              className="ml-2 rounded border p-2"
+              className="hhr-field ml-2 inline-block w-40"
               value={confirmation}
               onChange={event => setConfirmation(event.target.value)}
               autoComplete="off"
