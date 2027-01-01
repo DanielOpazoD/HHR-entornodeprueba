@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   areGlobalEmailRecipientsEqual,
   buildGlobalEmailRecipientListId,
@@ -26,17 +27,20 @@ vi.mock('@/services/storage/firestore', () => ({
   },
 }));
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 import { firestoreDb } from '@/services/storage/firestore';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 
 describe('emailRecipientListService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearOperationalTelemetryEvents();
     tx.get.mockResolvedValue({ data: () => undefined });
+  });
+  afterEach(() => {
+    setSessionGeneration(null);
   });
 
   it('keeps malformed addresses visible for correction and deduplicates entries', () => {
@@ -152,9 +156,11 @@ describe('emailRecipientListService', () => {
   });
 
   it('reports a failed list load as a failure, and a denied one as degraded (not mailed)', async () => {
+    setSessionGeneration('test-email', 'user:test');
+    clearOperationalTelemetryEvents();
     vi.mocked(firestoreDb.getDocs).mockRejectedValueOnce(new Error('boom'));
     await getGlobalEmailRecipientListsWithResult();
-    expect(vi.mocked(recordOperationalTelemetry).mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(getOperationalTelemetryEvents().at(-1)).toMatchObject({
       operation: 'get_global_email_recipient_lists',
       status: 'failed',
     });
@@ -166,7 +172,7 @@ describe('emailRecipientListService', () => {
     );
     const denied = await getGlobalEmailRecipientListsWithResult();
     expect(denied.status).toBe('failed');
-    expect(vi.mocked(recordOperationalTelemetry).mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(getOperationalTelemetryEvents().at(-1)).toMatchObject({
       operation: 'get_global_email_recipient_lists',
       status: 'degraded',
     });

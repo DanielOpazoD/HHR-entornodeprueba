@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shouldAlertOperationalTelemetry } from '@/shared/observability/operationalTelemetryIngestPolicy';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 const mocks = vi.hoisted(() => ({
-  recordEvent: vi.fn(),
   onSnapshot: vi.fn(),
 }));
 
@@ -16,12 +20,6 @@ vi.mock('@/features/reminders/services/reminderShared', async importOriginal => 
   ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getRemindersCollectionRef: vi.fn(),
 }));
-vi.mock('@/features/reminders/services/reminderObservability', () => ({
-  reminderObservability: {
-    logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    recordEvent: mocks.recordEvent,
-  },
-}));
 
 const failSubscription = async (error: unknown) => {
   const { ReminderRepository } = await import('@/features/reminders/services/ReminderRepository');
@@ -33,11 +31,22 @@ const failSubscription = async (error: unknown) => {
   const callback = vi.fn();
   const onError = vi.fn();
   ReminderRepository.subscribe(callback, { onError });
-  return { status: mocks.recordEvent.mock.calls[0][1] as 'failed' | 'degraded', onError };
+  const event = getOperationalTelemetryEvents().find(
+    entry => entry.operation === 'subscribe_reminders'
+  );
+  expect(event).toBeDefined();
+  return { status: event!.status as 'failed' | 'degraded', onError };
 };
 
 describe('reminder listener alerts', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setSessionGeneration('test-reminders', 'user:test');
+    clearOperationalTelemetryEvents();
+  });
+  afterEach(() => {
+    setSessionGeneration(null);
+  });
 
   it('mails nobody when the listener ends because the session lost its permission', async () => {
     const { status, onError } = await failSubscription({ code: 'permission-denied' });

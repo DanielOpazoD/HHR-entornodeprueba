@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { recordCudyrOperation } from '@/features/cudyr/report/cudyrOperationTelemetry';
+import * as cudyrOperationTelemetryModule from '@/features/cudyr/report/cudyrOperationTelemetry';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CudyrMonthlyRecovery } from '@/features/cudyr/components/CudyrMonthlyRecovery';
-vi.mock('@/features/cudyr/report/cudyrOperationTelemetry', () => ({
-  recordCudyrOperation: vi.fn(),
-}));
+let recordCudyrOperation: ReturnType<typeof vi.spyOn>;
 const recover = vi.hoisted(() => vi.fn());
 const clock = vi.hoisted(() => ({ closed: true }));
 vi.mock('@/features/cudyr/recovery/cudyrMonthlyRecovery', () => ({
@@ -17,8 +15,13 @@ vi.mock('@/domain/cudyr/cudyrPending', () => ({
 }));
 beforeEach(() => {
   recover.mockReset();
-  vi.mocked(recordCudyrOperation).mockClear();
+  recordCudyrOperation = vi
+    .spyOn(cudyrOperationTelemetryModule, 'recordCudyrOperation')
+    .mockImplementation(() => undefined);
   clock.closed = true;
+});
+afterEach(() => {
+  recordCudyrOperation.mockRestore();
 });
 describe('explicit monthly documentary action', () => {
   it('enables the action when the first night closes without navigation or source queries', () => {

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { DailyRecordWriteBlockedOutcomeError } from '@/hooks/controllers/dailyRecordWriteOutcomeGuard';
@@ -78,21 +80,6 @@ vi.mock('@/context/RepositoryContext', async importOriginal => ({
   ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
   useRepositories: () => ({ dailyRecord: port }),
 }));
-vi.mock('@/context/UIContext', async importOriginal => {
-  const record =
-    (channel: string) =>
-    (...args: string[]) =>
-      notices.push([channel, ...args]);
-  const channels = {
-    success: record('success'),
-    warning: record('warning'),
-    error: record('error'),
-  };
-  return {
-    ...(await importOriginal<typeof import('@/context/UIContext')>()),
-    useNotification: () => channels,
-  };
-});
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
   executeSyncDailyRecord: vi.fn(async () => ({
     success: true,
@@ -150,9 +137,19 @@ const newClient = () =>
       mutations: { retry: false, gcTime: 0 },
     },
   });
+const recordNotice = (channel: string) => (title: string, message?: string) => {
+  notices.push(message !== undefined ? [channel, title, message] : [channel, title]);
+};
+const uiValue = createTestUIValue({
+  success: recordNotice('success'),
+  warning: recordNotice('warning'),
+  error: recordNotice('error'),
+});
 const wrap = (client: QueryClient) => {
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <UIContext.Provider value={uiValue}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </UIContext.Provider>
   );
   return Wrapper;
 };

@@ -30,6 +30,7 @@ import {
 } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import * as pending from '@/hooks/controllers/dailyRecordPendingPatchController';
+import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
 
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'C1-A' }) },
@@ -54,10 +55,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
     sanitizeForFirestore: vi.fn(value => value),
   };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => false,
-  getFirestoreSyncState: () => ({ mode: 'disabled', reason: 'offline' }),
-}));
 export const date = '2026-11-11';
 export const patch = { 'beds.R1.pathology': 'DIAGNOSTICO SINTETICO C1' };
 export const key = pending.PENDING_DAILY_RECORD_PATCH_STORAGE_KEY;
@@ -109,6 +106,7 @@ export const value = (client: QueryClient) =>
   client.getQueryData<{ record: typeof base }>(getDailyRecordQueryKey(date))?.record.beds.R1
     .pathology;
 beforeEach(async () => {
+  setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
   Object.defineProperty(globalThis, 'localStorage', { value: local, configurable: true });
   Object.defineProperty(globalThis, 'sessionStorage', { value: session, configurable: true });
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
@@ -138,6 +136,7 @@ beforeEach(async () => {
   await hospitalDB.dailyRecords.put(base);
 });
 afterEach(async () => {
+  setFirestoreSyncState({ mode: 'enabled', reason: 'ready' });
   // A failed assertion must not leave a held write owning the date's mutation turn.
   write.release?.();
   await write.inFlight;

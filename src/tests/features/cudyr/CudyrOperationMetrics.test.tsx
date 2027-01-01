@@ -3,7 +3,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCudyrReport } from '@/features/cudyr/hooks/useCudyrReport';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import { reportInput } from '@/tests/services/cudyr/reportFixtures';
 import {
   admitSyntheticSession,
@@ -11,16 +14,13 @@ import {
   replaceStoredSessionOwner,
 } from '@/tests/utils/syntheticSession';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 vi.mock('@/features/cudyr/services/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
 }));
 const dataset = () => buildCudyrReport(reportInput({ from: '2026-10-01', to: '2026-10-02' }));
 beforeEach(() => {
   admitSyntheticSession('metrics', '1');
-  vi.mocked(recordOperationalTelemetry).mockClear();
+  clearOperationalTelemetryEvents();
 });
 
 afterEach(clearSyntheticSession);
@@ -35,7 +35,7 @@ describe('CUDYR report operation measurements', () => {
     loader.mockRejectedValueOnce(new Error('Private source detail'));
     await act(async () => result.current.load('2026-10-01', '2026-10-02'));
     expect(result.current.data).not.toBeNull();
-    const events = vi.mocked(recordOperationalTelemetry).mock.calls.map(([event]) => event);
+    const events = getOperationalTelemetryEvents();
     expect(events.map(event => [event.operation, event.status])).toEqual([
       ['cudyr_report_read', 'success'],
       ['cudyr_report_reuse', 'success'],
@@ -46,8 +46,8 @@ describe('CUDYR report operation measurements', () => {
       expect(Object.keys(event.context!)).toEqual(
         event.status === 'failed' ? ['durationMs'] : ['durationMs', 'rowCount']
       );
-      expect(event).not.toHaveProperty('issues');
-      expect(event).not.toHaveProperty('date');
+      expect(event.issues).toBeUndefined();
+      expect(event.date).toBeUndefined();
     }
   });
   it.each(['unmount', 'session change'])('does not count a late read after %s', async mode => {
@@ -62,6 +62,6 @@ describe('CUDYR report operation measurements', () => {
     if (mode === 'unmount') view.unmount();
     else replaceStoredSessionOwner('other');
     await act(async () => finish(dataset()));
-    expect(recordOperationalTelemetry).not.toHaveBeenCalled();
+    expect(getOperationalTelemetryEvents()).toEqual([]);
   });
 });

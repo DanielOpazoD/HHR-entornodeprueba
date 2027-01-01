@@ -12,20 +12,23 @@ import {
   dispatchSyncStaleOccupantDiscarded,
 } from '@/shared/storage/syncStaleOccupantEvent';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 
 describe('stale occupant discard visibility & telemetry', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    setSessionGeneration('test-stale', 'user:test');
+    clearOperationalTelemetryEvents();
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();
   });
 
   afterEach(() => {
+    setSessionGeneration(null);
     vi.useRealTimers();
   });
 
@@ -233,7 +236,7 @@ describe('stale occupant discard visibility & telemetry', () => {
       window.removeEventListener(SYNC_STALE_OCCUPANT_DISCARDED_EVENT, listener);
     }
 
-    expect(recordOperationalTelemetry).toHaveBeenCalledWith(
+    expect(getOperationalTelemetryEvents()).toContainEqual(
       expect.objectContaining({
         category: 'sync',
         operation: 'sync_queue_stale_occupant_discarded',
@@ -241,8 +244,8 @@ describe('stale occupant discard visibility & telemetry', () => {
         context: expect.objectContaining({
           phase: 'adopt',
           strippedCount: 1,
-          strippedBedIds: ['R1'],
-          strippedPaths: ['beds.R1.pathology'],
+          strippedBedIds: JSON.stringify(['R1']),
+          strippedPaths: JSON.stringify(['beds.R1.pathology']),
         }),
       })
     );

@@ -1,10 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 const mocks = vi.hoisted(() => ({
   getDoc: vi.fn(),
   getDocsFromServer: vi.fn(),
   setDoc: vi.fn(),
-  recordEvent: vi.fn(),
 }));
 
 vi.mock('firebase/firestore', () => ({
@@ -22,18 +26,18 @@ vi.mock('@/features/reminders/services/reminderShared', async importOriginal => 
   getReminderReadReceiptsCollectionRef: vi.fn((reminderId: string) => `collection:${reminderId}`),
 }));
 
-vi.mock('@/features/reminders/services/reminderObservability', () => ({
-  reminderObservability: {
-    logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    recordEvent: mocks.recordEvent,
-  },
-}));
-
 import { createReminderReadService } from '@/features/reminders/services/ReminderReadService';
 
 describe('ReminderReadService read receipts server verification', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setSessionGeneration('test-reminder-read-service', 'user:test');
+    clearOperationalTelemetryEvents();
+  });
+
+  afterEach(() => {
+    clearOperationalTelemetryEvents();
+    setSessionGeneration(null);
   });
 
   it('reads from the server and sorts receipts newest first across offsets', async () => {
@@ -212,10 +216,13 @@ describe('ReminderReadService read receipts server verification', () => {
 
     expect(result.status).toBe('unknown');
     expect(result.receipts).toEqual([]);
-    expect(mocks.recordEvent).toHaveBeenCalledWith(
-      'list_reminder_receipts',
-      'failed',
-      expect.anything()
+    expect(getOperationalTelemetryEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'list_reminder_receipts',
+          status: 'failed',
+        }),
+      ])
     );
   });
 

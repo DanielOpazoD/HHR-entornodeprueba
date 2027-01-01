@@ -13,7 +13,6 @@ import { defaultAuditPort } from '@/application/ports/auditPort';
 vi.mock('@/application/ports/auditPort', () => ({
   defaultAuditPort: { logUserLogout: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock('@/config/queryCacheClearRegistry', () => ({ clearQueryCache: vi.fn() }));
 vi.mock('@/services/session/sessionSyncQueuePreservation', () => ({
   clearSessionDailyRecords: vi.fn().mockResolvedValue(undefined),
 }));

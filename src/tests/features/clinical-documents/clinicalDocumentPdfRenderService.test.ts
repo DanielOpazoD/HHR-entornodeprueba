@@ -18,14 +18,6 @@ vi.mock('@/features/clinical-documents/services/clinicalDocumentPrintHtmlBuilder
   buildClinicalDocumentPrintHtml: buildHtmlMock,
 }));
 
-vi.mock('@/features/clinical-documents/services/clinicalDocumentLoggers', () => ({
-  clinicalDocumentPdfRenderLogger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 describe('clinicalDocumentPdfRenderService', () => {
   beforeEach(() => {
     vi.clearAllMocks();

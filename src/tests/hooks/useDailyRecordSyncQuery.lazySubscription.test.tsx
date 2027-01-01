@@ -9,11 +9,10 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 
 vi.unmock('@/application/ports/dailyRecordPort');
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
-}));
 const date = '2026-11-10';
 const flush = async () => {
   await act(async () => {
@@ -71,10 +70,13 @@ describe('persistent lazy subscription load failure in the recovery owner', () =
       const stopObserving = client
         .getQueryCache()
         .subscribe(() => publications.push(client.getQueryData(getDailyRecordQueryKey(date))));
+      const uiValue = createTestUIValue();
       const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>
-          <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
-        </QueryClientProvider>
+        <UIContext.Provider value={uiValue}>
+          <QueryClientProvider client={client}>
+            <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+          </QueryClientProvider>
+        </UIContext.Provider>
       );
       const phases: string[] = [];
       const { result, rerender, unmount } = renderHook(
