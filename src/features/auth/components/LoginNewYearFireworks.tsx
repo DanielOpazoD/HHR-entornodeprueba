@@ -18,9 +18,11 @@ const FRAME_INTERVAL_MS = 40;
 export default function LoginNewYearFireworks({
   mode,
   paused,
+  position,
 }: {
   mode: LoginBackgroundMode;
   paused: boolean;
+  position?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(paused);
@@ -97,11 +99,12 @@ export default function LoginNewYearFireworks({
       motion.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [mode]);
+  }, [mode, position]);
 
   return (
     <canvas
       ref={canvas}
+      style={{ objectPosition: position }}
       width={FIREWORKS_WIDTH}
       height={FIREWORKS_HEIGHT}
       aria-hidden="true"

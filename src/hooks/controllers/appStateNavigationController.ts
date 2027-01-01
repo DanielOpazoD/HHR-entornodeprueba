@@ -13,6 +13,7 @@ export const MODULE_PATH_SEGMENTS: Record<ModuleType, string> = {
   DIAGNOSTICS: 'diagnostics',
   FUNCTIONS_TELEMETRY: 'functions-telemetry',
   CONFIGURATION: 'configuration',
+  LOGIN_APPEARANCE: 'login-appearance',
   DATA: 'data',
   COMMUNICATIONS: 'communications',
   ROLE_MANAGEMENT: 'role-management',

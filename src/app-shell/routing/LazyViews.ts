@@ -67,6 +67,10 @@ export const FunctionsTelemetryView = lazyWithRetry(() =>
   }))
 );
 
+export const LoginAppearanceView = lazyWithRetry(() =>
+  import('@/features/admin').then(module => ({ default: module.LoginAppearanceView }))
+);
+
 export const ConfigurationView = lazyWithRetry(() =>
   import('@/features/admin').then(module => ({
     default: module.ConfigurationView,
