@@ -84,7 +84,7 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
           <TextAction
             className="tabular-nums sm:ml-auto"
             aria-expanded={showBalance}
-            title="Ingresos menos diuresis. Eloísa no entrega otros egresos."
+            title="Ingresos menos diuresis. No incluye otros egresos."
             onClick={() => setShowBalance(value => !value)}
           >
             Ingresos − diuresis {net > 0 && '+'}
