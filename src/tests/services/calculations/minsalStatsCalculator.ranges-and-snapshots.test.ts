@@ -70,8 +70,10 @@ describe('minsalStatsCalculator ranges and snapshots', () => {
     });
 
     it('should use selected month in current year for "currentMonth" preset', () => {
+      const now = new Date('2026-02-20T00:00:00.000Z');
+      // The range ends today when the selected month is the current one, so the clock is pinned:
+      // on the real clock this failed every January.
       vi.useFakeTimers();
-      const now = new Date('2026-02-20T15:00:00.000Z');
       vi.setSystemTime(now);
       try {
         const selectedMonth = now.getMonth() === 0 ? 1 : now.getMonth();

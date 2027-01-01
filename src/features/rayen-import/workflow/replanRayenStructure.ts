@@ -97,11 +97,6 @@ const appendConflicts = (
   return withCensusConflicts(diff, nextConflicts);
 };
 
-export const resolveRayenSnapshotReference = (snapshot: RayenCensusSnapshot): Date | undefined => {
-  const capturedMs = Date.parse(snapshot.capturedAt);
-  return Number.isFinite(capturedMs) ? new Date(capturedMs) : undefined;
-};
-
 /**
  * Rebuilds a structural diff against a fresh HHR revision without recapturing Rayen.
  * Every retry consumes the same immutable evidence bundle gathered by the original execution.
@@ -115,12 +110,7 @@ export const replanRayenStructure = async (
   const measure = dependencies.measureEvidence ?? (async operation => operation());
   const { invalidEpisodeIds } = evidence;
   const plan = (snapshot: RayenCensusSnapshot) =>
-    planRayenCensusImport({
-      current: record,
-      snapshot,
-      reference: resolveRayenSnapshotReference(snapshot),
-      invalidEpisodeIds,
-    }).diff;
+    planRayenCensusImport({ current: record, snapshot, invalidEpisodeIds }).diff;
   let evidenceSnapshot = evidence.sourceSnapshot;
   let lookupResults: EgresoLookupResult[] = [];
   let diff: CensusImportDiff;
