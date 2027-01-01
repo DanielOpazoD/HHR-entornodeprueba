@@ -164,12 +164,7 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
       LOGIN_FORBIDDEN_CHUNKS.some(prefix => file.startsWith(prefix))
     ),
     ...[...loginChunks].filter(file =>
-      [
-        'app-authenticated-shell-',
-        'vendor-firebase-firestore-',
-        'vendor-query-',
-        'vendor-icons-workspace-',
-      ].some(prefix => file.startsWith(prefix))
+      LOGIN_FORBIDDEN_CHUNKS.some(prefix => file.startsWith(prefix))
     ),
   ]);
   if (forbiddenStartup.size > 0) {

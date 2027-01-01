@@ -156,17 +156,23 @@ describe('check-chunk-graph.mjs', () => {
     });
   }
 
-  it('rejects an authenticated shell imported statically by the public App chunk', () => {
-    const result = runChunkGraph({
-      'entry.js': 'const app=()=>import("./App-1.js");',
-      'App-1.js': 'import"./shared-1.js";',
-      'shared-1.js': 'import"./app-authenticated-shell-1.js";',
-      'app-authenticated-shell-1.js': 'export const shell=true;',
-    });
+  for (const chunk of [
+    'app-authenticated-shell-1.js',
+    'vendor-localdb-1.js',
+    'vendor-firebase-firestore-1.js',
+  ]) {
+    it(`rejects ${chunk} imported statically by the public App chunk`, () => {
+      const result = runChunkGraph({
+        'entry.js': 'const app=()=>import("./App-1.js");',
+        'App-1.js': 'import"./shared-1.js";',
+        'shared-1.js': `import"./${chunk}";`,
+        [chunk]: 'export const shell=true;',
+      });
 
-    assert.equal(result.status, 1);
-    assert.ok(result.stderr.includes('app-authenticated-shell-1.js'));
-  });
+      assert.equal(result.status, 1);
+      assert.ok(result.stderr.includes(chunk));
+    });
+  }
 
   it('exposes the same result through the CLI entrypoint', () => {
     const root = createChunkGraphFixture({
