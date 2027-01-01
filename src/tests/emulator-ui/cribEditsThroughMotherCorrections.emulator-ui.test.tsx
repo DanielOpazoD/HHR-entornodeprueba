@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /**
  * Corrections to the same mother never drop what is being typed for her newborn, and the newborn
  * name keeps its focus across its own autosave (ID-05). Only accredited episodes key the crib row:
@@ -33,11 +34,11 @@ vi.mock('firebase/functions', () => ({
     throw new Error(`unexpected callable ${name}`);
   },
 }));
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return h.db;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: {
       uid: 'synthetic-B',
       email: 'synthetic-B@example.invalid',
@@ -46,15 +47,8 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
         claims: { role: 'nurse_hospital' },
       }),
     },
-  },
-  firebaseReady: Promise.resolve(),
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(async () => ({})),
-  getRegionalFunctionsInstance: vi.fn(async () => ({})),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';

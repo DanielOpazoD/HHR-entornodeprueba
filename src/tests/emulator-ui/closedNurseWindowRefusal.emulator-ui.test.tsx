@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /* @flake-safe: Synthetic census days counted from today on the hospital clock (two days back is past the nurse window, today is inside it, a week back is the administrator's); the rules and the shipped handler judge with real time, as in production. */
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -59,26 +60,19 @@ vi.mock('firebase/functions', () => ({
     throw new Error(`unexpected callable ${name}`);
   },
 }));
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return h.db;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: {
       uid: 'synthetic-N',
       email: 'synthetic-N@example.invalid',
       isAnonymous: false,
       getIdTokenResult: async () => ({ claims: { role: h.role } }),
     },
-  },
-  firebaseReady: Promise.resolve(),
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(async () => ({})),
-  getRegionalFunctionsInstance: vi.fn(async () => ({})),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const projectId = 'demo-hhr-closed-nurse-window';
 const AUTHOR = 'user:synthetic-N';

@@ -1,4 +1,15 @@
+import { afterAll, vi } from 'vitest';
+import {
+  createEmulatorFirebaseConfigMock,
+  resetEmulatorFirebaseBinding,
+} from '@/tests/emulator/emulatorFirebaseBinding';
 import { wrapConsoleForOperationalNoise } from '@/tests/utils/operationalConsoleNoiseFilter';
+
+vi.mock('@/services/firebase-runtime/firebaseConfig', () => createEmulatorFirebaseConfigMock());
+
+afterAll(() => {
+  resetEmulatorFirebaseBinding();
+});
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   throw new Error(

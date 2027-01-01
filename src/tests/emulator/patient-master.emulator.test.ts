@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import type { Firestore } from 'firebase/firestore';
 import { setActiveHospitalId } from '@/constants/activeHospital';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({ db: null, auth: null }));
 import { createPatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 
 const path = 'hospitals/hanga_roa/patients';

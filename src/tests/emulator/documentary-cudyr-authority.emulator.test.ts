@@ -1,21 +1,19 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { createRequire } from 'node:module';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { sanitizeForFirestore } from '@/services/storage/firestore/firestoreShared';
 import { makeContext } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  firebaseReady: Promise.resolve(),
-  ensureFirestoreReady: () => Promise.resolve(),
-  auth: null,
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     throw new Error('This suite uses only the local emulator.');
   },
   getFunctionsInstance: () => {
     throw new Error('No browser Functions transport.');
   },
-}));
+});
 const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,

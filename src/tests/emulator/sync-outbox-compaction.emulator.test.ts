@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /* @flake-safe: The emulator write window requires today's synthetic census date and real write times. */
 import 'fake-indexeddb/auto';
@@ -10,12 +11,11 @@ import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreR
 import { createEmulatorAuthorityBridge } from '@/tests/support/emulatorAuthorityBridge';
 
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: null,
-}));
+});
 
 import {
   saveDetailed,

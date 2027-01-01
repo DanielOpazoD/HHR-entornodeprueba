@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
@@ -21,17 +22,14 @@ import type { DocumentaryCudyr } from '@/features/rayen-import/domain/documentar
 
 // The browser bootstrap is outside this in-process transport test. Fail closed if
 // an uninjected path tries to use a configured client instead of the local admin SDK.
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  firebaseReady: Promise.resolve(),
-  ensureFirestoreReady: () => Promise.resolve(),
-  auth: null,
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     throw new Error('Browser Firestore is not available in this local emulator test.');
   },
   getFunctionsInstance: () => {
     throw new Error('Clinical transport must use the injected production handler.');
   },
-}));
+});
 
 const require = createRequire(import.meta.url);
 const {

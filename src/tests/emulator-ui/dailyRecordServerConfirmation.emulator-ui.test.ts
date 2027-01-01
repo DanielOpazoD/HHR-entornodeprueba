@@ -1,6 +1,7 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { initializeDay } from '@/services/repositories/dailyRecordRepositoryInitializationService';
 import { readDailyRecordQuery } from '@/tests/utils/readDailyRecordQuery';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
@@ -28,20 +29,14 @@ import type { DailyRecordQueryResult } from '@/services/repositories/contracts/d
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: { uid: 'synthetic-cache-reader', email: 'hospitalizados@hospitalhangaroa.cl' },
-  },
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn().mockResolvedValue({}),
-  getFunctionsInstance: vi.fn().mockResolvedValue({}),
-  firebaseReady: Promise.resolve(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const date = getTodayISO();

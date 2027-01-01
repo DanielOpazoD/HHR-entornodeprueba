@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /* @flake-safe: Today's synthetic census satisfies the real rules' hospital write window. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -35,11 +36,11 @@ const { scope } = await vi.hoisted(async () => {
   const { AsyncLocalStorage } = await import('node:async_hooks');
   return { scope: new AsyncLocalStorage<{ db: unknown; uid: string; role: string }>() };
 });
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return scope.getStore()?.db;
   },
-  auth: {
+  getAuth: () => ({
     get currentUser() {
       const actor = scope.getStore();
       return actor
@@ -52,14 +53,8 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
           }
         : null;
     },
-  },
-  storage: {},
-  functions: {},
-  firebaseReady: Promise.resolve(),
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 // The shipped retry loop (attempts, `shouldRetry`, `onRetry`) without its 1 + 2 + 4 s waits.
 vi.mock('@/services/utils/networkUtils', async importOriginal => {
   const actual = await importOriginal<typeof import('@/services/utils/networkUtils')>();

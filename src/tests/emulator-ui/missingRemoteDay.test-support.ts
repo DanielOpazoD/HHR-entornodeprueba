@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /* @flake-safe: Today's synthetic census satisfies the real rules' hospital write window. */
 // Shared harness of the three missingRemoteDay* emulator files. They are split only so vitest runs
 // them on separate workers; each passes its own emulator project, because clearFirestore wipes the
@@ -60,11 +61,11 @@ vi.mock('firebase/firestore', async importOriginal => {
     },
   };
 });
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return scope.getStore()?.db;
   },
-  auth: {
+  getAuth: () => ({
     get currentUser() {
       const actor = scope.getStore();
       return actor
@@ -76,14 +77,8 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
           }
         : null;
     },
-  },
-  storage: {},
-  functions: {},
-  firebaseReady: Promise.resolve(),
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 vi.unmock('@/services/repositories/dailyRecordPort');
 vi.mock('@/services/storage/sync/browserSyncRuntime', async importOriginal => {

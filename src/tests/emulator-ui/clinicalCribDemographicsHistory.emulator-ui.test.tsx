@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /**
  * A demographic correction saved from a crib row reaches only that newborn's episode on earlier
  * days (ID-03, ID-05), through the real port, queue and authority handlers on the emulator.
@@ -30,11 +31,11 @@ vi.mock('firebase/functions', () => ({
     throw new Error(`unexpected callable ${name}`);
   },
 }));
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return h.db;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: {
       uid: 'synthetic-B',
       email: 'synthetic-B@example.invalid',
@@ -43,15 +44,8 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
         claims: { role: 'nurse_hospital' },
       }),
     },
-  },
-  firebaseReady: Promise.resolve(),
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(async () => ({})),
-  getRegionalFunctionsInstance: vi.fn(async () => ({})),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 import { defaultDailyRecordWritePort } from '@/application/ports/dailyRecordPort';
 import { usePatientRowEditingHandlers } from '@/features/census/components/patient-row/usePatientRowModel';
