@@ -3,6 +3,7 @@ import { RefreshCw, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { useVersion } from '@/context/VersionContext';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const NOOP_CLOSE = () => undefined;
 
@@ -29,7 +30,10 @@ export const VersionMismatchOverlay: React.FC = () => {
     : 'Se ha detectado una nueva versión de la base de datos en la nube. Para prevenir la pérdida o corrupción de datos clínicos, la aplicación se ha bloqueado preventivamente.';
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-hidden">
+    <div
+      style={{ zIndex: LAYER_Z_INDEX.blocker }}
+      className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-hidden"
+    >
       <div
         ref={modalRef}
         tabIndex={-1}

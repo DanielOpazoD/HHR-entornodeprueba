@@ -64,16 +64,21 @@
   .hhr-button-icon {
     display: inline-flex;
   }
+  /* The one primary action colour (index.css @theme); modules tint identity, never this. */
   .hhr-button--primary,
   .clinical-form-primary {
-    background: var(--accent-700, #0369a1);
+    background: var(--color-primary, #00786f);
     border-color: transparent;
-    color: white;
+    color: var(--color-primary-fg, #fff);
   }
   .hhr-button--primary:not(:disabled):hover,
   .clinical-form-primary:not(:disabled):hover {
-    background: var(--accent-800, #075985);
+    background: var(--color-primary-hover, #005f5a);
     border-color: transparent;
+  }
+  .hhr-button--primary:not(:disabled):active,
+  .clinical-form-primary:not(:disabled):active {
+    background: var(--color-primary-active, #0b4f4a);
   }
   .hhr-button--secondary {
     background: #f1f5f9;

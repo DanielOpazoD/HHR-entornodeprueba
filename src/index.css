@@ -38,19 +38,16 @@
   --color-medical-800: #075985;
   --color-medical-900: #0c4a6e;
 
-  --color-clinical-teal: #0d9488;
-  --color-clinical-slate: #f6f8f9;
-  --color-clinical-indigo: #4338ca;
+  /* Primary action: one colour app-wide, never overridden per module. Teal-700 is the tone the
+     hand-made filled buttons already use; white text reads 5.4:1 on it and 7.5:1 on its hover. */
+  --color-primary: var(--color-teal-700);
+  --color-primary-hover: var(--color-teal-800);
+  --color-primary-active: var(--color-teal-900);
+  --color-primary-fg: #fff;
 
-  /* Accent system — module-aware, defaults to census/medical blue */
-  --color-accent-50: var(--accent-50);
-  --color-accent-100: var(--accent-100);
-  --color-accent-200: var(--accent-200);
+  /* Accent: module identity tint (modal header icon, loaders). Never the primary action. */
   --color-accent-500: var(--accent-500);
   --color-accent-600: var(--accent-600);
-  --color-accent-700: var(--accent-700);
-  --color-accent-800: var(--accent-800);
-  --color-accent-900: var(--accent-900);
 
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Inter', system-ui, sans-serif;
@@ -68,51 +65,24 @@
     /* Census teal: the one keyboard focus ring, independent of the module accent. */
     --focus-ring: #0f766e;
 
-    /* Accent defaults: Census / Medical blue */
-    --accent-50: #f0f9ff;
-    --accent-100: #e0f2fe;
-    --accent-200: #bae6fd;
+    /* Accent defaults: Census / Medical blue. -800 is the text of outline buttons. */
     --accent-500: #0ea5e9;
     --accent-600: #0284c7;
-    --accent-700: #0369a1;
     --accent-800: #075985;
-    --accent-900: #0c4a6e;
-  }
-
-  /* Nursing Handoff: Blue slightly lighter than census */
-  [data-module='nursing-handoff'] {
-    --accent-50: #f0f9ff;
-    --accent-100: #e0f2fe;
-    --accent-200: #bae6fd;
-    --accent-500: #0ea5e9;
-    --accent-600: #0284c7;
-    --accent-700: #0369a1;
-    --accent-800: #075985;
-    --accent-900: #0c4a6e;
   }
 
   /* Laboratory: Emerald, like its flask in the census row; amber stays for «needs attention». */
   [data-module='laboratory'] {
-    --accent-50: #ecfdf5;
-    --accent-100: #d1fae5;
-    --accent-200: #a7f3d0;
     --accent-500: #10b981;
     --accent-600: #059669;
-    --accent-700: #047857;
     --accent-800: #065f46;
-    --accent-900: #064e3b;
   }
 
   /* Clinical Documents: Indigo */
   [data-module='clinical-documents'] {
-    --accent-50: #eef2ff;
-    --accent-100: #e0e7ff;
-    --accent-200: #c7d2fe;
     --accent-500: #6366f1;
     --accent-600: #4f46e5;
-    --accent-700: #4338ca;
     --accent-800: #3730a3;
-    --accent-900: #312e81;
   }
 
   html {

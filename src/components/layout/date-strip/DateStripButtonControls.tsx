@@ -152,7 +152,7 @@ export const PdfButton = ({
       disabled={disabled}
       onClick={onExportPDF}
       data-toolbar-solid=""
-      className="hhr-toolbar-control flex items-center justify-center gap-1.5 bg-teal-600 px-2.5 font-medium text-white transition-colors hover:bg-teal-700"
+      className="hhr-toolbar-control flex items-center justify-center gap-1.5 bg-primary px-2.5 font-medium text-white transition-colors hover:bg-primary-hover"
       title="Descargar PDF (rápido)"
     >
       <Printer size={13} />

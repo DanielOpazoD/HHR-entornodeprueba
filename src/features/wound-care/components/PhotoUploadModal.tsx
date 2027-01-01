@@ -266,7 +266,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             type="button"
             onClick={handleUpload}
             disabled={!file || isBusy || isEpisodeMismatch}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:text-white/50 disabled:cursor-not-allowed rounded-lg transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-hover disabled:bg-slate-300 disabled:text-white/50 disabled:cursor-not-allowed rounded-lg transition-colors"
           >
             <Upload className="w-4 h-4" />
             {isBusy ? 'Subiendo...' : 'Subir fotografía'}

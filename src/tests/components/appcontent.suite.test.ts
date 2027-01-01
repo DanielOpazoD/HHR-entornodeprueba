@@ -240,7 +240,7 @@ describe('dateStripActionStateController', () => {
 
       expect(state.label).toBe('Imprimir PDF');
       expect(state.iconKind).toBe('default');
-      expect(state.buttonClassName).toContain('teal');
+      expect(state.buttonClassName).toContain('bg-primary text-white hover:bg-primary-hover');
       expect(state.widthClassName).toBe('min-w-[40px]');
     });
 

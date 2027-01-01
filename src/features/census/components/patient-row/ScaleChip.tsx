@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
 import type { BradenRiskLevel } from '@/types/domain/evaluationScores';
 import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 /**
  * Scale identity hue — fixed per scale, independent of the clinical result. It ONLY tints the small
@@ -135,8 +136,9 @@ const StickyNote: React.FC<{ note: StickyNoteData; anchor: DOMRect }> = ({ note,
   return createPortal(
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-[9999]"
+      className="pointer-events-none fixed"
       style={{
+        zIndex: LAYER_Z_INDEX.dropdown,
         width,
         left,
         top,

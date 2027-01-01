@@ -31,7 +31,7 @@ export const PhotoUploadButton: React.FC<PhotoUploadButtonProps> = ({
         disabled={disabled}
         title={disabled ? disabledReason : 'Tomar foto con cámara'}
         aria-label="Tomar foto con cámara"
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-md transition-colors touch-manipulation"
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-primary hover:bg-primary-hover disabled:bg-slate-300 disabled:cursor-not-allowed rounded-md transition-colors touch-manipulation"
       >
         <Camera className="w-3.5 h-3.5" />
         <span>Foto</span>

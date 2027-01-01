@@ -277,7 +277,7 @@ const EventForm: React.FC<EventFormProps> = ({
             className={clsx(
               'px-2.5 py-1 text-[10px] rounded font-medium transition-colors',
               isValid
-                ? 'bg-medical-600 text-white hover:bg-medical-700 shadow-sm'
+                ? 'bg-primary text-white hover:bg-primary-hover shadow-sm'
                 : 'bg-slate-200 text-slate-400 cursor-not-allowed'
             )}
           >
