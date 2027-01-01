@@ -23,10 +23,12 @@ describe('activeFeaturesPolicy', () => {
     expect(policy.features).toEqual({
       clinicalExplorer: 'hidden',
       documentScanner: 'hidden',
+      woundCare: 'hidden',
       transferPaperwork: 'active',
     });
     expect(isActiveFeatureEnabledForRole(policy, 'clinicalExplorer', 'admin')).toBe(false);
     expect(isActiveFeatureEnabledForRole(policy, 'documentScanner', 'admin')).toBe(false);
+    expect(isActiveFeatureEnabledForRole(policy, 'woundCare', 'admin')).toBe(false);
     expect(isActiveFeatureEnabledForRole(policy, 'transferPaperwork', 'nurse_hospital')).toBe(true);
   });
 
@@ -37,6 +39,7 @@ describe('activeFeaturesPolicy', () => {
       features: {
         clinicalExplorer: 'admin',
         documentScanner: 'active',
+        woundCare: 'admin',
         transferPaperwork: 'hidden',
       },
     });
@@ -44,6 +47,8 @@ describe('activeFeaturesPolicy', () => {
     expect(isActiveFeatureEnabledForRole(policy, 'clinicalExplorer', 'nurse_hospital')).toBe(false);
     expect(isActiveFeatureEnabledForRole(policy, 'clinicalExplorer', 'doctor_urgency')).toBe(false);
     expect(isActiveFeatureEnabledForRole(policy, 'documentScanner', 'nurse_hospital')).toBe(true);
+    expect(isActiveFeatureEnabledForRole(policy, 'woundCare', 'admin')).toBe(true);
+    expect(isActiveFeatureEnabledForRole(policy, 'woundCare', 'nurse_hospital')).toBe(false);
     expect(isActiveFeatureEnabledForRole(policy, 'transferPaperwork', 'admin')).toBe(false);
   });
 
@@ -58,6 +63,7 @@ describe('activeFeaturesPolicy', () => {
     expect(normalized.features).toEqual({
       clinicalExplorer: 'hidden',
       documentScanner: 'admin',
+      woundCare: 'hidden',
       transferPaperwork: 'active',
     });
 

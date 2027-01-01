@@ -11,6 +11,7 @@ import {
   buildSpecialistHandoffIdentity,
   specialistHandoffIdentityKey,
 } from '@/features/handoff/services/specialistMedicalHandoffIdentity';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { WoundCarePhotoCountProvider } from '@/features/wound-care/public';
 import { HandoffRow } from './HandoffRow';
 import { Maximize2, Minimize2 } from 'lucide-react';
@@ -21,6 +22,7 @@ const handoffPatientKey = (patient: PatientData): string =>
   specialistHandoffIdentityKey(buildSpecialistHandoffIdentity(patient));
 
 const EMPTY_HANDOFF_PATIENT: PatientData = Object.freeze(createEmptyPatient(''));
+const EMPTY_EPISODE_KEYS: readonly string[] = Object.freeze([]);
 
 interface HandoffPatientTableProps {
   visibleBeds: BedDefinition[];
@@ -226,8 +228,12 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
     />
   );
 
+  const woundCareEnabled = useActiveFeature('woundCare');
+
   return (
-    <WoundCarePhotoCountProvider episodeKeys={visibleEpisodeKeys}>
+    <WoundCarePhotoCountProvider
+      episodeKeys={woundCareEnabled ? visibleEpisodeKeys : EMPTY_EPISODE_KEYS}
+    >
       <div className="handoff-patient-table bg-white rounded-lg border border-slate-200 shadow-[var(--hhr-surface-shadow)] overflow-hidden print:shadow-none print:border-none print:rounded-none print:overflow-visible">
         <p id="nursing-handoff-scroll-hint" className="handoff-scroll-hint">
           Desliza para ver diagnóstico, dispositivos y observaciones →

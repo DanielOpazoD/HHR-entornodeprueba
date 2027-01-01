@@ -11,6 +11,7 @@ const validPolicy = (
   features: Record<string, unknown> = {
     clinicalExplorer: 'hidden',
     documentScanner: 'admin',
+    woundCare: 'hidden',
     transferPaperwork: 'active',
   }
 ) => ({
@@ -61,6 +62,7 @@ export const registerActiveFeaturesPolicyRules = ({
             validPolicy(1, 'user_admin', {
               clinicalExplorer: 'beta',
               documentScanner: 'hidden',
+              woundCare: 'hidden',
               transferPaperwork: 'active',
             })
           )
@@ -72,6 +74,7 @@ export const registerActiveFeaturesPolicyRules = ({
             validPolicy(1, 'user_admin', {
               clinicalExplorer: 'hidden',
               documentScanner: 'hidden',
+              woundCare: 'hidden',
               transferPaperwork: 'active',
               rogueFeature: 'active',
             })

@@ -463,7 +463,7 @@ service cloud.firestore {
         policy.updatedByUid is string && policy.updatedByUid == request.auth.uid;
     }
     function activeFeatureKeys() {
-      return ['clinicalExplorer', 'documentScanner', 'transferPaperwork'];
+      return ['clinicalExplorer', 'documentScanner', 'woundCare', 'transferPaperwork'];
     }
     function validActiveFeatureStage(value) {
       return value is string && value in ['hidden', 'admin', 'active'];
@@ -483,6 +483,7 @@ service cloud.firestore {
         policy.features.keys().hasAll(activeFeatureKeys()) &&
         validActiveFeatureStage(policy.features.clinicalExplorer) &&
         validActiveFeatureStage(policy.features.documentScanner) &&
+        validActiveFeatureStage(policy.features.woundCare) &&
         validActiveFeatureStage(policy.features.transferPaperwork) &&
         policy.updatedAt == request.time &&
         policy.updatedByUid is string && policy.updatedByUid == request.auth.uid;
