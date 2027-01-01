@@ -192,7 +192,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
             </button>
             <button
               onClick={editor.saveBulkRecipients}
-              className="px-2.5 py-1 rounded-md bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-semibold"
+              className="px-2.5 py-1 rounded-md bg-primary hover:bg-primary-hover text-white text-[10px] font-semibold"
             >
               Guardar
             </button>

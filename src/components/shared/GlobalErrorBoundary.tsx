@@ -131,7 +131,7 @@ export class GlobalErrorBoundary extends Component<Props, State> {
             <div className="flex gap-4 justify-center">
               <button
                 onClick={this.handleReset}
-                className="bg-medical-600 text-white font-semibold px-6 py-3 rounded-lg hover:bg-medical-700 transition-colors"
+                className="bg-primary text-white font-semibold px-6 py-3 rounded-lg hover:bg-primary-hover transition-colors"
               >
                 Recargar Aplicación
               </button>

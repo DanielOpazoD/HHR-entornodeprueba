@@ -456,7 +456,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
             <button
               type="button"
               data-testid={`clinical-block-save-${data.bedId}`}
-              className="inline-flex items-center gap-1 rounded border border-teal-600 bg-teal-600 px-2 py-1 text-[12px] font-semibold text-white hover:bg-teal-700"
+              className="inline-flex items-center gap-1 rounded border border-primary bg-primary px-2 py-1 text-[12px] font-semibold text-white hover:bg-primary-hover"
               disabled={saveState.isSaving || cannotSave}
               onClick={() => void saveDraft()}
             >

@@ -255,7 +255,7 @@ export const DocumentReviewEditor = ({ controller }: { controller: ScannerContro
         type="button"
         onClick={() => void controller.downloadPdf()}
         disabled={controller.isBusy}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-base font-bold text-white disabled:bg-teal-300"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-bold text-white disabled:bg-teal-300"
       >
         {controller.phase === 'exporting' ? (
           <>
@@ -271,7 +271,7 @@ export const DocumentReviewEditor = ({ controller }: { controller: ScannerContro
         type="button"
         onClick={() => void controller.uploadDocument()}
         disabled={controller.isBusy || !controller.selectedPatientKey}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-base font-bold text-white disabled:bg-slate-300"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-bold text-white disabled:bg-slate-300"
       >
         {controller.phase === 'uploading' ? (
           <>

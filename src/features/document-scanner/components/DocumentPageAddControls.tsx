@@ -76,7 +76,7 @@ export const DocumentPageAddControls = ({
           type="button"
           onClick={() => cameraInputRef.current?.click()}
           disabled={fileSelectionDisabled}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-teal-600 px-2 text-xs font-bold text-white disabled:bg-slate-300"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-2 text-xs font-bold text-white disabled:bg-slate-300"
         >
           <Camera size={17} /> Tomar foto
         </button>

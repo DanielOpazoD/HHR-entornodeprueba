@@ -32,7 +32,7 @@ export const resolveSaveButtonUiState = ({
     label: variant === 'handoff' ? 'Imprimir PDF' : 'Descargar Excel',
     buttonClassName:
       variant === 'handoff'
-        ? 'bg-teal-600 text-white hover:bg-teal-700 shadow-sm'
+        ? 'bg-primary text-white hover:bg-primary-hover shadow-sm'
         : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50',
     iconKind: 'default',
     widthClassName: variant === 'handoff' ? 'min-w-[40px]' : 'w-[34px]',
@@ -59,7 +59,7 @@ export const resolveEmailButtonUiState = ({
     return {
       label: 'Enviando…',
       title: 'Enviar censo',
-      buttonClassName: 'bg-teal-600 text-white opacity-70 cursor-not-allowed',
+      buttonClassName: 'bg-primary text-white opacity-70 cursor-not-allowed',
       widthClassName: 'min-w-[116px]',
     };
   }

@@ -166,7 +166,7 @@ export const DocumentScannerQueueView: React.FC = () => {
                         href={document.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"
                       >
                         <ExternalLink size={17} /> Abrir PDF para subir
                       </a>

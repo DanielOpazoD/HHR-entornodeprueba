@@ -74,7 +74,7 @@ export const mountFirebaseConfigWarning = (
   reloadButton.setAttribute('data-startup-reload', 'true');
   reloadButton.setAttribute(
     'style',
-    'background:#0284c7;color:#ffffff;border:none;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;'
+    'background:var(--color-primary,#00786f);color:#ffffff;border:none;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;'
   );
   reloadButton.textContent = 'Recargar aplicación';
   reloadButton.addEventListener('click', () => {
