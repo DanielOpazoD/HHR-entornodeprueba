@@ -33,29 +33,24 @@ vi.mock('@/constants/navigationConfig', () => ({
   ModuleType: {},
 }));
 
-import { useNavbarNavigation, useSystemItems } from '@/hooks/useNavbarNavigation';
+import { useNavbarNavigation } from '@/hooks/useNavbarNavigation';
 
 describe('useNavbarNavigation', () => {
   const visible = ['NURSING_HANDOFF', 'CENSUS', 'DATA'] as const;
   const navigation = () =>
-    renderHook(() => ({
-      ...useNavbarNavigation('CENSUS', visible, 'REGISTER'),
-      systemItems: useSystemItems(visible),
-    })).result.current;
+    renderHook(() => useNavbarNavigation('CENSUS', visible, 'REGISTER')).result.current;
 
   it('partitions items and identifies the active utility', () => {
-    const { clinicalTabs, utilityItems, systemItems, isUtilityActive } = navigation();
+    const { clinicalTabs, utilityItems, isUtilityActive } = navigation();
     expect(clinicalTabs.map(item => item.id)).toEqual(['handoff', 'viewer']);
     expect(utilityItems.map(item => item.id)).toEqual(['census']);
-    expect(systemItems.map(item => item.id)).toEqual(['admin']);
     expect(isUtilityActive).toBe(true);
   });
 
-  it('applies admin, role and route restrictions in both menus', () => {
+  it('applies admin, role and route restrictions', () => {
     authState.role = 'viewer';
     try {
-      const { clinicalTabs, systemItems } = navigation();
-      expect(systemItems).toEqual([]);
+      const { clinicalTabs } = navigation();
       expect(clinicalTabs.map(item => item.id)).toEqual(['handoff']);
     } finally {
       authState.role = 'admin';

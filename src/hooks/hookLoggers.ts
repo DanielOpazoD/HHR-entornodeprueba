@@ -2,7 +2,6 @@ import { createScopedLogger } from '@/services/utils/loggerScope';
 
 export const authStateLogger = createScopedLogger('useAuthState');
 export const dailyRecordSyncLogger = createScopedLogger('DailyRecordSync');
-export const excelParserLogger = createScopedLogger('useExcelParser');
 export const patientAnalysisLogger = createScopedLogger('usePatientAnalysis');
 export const syncQueueMonitorLogger = createScopedLogger('useSyncQueueMonitor');
 export const systemHealthReporterLogger = createScopedLogger('SystemHealthReporter');

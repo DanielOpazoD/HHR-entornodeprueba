@@ -61,14 +61,6 @@ describe('persisted-only report loader', () => {
           .mockResolvedValue({ month: '2026-10', base64: 'AA==', capturedAt: now.toISOString() }),
         readFile: vi.fn().mockResolvedValue({ report: { month: '2026-10' } }),
         save: vi.fn().mockResolvedValue({ persisted: true, captureStored: true, id: 'receipt' }),
-        census: {
-          load: readCensusSources,
-          readFile: vi
-            .fn()
-            .mockResolvedValueOnce({ date: '2026-10-01' })
-            .mockResolvedValueOnce({ date: '2026-10-02' }),
-          save: vi.fn().mockResolvedValue({ persisted: true }),
-        },
       },
       now
     );

@@ -6,7 +6,6 @@ import {
   canUseAdminMaintenanceActions,
 } from '@/shared/access/operationalAccessPolicy';
 
-const system = NAVIGATION_CONFIG.filter(item => item.isSystem && !item.isUtility);
 const clinical = NAVIGATION_CONFIG.filter(item => !item.isSystem && !item.isUtility);
 const utilities = NAVIGATION_CONFIG.filter(item => item.isUtility);
 
@@ -22,9 +21,6 @@ const useVisibleItems = (items: NavItemConfig[], visibleModules: readonly Module
     });
   }, [items, role, visibleModules]);
 };
-
-export const useSystemItems = (visibleModules: readonly ModuleType[]) =>
-  useVisibleItems(system, visibleModules);
 
 export const useNavbarNavigation = (
   currentModule: ModuleType,
