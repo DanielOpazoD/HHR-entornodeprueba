@@ -9,7 +9,7 @@ import {
   type ClinicalRetryToken,
   type ClinicalStageResult,
 } from '../contracts/clinicalStageResult';
-import { reconcileNursingShiftProposal } from '../domain/applyNursingShiftProposal';
+import { reconcileNursingShiftProposal } from './applyNursingShiftProposal';
 import { collectClinicalFillCandidates } from '../domain/clinicalFillCandidates';
 import { resolveClinicalEnrichmentBatchPolicyForRun } from '../domain/clinicalEnrichmentBatchMode';
 import {
@@ -26,7 +26,7 @@ import { readClinicalFillDerivedView } from './clinicalFillDerivedView';
 import {
   isConfirmedRayenCensusHandoff,
   type ConfirmedRayenCensusHandoff,
-} from '../domain/rayenCensusPersistenceGuard';
+} from './rayenCensusPersistenceGuard';
 import { endRayenFill } from '../hooks/useRayenFillStatus';
 
 export const loadClinicalFillTools = () =>

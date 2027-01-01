@@ -1,5 +1,5 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { raceWithTimeout } from '../domain/raceWithTimeout';
+import { raceWithTimeout } from './raceWithTimeout';
 import type { CensusSyncTarget } from '../domain/historicalCensusSync';
 import { resolveCensusSyncTarget } from '../domain/historicalCensusSync';
 import { resolveSyncReportRequest, toIsoReportDate } from './reportDateHelpers';

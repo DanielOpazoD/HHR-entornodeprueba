@@ -3,11 +3,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { StaffShiftDetailsModal } from '@/features/census/components/StaffShiftDetailsModal';
-import { inferNursingShifts } from '@/features/rayen-import/domain/inferNursingShifts';
+import { inferNursingShifts } from '@/features/rayen-import/workflow/inferNursingShifts';
 import {
   buildNursingShiftProposalPatch,
   reconcileNursingShiftProposal,
-} from '@/features/rayen-import/domain/applyNursingShiftProposal';
+} from '@/features/rayen-import/workflow/applyNursingShiftProposal';
 import { mergeEloisaStaff } from '@/services/staff/eloisaStaffDiscovery';
 import {
   mergeStaffCatalog,

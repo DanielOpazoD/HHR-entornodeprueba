@@ -1,4 +1,4 @@
-import { mapWithConcurrency } from './concurrencyGate';
+import { mapWithConcurrency } from '../domain/concurrencyGate';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import type { ConflictEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -12,7 +12,7 @@ import {
   latestPatientFlowPlacement,
   patientIdentifierFromFlowReport,
 } from '../mapping/parsePatientFlow';
-import { normalizePatientRut } from './censusPatientIdentityIndex';
+import { normalizePatientRut } from '../domain/censusPatientIdentityIndex';
 import type {
   BedTraceabilityResolverDependencies,
   PatientFlowReportResult,
@@ -20,7 +20,7 @@ import type {
 import {
   deduplicateHistoricalConflicts,
   historicalReconstructionConflict as unresolvedConflict,
-} from './historicalReconstructionConflicts';
+} from '../domain/historicalReconstructionConflicts';
 import {
   collectUnreferencedLocalOccupants,
   verifyLocalOccupantsByExactEgreso,
@@ -29,7 +29,7 @@ import {
   decodePdfBase64,
   encounterAtHistoricalBed,
   recoverLocalBedFromStatisticalDischarge,
-} from './historicalStatisticalDischargeRecovery';
+} from '../domain/historicalStatisticalDischargeRecovery';
 import {
   activeBedBackedCandidates,
   invalidReportBackedConflicts,
@@ -39,11 +39,11 @@ import {
   reportClinicalStamp,
   verifiedHistoricalCribParent,
   type HistoricalCandidate,
-} from './historicalAdministrativeEvidence';
-import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
-import { censusNightCloseTimestamp } from './censusDayPolicy';
-import { clinicalCribAtHistoricalParent } from './historicalEncounterFromLocal';
-import { readHistoricalPatientFlow } from './historicalFlowAuthorizationRecovery';
+} from '../domain/historicalAdministrativeEvidence';
+import { isPavilionRecoveryLocation } from '../domain/pavilionRecoverySyncPolicy';
+import { censusNightCloseTimestamp } from '../domain/censusDayPolicy';
+import { clinicalCribAtHistoricalParent } from '../domain/historicalEncounterFromLocal';
+import { readHistoricalPatientFlow } from '../domain/historicalFlowAuthorizationRecovery';
 
 const MAX_PARALLEL_REPORTS = 4;
 

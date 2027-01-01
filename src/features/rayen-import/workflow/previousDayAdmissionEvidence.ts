@@ -1,16 +1,16 @@
-import { withCensusConflicts } from './censusImportDiffFactory';
+import { withCensusConflicts } from '../domain/censusImportDiffFactory';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
 import type { AdmissionEntry, CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenEncounter } from '../contracts/rayenSnapshot';
-import { assertPreviousCensusDate } from './rayenPlanningStop';
-import { historicalEncounterFromLocal } from './historicalEncounterFromLocal';
+import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
+import { historicalEncounterFromLocal } from '../domain/historicalEncounterFromLocal';
 import {
   isDischargedEncounter,
   isOccupiedCensusPatient as isOccupied,
-} from './censusReconciliationPredicates';
+} from '../domain/censusReconciliationPredicates';
 import { previousNightAdmissionDays } from './previousDayAdmissionCorrections';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import {

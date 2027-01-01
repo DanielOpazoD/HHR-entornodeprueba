@@ -8,7 +8,7 @@ import {
   markRayenHistoricalCorrectionsPending,
   markRayenHistoricalCorrectionsRequireFreshCapture,
   resolveConfirmedRayenCensusHandoff,
-} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import {
   resolveClinicalFillDay,
   createRayenClinicalFill,

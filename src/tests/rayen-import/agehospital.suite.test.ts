@@ -8,7 +8,7 @@ import type {
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { ApplyContext } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { persistClinicalBatch } from '@/features/rayen-import/domain/clinicalBatchPersistence';
+import { persistClinicalBatch } from '@/features/rayen-import/workflow/clinicalBatchPersistence';
 import { isNeonatalPatient } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';

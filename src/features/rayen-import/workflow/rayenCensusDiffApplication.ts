@@ -1,8 +1,8 @@
 import { applyCensusImportDiff, type ApplyResult } from '../domain/applyCensusImportDiff';
-import { buildRayenStructuralPersistenceBase } from '../domain/rayenStructuralPersistenceBase';
+import { buildRayenStructuralPersistenceBase } from './rayenStructuralPersistenceBase';
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { RayenSyncRun } from '../domain/rayenSyncHistory';
+import type { RayenSyncRun } from './rayenSyncHistory';
 import { mergeRayenSyncHistory, type RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
 import type { LocalDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
@@ -10,7 +10,7 @@ import {
   runExclusiveDailyRecordWrite,
   type DailyRecordWriteLease,
 } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { rayenCheckpointOptions } from '../domain/rayenCensusPersistenceGuard';
+import { rayenCheckpointOptions } from './rayenCensusPersistenceGuard';
 import {
   isRayenCensusWriteSettled,
   resolveConfirmedRayenCensusHandoff,
@@ -18,7 +18,7 @@ import {
   type ConfirmedRayenCensusHandoff,
   type RayenCensusPersistencePayload,
   type StructuralStageResult,
-} from '../domain/rayenCensusPersistenceGuard';
+} from './rayenCensusPersistenceGuard';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import {
   isDailyRecordWriteRejectedResult,

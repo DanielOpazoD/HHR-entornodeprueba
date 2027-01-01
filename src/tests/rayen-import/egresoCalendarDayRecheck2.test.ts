@@ -9,7 +9,7 @@ import type {
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import {
   getRecordForDateStrict,
@@ -92,7 +92,7 @@ import {
   dischargeRow,
   REFERENCE,
 } from './clinicalCribDischargePromotion.fixtures';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { createHash } from 'node:crypto';
 
 it('un RN con día civil inválido sale con su propia hora, como en main', async () => {

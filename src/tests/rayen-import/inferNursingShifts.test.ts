@@ -4,7 +4,7 @@ import {
   isNurseRole,
   isNursingTechnicianRole,
   type NursingActivityObservation,
-} from '@/features/rayen-import/domain/inferNursingShifts';
+} from '@/features/rayen-import/workflow/inferNursingShifts';
 
 /**
  * Scenarios are written in Rapa Nui time. Ficha Médico writes these records in mainland time,

@@ -14,12 +14,12 @@ import {
 import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
 import { applyEgresoLookupFallback } from '../domain/applyEgresoLookupFallback';
 import { applyEgresoReport } from '../domain/applyEgresoReport';
-import { reconstructHistoricalSnapshotAtClose } from '../domain/historicalSnapshotReconstruction';
+import { reconstructHistoricalSnapshotAtClose } from './historicalSnapshotReconstruction';
 import { assertHistoricalCensusHasEvidence } from '../domain/historicalCensusSync';
 import {
   computePreviousDayEdits,
   verifyPreviousDayAdmissionPlacements,
-} from '../domain/previousDayCorrections';
+} from './previousDayCorrections';
 import { planRayenCensusImport } from '../importRayenCensusUseCase';
 import { previousCensusContinuityConflicts } from '../domain/previousCensusContinuity';
 import { collectEgresoLookupTargets } from './rayenSnapshotLookupTargets';

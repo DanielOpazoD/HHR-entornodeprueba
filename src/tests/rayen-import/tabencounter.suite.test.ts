@@ -1,7 +1,7 @@
 import { resolveExtensionPath } from './extensionSourcePath';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
-import { enrichSnapshotWithTreatingPhysicianSpecialties } from '@/features/rayen-import/domain/enrichTreatingPhysicianSnapshot';
+import { enrichSnapshotWithTreatingPhysicianSpecialties } from '@/features/rayen-import/workflow/enrichTreatingPhysicianSnapshot';
 import {
   diffSyncablePatientFields,
   mergeSyncablePatient,

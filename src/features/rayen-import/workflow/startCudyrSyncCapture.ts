@@ -1,10 +1,10 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalFillDeps } from '../contracts/clinicalFillContracts';
-import { captureClinicalCudyrSource } from './clinicalCudyrPreflight';
-import { persistCudyrSyncCapture } from './persistCudyrSyncCapture';
+import { captureClinicalCudyrSource } from '../domain/clinicalCudyrPreflight';
+import { persistCudyrSyncCapture } from '../domain/persistCudyrSyncCapture';
 import { collectCudyrDailyFacts } from '@/services/cudyr/cudyrReportFacts';
-import { linkedMaternalRut, newbornOwnRut } from './clinicalCribMaternalAssociation';
-import type { ClinicalFillStageTimer } from './clinicalFillPerformance';
+import { linkedMaternalRut, newbornOwnRut } from '../domain/clinicalCribMaternalAssociation';
+import type { ClinicalFillStageTimer } from '../domain/clinicalFillPerformance';
 
 /** One source fetch supplies both the daily projection and the independent permanent archive. */
 export const startCudyrSyncCapture = (input: {

@@ -8,11 +8,11 @@ import { RayenNursingShiftProposalModal } from '@/features/rayen-import/componen
 import {
   inferNursingShifts,
   type NursingActivityObservation,
-} from '@/features/rayen-import/domain/inferNursingShifts';
+} from '@/features/rayen-import/workflow/inferNursingShifts';
 import {
   buildNursingShiftProposalPatch,
   reconcileNursingShiftProposal,
-} from '@/features/rayen-import/domain/applyNursingShiftProposal';
+} from '@/features/rayen-import/workflow/applyNursingShiftProposal';
 import { useRayenStaffingProposalActions } from '@/features/rayen-import/hooks/useRayenStaffingProposalActions';
 
 const spies = vi.hoisted(() => ({ fresh: vi.fn(), patch: vi.fn() }));

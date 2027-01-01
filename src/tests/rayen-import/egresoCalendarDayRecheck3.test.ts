@@ -9,7 +9,7 @@ import type {
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import {
   getRecordForDateStrict,
@@ -299,7 +299,7 @@ it('matriz A/B de una fila inválida en censo e histórico', async () => {
     row('', { correctedDay: '2026-13-06', correctedTime: '07:00' }),
   ];
   const { reconstructHistoricalSnapshotAtClose } =
-    await import('@/features/rayen-import/domain/historicalSnapshotReconstruction');
+    await import('@/features/rayen-import/workflow/historicalSnapshotReconstruction');
   // Each malformed row alone gives main's result: movements, conflicts, occupancy and history.
   const observed: unknown[] = [];
   for (const source of cases) {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RecoveryCase, ReviewExit } from '../domain/rayenRecoveryCases';
 import { ownerKey } from '../domain/reviewReceipt';
-import { validDestination, type movementOptions } from '../domain/movementReview';
+import { validDestination, type movementOptions } from '../workflow/movementReview';
 
 type Exit = Parameters<ReviewExit>[0];
 const labels = { discharge: 'Alta', transfer: 'Traslado a otro centro', cma: 'Egreso CMA' };

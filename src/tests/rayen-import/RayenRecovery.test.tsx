@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import * as recoveryModule from '@/features/rayen-import/domain/rayenRecoveryCases';
 import { setAcknowledgedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
-import * as movementModule from '@/features/rayen-import/domain/movementReview';
+import * as movementModule from '@/features/rayen-import/workflow/movementReview';
 import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
-import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
-import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
+import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSyncHistory';
+import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
 import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import {

@@ -14,7 +14,7 @@ import {
   latestReportRowsByEpisode,
   reportClinicalStamp,
 } from '@/features/rayen-import/domain/historicalAdministrativeEvidence';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import {
   getRecordForDateStrict,

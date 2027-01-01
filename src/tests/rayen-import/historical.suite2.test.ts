@@ -4,15 +4,15 @@ import type { EgresoLookupTarget } from '@/features/rayen-import/contracts/egres
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { readHistoricalPatientFlow } from '@/features/rayen-import/domain/historicalFlowAuthorizationRecovery';
-import { verifyLocalOccupantsByExactEgreso } from '@/features/rayen-import/domain/historicalLocalEgresoEvidence';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
+import { verifyLocalOccupantsByExactEgreso } from '@/features/rayen-import/workflow/historicalLocalEgresoEvidence';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { previousCensusEgresoCandidates } from '@/features/rayen-import/domain/previousCensusEgresoCandidates';
 import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

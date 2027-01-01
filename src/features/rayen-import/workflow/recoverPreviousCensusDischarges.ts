@@ -1,7 +1,7 @@
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import { isValidRut } from '@/utils/rutUtils';
-import { normalizePatientRut } from './censusPatientIdentityIndex';
-import { matchesEgresoLookup } from './egresoLookupIdentity';
+import { normalizePatientRut } from '../domain/censusPatientIdentityIndex';
+import { matchesEgresoLookup } from '../domain/egresoLookupIdentity';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
@@ -11,12 +11,12 @@ import {
   correctedEgresoFields,
   parseStatisticalEgresoInstant,
 } from '../mapping/reportEgresoDateTime';
-import { reportRowFromLookup } from './applyEgresoLookupFallback';
-import { unexplainedPreviousCensusOccupants } from './previousCensusContinuity';
-import { neonatalMaternalLookupRut } from './neonatalMaternalLookupIdentity';
+import { reportRowFromLookup } from '../domain/applyEgresoLookupFallback';
+import { unexplainedPreviousCensusOccupants } from '../domain/previousCensusContinuity';
+import { neonatalMaternalLookupRut } from '../domain/neonatalMaternalLookupIdentity';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
 import { parseStatisticalDischargeEvidence } from '../mapping/parseStatisticalDischargeReport';
-import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
+import { decodePdfBase64 } from '../domain/historicalStatisticalDischargeRecovery';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
 

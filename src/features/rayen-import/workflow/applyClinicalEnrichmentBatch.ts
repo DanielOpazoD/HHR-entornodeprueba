@@ -4,7 +4,7 @@ import type {
   ClinicalFillPatchOperation,
 } from '../contracts/clinicalFillContracts';
 import { callRayenClinicalEnrichmentBatch } from '../bridge/rayenClinicalEnrichmentBatchClient';
-import { rebuildClinicalEnrichmentOperations } from '../domain/rebuildClinicalEnrichmentOperations';
+import { rebuildClinicalEnrichmentOperations } from './rebuildClinicalEnrichmentOperations';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { createSyncMutationId } from '@/services/storage/sync/syncMutationIdentity';
 import {
@@ -29,7 +29,7 @@ import {
   selectRebuiltBatchOperations,
   withClinicalBatchRetryCount,
   withPersistenceFailureEvidence,
-} from '../domain/clinicalEnrichmentBatchExecutionSupport';
+} from './clinicalEnrichmentBatchExecutionSupport';
 
 const authorityRevision = (record: DailyRecord): unknown =>
   (record as DailyRecord & { meta?: { revision?: unknown } }).meta?.revision;

@@ -1,4 +1,4 @@
-import type { RayenSyncRun } from './rayenSyncHistory';
+import type { RayenSyncRun } from '../workflow/rayenSyncHistory';
 
 type RayenSyncRunPhase = 'active' | 'applied' | 'terminalizing';
 

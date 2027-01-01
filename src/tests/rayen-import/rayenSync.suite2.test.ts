@@ -1,6 +1,6 @@
 import type { ClinicalFillError } from '@/features/rayen-import/contracts/clinicalFillContracts';
-import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
-import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSyncHistory';
+import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { createRayenSyncRunLifecycle } from '@/features/rayen-import/domain/rayenSyncRunLifecycle';
 import {
   buildRayenSyncSessionReport,

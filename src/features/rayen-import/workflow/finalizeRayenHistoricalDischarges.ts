@@ -15,7 +15,7 @@ import { setRemoteConfirmedDailyRecordQueryData } from '@/hooks/controllers/dail
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
-import { assertRayenCensusPersistenceConfirmed } from '../domain/rayenCensusPersistenceGuard';
+import { assertRayenCensusPersistenceConfirmed } from './rayenCensusPersistenceGuard';
 import { matchesDischargeSubject } from '../domain/dischargeSubjectIdentity';
 import { recordedOutcomeMatchesDischarge } from '../domain/censusDischargeHistory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

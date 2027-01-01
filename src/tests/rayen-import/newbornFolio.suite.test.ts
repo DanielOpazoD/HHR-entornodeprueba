@@ -17,7 +17,7 @@ import { newbornOwnRut } from '@/features/rayen-import/domain/clinicalCribMatern
 import { selectEligibleEgresoRows } from '@/features/rayen-import/domain/egresoReportEligibility';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { dropRedundantUnverifiedReportConflicts } from '@/features/rayen-import/domain/redundantReportRowConflicts';
-import { startCudyrSyncCapture } from '@/features/rayen-import/domain/startCudyrSyncCapture';
+import { startCudyrSyncCapture } from '@/features/rayen-import/workflow/startCudyrSyncCapture';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import * as cudyrFacts from '@/services/cudyr/cudyrReportFacts';
 import { buildMovementsSummaryTables } from '@/services/pdf/handoffPdfMovementsSummarySection';

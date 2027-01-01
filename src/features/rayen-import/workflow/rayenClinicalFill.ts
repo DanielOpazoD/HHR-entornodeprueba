@@ -36,7 +36,7 @@ import {
 import {
   isConfirmedRayenCensusHandoff,
   type ConfirmedRayenCensusHandoff,
-} from '../domain/rayenCensusPersistenceGuard';
+} from './rayenCensusPersistenceGuard';
 import { toIsoReportDate } from './reportDateHelpers';
 import {
   beginRayenFill,

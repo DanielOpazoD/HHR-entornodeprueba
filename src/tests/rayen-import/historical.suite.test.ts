@@ -12,7 +12,7 @@ import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/do
 import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import { hasSkippedPreviousDayCorrections } from '@/features/rayen-import/workflow/confirmRayenImport';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

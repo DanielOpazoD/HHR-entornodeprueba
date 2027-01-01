@@ -1,5 +1,8 @@
 import type { ClinicalFillDeps, ClinicalFillError } from '../contracts/clinicalFillContracts';
-import { inferNursingShifts, type NursingActivityObservation } from './inferNursingShifts';
+import {
+  inferNursingShifts,
+  type NursingActivityObservation,
+} from '../workflow/inferNursingShifts';
 import { buildClinicalFillError } from '../observability/rayenSyncDiagnostics';
 
 /** Run only when history was requested; an omitted read must preserve the earlier proposal. */

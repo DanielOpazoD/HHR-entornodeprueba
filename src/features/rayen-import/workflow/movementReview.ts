@@ -1,4 +1,4 @@
-import { isFreeReviewBed } from './censusReconciliationPredicates';
+import { isFreeReviewBed } from '../domain/censusReconciliationPredicates';
 import { REGULAR_BEDS } from '@/constants/beds';
 import { CensusManager } from '@/domain/CensusManager';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
@@ -7,9 +7,9 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
-import { reviewSubject, signReview, ownerKey, reviewApplies } from './reviewReceipt';
-import { indexReviewOwners } from './identityReview';
-import { recoveryCases, type RecoveryCase, type ReviewExit } from './rayenRecoveryCases';
+import { reviewSubject, signReview, ownerKey, reviewApplies } from '../domain/reviewReceipt';
+import { indexReviewOwners } from '../domain/identityReview';
+import { recoveryCases, type RecoveryCase, type ReviewExit } from '../domain/rayenRecoveryCases';
 
 export function movementExits(record: DailyRecord, item: RecoveryCase) {
   const patient = record.beds[item.bed];

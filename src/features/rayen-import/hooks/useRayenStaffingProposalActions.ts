@@ -12,7 +12,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   buildNursingShiftProposalPatch,
   reconcileNursingShiftProposal,
-} from '../domain/applyNursingShiftProposal';
+} from '../workflow/applyNursingShiftProposal';
 import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 import { getRayenImportErrorMessage } from '../workflow/rayenImportState';
 import { reportRayenStaffingOutcome } from './useRayenFillStatus';

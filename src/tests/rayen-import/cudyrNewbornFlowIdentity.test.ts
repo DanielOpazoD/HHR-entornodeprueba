@@ -16,7 +16,7 @@ import type { ClinicalFillDeps } from '@/features/rayen-import/contracts/clinica
 import { describe, expect, it, vi } from 'vitest';
 import { cudyrPlacementsFromPatientFlow } from '@/features/rayen-import/mapping/cudyrPatientFlowPlacements';
 import { persistCudyrSyncCapture } from '@/features/rayen-import/domain/persistCudyrSyncCapture';
-import { startCudyrSyncCapture } from '@/features/rayen-import/domain/startCudyrSyncCapture';
+import { startCudyrSyncCapture } from '@/features/rayen-import/workflow/startCudyrSyncCapture';
 import { presentRayenCoverageIssue } from '@/features/rayen-import/components/rayenSyncPresentation';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 

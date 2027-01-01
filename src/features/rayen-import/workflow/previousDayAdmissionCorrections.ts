@@ -1,4 +1,4 @@
-import { isUnavailableForAdmission } from './censusReconciliationPredicates';
+import { isUnavailableForAdmission } from '../domain/censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -7,7 +7,7 @@ import type {
   CensusImportDiff,
   PreviousDayEdit,
 } from '../contracts/censusImportDiff';
-import { clinicalAdmissionDay } from './censusDayPolicy';
+import { clinicalAdmissionDay } from '../domain/censusDayPolicy';
 import { mapRayenBed } from '../mapping/bedMapping';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';

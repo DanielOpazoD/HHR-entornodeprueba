@@ -29,7 +29,7 @@ import {
 } from './rayenSnapshotPreviewPreparation';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import { RayenPlanningStop } from '../domain/rayenPlanningStop';
-import { raceWithTimeout } from '../domain/raceWithTimeout';
+import { raceWithTimeout } from './raceWithTimeout';
 import { buildSyncIncidentsFromDiff } from '../domain/syncIncident';
 import { rememberPreviewSyncIncidents } from './syncIncidentMemoryStore';
 import { recordSyncIncidents } from '@/services/admin/syncIncidentService';

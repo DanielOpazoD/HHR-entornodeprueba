@@ -15,7 +15,7 @@ import {
 } from '../bridge/rayenClinicalEnrichmentBatchClient';
 import type { PatientEvaluationScores } from '@/types/domain/evaluationScores';
 import { CUDYR_DOCUMENTARY_SOURCE } from '@/features/rayen-import/domain/documentaryCudyr';
-import { clinicalEnrichmentTargetKey } from '../domain/clinicalEnrichmentBatchExecutionSupport';
+import { clinicalEnrichmentTargetKey } from './clinicalEnrichmentBatchExecutionSupport';
 import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 
 const serializedBytes = (value: unknown): number =>

@@ -3,7 +3,7 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { DailyRecordSchema } from '@/schemas/zod/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { recoveryCases, occupancyKey } from '@/features/rayen-import/domain/rayenRecoveryCases';
-import { movementPatch } from '@/features/rayen-import/domain/movementReview';
+import { movementPatch } from '@/features/rayen-import/workflow/movementReview';
 import type { PatientData } from '@/types/domain/patient';
 import type { RecoveryCase } from '@/features/rayen-import/domain/rayenRecoveryCases';
 

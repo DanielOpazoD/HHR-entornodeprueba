@@ -3,10 +3,10 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
-import { startCudyrSyncCapture } from '@/features/rayen-import/domain/startCudyrSyncCapture';
+import { startCudyrSyncCapture } from '@/features/rayen-import/workflow/startCudyrSyncCapture';
 import { cudyrPlacementsFromPatientFlow } from '@/features/rayen-import/mapping/cudyrPatientFlowPlacements';
 import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
-import { persistClinicalBatch } from '@/features/rayen-import/domain/clinicalBatchPersistence';
+import { persistClinicalBatch } from '@/features/rayen-import/workflow/clinicalBatchPersistence';
 import type {
   ClinicalFillDeps,
   ClinicalFillPatchOperation,

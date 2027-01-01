@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { RayenSyncRun } from '../domain/rayenSyncHistory';
+import type { RayenSyncRun } from './rayenSyncHistory';
 import type { RayenApplyFailureReason, RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
 import type { ApplyRayenCensusDiff } from './rayenCensusDiffApplication';
 import type { ClinicalFillRequest, ClinicalStageResult } from '../contracts/clinicalStageResult';

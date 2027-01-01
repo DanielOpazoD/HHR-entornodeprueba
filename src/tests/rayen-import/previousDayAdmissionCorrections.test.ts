@@ -7,7 +7,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import {
   historicalRecord,
   motherAndNewbornDiff,

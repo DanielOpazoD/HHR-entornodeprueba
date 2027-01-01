@@ -12,7 +12,7 @@ import {
   buildDischarge,
 } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { shouldPreservePostImportFlow } from '@/features/rayen-import/domain/rayenPreviewClosePolicy';
-import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/domain/rayenStructuralPersistenceBase';
+import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/workflow/rayenStructuralPersistenceBase';
 import {
   RAYEN_EXTENSION_HEALTH_LEASE_MS,
   RAYEN_EXTENSION_HEALTH_RECOVERY_BASE_DELAY_MS,

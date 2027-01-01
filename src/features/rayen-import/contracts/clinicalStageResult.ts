@@ -1,6 +1,6 @@
 import type { ClinicalReadSelection } from './clinicalReadSelection';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { ConfirmedRayenCensusHandoff } from '../domain/rayenCensusPersistenceGuard';
+import type { ConfirmedRayenCensusHandoff } from '../workflow/rayenCensusPersistenceGuard';
 import type { ClinicalFillSummary } from './clinicalFillContracts';
 
 export interface ClinicalRetryToken {

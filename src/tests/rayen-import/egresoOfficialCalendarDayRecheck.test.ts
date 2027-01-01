@@ -138,7 +138,7 @@ it('fila heredada con mes imposible no interrumpe la reconstrucción histórica'
   // Like main: the malformed census day is kept as is and the row reaches review.
   const source = row('06-11-2026 23:00', { correctedDay: '2026-13-06', correctedTime: '07:00' });
   const { reconstructHistoricalSnapshotAtClose } =
-    await import('@/features/rayen-import/domain/historicalSnapshotReconstruction');
+    await import('@/features/rayen-import/workflow/historicalSnapshotReconstruction');
   const result = await reconstructHistoricalSnapshotAtClose(
     census,
     { capturedAt: ctx.now.toISOString(), facilityId: 1342, isComplete: true, encounters: [] },

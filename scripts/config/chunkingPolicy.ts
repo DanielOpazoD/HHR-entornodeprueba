@@ -349,11 +349,11 @@ export const chunkForModule = (
   // Share a single request for the small rules needed at capture time.
   if (
     has('/src/features/rayen-import/contracts/clinicalReadError.ts') ||
-    has('/src/features/rayen-import/domain/rayenSyncHistory.ts')
+    has('/src/features/rayen-import/workflow/rayenSyncHistory.ts')
   )
     return 'rayenSyncRules';
   if (
-    has('/src/features/rayen-import/domain/enrichReportOnlyDischarges.ts') ||
+    has('/src/features/rayen-import/workflow/enrichReportOnlyDischarges.ts') ||
     has('/src/features/rayen-import/domain/historicalReportEpisodeRecovery.ts') ||
     has('/src/services/cudyr/cudyrMonthlyReportCapture.ts')
   ) {

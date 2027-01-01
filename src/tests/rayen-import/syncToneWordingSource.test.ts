@@ -118,25 +118,21 @@ const shownText = (text: string): string =>
     text
   );
 
-/** Domain modules whose texts reach the box: capture causes, staffing review, local base check. */
-const DOMAIN_FEEDING_BOX = [
-  'rayenSnapshotErrorClassification.ts',
-  'collectNursingStaffingProposal.ts',
-  'rayenStructuralPersistenceBase.ts',
-];
+/** Domain modules whose texts reach the box: capture causes. (Workflow modules are scanned automatically.) */
+const DOMAIN_FEEDING_BOX = ['rayenSnapshotErrorClassification.ts'];
 /**
- * Domain modules whose texts a person reads in the dialogs: the census review of the history, and
- * the conflict reasons the preview lists as they come («Cambios que requieren revisión», the
- * historical reconstruction list) and the history keeps as each case's «Motivo».
+ * Domain/workflow modules whose texts a person reads in the dialogs: the census review of the
+ * history, and the conflict reasons the preview lists as they come («Cambios que requieren
+ * revisión», the historical reconstruction list) and the history keeps as each case's «Motivo».
  */
 const DOMAIN_FEEDING_DIALOGS = [
-  'rayenStructuralIssueExplanation.ts',
-  'reconcileCensus.ts',
-  'applyEgresoReport.ts',
-  'egresoReportEligibility.ts',
-  'historicalReconstructionConflicts.ts',
-  'historicalSnapshotReconstruction.ts',
-  'historicalStatisticalDischargeRecovery.ts',
+  'domain/rayenStructuralIssueExplanation.ts',
+  'domain/reconcileCensus.ts',
+  'domain/applyEgresoReport.ts',
+  'domain/egresoReportEligibility.ts',
+  'domain/historicalReconstructionConflicts.ts',
+  'workflow/historicalSnapshotReconstruction.ts',
+  'domain/historicalStatisticalDischargeRecovery.ts',
 ];
 
 describe('sync box source wording', () => {
@@ -165,7 +161,7 @@ describe('sync box source wording', () => {
   it('words every dialog without breakdown words, «error» or «falla»', () => {
     const files = [
       ...DIALOGS.map(file => path.join(componentsDirectory, file)),
-      ...DOMAIN_FEEDING_DIALOGS.map(file => path.join(FEATURE, 'domain', file)),
+      ...DOMAIN_FEEDING_DIALOGS.map(file => path.join(FEATURE, file)),
     ];
     const offending = files.flatMap(file =>
       personFacingTexts(file)

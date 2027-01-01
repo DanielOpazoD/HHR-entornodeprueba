@@ -1,4 +1,4 @@
-import { recoverPreviousCensusDischarges } from '../domain/recoverPreviousCensusDischarges';
+import { recoverPreviousCensusDischarges } from './recoverPreviousCensusDischarges';
 import { applyEgresoReport } from '../domain/applyEgresoReport';
 import { planRayenCensusImport } from '../importRayenCensusUseCase';
 import { previousCensusEgresoCandidates } from '../domain/previousCensusEgresoCandidates';
@@ -9,7 +9,7 @@ import {
   findOccupiedBed,
   findOccupiedClinicalCrib,
 } from '../domain/egresoReportPolicy';
-import { enrichReportOnlyDischarges } from '../domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from './enrichReportOnlyDischarges';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';

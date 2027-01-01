@@ -7,10 +7,10 @@ import {
   enqueueLatestRayenClinicalFill,
   resetRayenClinicalFillQueueForTests,
 } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
-import { buildAppliedRayenSyncEvent } from '@/features/rayen-import/domain/rayenSyncHistory';
-import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { buildAppliedRayenSyncEvent } from '@/features/rayen-import/workflow/rayenSyncHistory';
+import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { buildRayenCapturePerformance } from '@/features/rayen-import/domain/rayenSyncSourceQuality';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import { classifyRayenApplyFailureReason } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
 import { RayenSyncEventSchema } from '@/schemas/zod/dailyRecord';
 import { parseDailyRecordWithDefaultsReport } from '@/schemas/zodSafeParsers';
