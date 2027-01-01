@@ -97,7 +97,6 @@ const resolvedWith = (doc: unknown) => ({ status: 'resolved', doc, fromCache: fa
 describe('vitals window on a split day (D10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.clearAllMocks();
   });
 
   it('opens the same split-episode history from the explorer only on demand', async () => {
