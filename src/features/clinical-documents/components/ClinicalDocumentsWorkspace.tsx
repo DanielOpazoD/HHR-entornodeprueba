@@ -2,7 +2,7 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
-import { PatientCnafDialog } from '@/features/clinical-library/quick-action';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import { CirclePause, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
@@ -20,6 +20,12 @@ import { useClinicalDocumentsWorkspaceModel } from '@/features/clinical-document
 import { useClinicalDocumentSheetState } from '@/features/clinical-documents/hooks/useClinicalDocumentSheetState';
 import { escapeHtml } from '@/utils/htmlEscape';
 import { isValidRut } from '@/utils/rutUtils';
+
+const PatientCnafDialog = lazyWithRetry(() =>
+  import('@/features/clinical-library/quick-action')
+    .then(module => module.loadPatientCnafDialog())
+    .then(module => ({ default: module.PatientCnafDialog }))
+);
 
 const ZOOM_STEP = 10;
 const ZOOM_MIN = 60;
