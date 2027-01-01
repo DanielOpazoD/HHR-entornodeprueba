@@ -12,6 +12,7 @@ import {
   ArrowDownToLine,
   MoreHorizontal,
   PenLine,
+  Wind,
   Sparkles,
   Trash2,
   Upload,
@@ -59,6 +60,7 @@ export const ClinicalDocumentsSidebar: React.FC<ClinicalDocumentsSidebarProps> =
   hasAnnex,
   onRestoreVersionSection,
   patientRut,
+  onOpenCnaf,
   onOpenLabDialog,
   onOpenMMRADDialog,
 }) => {
@@ -142,6 +144,16 @@ export const ClinicalDocumentsSidebar: React.FC<ClinicalDocumentsSidebarProps> =
             </button>
           )}
         </div>
+        {onOpenCnaf && (
+          <button
+            type="button"
+            onClick={onOpenCnaf}
+            className={actionClass}
+            title="Cánula nasal de alto flujo"
+          >
+            <Wind size={15} aria-hidden="true" /> Planilla CNAF
+          </button>
+        )}
         {hasAdvancedTools && showAdvancedTools && (
           <div className="rounded-md bg-slate-50 p-0.5">
             {selectedDocument && onExportJson && (
