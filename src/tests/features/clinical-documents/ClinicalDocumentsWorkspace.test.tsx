@@ -20,7 +20,7 @@ import type {
   ClinicalDocumentTemplate,
 } from '@/domain/clinical-documents/entities';
 import { buildDocument } from './useClinicalDocumentWorkspaceBootstrap.fixtures';
-import * as clinicalDocumentUseCases from '@/application/clinical-documents/clinicalDocumentUseCases';
+import * as clinicalDocumentUseCases from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import type { PatientData } from '@/types/domain/patient';
@@ -137,10 +137,10 @@ vi.mock('@/services/repositories/ClinicalDocumentRepository', () => ({
   },
 }));
 
-vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', async () => {
+vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', async () => {
   const actual = await vi.importActual<
-    typeof import('@/application/clinical-documents/clinicalDocumentUseCases')
-  >('@/application/clinical-documents/clinicalDocumentUseCases');
+    typeof import('@/features/clinical-documents/services/clinicalDocumentUseCases')
+  >('@/features/clinical-documents/services/clinicalDocumentUseCases');
   return {
     ...actual,
     executeCreateClinicalDocumentDraft: vi.fn(),

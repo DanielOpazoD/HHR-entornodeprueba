@@ -5,7 +5,7 @@ import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import type {
   CudyrComparisonItem,
   CudyrComparisonStatus,
-} from '@/types/domain/cudyrReconciliation';
+} from '@/features/cudyr/types/cudyrReconciliation';
 
 const documentKey = (v: string) => v.replace(/[.\s-]/g, '').toUpperCase();
 const sourceDate = (r: CudyrReportRow) => {

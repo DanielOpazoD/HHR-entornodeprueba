@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { confirmAdminSession } from '@/services/auth/confirmAdminSession';
+import { confirmAdminSession } from '@/features/admin/services/confirmAdminSession';
 
 const mocks = vi.hoisted(() => ({ current: vi.fn(), password: vi.fn(), popup: vi.fn() }));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({

@@ -1,7 +1,7 @@
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 import { getExportPasswordsPath } from '@/constants/firestorePaths';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import { exportPasswordLogger } from '@/services/security/securityLoggers';
+import { exportPasswordLogger } from '@/features/admin/services/securityLoggers';
 
 export interface ExportPasswordRecord {
   date: string;

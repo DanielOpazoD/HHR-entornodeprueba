@@ -8,7 +8,7 @@ import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 import { cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
-import { buildCudyrWorkbook } from '@/services/cudyr/cudyrWorkbookBuilder';
+import { buildCudyrWorkbook } from '@/features/cudyr/services/cudyrWorkbookBuilder';
 import { validateCudyrWorkbookTotals } from './cudyrWorkbookValidation';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { addCudyrEssentialDetail } from './cudyrEssentialDetail';

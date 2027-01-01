@@ -5,7 +5,7 @@ import React from 'react';
 
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import { useClinicalDocumentWorkspaceDocumentActions } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceDocumentActions';
-import * as clinicalDocumentUseCases from '@/application/clinical-documents/clinicalDocumentUseCases';
+import * as clinicalDocumentUseCases from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 
 const auditContextMocks = vi.hoisted(() => ({
   logClinicalDocumentCreated: vi.fn(),
@@ -19,10 +19,10 @@ vi.mock('@/context/AuditContext', () => ({
   }),
 }));
 
-vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', async () => {
+vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', async () => {
   const actual = await vi.importActual<
-    typeof import('@/application/clinical-documents/clinicalDocumentUseCases')
-  >('@/application/clinical-documents/clinicalDocumentUseCases');
+    typeof import('@/features/clinical-documents/services/clinicalDocumentUseCases')
+  >('@/features/clinical-documents/services/clinicalDocumentUseCases');
 
   return {
     ...actual,

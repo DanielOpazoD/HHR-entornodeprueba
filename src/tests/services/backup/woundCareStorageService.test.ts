@@ -12,7 +12,7 @@ vi.mock('firebase/storage', () => ({
   deleteObject: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/services/backup/backupStorageRuntimeSupport', () => ({
+vi.mock('@/features/wound-care/services/backupStorageRuntimeSupport', () => ({
   assertStorageAvailable: vi.fn(),
   resolveBackupStorage: vi.fn().mockResolvedValue({}),
   createBackupMutationResultFromError: vi.fn().mockImplementation(error => ({

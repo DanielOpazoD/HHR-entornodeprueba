@@ -5,8 +5,8 @@ import { CudyrView } from '@/features/cudyr';
 import { CudyrMovementsDialog } from '@/features/cudyr/components/CudyrMovementsDialog';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { canCorrectCudyrRowDischarge } from '@/services/cudyr/cudyrReportFacts';
-import { correctCudyrDischarge } from '@/services/cudyr/cudyrDischargeService';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
+import { correctCudyrDischarge } from '@/features/cudyr/services/cudyrDischargeService';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
 import { sliceCudyrReportDataset } from '@/services/cudyr/cudyrMonthProjectionService';
 import {
   confirmedReportInput,
@@ -52,15 +52,17 @@ vi.mock('@/services/firebase-runtime/authRuntime', () => ({
 vi.mock('@/features/cudyr/hooks/useCudyrReport', () => ({
   useCudyrReport: () => mocks.report(),
 }));
-vi.mock('@/services/cudyr/cudyrDischargeService', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/cudyr/cudyrDischargeService')>();
+vi.mock('@/features/cudyr/services/cudyrDischargeService', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/features/cudyr/services/cudyrDischargeService')>();
   return {
     ...actual,
     correctCudyrDischarge: vi.fn(),
   };
 });
-vi.mock('@/services/cudyr/cudyrReportCache', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/cudyr/cudyrReportCache')>();
+vi.mock('@/features/cudyr/services/cudyrReportCache', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/features/cudyr/services/cudyrReportCache')>();
   return {
     ...actual,
     cudyrReportCache: vi.fn(() => ({

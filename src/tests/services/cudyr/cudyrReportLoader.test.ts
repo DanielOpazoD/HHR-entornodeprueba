@@ -3,7 +3,7 @@ import {
   loadCudyrReport,
   cudyrReportDates,
   type cudyrReportLoaderPorts,
-} from '@/services/cudyr/cudyrReportLoader';
+} from '@/features/cudyr/services/cudyrReportLoader';
 import { reportRecord, reportCapture, reportObservation, reportPlacement } from './reportFixtures';
 import { cudyrPlacementsFromPatientFlow } from '@/features/rayen-import/mapping/cudyrPatientFlowPlacements';
 
@@ -28,11 +28,13 @@ vi.mock('@/services/cudyr/cudyrHistoryService', () => ({
   readCudyrCaptures: vi.fn(),
   readCudyrEpisodeCaptures: vi.fn(),
 }));
-vi.mock('@/services/cudyr/cudyrDischargeService', () => ({
+vi.mock('@/features/cudyr/services/cudyrDischargeService', () => ({
   readCudyrDischarges: vi.fn(),
   readCudyrDischargeAudit: vi.fn(),
 }));
-vi.mock('@/services/storage/sync/cudyrPendingRead', () => ({ readPendingCudyrEpisodes: vi.fn() }));
+vi.mock('@/features/cudyr/services/cudyrPendingRead', () => ({
+  readPendingCudyrEpisodes: vi.fn(),
+}));
 
 describe('persisted-only report loader', () => {
   it('shares complete source reads with recovery, then verifies new saves with fresh sources', async () => {
