@@ -41,6 +41,7 @@
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "check:source-patterns": "node scripts/check-source-patterns.mjs",
+    "check:rayen-extension-release": "node scripts/check-rayen-extension-release.mjs",
     "check:netlify-functions-bundle": "node scripts/check-netlify-functions-bundle.mjs",
     "check:folder-dependencies": "node scripts/check-folder-dependencies.mjs",
     "check:clinical-clock": "node scripts/check-clinical-clock.mjs",

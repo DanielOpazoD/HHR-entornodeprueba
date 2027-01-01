@@ -16,17 +16,23 @@ test('scopes push events by changed paths and fails open when file list is trunc
     docsOnly: true,
     runDicom: false,
     runPerf: false,
+    runAccounts: false,
+    runExtension: false,
+    runCudyr: false,
     reason: 'docs-only-push',
   });
   assert.deepEqual(
     classifyCiScope({
       eventName: 'push',
-      changedFiles: ['docs/README.md', 'src/features/handoff/components/HandoffView.tsx'],
+      changedFiles: ['docs/README.md', 'src/features/clinical-library/components/Library.tsx'],
     }),
     {
       docsOnly: false,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'scoped-push',
     }
   );
@@ -39,6 +45,9 @@ test('scopes push events by changed paths and fails open when file list is trunc
       docsOnly: false,
       runDicom: true,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'scoped-push',
     }
   );
@@ -51,6 +60,9 @@ test('scopes push events by changed paths and fails open when file list is trunc
       docsOnly: false,
       runDicom: false,
       runPerf: true,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'scoped-push',
     }
   );
@@ -60,6 +72,9 @@ test('scopes push events by changed paths and fails open when file list is trunc
       docsOnly: false,
       runDicom: true,
       runPerf: true,
+      runAccounts: true,
+      runExtension: true,
+      runCudyr: true,
       reason: 'push-files-truncated',
     }
   );
@@ -67,6 +82,9 @@ test('scopes push events by changed paths and fails open when file list is trunc
     docsOnly: false,
     runDicom: true,
     runPerf: true,
+    runAccounts: true,
+    runExtension: true,
+    runCudyr: true,
     reason: 'push-files-unavailable',
   });
 });
@@ -81,6 +99,9 @@ test('marks pure docs/markdown pull requests as docsOnly', () => {
       docsOnly: true,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'docs-only-pr',
     }
   );
@@ -96,6 +117,9 @@ test('does not mark PR as docsOnly when any script or source file changes alongs
       docsOnly: false,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'scoped-pr',
     }
   );
@@ -115,6 +139,9 @@ test('scopes standalone apps/horas-extras changes out of the 15 clinical CI jobs
       docsOnly: true,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'horas-extras-only-pr',
     }
   );
@@ -127,6 +154,9 @@ test('scopes standalone apps/horas-extras changes out of the 15 clinical CI jobs
       docsOnly: true,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'horas-extras-only-push',
     }
   );
@@ -135,13 +165,16 @@ test('scopes standalone apps/horas-extras changes out of the 15 clinical CI jobs
       eventName: 'pull_request',
       changedFiles: [
         'apps/horas-extras/src/App.jsx',
-        'src/features/handoff/components/HandoffView.tsx',
+        'src/features/clinical-library/components/Library.tsx',
       ],
     }),
     {
       docsOnly: false,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: 'scoped-pr',
     }
   );
@@ -191,13 +224,55 @@ test('skips census startup performance gate for changes isolated to lazy census 
   }
 });
 
-test('enables both DICOM and perf gates when ci-cd workflow or lockfile changes', () => {
-  for (const file of ['.github/workflows/ci-cd.yml', 'package.json', 'package-lock.json']) {
+test('enables all scoped lanes when ci-cd workflow, scope classifier, or lockfile changes', () => {
+  for (const file of [
+    '.github/workflows/ci-cd.yml',
+    'scripts/resolve-ci-scope.mjs',
+    'package.json',
+    'package-lock.json',
+  ]) {
     const scope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });
     assert.equal(scope.docsOnly, false, file);
     assert.equal(scope.runDicom, true, file);
     assert.equal(scope.runPerf, true, file);
+    assert.equal(scope.runAccounts, true, file);
+    assert.equal(scope.runExtension, true, file);
+    assert.equal(scope.runCudyr, true, file);
   }
+});
+
+test('scopes accounts-emulator, extension smokes, and cudyr-flow independently by changed surface', () => {
+  const accounts = classifyCiScope({
+    eventName: 'pull_request',
+    changedFiles: ['src/features/admin/components/NursingAccountsPanel.tsx'],
+  });
+  assert.equal(accounts.runAccounts, true);
+  assert.equal(accounts.runExtension, false);
+  assert.equal(accounts.runCudyr, false);
+
+  const ext = classifyCiScope({
+    eventName: 'pull_request',
+    changedFiles: ['scripts/smoke-urgency-dau-login.mjs'],
+  });
+  assert.equal(ext.runExtension, true);
+  assert.equal(ext.runAccounts, false);
+  assert.equal(ext.runCudyr, false);
+
+  const cudyr = classifyCiScope({
+    eventName: 'pull_request',
+    changedFiles: ['src/features/cudyr/components/CudyrView.tsx'],
+  });
+  assert.equal(cudyr.runCudyr, true);
+  assert.equal(cudyr.runAccounts, false);
+  assert.equal(cudyr.runExtension, false);
+
+  const unrelated = classifyCiScope({
+    eventName: 'pull_request',
+    changedFiles: ['src/features/clinical-library/domain/libraryDocuments.ts'],
+  });
+  assert.equal(unrelated.runAccounts, false);
+  assert.equal(unrelated.runExtension, false);
+  assert.equal(unrelated.runCudyr, false);
 });
 
 test('fails open to full CI scope when file list is empty or truncated', () => {
@@ -207,6 +282,9 @@ test('fails open to full CI scope when file list is empty or truncated', () => {
       docsOnly: false,
       runDicom: true,
       runPerf: true,
+      runAccounts: true,
+      runExtension: true,
+      runCudyr: true,
       reason: 'pr-files-unavailable',
     }
   );
@@ -220,6 +298,9 @@ test('fails open to full CI scope when file list is empty or truncated', () => {
       docsOnly: false,
       runDicom: true,
       runPerf: true,
+      runAccounts: true,
+      runExtension: true,
+      runCudyr: true,
       reason: 'pr-files-truncated',
     }
   );
@@ -535,6 +616,7 @@ const runSummary = ({ results = {}, env = {} }) => {
       DOCS_ONLY: 'false',
       RUN_DICOM: 'true',
       RUN_PERF: 'true',
+      RUN_ACCOUNTS: 'true',
       REUSE_PR_RUN: 'false',
       REUSED_RUN: '',
       EVENT_NAME: 'push',
@@ -601,6 +683,20 @@ test('ci-summary keeps its ordinary behaviour for a full run', () => {
     }).status,
     0
   );
+  assert.equal(
+    runSummary({
+      results: { 'accounts-emulator': 'skipped' },
+      env: { RUN_ACCOUNTS: 'false' },
+    }).status,
+    0
+  );
+  assert.equal(
+    runSummary({
+      results: { 'accounts-emulator': 'skipped' },
+      env: { RUN_ACCOUNTS: 'true' },
+    }).status,
+    1
+  );
 });
 
 test('the workflow skips exactly the gates ci-summary may inherit', () => {
@@ -643,4 +739,25 @@ test('the workflow skips exactly the gates ci-summary may inherit', () => {
   );
   assert.equal(tested.if, "github.event_name == 'pull_request'");
   assert.equal(jobs.scope.name, 'ci-scope');
+  assert.match(
+    String(jobs['accounts-emulator'].if),
+    /needs\.scope\.outputs\.run_accounts == 'true'/
+  );
+  const e2eSteps = jobs['e2e-critical'].steps;
+  for (const name of [
+    'Fetch pinned previous extension release',
+    'Validate the packaged Rayen extension in Chromium',
+    'Validate inline DAU login with synthetic API and production CSP',
+    'Validate shared offscreen lifecycle in Chromium',
+    'Validate extension upgrade with open tabs',
+  ]) {
+    const step = e2eSteps.find(entry => entry.name === name);
+    assert.ok(step, `missing e2e-critical step: ${name}`);
+    assert.match(String(step.if), /needs\.scope\.outputs\.run_extension == 'true'/, name);
+  }
+  const cudyrStep = e2eSteps.find(
+    entry => entry.name === 'Run integrated CUDYR flow with a fresh Firestore emulator'
+  );
+  assert.ok(cudyrStep, 'missing CUDYR flow step');
+  assert.match(String(cudyrStep.if), /needs\.scope\.outputs\.run_cudyr == 'true'/);
 });

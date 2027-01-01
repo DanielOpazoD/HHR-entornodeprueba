@@ -24,6 +24,9 @@ const classifyNonClinicalOnly = (normalized, suffix) => {
       docsOnly: true,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: `docs-only-${suffix}`,
     };
   }
@@ -38,6 +41,9 @@ const classifyNonClinicalOnly = (normalized, suffix) => {
       docsOnly: true,
       runDicom: false,
       runPerf: false,
+      runAccounts: false,
+      runExtension: false,
+      runCudyr: false,
       reason: `horas-extras-only-${suffix}`,
     };
   }
@@ -49,7 +55,7 @@ const DICOM_TRIGGER_PATTERNS = [
   /^functions\/lib\/mmrad\//,
   /^e2e\/dicom-.*\.spec\.ts$/,
   /^e2e\/fixtures\/dicom/,
-  /^scripts\/run-preview-smoke-lane\.mjs$/,
+  /^scripts\/(?:run-preview-smoke-lane|resolve-ci-scope)\.mjs$/,
   /^(?:vite\.config\.ts|playwright\.preview\.config\.ts|netlify\.toml|package\.json|package-lock\.json)$/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];
@@ -57,8 +63,34 @@ const DICOM_TRIGGER_PATTERNS = [
 const PERF_TRIGGER_PATTERNS = [
   /^(?:index\.html|vite\.config\.ts|package\.json|package-lock\.json|playwright\.census-performance\.config\.ts)$/,
   /^src\/(?:index\.tsx|App\.tsx|app-shell\/|context\/|features\/census\/|services\/storage\/|services\/repositories\/|services\/firebase-runtime\/)/,
-  /^scripts\/(?:config\/(?:bundle-budget\.json|chunkingPolicy|pwaPrecacheGraph|onlineOnlyAssets)|feature-dependency-matrix\.json|census-startup-performance)/,
+  /^scripts\/(?:config\/(?:bundle-budget\.json|chunkingPolicy|pwaPrecacheGraph|onlineOnlyAssets)|feature-dependency-matrix\.json|census-startup-performance|resolve-ci-scope\.mjs)/,
   /^e2e\/census-(?:startup|interaction)\.measurement\.ts$/,
+  /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
+];
+
+const ACCOUNTS_TRIGGER_PATTERNS = [
+  /^src\/(?:index\.tsx|App\.tsx|app-shell\/|context\/|features\/admin\/|features\/auth\/|features\/handoff\/|services\/auth\/|services\/admin\/|services\/firebase-runtime\/|services\/session\/|services\/user-profile\/|shared\/access\/)/,
+  /^src\/tests\/emulator\/(?:setup\.ts|emulatorFirebaseBinding\.ts|nursing-)/,
+  /^e2e\/nursing-private-accounts\.spec\.ts$/,
+  /^functions\//,
+  /^(?:firestore\.rules|storage\.rules|firebase\.json|index\.html|vite\.config\.ts|vitest\.emulator\.config\.ts|playwright\.accounts\.config\.ts|package\.json|package-lock\.json)$/,
+  /^scripts\/(?:run-emulator-ci\.sh|lib\/firebase-emulator-ci\.sh|lib\/emulatorPorts\.mjs|config\/(?:vitestSharedBase|testTimeZone)|resolve-ci-scope\.mjs)/,
+  /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
+];
+
+const EXTENSION_TRIGGER_PATTERNS = [
+  /^src\/(?:features\/rayen-import\/|services\/transport\/|services\/auth\/|services\/firebase-runtime\/|app-shell\/)/,
+  /^scripts\/(?:smoke-rayen-extension-|smoke-urgency-dau-login|smoke-shared-offscreen-|lib\/rayenExtensionSmoke\/|fixtures\/shared-offscreen\/|check-rayen-extension-release|resolve-ci-scope\.mjs)/,
+  /^(?:netlify\.toml|vite\.config\.ts|package\.json|package-lock\.json)$/,
+  /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
+];
+
+const CUDYR_TRIGGER_PATTERNS = [
+  /^src\/(?:index\.tsx|App\.tsx|app-shell\/|context\/|features\/cudyr\/|features\/rayen-import\/|services\/cudyr\/|services\/auth\/|services\/firebase-runtime\/|services\/storage\/firestore\/|services\/repositories\/|shared\/cudyr\/|domain\/cudyr\/)/,
+  /^functions\/(?:index\.js|lib\/cudyr\/|lib\/auth\/)/,
+  /^e2e\/(?:cudyr-|fixtures\/cudyr)/,
+  /^(?:firestore\.rules|firebase\.json|index\.html|vite\.config\.ts|playwright\.emulator-critical\.config\.ts|package\.json|package-lock\.json)$/,
+  /^scripts\/(?:build-cudyr-|run-emulator-ci\.sh|lib\/firebase-emulator-ci\.sh|resolve-ci-scope\.mjs)/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];
 
@@ -87,6 +119,9 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
       docsOnly: false,
       runDicom: true,
       runPerf: true,
+      runAccounts: true,
+      runExtension: true,
+      runCudyr: true,
       reason: `event:${eventName || 'unknown'}`,
     };
   }
@@ -96,6 +131,9 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
       docsOnly: false,
       runDicom: true,
       runPerf: true,
+      runAccounts: true,
+      runExtension: true,
+      runCudyr: true,
       reason: truncated ? `${scopeTag}-files-truncated` : `${scopeTag}-files-unavailable`,
     };
   }
@@ -105,15 +143,19 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
     return nonClinical;
   }
 
-  const runDicom = normalized.some(file =>
-    DICOM_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
-  );
+  const runDicom = normalized.some(file => matchesAnyPattern(file, DICOM_TRIGGER_PATTERNS));
   const runPerf = normalized.some(triggersPerf);
+  const runAccounts = normalized.some(file => matchesAnyPattern(file, ACCOUNTS_TRIGGER_PATTERNS));
+  const runExtension = normalized.some(file => matchesAnyPattern(file, EXTENSION_TRIGGER_PATTERNS));
+  const runCudyr = normalized.some(file => matchesAnyPattern(file, CUDYR_TRIGGER_PATTERNS));
 
   return {
     docsOnly: false,
     runDicom,
     runPerf,
+    runAccounts,
+    runExtension,
+    runCudyr,
     reason: `scoped-${scopeTag}`,
   };
 };
@@ -340,6 +382,9 @@ const writeOutputs = (outputPath, scope, evidence = { reuse: false, reason: 'not
     `docs_only=${scope.docsOnly ? 'true' : 'false'}`,
     `run_dicom=${scope.runDicom ? 'true' : 'false'}`,
     `run_perf=${scope.runPerf ? 'true' : 'false'}`,
+    `run_accounts=${scope.runAccounts ? 'true' : 'false'}`,
+    `run_extension=${scope.runExtension ? 'true' : 'false'}`,
+    `run_cudyr=${scope.runCudyr ? 'true' : 'false'}`,
     `reason=${scope.reason}`,
     `reuse_pr_run=${evidence.reuse ? 'true' : 'false'}`,
     `reuse_reason=${evidence.reason}`,
