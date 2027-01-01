@@ -123,9 +123,11 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
   },
 ];
 
-// Modules inside shared folders that belong strictly to online-only flows or dedicated runtime boundaries.
-const ONLINE_ONLY_SHARED_MODULE_PATTERN =
-  /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/backup-export|hooks\/use(?:CensusEmail|WoundCare|ClinicalDocument|Reminder|Bookmark))/i;
+// Files of the folders above that stay out of the offline shared chunks although offline code imports
+// them: they travel with the online flow or runtime boundary that uses them. Declared in
+// scripts/feature-dependency-matrix.json; a shared file only online areas import needs no entry.
+const SHARED_FILES_OUTSIDE_OFFLINE_BUNDLES: readonly string[] =
+  featureMatrix.sharedFilesOutsideOfflineBundles.map(file => `/${file}`);
 
 export const isOnlineOnlyImporter = (importerId: string): boolean => {
   const normalizedId = importerId.replace(/\\/g, '/');
@@ -140,7 +142,9 @@ const resolveOfflineSharedChunk = (
   const bucket = OFFLINE_SHARED_BUCKETS.find(({ prefixes }) =>
     prefixes.some(prefix => normalizedId.includes(prefix))
   );
-  if (!bucket || ONLINE_ONLY_SHARED_MODULE_PATTERN.test(normalizedId)) return undefined;
+  if (!bucket || SHARED_FILES_OUTSIDE_OFFLINE_BUNDLES.some(file => normalizedId.includes(file))) {
+    return undefined;
+  }
   const info = graph.getModuleInfo(moduleId);
   if (
     !info ||
