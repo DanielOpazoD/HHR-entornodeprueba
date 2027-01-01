@@ -24,13 +24,13 @@ import type { AuthContextType } from '@/context/AuthContext';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { DeferredSystemHealthReporter } from '@/app-shell/runtime/DeferredSystemHealthReporter';
 import { useClinicalChecklistBridge } from './useClinicalChecklistBridge';
-import { useEloisaExtensionPolicyBridge } from './useEloisaExtensionPolicyBridge';
 import { useActiveFeaturesSync } from './useActiveFeaturesSync';
 import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
-import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
+import { isE2ELocalOnlySyncForced, isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 import { buildCensusQuickActionPatientsFromBeds } from '@/components/layout/app-content/appContentChromeController';
 
@@ -86,6 +86,42 @@ const loadReminderCenterProvider = async (): Promise<
 const renderAuthenticatedModuleRouter = (ui: UseUIStateReturn, shell: AppRouterShellState) => (
   <AppRouter ui={ui} shell={shell} />
 );
+
+const useEloisaExtensionPolicyBridge = (auth: AuthContextType): void => {
+  const uid = auth.isAuthorizedSession ? auth.authorizedUser?.uid : undefined;
+  const isFirebaseConnected = auth.isFirebaseConnected === true;
+  const isAdmin = Boolean(uid && isAdminAppRole(auth.role));
+
+  React.useEffect(() => {
+    if (!uid || !isFirebaseConnected || isE2ELocalOnlySyncForced()) return;
+    let unsubscribe = () => {};
+    let disposed = false;
+
+    const cancelIdle = scheduleWhenIdle(() => {
+      if (disposed) return;
+      void import('@/services/storage/eloisaExtensionPolicyService')
+        .then(mod => {
+          if (disposed) return;
+          unsubscribe = mod.subscribeToEloisaExtensionPolicy(policy => {
+            if (disposed) return;
+            mod.pushEloisaExtensionPolicyToBridge(policy, {
+              isAdmin,
+              adminPilotAllOn: isAdmin && mod.readLocalAdminPilotPreference(),
+            });
+          });
+        })
+        .catch(() => {
+          /* Ignore transient chunk-load issues on idle background bridge. */
+        });
+    }, 1500);
+
+    return () => {
+      disposed = true;
+      cancelIdle();
+      unsubscribe();
+    };
+  }, [uid, isFirebaseConnected, isAdmin]);
+};
 
 interface AuthenticatedAppShellProps {
   auth: AuthContextType;

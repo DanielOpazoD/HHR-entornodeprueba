@@ -26,8 +26,45 @@ import {
   RAYEN_SYNC_ISSUE_REASONS,
 } from '@/types/domain/rayenSync';
 import { SYNC_TASK_ORIGINS } from '@/shared/contracts/syncDomainContracts';
-import { withErrorServiceCause } from './operationalTelemetryErrorCause';
 import { OPERATIONAL_TELEMETRY_OPERATIONS } from './operationalTelemetryOperations';
+
+const ERROR_SOURCE_BY_CONTEXT_TYPE: Record<string, string> = {
+  unhandledrejection: 'unhandled_rejection',
+  error: 'uncaught_error',
+};
+const RENDER_CRASH_PREFIX = 'React Error Boundary:';
+/** `Uncaught TypeError: …`, `Unhandled Promise Rejection: TypeError: …` or a render crash. */
+const ERROR_CLASS_IN_MESSAGE =
+  /^(?:Uncaught |Unhandled Promise Rejection: |React Error Boundary: )?([A-Z]\w*Error)\b/;
+
+const errorText = (value: unknown): string | undefined =>
+  typeof value === 'string' && value ? value : undefined;
+
+const errorRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+const withErrorServiceCause = (rawContext: unknown, rawIssues: unknown): unknown => {
+  const context = errorRecord(rawContext);
+  if (context.errorSource) return rawContext;
+  const message = errorText(Array.isArray(rawIssues) ? rawIssues[0] : undefined) ?? '';
+  const reason = errorRecord(context.reason);
+  const errorName =
+    errorText(context.errorName) ??
+    errorText(reason.name) ??
+    ERROR_CLASS_IN_MESSAGE.exec(message)?.[1];
+  const errorCode =
+    errorText(context.errorCode) ?? errorText(context.firebaseCode) ?? errorText(reason.code);
+  return {
+    ...context,
+    errorSource: message.startsWith(RENDER_CRASH_PREFIX)
+      ? 'render_crash'
+      : (ERROR_SOURCE_BY_CONTEXT_TYPE[errorText(context.type) ?? ''] ?? 'logged'),
+    ...(errorName ? { errorName } : {}),
+    ...(errorCode ? { errorCode } : {}),
+  };
+};
 
 /** Allowlists are written as whitespace separated literals to stay readable and compact. */
 const tokens = (raw: string): string[] => raw.split(/\s+/).filter(Boolean);

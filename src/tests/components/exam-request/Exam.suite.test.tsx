@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { ExamCheckbox } from '@/features/census/components/exam-request/ExamCheckbox';
-import { ExamFormHeader } from '@/features/census/components/exam-request/ExamFormHeader';
+import {
+  ExamCheckbox,
+  ExamFormHeader,
+} from '@/features/census/components/exam-request/ExamRequestForm';
 import {
   ExamMetadata,
   ExamMetadataSelectors,

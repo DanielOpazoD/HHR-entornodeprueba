@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { DemographicsCard } from '@/features/census/components/global-search/DemographicsCard';
+import { DemographicsCard } from '@/features/census/components/global-search/PatientEpisodeTimeline';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
 const patient: MasterPatient = {

@@ -9,8 +9,8 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { DischargeStatusRadioGroup } from '@/features/census/components/movements/discharge/DischargeStatusRadioGroup';
 import { DischargeTargetSelector } from '@/features/census/components/movements/discharge/DischargeTargetSelector';
-import { DischargeTimeField } from '@/features/census/components/movements/discharge/DischargeTimeField';
 import { DischargeTypeSelector } from '@/features/census/components/movements/discharge/DischargeTypeSelector';
+import { MovementDateTimeField } from '@/features/census/components/movements/shared/MovementDateTimeField';
 import type { DischargeTarget } from '@/types/movements';
 import {
   shouldShowBabyStatus,
@@ -123,10 +123,12 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
               />
             )}
 
-            <DischargeTimeField
+            <MovementDateTimeField
+              containerClassName="pt-2"
+              label={isEditing ? 'Fecha y Hora de Alta' : 'Hora de Alta'}
               showDateInput={isEditing}
               dateValue={dischargeDate}
-              value={dischargeTime}
+              timeValue={dischargeTime}
               minDate={isEditing ? undefined : movementBounds.minDate}
               maxDate={isEditing ? undefined : movementBounds.maxDate}
               nextDay={isEditing ? undefined : movementBounds.nextDay}
@@ -135,7 +137,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
               dateTimeError={errors.dateTime}
               outsideExportDayHint={outsideExportDayHint}
               onDateChange={setDischargeDate}
-              onChange={setDischargeTime}
+              onTimeChange={setDischargeTime}
             />
 
             {isEditing && (
@@ -164,10 +166,12 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
                   onChange={onClinicalCribStatusChange}
                 />
               </div>
-              <DischargeTimeField
+              <MovementDateTimeField
+                containerClassName="pt-2"
+                label={isEditing ? 'Fecha y Hora de Alta' : 'Hora de Alta'}
                 showDateInput={isEditing}
                 dateValue={dischargeDate}
-                value={dischargeTime}
+                timeValue={dischargeTime}
                 minDate={isEditing ? undefined : movementBounds.minDate}
                 maxDate={isEditing ? undefined : movementBounds.maxDate}
                 nextDay={isEditing ? undefined : movementBounds.nextDay}
@@ -176,7 +180,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
                 dateTimeError={errors.dateTime}
                 outsideExportDayHint={outsideExportDayHint}
                 onDateChange={setDischargeDate}
-                onChange={setDischargeTime}
+                onTimeChange={setDischargeTime}
               />
             </div>
           )}

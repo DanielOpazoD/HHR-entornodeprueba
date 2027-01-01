@@ -20,7 +20,7 @@ import {
 } from '@/features/clinical-library/domain/medifDraft';
 
 import { MEDIF_FIELDS } from '@/features/clinical-library/domain/medifSchema';
-import { MEDIF_DEFAULT_HIDDEN_SELECTION } from '@/features/clinical-library/domain/medifDefaultHiddenFields';
+import { MEDIF_DEFAULT_HIDDEN_SELECTION } from '@/features/clinical-library/domain/medifPreferences';
 
 const configuration = (hiddenFieldIds: unknown[], version = 1) =>
   JSON.stringify({ version, hiddenFieldIds });

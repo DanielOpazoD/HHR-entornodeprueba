@@ -14,8 +14,41 @@ import {
   type CensusAccessProfile,
 } from '@/shared/access/censusAccessProfile';
 import { isUserRole } from '@/shared/access/roleAccessMatrix';
-import { canAccessSpecialAppModuleRoute } from '@/shared/access/operationalAccessPolicySupport';
 import { getPreviousDay, normalizeDateOnly } from '@/utils/clinicalDayUtils';
+
+const ADMIN_MAINTENANCE_MODULES = new Set<ModuleType>([
+  'ADMISSION_AUDIT',
+  'DATA_MAINTENANCE',
+  'DIAGNOSTICS',
+  'PATIENT_MASTER_INDEX',
+  'REMINDERS',
+]);
+
+export const canAccessSpecialAppModuleRoute = ({
+  module,
+  isAuditAllowed,
+  canUseAdminMaintenance,
+  allowRoleManagementBootstrap,
+}: {
+  module: ModuleType;
+  isAuditAllowed: boolean;
+  canUseAdminMaintenance: boolean;
+  allowRoleManagementBootstrap: boolean;
+}): boolean | null => {
+  if (module === 'AUDIT') {
+    return isAuditAllowed;
+  }
+
+  if (module === 'ROLE_MANAGEMENT') {
+    return canUseAdminMaintenance || allowRoleManagementBootstrap;
+  }
+
+  if (ADMIN_MAINTENANCE_MODULES.has(module)) {
+    return canUseAdminMaintenance;
+  }
+
+  return null;
+};
 
 /** The role as callers hold it, possibly free text from a stored profile. */
 type SupportedRole = string | undefined;

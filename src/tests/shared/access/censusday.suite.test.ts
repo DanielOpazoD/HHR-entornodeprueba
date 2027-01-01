@@ -5,7 +5,7 @@ import {
   canWriteCensusDay,
 } from '@/shared/access/censusDayWriteAccessPolicy';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
-import { canAccessSpecialAppModuleRoute } from '@/shared/access/operationalAccessPolicySupport';
+import { canAccessSpecialAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
 import {
   GENERAL_LOGIN_ROLES,
   getManagedRoleOptions,

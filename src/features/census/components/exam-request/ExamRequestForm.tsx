@@ -10,11 +10,77 @@ import {
   buildExamRequestFooterSection,
   buildExamRequestFormColumns,
 } from './examRequestModalController';
-import { ExamCheckbox } from './ExamCheckbox';
-import { ExamFormHeader } from './ExamFormHeader';
 import { ExamPatientInfo } from './ExamPatientInfo';
 import { ExamMetadata, ExamMetadataSelectors } from './ExamMetadata';
 import type { ExamPlacement } from './ExamSigningControls';
+
+interface ExamCheckboxProps {
+  exam: string;
+  categoryTitle: string;
+  isSelected: boolean;
+  onToggle?: (examKey: string) => void;
+}
+
+export const ExamCheckbox = React.memo(function ExamCheckbox({
+  exam,
+  categoryTitle,
+  isSelected,
+  onToggle,
+}: ExamCheckboxProps) {
+  return (
+    <label
+      className="lab-exam flex min-w-0 cursor-pointer items-center gap-1.5 hover:bg-slate-50"
+      data-selected={isSelected || undefined}
+    >
+      {onToggle && (
+        <input
+          type="checkbox"
+          className="size-3.5 shrink-0 cursor-pointer accent-teal-700 print:hidden"
+          checked={isSelected}
+          onChange={() => onToggle(`${categoryTitle}|${exam}`)}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className="hidden size-3.5 shrink-0 items-center justify-center rounded-sm border border-black text-[12px] font-bold leading-none print:flex"
+      >
+        {isSelected && 'X'}
+      </span>
+      <span>{exam}</span>
+    </label>
+  );
+});
+
+export const ExamFormHeader: React.FC = () => (
+  <div className="flex justify-between items-center mb-0.5 border-b-2 border-slate-900 pb-0.5">
+    <div className="flex gap-2 items-center">
+      <img src="/images/logos/logo_HHR.svg" alt="Logo HHR" className="h-14 w-auto object-contain" />
+      <div className="flex flex-col">
+        <span className="text-[12px] font-black leading-none uppercase text-slate-900">
+          Hospital Hanga Roa
+        </span>
+        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">
+          Unidad de Laboratorio
+        </span>
+      </div>
+    </div>
+    <h1 className="text-xl font-black tracking-tight text-slate-900 leading-none">
+      Solicitud de Exámenes de Laboratorio
+    </h1>
+    <div className="flex gap-2 items-center">
+      <div className="flex flex-col items-end">
+        <span className="text-[8px] font-bold text-slate-500 uppercase tracking-tighter text-right">
+          Red Salud Oriente
+        </span>
+      </div>
+      <img
+        src="/images/logos/logo_SSMO.jpg"
+        alt="Logo SSMO"
+        className="h-10 w-auto object-contain"
+      />
+    </div>
+  </div>
+);
 
 interface ExamRequestFormProps {
   patient: PatientData;

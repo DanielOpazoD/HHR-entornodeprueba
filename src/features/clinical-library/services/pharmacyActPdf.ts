@@ -1,4 +1,4 @@
-import type { PDFPage } from 'pdf-lib';
+import type { PDFFont, PDFPage } from 'pdf-lib';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { formatFormDate } from '../domain/forms/clinicalFormDates';
@@ -8,7 +8,44 @@ import type {
   PharmacyActLine,
   PharmacyPaperSize,
 } from '../domain/pharmacy/pharmacyTypes';
-import { pharmacyPdfText, wrapPharmacyPdfText } from './pharmacyActPdfLayout';
+
+const pharmacyPdfText = (text: string): string =>
+  text.normalize('NFC').replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
+
+/** Split overlong words too: a catalog name or an identifier must never escape its cell. */
+const wrapPharmacyPdfText = (
+  text: string,
+  width: number,
+  size: number,
+  font: PDFFont
+): string[] => {
+  const lines: string[] = [];
+  for (const paragraph of pharmacyPdfText(text).split('\n')) {
+    if (!paragraph.trim()) {
+      lines.push('');
+      continue;
+    }
+    let line = '';
+    for (const word of paragraph.trim().split(/\s+/)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(candidate, size) <= width) {
+        line = candidate;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = '';
+      for (const character of word) {
+        if (font.widthOfTextAtSize(line + character, size) > width && line) {
+          lines.push(line);
+          line = '';
+        }
+        line += character;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+};
 
 const PAPER_DIMENSIONS: Record<PharmacyPaperSize, { width: number; height: number }> = {
   a4: { width: 595.28, height: 841.89 },
