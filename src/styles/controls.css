@@ -92,8 +92,9 @@
   .hhr-button--ghost:not(:disabled):hover {
     border-color: transparent;
   }
+  /* A secondary action in the action colour: teal text, never the module accent. */
   .hhr-button--outline {
-    color: var(--accent-800, #075985);
+    color: var(--color-primary-text, #005f5a);
   }
   .hhr-button--danger {
     background: #b91c1c;

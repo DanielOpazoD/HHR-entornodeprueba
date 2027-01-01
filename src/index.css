@@ -45,6 +45,8 @@
   --color-primary-hover: var(--color-teal-800);
   --color-primary-active: var(--color-teal-900);
   --color-primary-fg: #fff;
+  /* The same action colour as text on white (outline buttons): 7.5:1. */
+  --color-primary-text: var(--color-teal-800);
 
   /* Accent: module identity tint (modal header icon, loaders). Never the primary action. */
   --color-accent-500: var(--accent-500);
@@ -66,24 +68,21 @@
     /* Census teal: the one keyboard focus ring, independent of the module accent. */
     --focus-ring: #0f766e;
 
-    /* Accent defaults: Census / Medical blue. -800 is the text of outline buttons. */
+    /* Accent defaults: Census / Medical blue. */
     --accent-500: #0ea5e9;
     --accent-600: #0284c7;
-    --accent-800: #075985;
   }
 
   /* Laboratory: Emerald, like its flask in the census row; amber stays for «needs attention». */
   [data-module='laboratory'] {
     --accent-500: #10b981;
     --accent-600: #059669;
-    --accent-800: #065f46;
   }
 
   /* Clinical Documents: Indigo */
   [data-module='clinical-documents'] {
     --accent-500: #6366f1;
     --accent-600: #4f46e5;
-    --accent-800: #3730a3;
   }
 
   html {
