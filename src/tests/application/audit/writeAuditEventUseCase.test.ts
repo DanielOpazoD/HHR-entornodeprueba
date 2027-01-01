@@ -2,10 +2,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { executeWriteAuditEvent } from '@/application/audit/writeAuditEventUseCase';
 import * as auditService from '@/services/admin/auditService';
 
-vi.mock('@/services/admin/auditService', () => ({
-  logAuditEvent: vi.fn(),
-}));
-
 describe('executeWriteAuditEvent', () => {
   beforeEach(() => {
     vi.clearAllMocks();

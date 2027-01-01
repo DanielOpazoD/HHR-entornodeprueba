@@ -22,11 +22,6 @@ const emitAuthChannelMessage = (message: AuthChannelMessage) => {
   }
 };
 
-vi.mock('@/services/auth/authSession', () => ({
-  onAuthSessionStateChange: vi.fn(),
-  signOut: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('@/services/auth/authFallback', () => ({
   hasActiveFirebaseSession: vi.fn(),
 }));

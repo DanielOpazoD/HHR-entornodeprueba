@@ -35,7 +35,6 @@ vi.mock('@/services/repositories/dailyRecordClinicalDerivedReadService', async i
       : { status: 'missing' };
   },
 }));
-vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/services/admin/utils/auditUtils', () => ({
   getCurrentUserEmail: () => 'admin@example.invalid',
 }));
