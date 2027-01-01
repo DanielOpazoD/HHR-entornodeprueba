@@ -192,7 +192,7 @@ export const DocumentCropEditor: React.FC<DocumentCropEditorProps> = ({
           type="button"
           onClick={() => void onApply(corners)}
           disabled={busy}
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-600 px-3 text-sm font-bold text-white disabled:bg-teal-300"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-white disabled:bg-teal-300"
         >
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
           {busy ? 'Aplicando…' : 'Aplicar recorte'}

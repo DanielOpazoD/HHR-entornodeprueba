@@ -47,7 +47,7 @@ export const AppUpdateBanner: React.FC = () => {
           type="button"
           onClick={() => void applyBuildUpdate?.()}
           disabled={Boolean(isApplyingBuildUpdate)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-teal-700 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
         >
           <RefreshCw
             size={12}

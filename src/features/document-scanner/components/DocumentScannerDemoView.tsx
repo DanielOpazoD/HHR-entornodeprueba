@@ -110,7 +110,7 @@ const ScannerPinGate = ({
       <button
         type="submit"
         disabled={busy || pin.trim().length < 6}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:bg-slate-300"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 font-bold text-white disabled:bg-slate-300"
       >
         {busy ? <Loader2 size={20} className="animate-spin" /> : <LockKeyhole size={19} />}
         {busy ? 'Validando y cargando camas…' : 'Continuar'}
@@ -175,7 +175,7 @@ export const DocumentScannerDemoView: React.FC = () => {
               <button
                 type="button"
                 onClick={controller.startAnotherDocument}
-                className="min-h-12 w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white"
+                className="min-h-12 w-full rounded-xl bg-primary px-4 py-3 font-bold text-white"
               >
                 Escanear otro documento
               </button>
@@ -256,7 +256,7 @@ export const DocumentScannerDemoView: React.FC = () => {
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
                     disabled={controller.isBusy}
-                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-base font-bold text-white shadow-sm transition-colors hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-200 disabled:cursor-wait disabled:bg-teal-300"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-bold text-white shadow-sm transition-colors hover:bg-primary-hover focus:outline-none focus:ring-4 focus:ring-teal-200 disabled:cursor-wait disabled:bg-teal-300"
                   >
                     {controller.phase === 'opening' ? (
                       <>

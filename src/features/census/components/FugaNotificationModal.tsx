@@ -290,7 +290,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
               type="button"
               onClick={handleSend}
               disabled={isSending || Boolean(invalidationReason)}
-              className="px-3 py-1.5 text-xs rounded-lg bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50"
+              className="px-3 py-1.5 text-xs rounded-lg bg-primary text-white hover:bg-primary-hover disabled:opacity-50"
             >
               {isSending ? 'Enviando…' : 'Enviar notificación'}
             </button>

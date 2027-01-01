@@ -34,7 +34,7 @@ const hasTransferCoverData = (cover: TransferCoverData): boolean => {
 };
 
 export const PRINT_ACTION_CLASS =
-  'inline-flex h-8 items-center gap-1.5 rounded-md bg-medical-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 disabled:cursor-not-allowed disabled:bg-slate-300';
+  'inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[12px] font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-slate-300';
 
 export const TransferCoverTool: React.FC<ToolComponentProps> = ({
   onBack,
