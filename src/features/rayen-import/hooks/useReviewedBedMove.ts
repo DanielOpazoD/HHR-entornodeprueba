@@ -8,6 +8,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { canReviewCase } from '../domain/reviewHistory';
+import { rayenStructuralSaveOptions } from '../domain/rayenCensusPersistenceGuard';
 import { ownerKey } from '../domain/reviewReceipt';
 import type { RecoveryCase } from '../domain/rayenRecoveryCases';
 import { movementPatch } from '../domain/movementReview';
@@ -55,8 +56,7 @@ export function useReviewedBedMove() {
         const result = await dailyRecord.save({ ...remote, beds }, remote.lastUpdated, {
           authoringSession: session.session,
           baseRecord: remote,
-          requireConfirmedRecord: true,
-          rayenStructuralWriteGuard: true,
+          ...rayenStructuralSaveOptions,
           dailyRecordWriteLease,
         });
         session.check();

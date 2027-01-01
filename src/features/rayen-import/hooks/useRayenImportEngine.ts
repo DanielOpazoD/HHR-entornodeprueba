@@ -41,7 +41,10 @@ import {
   type ClinicalFillRequest,
   type ClinicalStageResult,
 } from '../contracts/clinicalStageResult';
-import { isConfirmedRayenCensusHandoff } from '../domain/rayenCensusPersistenceGuard';
+import {
+  isConfirmedRayenCensusHandoff,
+  rayenStructuralSaveOptions,
+} from '../domain/rayenCensusPersistenceGuard';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { createRayenSyncRequestController } from '../workflow/rayenSyncRequestLifecycle';
 
@@ -124,8 +127,7 @@ export const useRayenImportEngine = ({
         record,
         baseRecord,
         expectedLastUpdated,
-        requireConfirmedRecord: true,
-        rayenStructuralWriteGuard: true,
+        ...rayenStructuralSaveOptions,
         dailyRecordWriteLease: writeLease,
       }),
     [saveDailyRecordMutation]
