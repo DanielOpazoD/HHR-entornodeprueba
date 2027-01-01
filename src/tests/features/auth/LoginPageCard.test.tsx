@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoginPageCard } from '@/features/auth/components/LoginPageCard';
@@ -7,6 +7,7 @@ import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { callAccount, establishNursingSession } from '@/services/auth/nursingAccountService';
 import { markRecentInactivityLogout } from '@/services/auth/authLogoutState';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const mockConfirm = vi.fn();
 vi.mock('@/services/auth/nursingAccountService', () => ({
@@ -21,11 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => ({
-    confirm: mockConfirm,
-  }),
-}));
+const render = createUIRender(createTestUIValue({ confirm: mockConfirm }));
 
 describe('LoginPageCard', () => {
   const identityProps = {

@@ -51,7 +51,7 @@ export const LabViewerComparisonToolbar: React.FC<LabViewerComparisonToolbarProp
           className={clsx(
             'inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium transition-colors',
             !includeTimeInColumns
-              ? 'bg-slate-800 text-white'
+              ? 'hhr-selected'
               : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
           )}
         >
@@ -65,7 +65,7 @@ export const LabViewerComparisonToolbar: React.FC<LabViewerComparisonToolbarProp
           className={clsx(
             'inline-flex items-center gap-1 border-l border-slate-200 px-2 py-1 text-[10px] font-medium transition-colors',
             includeTimeInColumns
-              ? 'bg-slate-800 text-white'
+              ? 'hhr-selected'
               : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
           )}
         >

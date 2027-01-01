@@ -15,6 +15,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { UIProvider, useUI } from '@/context/UIContext';
 import { CensusTableViewport } from '@/features/census/components/CensusTableViewport';
+import {
+  CENSUS_HEADER_LAYER,
+  CENSUS_STAFF_HEADER_LAYER_VARIABLES,
+  CENSUS_TABLE_LAYER,
+  CENSUS_TABLE_LAYER_VARIABLES,
+} from '@/features/census/components/censusLayers';
 import { FORMATTING_PANEL_Z_INDEX } from '@/features/clinical-documents/components/clinicalDocumentFormattingToolbarShared';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
@@ -371,5 +377,136 @@ describe('escala de capas', () => {
 
     expect(classOffenders).toEqual([]);
     expect(cssOffenders).toEqual([]);
+  });
+});
+
+describe('escalera interna de la tabla del censo', () => {
+  type Rung = keyof typeof CENSUS_TABLE_LAYER;
+
+  /** De abajo hacia arriba. La cabecera fija del censo (capa de página) va entre ambos tramos. */
+  const BELOW_STICKY_HEADER: Rung[] = ['bedColumn', 'scrollingHeader', 'rowActions'];
+  const ABOVE_STICKY_HEADER: Rung[] = ['staffHeaderHint', 'staffHeaderOverlay'];
+
+  /**
+   * Archivos que pintan la escalera y el apilamiento suelto que aún escriben. Los números de la
+   * escalera no vuelven a ellos: cada lista solo puede encoger.
+   */
+  const LADDER_FILES: Record<string, number[]> = {
+    'src/features/census/components/censusLayout.css': [],
+    'src/features/census/components/CensusTableViewport.tsx': [],
+    'src/features/census/components/CensusTableHeader.tsx': [],
+    'src/features/census/components/patient-row/PatientMainRowActionCell.tsx': [],
+    // Dentro de la cabecera de dotación (contexto propio por su animación): la tarjeta de
+    // sincronización con un desplegable abierto y el grupo de selectores bajo el puntero o el foco.
+    'src/features/census/components/CensusStaffHeader.tsx': [10, 20, 20],
+  };
+
+  /** Adornos de una celda: comparten contexto con la escalera y pasan bajo la columna fija de cama. */
+  const CELL_ADORNMENT_FILES = [
+    'src/features/census/components/patient-row/DevicesCell.tsx',
+    'src/features/census/components/patient-row/ClinicalInitialBlockCells.tsx',
+    'src/features/census/components/device-selector/DeviceOverflowButton.tsx',
+  ];
+
+  const CENSUS_SOURCES = SOURCES.filter(file => file.startsWith('src/features/census/'));
+  const looseLayersOf = (file: string): number[] =>
+    Array.from(readSource(file).matchAll(LOOSE_LAYER))
+      .map(match => Number(match[1] ?? match[2] ?? match[3]))
+      .sort((a, b) => a - b);
+  const variablesOf = (variables: React.CSSProperties): Array<[string, number]> =>
+    Object.entries(variables).map(([name, value]) => [name, Number(value)]);
+
+  it('ordena sus peldaños de abajo hacia arriba sin empates, con la cabecera fija en su sitio', () => {
+    expect([...BELOW_STICKY_HEADER, ...ABOVE_STICKY_HEADER].sort()).toEqual(
+      Object.keys(CENSUS_TABLE_LAYER).sort()
+    );
+    const ladder: Array<[string, number]> = [
+      ...BELOW_STICKY_HEADER.map((rung): [string, number] => [rung, CENSUS_TABLE_LAYER[rung]]),
+      ['LAYER_Z_INDEX.censusHeader', LAYER_Z_INDEX.censusHeader],
+      ...ABOVE_STICKY_HEADER.map((rung): [string, number] => [rung, CENSUS_TABLE_LAYER[rung]]),
+    ];
+    ladder.slice(1).forEach(([rung, value], index) => {
+      const [below, belowValue] = ladder[index]!;
+      expect(value, `${rung} debe quedar sobre ${below}`).toBeGreaterThan(belowValue);
+    });
+    // Dentro de la cabecera, la celda fija de cama gana a las que pasan por debajo.
+    expect(CENSUS_HEADER_LAYER.bedCell).toBeGreaterThan(CENSUS_HEADER_LAYER.cell);
+  });
+
+  it('es apilamiento interno y no pasa sobre las barras de la página', () => {
+    for (const value of [
+      ...Object.values(CENSUS_TABLE_LAYER),
+      ...Object.values(CENSUS_HEADER_LAYER),
+    ]) {
+      expect(value).toBeGreaterThanOrEqual(1);
+      expect(value).toBeLessThanOrEqual(MAX_INTERNAL_LAYER);
+    }
+    // Sus filas y su dotación compiten con las barras de la página: ninguna pasa sobre la de fecha.
+    // Sin empates: con el mismo valor gana la que va después en el documento, que es la del censo.
+    for (const [rung, value] of Object.entries(CENSUS_TABLE_LAYER)) {
+      expect(value, rung).toBeLessThan(LAYER_Z_INDEX.dateStrip);
+    }
+    // Filas y cabecera desplazable pasan bajo el aviso de día antiguo y las demás barras de vista.
+    for (const rung of BELOW_STICKY_HEADER) {
+      expect(CENSUS_TABLE_LAYER[rung], rung).toBeLessThan(LAYER_Z_INDEX.stickyContent);
+    }
+  });
+
+  it('deja los adornos de celda bajo la columna fija de cama', () => {
+    for (const file of CELL_ADORNMENT_FILES) {
+      const adornments = looseLayersOf(file);
+      expect(adornments.length, file).toBeGreaterThan(0);
+      for (const value of adornments) {
+        expect(value, file).toBeLessThan(CENSUS_TABLE_LAYER.bedColumn);
+      }
+    }
+  });
+
+  it('entrega cada peldaño por una variable que alguien lee, y nadie lee una que no exista', () => {
+    render(
+      <CensusTableViewport>
+        <table />
+      </CensusTableViewport>
+    );
+    const viewport = screen.getByRole('region', { name: /Censo de pacientes/ });
+    for (const [name, value] of variablesOf(CENSUS_TABLE_LAYER_VARIABLES)) {
+      expect(Number(viewport.style.getPropertyValue(name)), name).toBe(value);
+    }
+
+    const defined = [
+      ...variablesOf(CENSUS_TABLE_LAYER_VARIABLES),
+      ...variablesOf(CENSUS_STAFF_HEADER_LAYER_VARIABLES),
+    ];
+    const layers = [
+      ...Object.values(CENSUS_TABLE_LAYER),
+      ...Object.values(CENSUS_HEADER_LAYER),
+      LAYER_Z_INDEX.censusHeader,
+    ];
+    // Todo peldaño llega a quien lo pinta: por variable, o en línea la celda de acciones.
+    expect(defined.map(([, value]) => value).sort()).toEqual(
+      layers.filter(value => value !== CENSUS_TABLE_LAYER.rowActions).sort()
+    );
+    expect(
+      readSource('src/features/census/components/patient-row/PatientMainRowActionCell.tsx')
+    ).toContain('zIndex: CENSUS_TABLE_LAYER.rowActions');
+
+    const read = new Set(
+      CENSUS_SOURCES.flatMap(file =>
+        Array.from(readSource(file).matchAll(/var\((--census-[\w-]+-layer)\)/g)).map(
+          match => match[1]!
+        )
+      )
+    );
+    expect([...read].sort()).toEqual(defined.map(([name]) => name).sort());
+  });
+
+  it('no vuelve a escribir sus números sueltos en los archivos que la pintan', () => {
+    for (const [file, allowed] of Object.entries(LADDER_FILES)) {
+      expect(looseLayersOf(file), file).toEqual(allowed);
+    }
+    // La celda de cama de la cabecera y la columna fija leen su capa de la hoja de estilos.
+    const styles = readSource('src/features/census/components/censusLayout.css');
+    expect(styles).toContain('z-index: var(--census-bed-column-layer)');
+    expect(styles).toContain('z-index: var(--census-header-bed-cell-layer)');
   });
 });

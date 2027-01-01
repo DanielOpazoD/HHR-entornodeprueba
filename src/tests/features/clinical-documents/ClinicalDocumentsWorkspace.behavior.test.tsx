@@ -10,7 +10,7 @@ vi.mock(
 );
 import { listActiveClinicalDocumentTemplates } from '@/features/clinical-documents/controllers/clinicalDocumentTemplateController';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { buildClinicalDocumentPrintHtml } from '@/features/clinical-documents/services/clinicalDocumentPrintHtmlBuilder';
 import * as compatibility from '@/domain/clinical-documents/compatibility';
@@ -25,6 +25,11 @@ import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTy
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 const { openClinicalDocumentBrowserPrintPreview } = vi.hoisted(() => ({
   openClinicalDocumentBrowserPrintPreview: vi.fn(async () => true),
@@ -47,9 +52,7 @@ const notificationApi = {
   confirm: vi.fn().mockResolvedValue(true),
 };
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => notificationApi,
-}));
+const render = createUIRender(createTestUIValue(notificationApi));
 
 vi.mock('@/constants/firestorePaths', async importOriginal => {
   const actual = await importOriginal<typeof import('@/constants/firestorePaths')>();
@@ -122,8 +125,6 @@ const secondaryTemplate: ClinicalDocumentTemplate = {
   defaultFooterMedicoLabel: 'Médico',
   defaultFooterEspecialidadLabel: 'Especialidad',
 };
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 
 vi.mock('@/services/repositories/ClinicalDocumentRepository', () => ({
   ClinicalDocumentRepository: {

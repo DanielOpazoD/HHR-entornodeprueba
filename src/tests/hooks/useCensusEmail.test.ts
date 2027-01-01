@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { useCensusEmail } from '@/features/census/email/hooks/useCensusEmail';
-import { useConfirmDialog } from '@/context/UIContext';
 import { useCensusEmailRecipientLists } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
 import { useCensusEmailDeliveryActions } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 import { DailyRecord } from '@/types/domain/dailyRecord';
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: vi.fn(),
-}));
 
 vi.mock('@/features/census/email/hooks/useCensusEmailRecipientLists', () => ({
   useCensusEmailRecipientLists: vi.fn(),
@@ -24,6 +20,9 @@ describe('useCensusEmail', () => {
   const warning = vi.fn();
   const error = vi.fn();
   const sendEmail = vi.fn();
+  const renderHook = createUIRenderHook(
+    createTestUIValue({ confirm: mockConfirm, warning, error })
+  );
 
   const defaultParams = {
     record: {
@@ -47,12 +46,6 @@ describe('useCensusEmail', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-
-    vi.mocked(useConfirmDialog).mockReturnValue({
-      confirm: mockConfirm,
-      warning,
-      error,
-    } as unknown as ReturnType<typeof useConfirmDialog>);
 
     vi.mocked(useCensusEmailRecipientLists).mockReturnValue({
       flushRecipients: vi.fn(),

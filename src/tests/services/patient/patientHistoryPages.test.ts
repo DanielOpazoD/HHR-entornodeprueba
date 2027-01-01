@@ -6,9 +6,12 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   visitLocalRecords: async (visit: (record: unknown) => void) =>
     Object.values(await mocks.local()).forEach(visit),
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
 import { loadPatientHistoryRecords } from '@/features/census/services/patientHistoryRecordLoader';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const record = (date: string) =>
   DataFactory.createMockDailyRecord(date, {

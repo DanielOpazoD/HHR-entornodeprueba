@@ -62,7 +62,7 @@ export const LabTrendToolbar: React.FC<LabTrendToolbarProps> = ({
           className={clsx(
             'h-7 rounded-md px-2 text-[10px] font-semibold transition sm:px-2.5 sm:text-[11px]',
             timeRange === option.value
-              ? 'bg-slate-800 text-white shadow-sm'
+              ? 'hhr-selected'
               : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
           )}
         >

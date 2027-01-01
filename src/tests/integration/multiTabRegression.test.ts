@@ -88,10 +88,6 @@ vi.mock('@/services/storage/sync', () => ({
   renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
 vi.mock('@/utils/recordInvariants', () => ({
   normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
 }));
@@ -133,6 +129,10 @@ import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/sto
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const buildPatient = (bedId: string, overrides: Partial<PatientData> = {}): PatientData => ({
   bedId,

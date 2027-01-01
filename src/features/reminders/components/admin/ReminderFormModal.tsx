@@ -284,7 +284,7 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
                 onClick={() => toggleShift(option.value)}
                 className={`rounded-full border px-3 py-2 text-xs font-black transition ${
                   draft.targetShifts.includes(option.value)
-                    ? 'border-slate-900 bg-slate-900 text-white'
+                    ? 'hhr-selected border-teal-500'
                     : 'border-slate-200 bg-white text-slate-600'
                 }`}
               >

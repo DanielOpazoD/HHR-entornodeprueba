@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+
 import { jsPDF } from 'jspdf';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -10,12 +10,13 @@ import { addStaffAndChecklist, addNovedadesSection } from '@/services/pdf/handof
 import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 
 const notifyError = vi.hoisted(() => vi.fn());
-vi.mock('@/context/UIContext', () => ({ useNotification: () => ({ error: notifyError }) }));
+const renderHook = createUIRenderHook(createTestUIValue({ error: notifyError }));
 vi.mock('@/context/AuditContext', () => ({
   useAuditContext: () => ({ logHandoffNovedadesModified: vi.fn(), userId: 'synthetic-user' }),
 }));
 
 import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffManagement';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const createDailyRecordFixture = (overrides: Partial<DailyRecord> = {}) =>
   DataFactory.createMockDailyRecord(overrides.date ?? '2026-10-29', overrides);

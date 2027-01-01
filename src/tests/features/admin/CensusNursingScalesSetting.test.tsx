@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CensusNursingScalesSetting } from '@/features/admin/components/CensusNursingScalesSetting';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const table = vi.hoisted(() => ({
   config: { pageMargin: 12, nursingScalesVisible: undefined as boolean | undefined },
@@ -10,7 +11,7 @@ const save = vi.hoisted(() => vi.fn());
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('@/context/TableConfigContext', () => ({ useTableConfig: () => table }));
 vi.mock('@/services/storage/tableConfigService', () => ({ saveTableConfig: save }));
-vi.mock('@/context/UIContext', () => ({ useNotification: () => ({ notify }) }));
+const render = createUIRender(createTestUIValue({ notify }));
 
 describe('Configuración › Braden y Downton en el censo diario', () => {
   it('starts on and turns the scales off for everyone in the shared table configuration', () => {
