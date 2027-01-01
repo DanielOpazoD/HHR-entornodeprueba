@@ -586,10 +586,12 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
     ).toThrow();
   });
 
-  it('uses verifyIdTokenFast on warm-cache DICOM slices and escalates to full verifyIdToken after TTL expiry', async () => {
+  it('uses verifyIdTokenFast on warm-cache DICOM slices, isolates tokens per session, and escalates after TTL expiry', async () => {
     let clock = 10_000;
     const verifyIdTokenFast = vi.fn(async (token: string) => {
-      if (token !== 'synthetic-id-token') throw new Error('invalid');
+      if (token !== 'synthetic-id-token' && token !== 'revoked-prior-session-token') {
+        throw new Error('invalid');
+      }
       return { uid: SUBJECT, sub: SUBJECT, email: 'Clinico@Example.TEST' };
     });
     const deps = dependencies({
@@ -606,7 +608,7 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
       expect(deps.verifyIdToken).toHaveBeenCalledTimes(1);
       expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(1);
 
-      // Second slice within 45s: verified locally by verifyIdTokenFast with 0 full revocation RPCs & 0 role reads.
+      // Second slice within 45s with the same token: verified locally by verifyIdTokenFast with 0 full revocation RPCs & 0 role reads.
       clock += 10_000;
       const second = await post(endpoint, { action: 'instance', ticket });
       expect(second.status).toBe(200);
@@ -614,12 +616,23 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
       expect(deps.verifyIdToken).toHaveBeenCalledTimes(1);
       expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(1);
 
-      // After 45s TTL expiry: escalates back to full verifyIdToken + resolveRoleForEmail.
+      // Different (revoked) token for the same user MUST NOT inherit the warm cache entry.
+      const revoked = await post(
+        endpoint,
+        { action: 'instance', ticket },
+        { authorization: 'Bearer revoked-prior-session-token' }
+      );
+      expect(revoked.status).toBe(401);
+      expect(verifyIdTokenFast).toHaveBeenCalledTimes(3);
+      expect(deps.verifyIdToken).toHaveBeenCalledTimes(2);
+      expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(1);
+
+      // After 45s TTL expiry: original token escalates back to full verifyIdToken + resolveRoleForEmail.
       clock += 46_000;
       const expired = await post(endpoint, { action: 'instance', ticket });
       expect(expired.status).toBe(200);
-      expect(verifyIdTokenFast).toHaveBeenCalledTimes(3);
-      expect(deps.verifyIdToken).toHaveBeenCalledTimes(2);
+      expect(verifyIdTokenFast).toHaveBeenCalledTimes(4);
+      expect(deps.verifyIdToken).toHaveBeenCalledTimes(3);
       expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(2);
     });
   });

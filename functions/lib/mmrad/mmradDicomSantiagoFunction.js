@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const { normalizeEmail } = require('../auth/authEmailUtils');
 const { MMRAD_ALLOWED_ROLES, canAccessMmradRole } = require('../auth/rolePredicates');
 const {
@@ -124,10 +125,10 @@ const createMmradDicomSantiagoHandler = ({
       body && typeof body === 'object' && !Array.isArray(body) && body.action === 'instance';
 
     // Opening a study always checks Auth revocation (`verifyIdToken`) and the user's radiology
-    // role, warming a short-lived 45s cache. Per-slice instance requests verify the JWT signature
-    // and expiry locally first and reuse that 45s cache so rapid series streaming avoids an
-    // Identity Toolkit RPC + Firestore read per slice while keeping revocation bounded to 45s.
+    // role, warming a short-lived 45s cache bound to the exact verified token fingerprint
+    // (SHA-256 digest) so a new session can never renew access for an older revoked token.
     const currentMs = now();
+    const tokenFingerprint = crypto.createHash('sha256').update(token).digest('hex');
     let decoded = null;
     let roleVerifiedViaCache = false;
     if (isExplicitSliceAction && verifyIdTokenFast !== verifyIdToken) {
@@ -140,7 +141,7 @@ const createMmradDicomSantiagoHandler = ({
       const fastSubject = typeof fastDecoded?.sub === 'string' ? fastDecoded.sub : '';
       const fastEmail = normalizeEmail(fastDecoded?.email);
       if (!fastSubject || !fastEmail) return unauthenticated();
-      if (hasFreshAuthorizedRole(`${fastSubject}:${fastEmail}`, currentMs)) {
+      if (hasFreshAuthorizedRole(`${fastSubject}:${fastEmail}:${tokenFingerprint}`, currentMs)) {
         decoded = fastDecoded;
         roleVerifiedViaCache = true;
       }
@@ -157,7 +158,7 @@ const createMmradDicomSantiagoHandler = ({
     const email = normalizeEmail(decoded?.email);
     if (!subject || !email) return unauthenticated();
 
-    const roleCacheKey = `${subject}:${email}`;
+    const roleCacheKey = `${subject}:${email}:${tokenFingerprint}`;
     if (
       !roleVerifiedViaCache &&
       (!isExplicitSliceAction || !hasFreshAuthorizedRole(roleCacheKey, currentMs))
