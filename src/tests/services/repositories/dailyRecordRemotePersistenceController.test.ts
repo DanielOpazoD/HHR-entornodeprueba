@@ -1,23 +1,17 @@
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import * as session from '@/services/session/sessionStorageTransition';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
-const { saveToIndexedDBMock, isFirestoreEnabledMock, resolveRemoteWriteRecoveryMock } = vi.hoisted(
-  () => ({
-    saveToIndexedDBMock: vi.fn(),
-    isFirestoreEnabledMock: vi.fn(),
-    resolveRemoteWriteRecoveryMock: vi.fn(),
-  })
-);
+const { saveToIndexedDBMock, resolveRemoteWriteRecoveryMock } = vi.hoisted(() => ({
+  saveToIndexedDBMock: vi.fn(),
+  resolveRemoteWriteRecoveryMock: vi.fn(),
+}));
 
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   saveRecord: saveToIndexedDBMock,
   saveRecordStrict: saveToIndexedDBMock,
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: isFirestoreEnabledMock,
 }));
 
 vi.mock('@/services/repositories/dailyRecordRemoteWriteController', () => ({
@@ -60,10 +54,14 @@ const buildAuthorityReceipt = () => ({
   },
 });
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('dailyRecordRemotePersistenceController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    isFirestoreEnabledMock.mockReturnValue(true);
+    setFirestoreEnabled(true);
     saveToIndexedDBMock.mockResolvedValue({
       ok: true,
       operation: 'save',
@@ -77,7 +75,7 @@ describe('dailyRecordRemotePersistenceController', () => {
   });
 
   it('persists locally and skips remote write when Firestore is disabled', async () => {
-    isFirestoreEnabledMock.mockReturnValue(false);
+    setFirestoreEnabled(false);
     const remoteWrite = vi.fn();
 
     const { next: result, result: state } = await persistLocalAndAttemptRemoteSync({

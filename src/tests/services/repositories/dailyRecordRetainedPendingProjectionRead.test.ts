@@ -1,11 +1,11 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-const { firestoreEnabled, loadRemote, subscriptionCallbacks } = vi.hoisted(() => ({
-  firestoreEnabled: { value: false },
+const { loadRemote, subscriptionCallbacks } = vi.hoisted(() => ({
   loadRemote: vi.fn(),
   subscriptionCallbacks: [] as Array<
     (
@@ -14,10 +14,6 @@ const { firestoreEnabled, loadRemote, subscriptionCallbacks } = vi.hoisted(() =>
       metadata: { fromCache: boolean; hasPendingWrites: boolean }
     ) => void
   >,
-}));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => firestoreEnabled.value,
 }));
 vi.mock('@/services/repositories/dailyRecordRemoteLoader', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/repositories/dailyRecordRemoteLoader')>()),
@@ -67,12 +63,16 @@ const remoteLoad = (record: DailyRecord) => ({
   cachedLocally: false,
 });
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('a read that meets a pending local edit publishes the retained projection', () => {
   beforeEach(async () => {
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
     localStorage.clear();
-    firestoreEnabled.value = false;
+    setFirestoreEnabled(false);
     loadRemote.mockReset();
     subscriptionCallbacks.length = 0;
   });
@@ -99,7 +99,7 @@ describe('a read that meets a pending local edit publishes the retained projecti
   });
 
   it('a manual sync keeps the pending edit instead of the newer remote copy', async () => {
-    firestoreEnabled.value = true;
+    setFirestoreEnabled(true);
     await queueDailyRecordSyncTaskWithLocalRecord(pendingEdit(), undefined, {
       authoringSession: captureAuthoringSession(),
     });
@@ -134,7 +134,7 @@ describe('a read never publishes another copy over a pending local edit', () => 
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
     localStorage.clear();
-    firestoreEnabled.value = false;
+    setFirestoreEnabled(false);
     loadRemote.mockReset();
     subscriptionCallbacks.length = 0;
   });
@@ -164,7 +164,7 @@ describe('a read never publishes another copy over a pending local edit', () => 
   });
 
   it('a manual sync publishes an edit saved while the remote read was in flight', async () => {
-    firestoreEnabled.value = true;
+    setFirestoreEnabled(true);
     await hospitalDB.dailyRecords.put(base());
     loadRemote.mockImplementation(async () => {
       await queueDailyRecordSyncTaskWithLocalRecord(pendingEdit(), undefined, {
@@ -199,7 +199,7 @@ describe('a read never publishes another copy over a pending local edit', () => 
   });
 
   it('a manual sync with a missing remote keeps the in-flight edit', async () => {
-    firestoreEnabled.value = true;
+    setFirestoreEnabled(true);
     await hospitalDB.dailyRecords.put(base());
     loadRemote.mockImplementation(async () => {
       await queueDailyRecordSyncTaskWithLocalRecord(pendingEdit(), undefined, {
@@ -219,7 +219,7 @@ describe('a read never publishes another copy over a pending local edit', () => 
 });
 
 it('a missing read cannot confirm a row replaced during the request without a holder', async () => {
-  firestoreEnabled.value = true;
+  setFirestoreEnabled(true);
   await hospitalDB.syncQueue.clear();
   await hospitalDB.dailyRecords.put(base());
   loadRemote.mockImplementation(async () => {

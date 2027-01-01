@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setActiveHospitalId } from '@/constants/activeHospital';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const mockRunTransaction = vi.fn();
 
@@ -28,12 +29,6 @@ const { mockCreateOperationalError, mockRecordOperationalErrorTelemetry } = vi.h
   mockRecordOperationalErrorTelemetry: vi.fn(),
 }));
 
-vi.mock('@/constants/firestorePaths', () => ({
-  COLLECTIONS: { HOSPITALS: 'hospitals' },
-  HOSPITAL_COLLECTIONS: { DELETED_RECORDS: 'deletedRecords' },
-  getActiveHospitalId: vi.fn(() => 'hospital-1'),
-}));
-
 vi.mock('@/services/observability/operationalError', () => ({
   createOperationalError: (payload: unknown) => mockCreateOperationalError(payload),
 }));
@@ -59,6 +54,13 @@ import {
   ConcurrencyError,
   updateRecordPartiallyAtomically,
 } from '@/services/storage/firestore/firestoreWriteSupport';
+
+beforeEach(() => {
+  setActiveHospitalId('hospital-1');
+});
+afterEach(() => {
+  setActiveHospitalId('hanga_roa');
+});
 
 describe('updateRecordPartiallyAtomically', () => {
   const makeTx = (snap: { exists: () => boolean; data?: () => Record<string, unknown> }) => ({

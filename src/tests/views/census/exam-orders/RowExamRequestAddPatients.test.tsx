@@ -19,7 +19,6 @@ import { resolvePatientRowCapabilities } from '@/features/census/controllers/pat
 vi.mock('@/features/census/components/exam-request/examRequestPrintController', () => ({
   runExamRequestPrint: vi.fn(),
 }));
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
 const CENSUS_DATE = '2026-11-08';
 const visibleBeds: BedDefinition[] = ['R1', 'R2', 'R3'].map(id => ({

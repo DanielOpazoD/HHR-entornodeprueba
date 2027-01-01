@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
-  firebaseEnvironmentPolicyLogger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
-}));
-
 import {
   parseEmulatorHost,
   decodeBase64,

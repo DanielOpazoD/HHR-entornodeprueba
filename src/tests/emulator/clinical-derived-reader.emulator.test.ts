@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { setActiveHospitalId } from '@/constants/activeHospital';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 
-const { recordOperationalTelemetry } = vi.hoisted(() => ({ recordOperationalTelemetry: vi.fn() }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
 let activeDb: unknown;
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   get db() {
@@ -57,6 +57,7 @@ describe('clinical derived reader against real Firestore', () => {
   });
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearOperationalTelemetryEvents();
     setActiveHospitalId('hanga_roa');
     await environment.clearFirestore();
   });
@@ -91,7 +92,7 @@ describe('clinical derived reader against real Firestore', () => {
         fromCache: false,
       });
     }
-    expect(recordOperationalTelemetry).not.toHaveBeenCalled();
+    expect(getOperationalTelemetryEvents()).toEqual([]);
   });
   it.each([
     ['schema', 'ep_a', episode('ep_a', { schemaVersion: 2 })],

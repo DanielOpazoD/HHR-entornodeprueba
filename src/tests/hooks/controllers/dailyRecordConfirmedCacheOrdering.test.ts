@@ -13,10 +13,6 @@ import {
 import { setRemoteConfirmedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import { reconcileDailyRecordQueryResult } from '@/hooks/controllers/dailyRecordQueryResultPrecedence';
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn(), recordError: vi.fn() },
-}));
-
 const queryResult = (
   record: DailyRecordQueryResult['record'],
   sourceOfTruth: DailyRecordQueryResult['runtime']['sourceOfTruth'],

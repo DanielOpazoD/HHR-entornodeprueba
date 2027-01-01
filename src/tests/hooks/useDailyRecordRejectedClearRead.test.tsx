@@ -19,11 +19,6 @@ import {
 const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
-vi.mock('@/utils/dateCoreUtils', async () => ({
-  ...(await vi.importActual('@/utils/dateCoreUtils')),
-  getTodayISO: () => '2025-12-27',
-}));
-
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ checkVersion: vi.fn(), currentVersion: 1, isOutdated: false }),
 }));
@@ -34,6 +29,14 @@ vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
 }));
 
 const mockDate = '2025-12-27';
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2025-12-27T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('authoritative reads after rejected clears', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -22,6 +22,7 @@ import {
   createDailyRecordQueryResult,
   createDailyRecordReadResult,
 } from '@/services/repositories/contracts/dailyRecordQueries';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
@@ -30,12 +31,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
-
-const transport = vi.hoisted(() => ({ enabled: true }));
-vi.mock('@/services/repositories/repositoryConfig', async original => ({
-  ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => transport.enabled,
-}));
 
 // The stored day stands in for the server. A stale attempt must reload it, even
 // when the visible record and the query cache are both behind.
@@ -165,7 +160,7 @@ const readPersisted = async (pending = 0) => {
 };
 
 beforeEach(async () => {
-  transport.enabled = true;
+  setFirestoreEnabled(true);
   resetDailyRecordFreshnessGateForTests();
   clearPendingDailyRecordPatchesForTests();
   await hospitalDB.syncQueue.clear();
@@ -173,6 +168,7 @@ beforeEach(async () => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 });
 afterEach(() => {
+  setFirestoreEnabled(true);
   vi.restoreAllMocks();
   clearPendingDailyRecordPatchesForTests();
 });
@@ -262,13 +258,13 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
   it('retains the stored history and pending task when the conflict recovery read fails', async () => {
     const stale = record([event('R2')]);
     await hospitalDB.dailyRecords.put(stale);
-    transport.enabled = false;
+    setFirestoreEnabled(false);
     await updatePartialDetailed(
       date,
       { rayenSyncHistory: [event('R2', 'partial')] },
       { authoringSession: captureAuthoringSession(), baseRecord: stale }
     );
-    transport.enabled = true;
+    setFirestoreEnabled(true);
     const before = await hospitalDB.syncQueue.toArray();
     const { hook, dailyRecord } = mountTab(stale, stale);
     dailyRecord.getForDateWithMeta.mockRejectedValue(new Error('LECTURA SINTETICA FALLIDA'));

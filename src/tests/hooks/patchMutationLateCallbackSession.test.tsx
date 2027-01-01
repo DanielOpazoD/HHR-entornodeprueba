@@ -29,10 +29,6 @@ import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRep
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 /**
  * W14-H3 — a census edit whose answer arrives after its session ended must not touch the next
  * session's census cache. Logout clears the query cache (useAuthState.ts, clearQueryCache); a

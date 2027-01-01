@@ -3,10 +3,6 @@ import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase
 import * as auditService from '@/services/admin/auditService';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
-vi.mock('@/services/admin/auditService', () => ({
-  getAuditLogs: vi.fn(),
-}));
-
 describe('executeFetchAuditLogs', () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -4,9 +4,6 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const remote = vi.hoisted(() => ({ day: null as unknown, duringFetch: async () => {} }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 vi.mock('@/services/repositories/dailyRecordRemoteLoader', () => ({
   loadRemoteRecordWithFallback: vi.fn(),
 }));

@@ -11,9 +11,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   db.version(1).stores({ catalogs: 'id' });
   return { hospitalDB: db, ensureDbReady: () => db.open() };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
 vi.mock('@/services/storage/firestore', () => ({
   getNurseCatalogFromFirestore: vi.fn(async () => []),
   getTensCatalogFromFirestore: vi.fn(async () => []),
@@ -32,7 +29,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { getCatalogValues } from '@/services/storage/indexeddb/indexedDbCatalogService';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import * as remote from '@/services/storage/firestore';
 import {
   useNursesQuery,
@@ -74,10 +71,14 @@ const cases = [
   },
 ];
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('catalog point reads through repository and queries', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     await hospitalDB.open();
     await catalogs.clear();
   });
@@ -124,7 +125,7 @@ describe('catalog point reads through repository and queries', () => {
       expect(await catalogs.get(entry.key)).toBeUndefined();
     });
     it(`${entry.key}: first load without Firestore offers defaults but cannot confirm a shared save`, async () => {
-      vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+      setFirestoreEnabled(false);
       const { wrapper } = createQueryClientTestWrapper();
       const { result } = renderHook(() => ({ query: entry.query(), save: entry.mutation() }), {
         wrapper,
@@ -215,7 +216,7 @@ describe('catalog point reads through repository and queries', () => {
   });
 
   it('a genuinely empty professionals catalog permits initial discovery', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     vi.mocked(remote.getProfessionalsCatalogFromFirestore).mockReset().mockResolvedValue([]);
     const { wrapper } = createQueryClientTestWrapper();
     const { result } = renderHook(
@@ -261,7 +262,7 @@ describe('catalog point reads through repository and queries', () => {
     CatalogRepository.subscribeProfessionals,
   ]) {
     it('routes local subscription failure to onError without publishing an empty list', async () => {
-      vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+      setFirestoreEnabled(false);
       const failRead = () => {
         throw failure;
       };

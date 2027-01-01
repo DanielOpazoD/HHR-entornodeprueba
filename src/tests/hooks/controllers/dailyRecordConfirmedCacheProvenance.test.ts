@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
@@ -8,13 +8,6 @@ import {
   setRemoteConfirmedDailyRecordQueryData,
 } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import { clearPendingDailyRecordPatchesForTests } from '@/hooks/controllers/dailyRecordPendingPatchController';
-
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: {
-    recordEvent: vi.fn(),
-    recordError: vi.fn(),
-  },
-}));
 
 describe('daily record acknowledged cache provenance', () => {
   afterEach(() => {

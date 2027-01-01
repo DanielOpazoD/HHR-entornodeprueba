@@ -33,7 +33,6 @@ vi.mock('@/services/storage/firestore', () => ({
   getRecordsRangeFromFirestore: mocks.getRemoteRecordsRange,
 }));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.downloadBlob }));
-vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/services/admin/utils/auditUtils', () => ({ getCurrentUserEmail: () => 'admin@hhr' }));
 
 import { buildClinicalDerivedBackupSection } from '@/services/exporters/clinicalDerivedBackupSection';

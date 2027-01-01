@@ -16,9 +16,6 @@ import { server, type ServerAnswer } from './dailyRecordWriteResultParityServer.
 import { describeThrown, runSaveInHook } from './dailyRecordWriteResultParityView.test-support';
 import { resolveSaveErrorFeedback } from '@/hooks/controllers/dailyRecordSyncNotificationController';
 
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedFirestoreRecordWrites(
     importOriginal
@@ -32,9 +29,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
   buildConflictId: () => 'synthetic-conflict',
   saveConflictVersionSnapshots: async () => ({ saved: false }),
-}));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
 }));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },

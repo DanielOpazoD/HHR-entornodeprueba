@@ -6,11 +6,11 @@ import {
   PATIENT_CLINICAL_FORMS,
 } from '../../../domain/forms/clinicalFormCatalog';
 import { exportClinicalFormDraft } from '../../../domain/forms/clinicalFormDraft';
+import type { ClinicalFormPreferences } from '../../../domain/forms/clinicalFormPreferences';
 import {
   loadClinicalFormPreferences,
   saveClinicalFormPreferences,
-  type ClinicalFormPreferences,
-} from '../../../domain/forms/clinicalFormPreferences';
+} from '../../../services/clinicalFormPreferencesStorage';
 import type {
   ClinicalFormId,
   ClinicalFormPatientOption,

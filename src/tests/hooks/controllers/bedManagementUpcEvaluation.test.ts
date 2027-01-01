@@ -7,10 +7,6 @@ import {
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 const setup = () => {
   const currentRecord = DataFactory.createMockDailyRecord('2026-09-04');
   currentRecord.beds.R1 = DataFactory.createMockPatient('R1', {

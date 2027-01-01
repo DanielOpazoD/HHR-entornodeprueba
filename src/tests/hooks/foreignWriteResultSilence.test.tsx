@@ -19,6 +19,7 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 import { afterAll, beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import {
   saveDetailed,
   updatePartialDetailed,
@@ -38,8 +39,6 @@ const remote = vi.hoisted(() => ({
   record: null as DailyRecord | null,
   write: vi.fn(),
   read: vi.fn(),
-  enabled: true,
-  reason: 'enabled' as string,
 }));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
@@ -49,13 +48,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', async original => 
   ...(await original<typeof import('@/services/storage/firestore/firestoreRecordWrites')>()),
   updateRecordPartial: remote.write,
   saveRecordToFirestore: remote.write,
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => remote.enabled,
-  getFirestoreSyncState: () => ({
-    mode: remote.enabled ? 'enabled' : 'disabled',
-    reason: remote.reason,
-  }),
 }));
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: vi.fn(),
@@ -116,8 +108,7 @@ beforeEach(async () => {
   base.meta = { revision: 1 };
   await hospitalDB.dailyRecords.put(base);
   remote.record = base;
-  remote.enabled = true;
-  remote.reason = 'enabled';
+  setFirestoreEnabled(true);
   remote.read.mockReset();
   remote.read.mockImplementation(async () => remote.record);
   remote.write.mockReset();
@@ -126,6 +117,7 @@ beforeEach(async () => {
   }));
 });
 afterEach(() => {
+  setFirestoreEnabled(true);
   vi.useRealTimers();
   Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
 });

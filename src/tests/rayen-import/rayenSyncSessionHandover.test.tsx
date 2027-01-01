@@ -47,9 +47,6 @@ vi.mock('@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation', asyn
     reportDate: '2026-08-15',
   }),
 }));
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: vi.fn(),
-}));
 // The discharged patient has no Eloísa clinical source to read; the fill itself stays real.
 vi.mock('@/features/rayen-import/clinicalFillRunner', async original => {
   const real = await original<typeof import('@/features/rayen-import/clinicalFillRunner')>();
