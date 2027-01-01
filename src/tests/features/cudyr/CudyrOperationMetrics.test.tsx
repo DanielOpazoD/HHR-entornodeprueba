@@ -14,7 +14,7 @@ import {
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: vi.fn(),
 }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+vi.mock('@/features/cudyr/services/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
 }));
 const dataset = () => buildCudyrReport(reportInput({ from: '2026-10-01', to: '2026-10-02' }));

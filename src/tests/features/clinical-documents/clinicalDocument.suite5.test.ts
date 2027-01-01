@@ -3,8 +3,8 @@ import {
   executeDeleteClinicalDocument,
   executePersistClinicalDocumentDraft,
   subscribeClinicalDocumentsByEpisodeKeys,
-} from '@/application/clinical-documents/clinicalDocumentUseCases';
-import type { ClinicalDocumentPort } from '@/application/clinical-documents/clinicalDocumentUseCases';
+} from '@/features/clinical-documents/services/clinicalDocumentUseCases';
+import type { ClinicalDocumentPort } from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import { queryClient, queryKeys } from '@/config/queryClient';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import type {

@@ -7,7 +7,7 @@ import {
   cudyrExclusionNoteRequired,
   type CudyrExclusionReason,
 } from '@/types/domain/cudyrExclusion';
-import { saveCudyrExclusion } from '@/services/cudyr/cudyrExclusionService';
+import { saveCudyrExclusion } from '@/features/cudyr/services/cudyrExclusionService';
 import { cudyrEligibilityOrigin } from '@/features/cudyr/report/cudyrDailyControl';
 import { cudyrDailyExclusionTarget } from '@/services/cudyr/cudyrReportFacts';
 import { Info } from 'lucide-react';

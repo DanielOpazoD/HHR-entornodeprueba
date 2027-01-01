@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BedDouble, Hospital, Siren, Stethoscope, type LucideIcon } from 'lucide-react';
-import { useAnchoredRadialRing } from '@/components/shared/useAnchoredRadialRing';
+import { useAnchoredRadialRing } from '@/features/census/hooks/useAnchoredRadialRing';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 /** Eloísa's own pages, opened from the mark in the census toolbar. */

@@ -5,7 +5,7 @@ import {
   cudyrControlStatus,
   cudyrEligibilityOrigin,
 } from '@/features/cudyr/report/cudyrDailyControl';
-import { cudyrMomentLabel } from '@/services/cudyr/cudyrReportPresentation';
+import { cudyrMomentLabel } from '@/features/cudyr/services/cudyrReportPresentation';
 
 export const CudyrExcludedCasesDialog = ({
   label,

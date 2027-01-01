@@ -9,7 +9,7 @@ import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entitie
 import { buildClinicalDocumentPatientFieldValues } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
 import { buildClinicalDocumentAiImportedRecord } from '@/features/clinical-documents/controllers/clinicalDocumentAiImportController';
 import { buildClinicalDocumentActor } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
-import { executeCreateClinicalDocumentDraft } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { executeCreateClinicalDocumentDraft } from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import { prepareClinicalDocumentJsonImportDraft } from '@/features/clinical-documents/use-cases/clinicalDocumentJsonUseCases';
 import { extractClinicalDocumentAiImportFileText } from '@/features/clinical-documents/services/clinicalDocumentAiFileTextService';
 import { transformClinicalDocumentAiImportText } from '@/features/clinical-documents/services/clinicalDocumentAiImportService';

@@ -12,9 +12,9 @@ import {
   readCudyrMonthProjection,
   type CudyrIndicatorMonthEntry,
 } from '@/services/cudyr/cudyrMonthProjectionService';
-import { decodeOfficialCudyrReport } from '@/services/cudyr/cudyrOfficialReport';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { decodeOfficialCudyrReport } from '@/features/cudyr/services/cudyrOfficialReport';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
 import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { getNextDay, getPreviousDay } from '@/utils/clinicalDayUtils';

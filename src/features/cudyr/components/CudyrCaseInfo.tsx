@@ -3,7 +3,10 @@ import {
   cudyrControlStatus,
   cudyrEligibilityOrigin,
 } from '@/features/cudyr/report/cudyrDailyControl';
-import { cudyrMomentLabel, cudyrResultOrigin } from '@/services/cudyr/cudyrReportPresentation';
+import {
+  cudyrMomentLabel,
+  cudyrResultOrigin,
+} from '@/features/cudyr/services/cudyrReportPresentation';
 
 export const CudyrCaseInfo = ({ row }: { row: CudyrReportRow }) => (
   <div className="rounded-lg bg-slate-50 p-3">

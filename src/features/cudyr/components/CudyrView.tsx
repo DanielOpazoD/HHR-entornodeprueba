@@ -10,7 +10,7 @@ import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { authoringSessionScope } from '@/services/session/authoringSession';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
 import {
   buildCudyrRecordVersion,
   buildCudyrViewModel,
@@ -21,7 +21,10 @@ import { CudyrMonthlyRecoveryStrip, CudyrMonthlyRecoveryTrigger } from './CudyrM
 import { useCudyrMonthlyRecovery } from '../hooks/useCudyrMonthlyRecovery';
 import { CudyrDailyTable } from './CudyrDailyTable';
 import { CudyrExclusionDialog } from './CudyrExclusionDialog';
-import { cudyrReportCache, cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
+import {
+  cudyrReportCache,
+  cudyrReportReadIncomplete,
+} from '@/features/cudyr/services/cudyrReportCache';
 
 export const CudyrView = ({
   readOnly = false,

@@ -16,7 +16,10 @@ import {
   sliceCudyrReportDataset,
 } from '@/services/cudyr/cudyrMonthProjectionService';
 import { prepareCudyrCensusApproval } from '@/services/cudyr/cudyrCensusApproval';
-import { cudyrReportCache, cudyrReportIsVerified } from '@/services/cudyr/cudyrReportCache';
+import {
+  cudyrReportCache,
+  cudyrReportIsVerified,
+} from '@/features/cudyr/services/cudyrReportCache';
 import { recoverCudyrMonthlyReports } from '@/features/cudyr/recovery/cudyrMonthlyRecovery';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import { pendingCudyrRecoveryPlan } from '@/features/cudyr/recovery/cudyrMonthlyRecoveryPlan';

@@ -9,7 +9,7 @@ import {
 import { hydrateClinicalDocumentRecord } from '@/domain/clinical-documents/compatibility';
 import { buildDocument, patient } from './useClinicalDocumentWorkspaceBootstrap.fixtures';
 
-vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', () => ({
+vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', () => ({
   subscribeClinicalDocumentsByEpisodeKeys: () => () => undefined,
 }));
 

@@ -1,7 +1,7 @@
 import { CUDYR_ADMIN_ADJUSTMENT_SOURCE } from '@/domain/evaluationScales/importedCudyr';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { CudyrReportRow } from '@/types/domain/cudyrReport';
-import { cudyrMomentLabel } from '@/services/cudyr/cudyrReportPresentation';
+import { cudyrMomentLabel } from '@/features/cudyr/services/cudyrReportPresentation';
 
 export const CudyrHistoricalSourceDialog = ({
   row,
