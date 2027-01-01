@@ -2,11 +2,10 @@
  * Firestore persistence and live subscription for hospital active-feature promotion stages
  * (`hospitals/{hospitalId}/settings/activeFeatures`).
  */
-import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { SETTINGS_DOCS, getSettingsDocPath } from '@/constants/firestorePaths';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
-import { subscribeToFirestoreDocument } from '@/services/storage/firestore/firestoreDocumentStore';
 import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
 import {
   ACTIVE_FEATURES_POLICY_SCHEMA_VERSION,
@@ -82,18 +81,41 @@ export const createActiveFeaturesPolicyService = (
       callback?.(getActiveFeaturesPolicySnapshot());
       return () => {};
     }
-    return subscribeToFirestoreDocument({
-      runtime,
-      resolveRef: getPolicyDocRef,
-      onData: data => {
-        const applied = applyActiveFeaturesPolicySnapshot(normalizeActiveFeaturesPolicy(data));
-        callback?.(applied);
-      },
-      onError: () => {
-        // Preserve the last validated cached snapshot on transient network/permission hiccups.
-        callback?.(getActiveFeaturesPolicySnapshot());
-      },
-    });
+    let active = true;
+    let unsubscribeSnapshot = () => {};
+
+    void Promise.resolve(runtime.ready)
+      .then(() => {
+        if (!active) return;
+        unsubscribeSnapshot = onSnapshot(
+          getPolicyDocRef(runtime),
+          snapshot => {
+            if (!active) return;
+            // Ignore empty cold-cache snapshots while offline so cached hospital stages survive.
+            if (!snapshot.exists() && snapshot.metadata.fromCache) {
+              callback?.(getActiveFeaturesPolicySnapshot());
+              return;
+            }
+            const applied = applyActiveFeaturesPolicySnapshot(
+              normalizeActiveFeaturesPolicy(snapshot.exists() ? snapshot.data() : undefined)
+            );
+            callback?.(applied);
+          },
+          () => {
+            if (!active) return;
+            // Preserve the last validated cached snapshot on transient network/permission hiccups.
+            callback?.(getActiveFeaturesPolicySnapshot());
+          }
+        );
+      })
+      .catch(() => {
+        if (active) callback?.(getActiveFeaturesPolicySnapshot());
+      });
+
+    return () => {
+      active = false;
+      unsubscribeSnapshot();
+    };
   },
 });
 

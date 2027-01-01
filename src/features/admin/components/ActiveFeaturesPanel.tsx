@@ -12,6 +12,7 @@ import {
   isActiveFeatureEnabledForRole,
   type ActiveFeatureKey,
   type ActiveFeatureStage,
+  type ActiveFeatureStages,
 } from '@/shared/access/activeFeaturesPolicy';
 import { getActiveFeaturesPolicySnapshot } from '@/services/storage/activeFeaturesStore';
 import {
@@ -93,11 +94,20 @@ export const ActiveFeaturesPanel: React.FC = () => {
 
   if (!isAdmin) return null;
 
+  const updateDraft = (updater: (current: ActiveFeatureStages) => ActiveFeatureStages) => {
+    setPanelState(prev => {
+      const nextDraft = updater(prev.draft);
+      const matchesSaved = areActiveFeatureStagesEqual(nextDraft, prev.savedPolicy.features);
+      return {
+        ...prev,
+        draft: nextDraft,
+        draftBaseRevision: matchesSaved ? prev.savedPolicy.revision : prev.draftBaseRevision,
+      };
+    });
+  };
+
   const setStage = (key: ActiveFeatureKey, stage: ActiveFeatureStage) => {
-    setPanelState(prev => ({
-      ...prev,
-      draft: { ...prev.draft, [key]: stage },
-    }));
+    updateDraft(prev => ({ ...prev, [key]: stage }));
   };
 
   const handleSave = async () => {
@@ -168,12 +178,7 @@ export const ActiveFeaturesPanel: React.FC = () => {
               variant="ghost"
               size="sm"
               disabled={saving || isDefaultDraft}
-              onClick={() =>
-                setPanelState(prev => ({
-                  ...prev,
-                  draft: { ...DEFAULT_ACTIVE_FEATURE_STAGES },
-                }))
-              }
+              onClick={() => updateDraft(() => ({ ...DEFAULT_ACTIVE_FEATURE_STAGES }))}
             >
               <RotateCcw size={13} className="mr-1.5" aria-hidden="true" />
               Por defecto
