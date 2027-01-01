@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
@@ -14,10 +15,6 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 // SDK listener, the local database, the server read and the refused write are synthetic.
 vi.unmock('@/application/ports/dailyRecordPort');
 const mocks = vi.hoisted(() => ({ subscribe: vi.fn(), getLocal: vi.fn(async () => null) }));
-let repository: DailyRecordRepositoryPort;
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({ dailyRecord: repository }),
-}));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
@@ -85,7 +82,7 @@ describe('opening a day without census after a save of another day failed', () =
     mocks.subscribe.mockImplementation(() => () => {});
     const port = (await import('@/application/ports/dailyRecordPort'))
       .defaultDailyRecordRepositoryPort;
-    repository = {
+    const repository = {
       ...port,
       getForDateWithMeta: vi.fn(async (date: string, syncFromRemote?: boolean) => {
         if (date === previousDay)
@@ -98,11 +95,14 @@ describe('opening a day without census after a save of another day failed', () =
         return new Promise<DailyRecordReadResult>(() => {});
       }),
     } as DailyRecordRepositoryPort;
+    const repositories = createRepositoryContainer({ dailyRecord: repository });
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+      </QueryClientProvider>
     );
     const renders: Array<{ date: string; bootstrapPhase: string; syncStatus: string }> = [];
     const view = renderHook(

@@ -4,16 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 
 vi.unmock('@/application/ports/dailyRecordPort');
-let repository: DailyRecordRepositoryPort;
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({ dailyRecord: repository }),
-}));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
@@ -60,11 +57,12 @@ describe('persistent lazy subscription load failure in the recovery owner', () =
       const read = createDailyRecordReadResult(date, record, 'indexeddb');
       const getForDateWithMeta = vi.fn().mockResolvedValue(read);
       const subscribe = vi.fn(port.subscribeDetailed);
-      repository = {
+      const repository: DailyRecordRepositoryPort = {
         ...port,
         getForDateWithMeta,
         subscribeDetailed: subscribe,
       };
+      const repositories = createRepositoryContainer({ dailyRecord: repository });
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: Infinity } },
       });
@@ -77,7 +75,9 @@ describe('persistent lazy subscription load failure in the recovery owner', () =
         .getQueryCache()
         .subscribe(() => publications.push(client.getQueryData(getDailyRecordQueryKey(date))));
       const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        <QueryClientProvider client={client}>
+          <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+        </QueryClientProvider>
       );
       const phases: string[] = [];
       const { result, rerender, unmount } = renderHook(

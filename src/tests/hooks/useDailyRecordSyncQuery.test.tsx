@@ -2,62 +2,29 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 
-const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
-  mockDailyRecordRepositoryPort: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    save: vi.fn().mockResolvedValue({
-      date: '2025-12-27',
-      savedHere: true,
-      state: 'confirmed',
-      localCopy: 'current',
-    }),
-    subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn().mockResolvedValue({
-      date: '2025-12-27',
-      savedHere: true,
-      state: 'confirmed',
-      localCopy: 'current',
-    }),
-    initializeDay: vi.fn(),
-    delete: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    getAvailableDates: vi.fn(),
-    getMonthRecords: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
+const confirmedWrite: DailyRecordWriteResult = {
+  date: '2025-12-27',
+  savedHere: true,
+  state: 'confirmed',
+  localCopy: 'current',
+};
+const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
+mockDailyRecordRepositoryPort.save.mockResolvedValue(confirmedWrite);
+mockDailyRecordRepositoryPort.updatePartial.mockResolvedValue(confirmedWrite);
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/utils/dateCoreUtils', async () => {
   const actual = await vi.importActual('@/utils/dateCoreUtils');
   return {
     ...actual,
     getTodayISO: () => '2025-12-27',
-  };
-});
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
-    save: mockDailyRecordRepositoryPort.save,
-    delete: mockDailyRecordRepositoryPort.delete,
-  },
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/context/RepositoryContext')>();
-  return {
-    ...actual,
-    useRepositories: () => ({
-      dailyRecord: mockDailyRecordRepositoryPort,
-    }),
   };
 });
 
@@ -89,7 +56,11 @@ const createDeferred = <T,>() => {
 
 const createWrapper = () => {
   const { wrapper } = createQueryClientTestWrapper({
-    wrapChildren: children => <UIProvider>{children}</UIProvider>,
+    wrapChildren: children => (
+      <RepositoryProvider value={repositories}>
+        <UIProvider>{children}</UIProvider>
+      </RepositoryProvider>
+    ),
   });
   return wrapper;
 };
@@ -147,9 +118,7 @@ describe('useDailyRecordSyncQuery', () => {
   });
 
   it('should fetch the record on mount', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(mockRecord)
-    );
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(mockRecord));
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -159,21 +128,15 @@ describe('useDailyRecordSyncQuery', () => {
       expect(result.current.record).toEqual(mockRecord);
     });
 
-    expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-      mockDate,
-      false
-    );
+    expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, false);
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-        mockDate,
-        true
-      );
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, true);
     });
   });
 
   it('keeps local data visible before deferred remote hydration completes', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(
       async (_date, syncFromRemote) => buildReadResult(syncFromRemote ? null : mockRecord)
     );
 
@@ -185,10 +148,7 @@ describe('useDailyRecordSyncQuery', () => {
       expect(result.current.record).toEqual(mockRecord);
     });
 
-    expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-      mockDate,
-      false
-    );
+    expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, false);
   });
 
   it('promotes a local miss immediately without waiting for idle or duplicating recovery', async () => {
@@ -199,17 +159,14 @@ describe('useDailyRecordSyncQuery', () => {
       createDeferred<
         import('@/services/repositories/contracts/dailyRecordQueries').DailyRecordReadResult
       >();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(
       async (_date, syncFromRemote) => (syncFromRemote ? remote.promise : buildReadResult(null))
     );
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
     });
     await waitFor(() =>
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-        mockDate,
-        true
-      )
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, true)
     );
     expect(idle).toHaveBeenCalled(); // Deliberately never execute its callback.
     expect(result.current.bootstrapPhase).toBe('remote_record_bootstrapping');
@@ -224,9 +181,7 @@ describe('useDailyRecordSyncQuery', () => {
     await waitFor(() => expect(result.current.bootstrapPhase).toBe('confirmed_empty'));
     expect(mockExecuteSyncDailyRecord).not.toHaveBeenCalled();
     expect(
-      vi
-        .mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta)
-        .mock.calls.filter(([, remote]) => remote)
+      mockDailyRecordRepositoryPort.getForDateWithMeta.mock.calls.filter(([, remote]) => remote)
     ).toHaveLength(1);
   });
 
@@ -240,15 +195,11 @@ describe('useDailyRecordSyncQuery', () => {
           result: import('@/services/repositories/contracts/dailyRecordQueries').DailyRecordReadResult
         ) => void)
       | undefined;
-    vi.mocked(defaultDailyRecordRepositoryPort.subscribeDetailed).mockImplementation(
-      (_date, cb) => {
-        emitSnapshot = cb;
-        return vi.fn();
-      }
-    );
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(mockRecord)
-    );
+    mockDailyRecordRepositoryPort.subscribeDetailed.mockImplementation((_date, cb) => {
+      emitSnapshot = cb;
+      return vi.fn();
+    });
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(mockRecord));
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -270,16 +221,14 @@ describe('useDailyRecordSyncQuery', () => {
     await waitFor(() => expect(cancelIdle).toHaveBeenCalledWith(42));
     // Server already confirmed via live subscription: no redundant point read needed.
     expect(
-      vi
-        .mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta)
-        .mock.calls.filter(([, fromRemote]) => fromRemote)
+      mockDailyRecordRepositoryPort.getForDateWithMeta.mock.calls.filter(
+        ([, fromRemote]) => fromRemote
+      )
     ).toHaveLength(0);
   });
 
   it('should handle updates via saveAndUpdate', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(mockRecord)
-    );
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(mockRecord));
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -292,7 +241,7 @@ describe('useDailyRecordSyncQuery', () => {
       await result.current.saveAndUpdate(updatedRecord);
     });
 
-    expect(defaultDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
       updatedRecord,
       updatedRecord.lastUpdated,
       expect.objectContaining({ authoringSession: expect.objectContaining({ ownerKey: null }) })
@@ -304,9 +253,7 @@ describe('useDailyRecordSyncQuery', () => {
     const refreshed = { ...mockRecord, beds: { R1: patient } };
     const baseRecord = structuredClone(refreshed);
     baseRecord.beds.R1.medicalHandoffNote = 'Nota descartada';
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(refreshed)
-    );
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(refreshed));
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
     });
@@ -315,7 +262,7 @@ describe('useDailyRecordSyncQuery', () => {
     await act(async () => {
       await result.current.saveAndUpdate(updatedRecord, baseRecord);
     });
-    expect(defaultDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
       updatedRecord,
       baseRecord.lastUpdated,
       expect.objectContaining({ baseRecord })
@@ -323,9 +270,7 @@ describe('useDailyRecordSyncQuery', () => {
   });
 
   it('refreshes with one remote read of the day, published through its query', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(mockRecord)
-    );
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(mockRecord));
     mockExecuteSyncDailyRecord.mockImplementationOnce(
       async ({ date, read }: { date: string; read: (date: string) => Promise<unknown> }) => {
         await read(date);
@@ -338,7 +283,7 @@ describe('useDailyRecordSyncQuery', () => {
     });
 
     await waitFor(() => expect(result.current.record).not.toBeNull());
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockClear();
 
     result.current.refresh();
 
@@ -348,15 +293,12 @@ describe('useDailyRecordSyncQuery', () => {
       );
     });
     await waitFor(() =>
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledTimes(1)
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledTimes(1)
     );
     await new Promise(resolve => setTimeout(resolve, 20));
     // No second read after the refresh: its read already reached the census.
-    expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledTimes(1);
-    expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-      mockDate,
-      true
-    );
+    expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledTimes(1);
+    expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, true);
   });
 
   it.each(['unmount', 'owner change', 'same session'])(
@@ -368,7 +310,7 @@ describe('useDailyRecordSyncQuery', () => {
       const ownerKey = 'hhr_session_owner_v1';
       const initial = localStorage.getItem(ownerKey);
       try {
-        vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+        mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
           buildReadResult(mockRecord)
         );
 
@@ -380,7 +322,7 @@ describe('useDailyRecordSyncQuery', () => {
         });
 
         await waitFor(() => expect(result.current.record).not.toBeNull());
-        vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
+        mockDailyRecordRepositoryPort.getForDateWithMeta.mockClear();
 
         result.current.refresh();
         if (transition === 'unmount') unmount();
@@ -394,7 +336,7 @@ describe('useDailyRecordSyncQuery', () => {
 
           await deferredRefresh.promise;
         });
-        expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).not.toHaveBeenCalled();
+        expect(mockDailyRecordRepositoryPort.getForDateWithMeta).not.toHaveBeenCalled();
         expect(report.mock.calls.some(([name]) => name === 'refresh_daily_record')).toBe(
           transition === 'same session'
         );
@@ -409,7 +351,7 @@ describe('useDailyRecordSyncQuery', () => {
   it('forces a recovery sync once when today loads as empty', async () => {
     // Simulate a state where no record is found but remote hasn't confirmed missing
     // (e.g. temporarily_unavailable -> triggers remote_record_bootstrapping phase)
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       buildUnavailableReadResult()
     );
 
@@ -425,16 +367,14 @@ describe('useDailyRecordSyncQuery', () => {
   });
 
   it('does not attempt today-empty recovery while the runtime is local_only', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(null)
-    );
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(null));
 
     renderHook(() => useDailyRecordSyncQuery(mockDate, 'local_only'), {
       wrapper: createWrapper(),
     });
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
         mockDate,
         false
       );
@@ -444,7 +384,7 @@ describe('useDailyRecordSyncQuery', () => {
   });
 
   it('retries remote hydration when the runtime becomes ready after an initial local-empty read', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(
       async (_date, syncFromRemote) => buildReadResult(syncFromRemote ? mockRecord : null)
     );
 
@@ -460,7 +400,7 @@ describe('useDailyRecordSyncQuery', () => {
     );
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
         mockDate,
         false
       );
@@ -470,17 +410,14 @@ describe('useDailyRecordSyncQuery', () => {
     rerender({ remoteSyncStatus: 'ready' });
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-        mockDate,
-        true
-      );
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, true);
       expect(result.current.record).toEqual(mockRecord);
     });
   });
 
   it('retries automatically after an initial temporarily unavailable remote read', async () => {
     // First read returns unavailable, triggering recovery via executeSyncDailyRecord
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       buildUnavailableReadResult()
     );
 

@@ -3,7 +3,9 @@ import { executeBedManagementAction } from '@/hooks/controllers/bedManagementDis
 import { buildUpcCriteriaEvaluation } from '@/features/census/domain/upcCriteriaEvaluation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIProvider } from '@/context/UIContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
@@ -11,26 +13,12 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 
-const mockDailyRecordRepositoryPort = await vi.hoisted(async () => {
-  const { buildMockDailyRecordRepository } =
-    await import('@/tests/factories/dailyRecordRepositoryMock');
-  return vi.mocked(buildMockDailyRecordRepository());
-});
+const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
   getTodayISO: () => '2025-12-27',
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
-  useRepositories: () => ({ dailyRecord: mockDailyRecordRepositoryPort }),
 }));
 
 vi.mock('@/context/VersionContext', () => ({
@@ -64,8 +52,13 @@ const createDeferred = <T,>() => {
 };
 
 const createWrapper = () =>
-  createQueryClientTestWrapper({ wrapChildren: children => <UIProvider>{children}</UIProvider> })
-    .wrapper;
+  createQueryClientTestWrapper({
+    wrapChildren: children => (
+      <RepositoryProvider value={repositories}>
+        <UIProvider>{children}</UIProvider>
+      </RepositoryProvider>
+    ),
+  }).wrapper;
 
 describe('remote-confirmed UPC journal', () => {
   beforeEach(() => {
