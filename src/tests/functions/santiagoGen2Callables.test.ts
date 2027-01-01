@@ -270,26 +270,29 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       });
 
       const highMemory1GiB = [
-        ['archiveCudyrHistorySantiago', cudyrHistory.archiveCudyrHistorySantiago, 10],
-        ['readCudyrHistorySantiago', cudyrHistory.readCudyrHistorySantiago, 20],
+        ['archiveCudyrHistorySantiago', cudyrHistory.archiveCudyrHistorySantiago, 10, 60],
+        ['readCudyrHistorySantiago', cudyrHistory.readCudyrHistorySantiago, 10, 120],
         [
           'saveDailyRecordWithClinicalAuthoritySantiago',
           writeAuthority.saveDailyRecordWithClinicalAuthoritySantiago,
           10,
+          60,
         ],
         [
           'patchDailyRecordWithClinicalAuthoritySantiago',
           writeAuthority.patchDailyRecordWithClinicalAuthoritySantiago,
           20,
+          60,
         ],
         [
           'applyRayenClinicalEnrichmentBatchSantiago',
           rayenBatch.applyRayenClinicalEnrichmentBatchSantiago,
           10,
+          60,
         ],
       ] as const;
 
-      for (const [name, fn, expectedConcurrency] of highMemory1GiB) {
+      for (const [name, fn, expectedConcurrency, expectedTimeout] of highMemory1GiB) {
         expect(fn.__endpoint, name).toMatchObject({
           platform: 'gcfv2',
           region: ['southamerica-west1'],
@@ -299,7 +302,7 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
           concurrency: expectedConcurrency,
           minInstances: 0,
           maxInstances: 10,
-          timeoutSeconds: 60,
+          timeoutSeconds: expectedTimeout,
           callableTrigger: {},
         });
       }
