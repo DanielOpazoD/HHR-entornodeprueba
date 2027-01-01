@@ -389,6 +389,116 @@ describe('one direction rule between the folders of src/', () => {
     });
   });
 
+  describe('domain purity guard (AST)', () => {
+    for (const [label, targetFile] of [
+      ['src/services', 'src/services/storage/store.ts'],
+      ['src/hooks', 'src/hooks/useCensus.ts'],
+      ['src/context', 'src/context/AuthContext.tsx'],
+      ['src/components', 'src/components/shared/Card.tsx'],
+      ['same-feature services', 'src/features/alpha/services/alphaService.ts'],
+      ['same-feature hooks', 'src/features/alpha/hooks/useAlpha.ts'],
+      ['same-feature bridge', 'src/features/alpha/bridge/alphaBridge.ts'],
+      ['same-feature workflow', 'src/features/alpha/workflow/alphaWorkflow.ts'],
+      ['same-feature components', 'src/features/alpha/components/AlphaCard.tsx'],
+    ]) {
+      it(`rejects runtime import from feature domain into ${label}`, () => {
+        const alias = `@/${targetFile.replace(/^src\//, '').replace(/\.tsx?$/, '')}`;
+        const result = check({
+          'src/features/alpha/domain/purePolicy.ts': `import { x } from '${alias}';\nexport const y = x;\n`,
+          ...target(targetFile),
+        });
+        assert.equal(result.status, 1, result.output);
+        assert.ok(
+          result.stderr.includes(
+            `[domain-must-not-import-impure-layer] src/features/alpha/domain/purePolicy.ts -> ${targetFile}`
+          ),
+          result.stderr
+        );
+      });
+    }
+
+    it('rejects deferred import() from feature domain into impure layer', () => {
+      const result = check({
+        'src/features/alpha/domain/purePolicy.ts':
+          "export const load = () => import('@/services/storage/store');\n",
+        ...target('src/services/storage/store.ts'),
+      });
+      assert.equal(result.status, 1, result.output);
+      assert.ok(
+        result.stderr.includes(
+          '[domain-must-not-import-impure-layer] src/features/alpha/domain/purePolicy.ts -> src/services/storage/store.ts'
+        )
+      );
+    });
+
+    it('allows type-only imports and pure sibling imports from feature domain', () => {
+      const result = check({
+        'src/features/alpha/domain/purePolicy.ts': [
+          "import type { x } from '@/services/storage/store';",
+          "import type { s } from '../services/alphaService';",
+          "import { helper } from './helper';",
+          "import { contract } from '../contracts/alphaContract';",
+          'export type T = typeof x | typeof s;',
+          'export const out = helper + contract;',
+        ].join('\n'),
+        ...target('src/services/storage/store.ts'),
+        'src/features/alpha/services/alphaService.ts': 'export const s = 1;\n',
+        'src/features/alpha/domain/helper.ts': 'export const helper = 1;\n',
+        'src/features/alpha/contracts/alphaContract.ts': 'export const contract = 2;\n',
+      });
+      assert.equal(result.status, 0, result.output);
+    });
+
+    for (const [file, globalName, snippet] of [
+      [
+        'src/domain/census/rule.ts',
+        'document',
+        'export const parse = (s: string) => document.createElement("div");\n',
+      ],
+      [
+        'src/domain/census/rule.ts',
+        'fetch',
+        'export const load = () => fetch("https://example.invalid");\n',
+      ],
+      [
+        'src/features/alpha/domain/prefs.ts',
+        'localStorage',
+        'export const read = () => localStorage.getItem("k");\n',
+      ],
+      [
+        'src/features/alpha/domain/prefs.ts',
+        'sessionStorage',
+        'export const read = () => globalThis.sessionStorage.getItem("k");\n',
+      ],
+      [
+        'src/features/alpha/domain/prefs.ts',
+        'window',
+        'export const width = () => window.innerWidth;\n',
+      ],
+    ]) {
+      it(`rejects ${globalName} global in ${file}`, () => {
+        const result = check({ [file]: snippet });
+        assert.equal(result.status, 1, result.output);
+        assert.ok(
+          result.stderr.includes(
+            `[domain-must-not-use-browser-globals] ${file} usa global «${globalName}»`
+          ),
+          result.stderr
+        );
+      });
+    }
+
+    it('allows local variables, parameters, and property names matching browser global names in domain', () => {
+      const result = check({
+        'src/features/alpha/domain/safe.ts': [
+          'export interface Doc { document: string; window: number; }',
+          'export const read = (document: Doc, fetch: boolean) => ({ localStorage: document.document, fetch });',
+        ].join('\n'),
+      });
+      assert.equal(result.status, 0, result.output);
+    });
+  });
+
   it('rejects a top-level folder without a layer', () => {
     const result = check({ 'src/platform/probe.ts': 'export const x = 1;' });
     assert.equal(result.status, 1);
