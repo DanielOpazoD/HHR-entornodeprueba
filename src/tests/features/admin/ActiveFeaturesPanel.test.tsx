@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as AuthContextModule from '@/context/AuthContext';
 import { UIProvider } from '@/context/UIContext';
@@ -118,5 +118,63 @@ describe('ActiveFeaturesPanel', () => {
 
     rejectSave(new activeFeaturesPolicyService.ActiveFeaturesConflictError());
     expect(await screen.findByText('Configuración modificada en otra sesión')).toBeInTheDocument();
+  });
+
+  it('keeps the original draft base revision when another admin publishes while a draft is dirty', async () => {
+    let emitPolicy!: (policy: typeof DEFAULT_ACTIVE_FEATURES_POLICY) => void;
+    vi.spyOn(activeFeaturesPolicyService, 'subscribeToActiveFeaturesPolicy').mockImplementation(
+      cb => {
+        emitPolicy = next => cb?.(next);
+        cb?.({
+          schemaVersion: 1,
+          revision: 1,
+          features: {
+            clinicalExplorer: 'hidden',
+            documentScanner: 'admin',
+            transferPaperwork: 'active',
+          },
+        });
+        return () => {};
+      }
+    );
+    const saveSpy = vi
+      .spyOn(activeFeaturesPolicyService, 'saveActiveFeaturesPolicy')
+      .mockRejectedValue(new activeFeaturesPolicyService.ActiveFeaturesConflictError());
+
+    renderPanel('admin');
+    const explorerGroup = screen.getByRole('radiogroup', {
+      name: 'Estado de Explorador clínico',
+    });
+    fireEvent.click(explorerGroup.querySelectorAll('[role="radio"]')[2]);
+
+    // Another admin publishes v2 hiding documentScanner while this draft is dirty.
+    const remoteV2 = {
+      schemaVersion: 1 as const,
+      revision: 2,
+      features: {
+        clinicalExplorer: 'hidden' as const,
+        documentScanner: 'hidden' as const,
+        transferPaperwork: 'active' as const,
+      },
+    };
+    resetActiveFeaturesPolicyStoreForTests(remoteV2);
+    act(() => {
+      emitPolicy(remoteV2);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Publicar cambios/i }));
+    await waitFor(() =>
+      expect(saveSpy).toHaveBeenCalledWith(
+        {
+          clinicalExplorer: 'active',
+          documentScanner: 'admin',
+          transferPaperwork: 'active',
+        },
+        'admin-uid-1',
+        1
+      )
+    );
+    expect(await screen.findByText('Configuración modificada en otra sesión')).toBeInTheDocument();
+    expect(screen.getByText('v2')).toBeInTheDocument();
   });
 });

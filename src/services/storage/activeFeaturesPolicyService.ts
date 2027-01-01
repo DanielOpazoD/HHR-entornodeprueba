@@ -52,9 +52,9 @@ export const createActiveFeaturesPolicyService = (
           ? Number(existing.data()?.revision)
           : 0;
       if (currentRevision !== expectedRevision) {
-        if (existing.exists()) {
-          applyActiveFeaturesPolicySnapshot(normalizeActiveFeaturesPolicy(existing.data()));
-        }
+        applyActiveFeaturesPolicySnapshot(
+          normalizeActiveFeaturesPolicy(existing.exists() ? existing.data() : undefined)
+        );
         throw new ActiveFeaturesConflictError();
       }
       const nextRevision = expectedRevision + 1;

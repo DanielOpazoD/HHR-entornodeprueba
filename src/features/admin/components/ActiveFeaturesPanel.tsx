@@ -12,7 +12,6 @@ import {
   isActiveFeatureEnabledForRole,
   type ActiveFeatureKey,
   type ActiveFeatureStage,
-  type ActiveFeatureStages,
 } from '@/shared/access/activeFeaturesPolicy';
 import { getActiveFeaturesPolicySnapshot } from '@/services/storage/activeFeaturesStore';
 import {
@@ -49,21 +48,34 @@ export const ActiveFeaturesPanel: React.FC = () => {
   const isAdmin = isAdminAppRole(role);
   const adminUid = authorizedUser?.uid || '';
 
-  const [savedPolicy, setSavedPolicy] = useState(() => getActiveFeaturesPolicySnapshot());
-  const [draft, setDraft] = useState<ActiveFeatureStages>(() => ({
-    ...getActiveFeaturesPolicySnapshot().features,
-  }));
+  const [panelState, setPanelState] = useState(() => {
+    const initial = getActiveFeaturesPolicySnapshot();
+    return {
+      savedPolicy: initial,
+      draft: { ...initial.features },
+      draftBaseRevision: initial.revision,
+    };
+  });
   const [saving, setSaving] = useState(false);
+
+  const { savedPolicy, draft, draftBaseRevision } = panelState;
 
   useEffect(() => {
     const unsubscribe = subscribeToActiveFeaturesPolicy(policy => {
-      setSavedPolicy(prev => {
-        setDraft(currentDraft =>
-          areActiveFeatureStagesEqual(currentDraft, prev.features)
-            ? { ...policy.features }
-            : currentDraft
-        );
-        return policy;
+      setPanelState(prev => {
+        const wasClean = areActiveFeatureStagesEqual(prev.draft, prev.savedPolicy.features);
+        const matchesIncoming = areActiveFeatureStagesEqual(prev.draft, policy.features);
+        if (wasClean || matchesIncoming) {
+          return {
+            savedPolicy: policy,
+            draft: { ...policy.features },
+            draftBaseRevision: policy.revision,
+          };
+        }
+        return {
+          ...prev,
+          savedPolicy: policy,
+        };
       });
     });
     return unsubscribe;
@@ -82,16 +94,22 @@ export const ActiveFeaturesPanel: React.FC = () => {
   if (!isAdmin) return null;
 
   const setStage = (key: ActiveFeatureKey, stage: ActiveFeatureStage) => {
-    setDraft(prev => ({ ...prev, [key]: stage }));
+    setPanelState(prev => ({
+      ...prev,
+      draft: { ...prev.draft, [key]: stage },
+    }));
   };
 
   const handleSave = async () => {
     if (!adminUid || saving) return;
     setSaving(true);
     try {
-      const persisted = await saveActiveFeaturesPolicy(draft, adminUid, savedPolicy.revision);
-      setSavedPolicy(persisted);
-      setDraft({ ...persisted.features });
+      const persisted = await saveActiveFeaturesPolicy(draft, adminUid, draftBaseRevision);
+      setPanelState({
+        savedPolicy: persisted,
+        draft: { ...persisted.features },
+        draftBaseRevision: persisted.revision,
+      });
       notify({
         type: 'success',
         title: 'Funciones activas actualizadas',
@@ -100,8 +118,11 @@ export const ActiveFeaturesPanel: React.FC = () => {
     } catch (error) {
       if (error instanceof ActiveFeaturesConflictError) {
         const latest = getActiveFeaturesPolicySnapshot();
-        setSavedPolicy(latest);
-        setDraft({ ...latest.features });
+        setPanelState({
+          savedPolicy: latest,
+          draft: { ...latest.features },
+          draftBaseRevision: latest.revision,
+        });
         notify({
           type: 'warning',
           title: 'Configuración modificada en otra sesión',
@@ -147,7 +168,12 @@ export const ActiveFeaturesPanel: React.FC = () => {
               variant="ghost"
               size="sm"
               disabled={saving || isDefaultDraft}
-              onClick={() => setDraft({ ...DEFAULT_ACTIVE_FEATURE_STAGES })}
+              onClick={() =>
+                setPanelState(prev => ({
+                  ...prev,
+                  draft: { ...DEFAULT_ACTIVE_FEATURE_STAGES },
+                }))
+              }
             >
               <RotateCcw size={13} className="mr-1.5" aria-hidden="true" />
               Por defecto
