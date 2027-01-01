@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import type { HospitalizeNewbornModalProps } from './HospitalizeNewbornModal';
 
 const DeferredHospitalizeNewbornModal = lazyWithRetry(() =>
@@ -24,7 +25,8 @@ export const LazyHospitalizeNewbornModal: React.FC<HospitalizeNewbornModalProps>
           <div
             role="alertdialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+            style={{ zIndex: LAYER_Z_INDEX.modal }}
+            className="fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4"
           >
             <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-lg space-y-3">
               <p className="text-sm font-medium text-slate-900">

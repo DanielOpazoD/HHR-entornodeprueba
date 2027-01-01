@@ -5,7 +5,6 @@
  */
 
 import React from 'react';
-import { ErrorBoundary } from 'react-error-boundary';
 import { FunctionsRecovery } from '@/components/ui/FunctionsRecovery';
 import { LoginPage } from '@/features/auth/public';
 import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
@@ -17,8 +16,9 @@ import {
   preloadSignInRoute,
   useLoadedAuthenticatedAppShell,
 } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
-import { VersionProvider, useVersion } from '@/context/VersionContext';
+import { VersionProvider } from '@/context/VersionContext';
 import { AppUpdateBanner } from '@/components/shared/AppUpdateBanner';
+import { VersionMismatchOverlay } from '@/components/shared/VersionMismatchOverlay';
 import {
   InitialLoadingScreen,
   LoginShellLoadingScreen,
@@ -40,60 +40,9 @@ import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 
-import { LAYER_Z_INDEX } from '@/shared/ui/layering';
-
-const LazyVersionMismatchOverlay = React.lazy(() =>
-  import('@/components/shared/VersionMismatchOverlay').then(module => ({
-    default: module.VersionMismatchOverlay,
-  }))
-);
-
-/**
- * Immediate blocking scrim rendered while the full `VersionMismatchOverlay` chunk downloads
- * (or if a deploy invalidated the old chunk hash), so staff can never interact with an
- * incompatible client and always retain a working forced-reload control.
- */
-const VersionMismatchBlockingFallback = ({ onForceUpdate }: { onForceUpdate: () => void }) => (
-  <div
-    style={{ zIndex: LAYER_Z_INDEX.blocker }}
-    role="alertdialog"
-    aria-modal="true"
-    aria-label="Actualización obligatoria"
-    className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-  >
-    <div className="bg-white rounded-xl shadow-lg max-w-md w-full border border-slate-200 p-6 space-y-4">
-      <h2 className="text-base font-semibold text-slate-900">Actualización obligatoria</h2>
-      <p className="text-xs leading-relaxed text-slate-600">
-        Hay una nueva versión del sistema disponible. Recarga la aplicación para continuar de forma
-        segura.
-      </p>
-      <button
-        type="button"
-        onClick={onForceUpdate}
-        className="w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800"
-      >
-        Actualizar aplicación ahora
-      </button>
-    </div>
-  </div>
-);
-
-const VersionMismatchGate = () => {
-  const { isOutdated, forceUpdate } = useVersion();
-  if (!isOutdated) return null;
-  const blockingFallback = <VersionMismatchBlockingFallback onForceUpdate={forceUpdate} />;
-  return (
-    <ErrorBoundary fallback={blockingFallback}>
-      <React.Suspense fallback={blockingFallback}>
-        <LazyVersionMismatchOverlay />
-      </React.Suspense>
-    </ErrorBoundary>
-  );
-};
-
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider deferInitialCheck>
-    <VersionMismatchGate />
+    <VersionMismatchOverlay />
     <AppUpdateBanner />
     {children}
   </VersionProvider>

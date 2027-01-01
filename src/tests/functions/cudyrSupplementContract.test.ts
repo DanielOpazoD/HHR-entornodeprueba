@@ -137,7 +137,13 @@ describe('documentary supplement boundary', () => {
               data: () => ({ sha256: parsed.fileHash }),
             }));
           }
-          return refs.map(() => ({ exists: false, data: () => undefined }));
+          return Promise.all(
+            refs.map(ref =>
+              typeof (ref as { get?: () => Promise<unknown> })?.get === 'function'
+                ? (ref as { get: () => Promise<unknown> }).get()
+                : { exists: false, data: () => undefined }
+            )
+          );
         },
       },
       collection: (name: string) =>
