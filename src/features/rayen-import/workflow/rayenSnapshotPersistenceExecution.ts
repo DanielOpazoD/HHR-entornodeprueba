@@ -25,9 +25,11 @@ import {
   buildSyncApplyFailureIncident,
   buildSyncIncidentsFromCommitOutcome,
   buildSyncIncidentsFromDiff,
+} from '../domain/syncIncident';
+import {
   consumeResolvedSyncIncidents,
   rememberPreviewSyncIncidents,
-} from '../domain/syncIncident';
+} from './syncIncidentMemoryStore';
 import { recordSyncIncidents } from '@/services/admin/syncIncidentService';
 
 export type CommittedRayenStructuralPersistenceOutcome = Exclude<
