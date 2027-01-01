@@ -74,9 +74,12 @@ const createMinsalFunctions = ({
   };
 
   return {
-    calculateMinsalStatsSantiago: createSantiagoCallable(calculateMinsalStatsHandler),
+    calculateMinsalStatsSantiago: createSantiagoCallable(calculateMinsalStatsHandler, {
+      concurrency: 10,
+    }),
     setMinsalSpecialtyReclassificationSantiago: createSantiagoCallable(
-      setMinsalSpecialtyReclassificationHandler
+      setMinsalSpecialtyReclassificationHandler,
+      { concurrency: 10 }
     ),
   };
 };

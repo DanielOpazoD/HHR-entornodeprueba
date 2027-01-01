@@ -490,7 +490,9 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
   };
 
   return {
-    setAdminCudyrResultSantiago: createSantiagoCallable(setAdminCudyrResultHandler),
+    setAdminCudyrResultSantiago: createSantiagoCallable(setAdminCudyrResultHandler, {
+      concurrency: 10,
+    }),
   };
 };
 

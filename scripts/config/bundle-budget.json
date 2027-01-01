@@ -1,8 +1,8 @@
 {
   "entryMaxBytes": 700000,
   "chunkMaxBytes": 1250000,
-  "precacheMaxBytes": 3532800,
-  "_precacheMaxBytesComment": "Install-time precache cap lowered from 3891200 (3800 KB) to 3532800 (3450 KB) after scoping the offline precache allowlist to Census + Handoff critical path and removing online-only chrome/storage/laboratory leaks (measured 3037.2 KB / 150 files, ~88.0% of ceiling). Track any raise, measure and rollback directly in the PR description.",
+  "precacheMaxBytes": 3379200,
+  "_precacheMaxBytesComment": "Install-time precache cap lowered from 3532800 (3450 KB) to 3379200 (3300 KB) after decoupling BootstrapCensusChrome from Navbar runtime indicators and lazy-loading VersionMismatchOverlay / HospitalizeNewbornModal (measured 2835.3 KB / 113 files, ~85.9% of ceiling). Track any raise, measure and rollback directly in the PR description.",
   "_precacheIgnoredAssetPatternsComment": "Derived at run time from scripts/config/onlineOnlyAssets.mjs (ONLINE_ONLY_PRECACHE_PATTERNS), the single list of online-only assets shared with vite.config.ts.",
   "forbiddenAssetPatterns": ["^assets/exceljs\\.min-.*\\.js$"],
   "assetPatternBudgets": [
@@ -22,47 +22,47 @@
     {
       "label": "app-bootstrap",
       "pattern": "^app-bootstrap-.*\\.js$",
-      "_comment": "Dedicated pre-login startup budget lowered from 230000 to 210000 after lazy-loading bootstrap manual logout helpers out of BootstrapCensusChrome: measured ~177 KB (~15.8% headroom). Blocks regressions before the login screen paints.",
-      "maxBytes": 210000,
+      "_comment": "Dedicated pre-login startup budget lowered from 210000 to 120000 after decoupling BootstrapCensusChrome via NavbarShell and lazy-loading VersionMismatchOverlay: measured ~89.5 KB (~74.6% of ceiling). Blocks regressions before the login screen paints.",
+      "maxBytes": 120000,
       "severity": "error"
     },
     {
       "label": "firebase-core",
       "pattern": "^vendor-firebase-core-.*\\.js$",
-      "_comment": "Raised from 320000 to 350000. The chunk sat at 91% of the older ceiling with Firebase SDK 12; minor Firebase patch releases were landing on the edge of the budget. Upstream-controlled size, so give explicit headroom. Revisit if utilization exceeds 93%.",
-      "maxBytes": 350000,
+      "_comment": "Lowered from 350000 to 215000 to reflect actual measured Firebase Core size (~161.3 KB, ~75.0% of ceiling) with room for minor Firebase SDK 12 patch releases.",
+      "maxBytes": 215000,
       "severity": "error"
     },
     {
       "label": "app-authenticated-shell",
       "pattern": "^app-authenticated-shell-.*\\.js$",
-      "_comment": "Lowered from 305000 on 2026-12-02 after removing ConcurrencyError/integrityGuard/dexieSyncQueueStore static leaks into app-authenticated-shell: measured 217636 B (−30341 B vs 247977 B); ~14.7% headroom.",
-      "maxBytes": 255000,
+      "_comment": "Lowered from 255000 to 210000 to reflect measured shell size (~160.5 KB, ~76.4% of ceiling).",
+      "maxBytes": 210000,
       "severity": "error"
     }
   ],
   "chunkPatternBudgets": [
     {
       "pattern": "^vendor-zod-.*\\.js$",
-      "_comment": "PR #1010: Zod 4.6.7 fixes GHSA-mrhx-c7xc-m3w5. Measured vendor size 94434 bytes; keep validation available offline with a dedicated 96000-byte ceiling.",
-      "maxBytes": 96000
+      "_comment": "Measured vendor-zod size ~38.3 KB; keep validation available offline with a dedicated 55000-byte ceiling (~69.7% utilization).",
+      "maxBytes": 55000
     },
     {
       "pattern": "^vendor-firebase-firestore-.*\\.js$",
-      "maxBytes": 500000
+      "maxBytes": 450000
     },
     {
       "pattern": "^vendor-firebase-aux-.*\\.js$",
-      "maxBytes": 120000
+      "maxBytes": 65000
     },
     {
       "pattern": "^vendor-firebase-functions-.*\\.js$",
-      "_comment": "Callable Functions are precached since 2026-10-25 (owner-approved budget raise): browsers that keep a failed dynamic import until reload (WebKit, Firefox, Chromium <=153) stalled every callable write after a flaky first load. Callables still need the network; the shared loader rejects offline before calling. Keep the dedicated runtime bounded so dependency drift remains visible.",
-      "maxBytes": 30000
+      "_comment": "Callable Functions are precached since 2026-10-25 (owner-approved budget raise): browsers that keep a failed dynamic import until reload (WebKit, Firefox, Chromium <=153) stalled every callable write after a flaky first load. Callables still need the network; the shared loader rejects offline before calling. Measured ~13.2 KB; ceiling tightened from 30000 to 22000.",
+      "maxBytes": 22000
     },
     {
       "pattern": "^vendor-excel-(?!core-).*\\.js$",
-      "maxBytes": 950000
+      "maxBytes": 120000
     },
     {
       "pattern": "^pdf-.*\\.js$",

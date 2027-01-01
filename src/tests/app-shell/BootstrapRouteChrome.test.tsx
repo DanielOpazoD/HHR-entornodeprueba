@@ -11,8 +11,8 @@ const mockDateStrip = vi.fn();
 
 vi.unmock('@/context/AuthContext');
 
-vi.mock('@/components/layout/Navbar', () => ({
-  Navbar: (props: Record<string, unknown>) => {
+vi.mock('@/components/layout/NavbarShell', () => ({
+  NavbarShell: (props: Record<string, unknown>) => {
     mockNavbar(props);
     return <div data-testid="bootstrap-navbar">{String(props.currentModule)}</div>;
   },
@@ -55,9 +55,9 @@ describe('BootstrapRouteChrome', () => {
       expect.objectContaining({
         currentModule: 'CENSUS',
         censusViewMode: 'REGISTER',
-        hideRuntimeIndicators: true,
       })
     );
+    expect(mockNavbar.mock.lastCall?.[0]).not.toHaveProperty('runtimeIndicatorSlot');
     expect(mockDateStrip).toHaveBeenCalledWith(
       expect.objectContaining({
         currentModule: 'CENSUS',

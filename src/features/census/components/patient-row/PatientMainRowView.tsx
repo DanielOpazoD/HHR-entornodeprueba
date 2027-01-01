@@ -3,7 +3,7 @@ import {
   buildPatientActionSectionBinding,
   buildPatientClinicalAccessBinding,
 } from '../../controllers/patientRowActionSectionBindingsController';
-import { HospitalizeNewbornModal } from './HospitalizeNewbornModal';
+import { LazyHospitalizeNewbornModal } from './LazyHospitalizeNewbornModal';
 import { PatientBedConfig } from './PatientBedConfig';
 import { PatientInputCells } from './PatientInputCells';
 import { PatientMainRowActionCell } from './PatientMainRowActionCell';
@@ -174,7 +174,7 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
         )}
       </tr>
       {showHospitalizeModal && (
-        <HospitalizeNewbornModal
+        <LazyHospitalizeNewbornModal
           isOpen={showHospitalizeModal}
           onClose={() => setShowHospitalizeModal(false)}
           patient={data}

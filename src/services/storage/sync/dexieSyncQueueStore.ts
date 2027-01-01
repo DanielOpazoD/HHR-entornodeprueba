@@ -179,6 +179,23 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
     claim: SyncQueueLeaseClaim,
     accept?: (task: SyncTask) => boolean
   ): Promise<SyncTask[]> {
+    // Fast read-only pre-check avoids opening a write-locked IndexedDB transaction
+    // on idle background ticks when no PENDING or PROCESSING tasks exist.
+    const hasClaimableCandidate = await hospitalDB.transaction(
+      'r',
+      hospitalDB.syncQueue,
+      async () => {
+        const pendingCount = await hospitalDB.syncQueue.where('status').equals('PENDING').count();
+        if (pendingCount > 0) return true;
+        const processingCount = await hospitalDB.syncQueue
+          .where('status')
+          .equals('PROCESSING')
+          .count();
+        return processingCount > 0;
+      }
+    );
+    if (!hasClaimableCandidate) return [];
+
     return hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
       const readState = (status: 'PENDING' | 'PROCESSING') =>
         hospitalDB.syncQueue

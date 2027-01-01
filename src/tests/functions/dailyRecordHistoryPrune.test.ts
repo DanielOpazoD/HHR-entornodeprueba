@@ -307,4 +307,51 @@ describe('bounded history-only pruning', () => {
     expect(deleted).toEqual(['2026-10-01_r1']);
     expect([...revDocs.keys()]).toEqual(['2026-10-01_r2', '2026-10-01_r3']);
   });
+
+  it('batches cudyrMonths reads via getAll and skips months older than lookbackDays', async () => {
+    const subcollectionsRead: string[] = [];
+    let getAllCalls = 0;
+    const makeMonthRef = (id: string, updatedAt: string) => ({
+      id,
+      updatedAt,
+      collection: () => ({
+        select: () => ({
+          get: async () => {
+            subcollectionsRead.push(id);
+            return { docs: [] };
+          },
+        }),
+        doc: (docId: string) => ({ id: docId }),
+      }),
+    });
+    const staleMonth = makeMonthRef('2025-12', '2026-01-10T10:00:00.000Z');
+    const recentMonth = makeMonthRef('2026-10', '2026-11-01T15:00:00.000Z');
+    const firestore = {
+      getAll: async (...refs: Array<{ id: string; updatedAt: string }>) => {
+        getAllCalls += 1;
+        return refs.map(ref => ({
+          exists: true,
+          data: () => ({ updatedAt: ref.updatedAt, days: {} }),
+        }));
+      },
+      collection: () => ({
+        doc: () => ({
+          collection: () => ({
+            listDocuments: async () => [staleMonth, recentMonth],
+          }),
+        }),
+      }),
+      batch: () => ({ delete: () => undefined, commit: async () => undefined }),
+    };
+
+    const result = await runCudyrDayRevisionPrune({
+      firestore,
+      now,
+      apply: true,
+      lookbackDays: 90,
+    });
+    expect(getAllCalls).toBe(1);
+    expect(subcollectionsRead).toEqual(['2026-10']);
+    expect(result.monthsReviewed).toBe(1);
+  });
 });
