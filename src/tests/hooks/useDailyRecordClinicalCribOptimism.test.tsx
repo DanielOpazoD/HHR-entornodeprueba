@@ -11,6 +11,12 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
+import {
+  DAILY_RECORD_RESUME_STALE_THRESHOLD_MS,
+  markDailyRecordTabHidden,
+  markDailyRecordTabVisible,
+  resetDailyRecordFreshnessGateForTests,
+} from '@/hooks/controllers/dailyRecordFreshnessGateController';
 
 const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
@@ -408,5 +414,147 @@ describe('remote-confirmed clinical crib optimism', () => {
     await waitFor(() => {
       expect(result.current.record?.beds.R1.clinicalCrib?.patientName).toBe('RN protegido');
     });
+  });
+});
+
+describe('exact commands start from the census on screen', () => {
+  const crib = DataFactory.createMockPatient('R1', {
+    bedMode: 'Cuna',
+    patientName: 'RN de Paciente Sintetico Prueba',
+    rut: '',
+  });
+  const parent = DataFactory.createMockPatient('R1', {
+    patientName: 'Paciente Sintetico Prueba',
+    pathology: 'Diagnóstico sintético',
+    clinicalCrib: undefined,
+  });
+
+  /** After the first paint the server stops answering until `release` is called. */
+  const renderWithSilentServer = async (record: DailyRecord) => {
+    const server = createDeferred<void>();
+    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+      createDailyRecordReadResult(mockDate, record, 'indexeddb')
+    );
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(async () => {
+      await server.promise;
+      throw new Error('remote unavailable');
+    });
+    const hook = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => {
+      expect(hook.result.current.record?.beds.R1.patientName).toBe('Paciente Sintetico Prueba');
+    });
+    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(
+      async (_date, remote) => {
+        if (remote) await server.promise;
+        return createDailyRecordReadResult(mockDate, record, 'indexeddb');
+      }
+    );
+    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
+    // The tab comes back after a long pause: ordinary edits must confirm the census first.
+    markDailyRecordTabHidden(Date.now() - DAILY_RECORD_RESUME_STALE_THRESHOLD_MS - 1);
+    act(() => {
+      markDailyRecordTabVisible();
+    });
+    return { ...hook, release: () => server.resolve() };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetDailyRecordFreshnessGateForTests();
+    mockExecuteSyncDailyRecord.mockResolvedValue({
+      success: true,
+      data: { date: mockDate, outcome: 'clean', record: null },
+    });
+    mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockImplementation(async date => {
+      const result = await mockDailyRecordRepositoryPort.getForDateWithMeta(date, true);
+      return result.record;
+    });
+  });
+
+  afterEach(() => resetDailyRecordFreshnessGateForTests());
+
+  it('paints a new clinical crib without waiting for a remote read', async () => {
+    const record = DataFactory.createMockDailyRecord(mockDate, {
+      ...mockRecord,
+      beds: { R1: parent },
+    });
+    const { result, release } = await renderWithSilentServer(record);
+
+    let write!: Promise<void>;
+    act(() => {
+      write = result.current.patchRecord(
+        { 'beds.R1.clinicalCrib': crib },
+        buildClinicalCribCreateOptions(record)
+      );
+    });
+
+    await waitFor(() => {
+      expect(result.current.record?.beds.R1.clinicalCrib?.patientName).toBe(
+        'RN de Paciente Sintetico Prueba'
+      );
+    });
+    release();
+    await expect(write).rejects.toThrow('remote unavailable');
+  });
+
+  it('hides a cleared crib without waiting for a remote read', async () => {
+    const record = DataFactory.createMockDailyRecord(mockDate, {
+      ...mockRecord,
+      beds: { R1: { ...parent, clinicalCrib: crib } },
+    });
+    const { result, release } = await renderWithSilentServer(record);
+
+    let write!: Promise<void>;
+    act(() => {
+      write = result.current.patchRecord(
+        { 'beds.R1.clinicalCrib': null },
+        {
+          consistency: 'remote_confirmed',
+          optimisticRemoteConfirmed: true,
+          intentionalBedClear: {
+            bedId: 'R1',
+            target: 'clinicalCrib',
+            confirmedLastUpdated: record.lastUpdated,
+            confirmedOccupant: {
+              patientName: crib.patientName,
+              rut: crib.rut,
+              admissionDate: crib.admissionDate,
+            },
+          },
+        }
+      );
+    });
+
+    await waitFor(() => {
+      expect(result.current.record?.beds.R1.clinicalCrib).toBeFalsy();
+    });
+    release();
+    await expect(write).rejects.toThrow('remote unavailable');
+  });
+
+  it('holds an ordinary edit until the server confirms the census is current', async () => {
+    const record = DataFactory.createMockDailyRecord(mockDate, {
+      ...mockRecord,
+      beds: { R1: parent },
+    });
+    const { result, release } = await renderWithSilentServer(record);
+
+    let write!: Promise<void>;
+    act(() => {
+      write = result.current.patchRecord({ 'beds.R1.pathology': 'Otro diagnóstico' });
+    });
+
+    await waitFor(() => {
+      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
+        mockDate,
+        true
+      );
+    });
+    expect(result.current.record?.beds.R1.pathology).toBe('Diagnóstico sintético');
+    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
+    release();
+    await write.catch(() => {});
   });
 });
