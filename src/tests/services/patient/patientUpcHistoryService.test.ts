@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   collectPatientUpcHistory,
   isSameUpcHistoryEpisode,
@@ -6,7 +6,7 @@ import {
 } from '@/features/census/services/patientUpcHistoryService';
 import { getRecordsRange } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getRecordsRangeFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 
@@ -16,7 +16,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordsRangeFromFirestore: vi.fn(),
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: vi.fn() }));
 
 const entry = (id: string): UpcChecklistRecord => ({
   evaluationId: id,
@@ -40,9 +39,12 @@ const record = (id: string, date = '2026-09-04') => {
 describe('patient UPC history reader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     vi.mocked(getRecordsRange).mockResolvedValue([]);
     vi.mocked(getRecordsRangeFromFirestore).mockResolvedValue([]);
+  });
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
   it.each([
     [{ rut: '12345678-5' }, true],
@@ -212,7 +214,7 @@ describe('patient UPC history reader', () => {
     expect(getRecordsRange).toHaveBeenCalledExactlyOnceWith('2026-09-01', '2026-09-04');
   });
   it('uses the local range when Firestore is disabled', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     vi.mocked(getRecordsRange).mockResolvedValue([record('local')]);
 
     const result = await loadPatientUpcHistory(patient, '2026-09-04');

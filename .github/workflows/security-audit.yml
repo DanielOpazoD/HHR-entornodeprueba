@@ -13,6 +13,8 @@ on:
       - 'package-lock.json'
       - 'functions/package.json'
       - 'functions/package-lock.json'
+      - 'apps/horas-extras/package.json'
+      - 'apps/horas-extras/package-lock.json'
       - 'functions/scripts/checkClinicalPdfRuntime.js'
       - 'scripts/check-dependency-vulnerabilities.mjs'
       - 'scripts/lib/dependencyAuditSupport.mjs'
@@ -24,6 +26,8 @@ on:
       - 'package-lock.json'
       - 'functions/package.json'
       - 'functions/package-lock.json'
+      - 'apps/horas-extras/package.json'
+      - 'apps/horas-extras/package-lock.json'
       - 'functions/scripts/checkClinicalPdfRuntime.js'
       - 'scripts/check-dependency-vulnerabilities.mjs'
       - 'scripts/lib/dependencyAuditSupport.mjs'
@@ -33,6 +37,7 @@ jobs:
   dependency-vulnerabilities:
     name: dependency-vulnerabilities
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code

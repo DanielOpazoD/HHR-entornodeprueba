@@ -1,16 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeSyncDailyRecord } from '@/application/daily-record/syncDailyRecordUseCase';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type {
   DailyRecordQueryResult,
   DailyRecordQueryRuntime,
 } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-
-const firestore = vi.hoisted(() => ({ enabled: true }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => firestore.enabled,
-}));
 
 const DATE = '2026-03-05';
 const readOf =
@@ -34,7 +30,11 @@ const readOf =
 
 describe('syncDailyRecordUseCase', () => {
   beforeEach(() => {
-    firestore.enabled = true;
+    setFirestoreEnabled(true);
+  });
+
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
 
   it('returns success for a day the server confirmed', async () => {
@@ -92,7 +92,7 @@ describe('syncDailyRecordUseCase', () => {
   });
 
   it('returns partial without reading when there is no remote source', async () => {
-    firestore.enabled = false;
+    setFirestoreEnabled(false);
     const read = vi.fn();
 
     const outcome = await executeSyncDailyRecord({ date: DATE, read });

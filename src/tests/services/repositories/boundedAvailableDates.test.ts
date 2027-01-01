@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   localPrevious: vi.fn(async (_d: string) => null),
   allRemote: vi.fn(async () => ['2026-09-11']),
   previousDate: vi.fn(async (_d: string): Promise<string | null> => '2026-09-10'),
-  isFirestoreEnabled: vi.fn(() => true),
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', async o => ({
   ...(await o<object>()),
@@ -16,10 +15,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async o => ({
   ...(await o<object>()),
   getAvailableDatesFromFirestore: mocks.allRemote,
   getPreviousRecordDateFromFirestore: mocks.previousDate,
-}));
-vi.mock('@/services/repositories/repositoryConfig', async o => ({
-  ...(await o<object>()),
-  isFirestoreEnabled: mocks.isFirestoreEnabled,
 }));
 
 const load = () => import('@/services/repositories/dailyRecordRepositoryReadService');

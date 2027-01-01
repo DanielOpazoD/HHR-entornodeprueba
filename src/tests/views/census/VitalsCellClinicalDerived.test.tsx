@@ -7,14 +7,10 @@ import type { PatientData } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 
 const mocks = vi.hoisted(() => ({
-  isFirestoreEnabled: vi.fn(() => true),
   readDoc: vi.fn(),
   readDocs: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: mocks.isFirestoreEnabled,
-}));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDoc: mocks.readDoc,
   readClinicalDerivedEpisodeDocs: mocks.readDocs,
@@ -101,7 +97,7 @@ const resolvedWith = (doc: unknown) => ({ status: 'resolved', doc, fromCache: fa
 describe('vitals window on a split day (D10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isFirestoreEnabled.mockReturnValue(true);
+    vi.clearAllMocks();
   });
 
   it('opens the same split-episode history from the explorer only on demand', async () => {
