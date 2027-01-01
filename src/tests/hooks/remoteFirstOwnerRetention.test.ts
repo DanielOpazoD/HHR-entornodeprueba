@@ -60,7 +60,7 @@ beforeEach(async () => {
   local.clear();
   session.clear();
   clearOperationalTelemetryEvents();
-  setSessionGeneration('synthetic-A');
+  setSessionGeneration('synthetic-A', 'user:synthetic-A');
   local.setItem(SESSION_OWNER_KEY, 'user:synthetic-A');
   local.setItem(SESSION_GENERATION_KEY, 'synthetic-A');
   await hospitalDB.open();

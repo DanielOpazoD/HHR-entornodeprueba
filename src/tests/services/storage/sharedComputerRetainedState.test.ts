@@ -23,7 +23,7 @@ import {
   persistOperationalTelemetryEvents,
   readOperationalTelemetryEvents,
 } from '@/services/observability/operationalTelemetryStore';
-import { getOperationalTelemetryEvents } from '@/services/observability/operationalTelemetryRecorder';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 
 const ownerA = 'user:hhrn_synthetic-a';
 const ownerB = 'user:hhrn_synthetic-b';
@@ -74,9 +74,12 @@ describe('shared Chrome profile: zero residual PHI after logout and 72h queue TT
     await hospitalDB.settings.put({ id: 'censusEmailRecipients', value: ['staff@hhr.invalid'] });
     await hospitalDB.settings.put({ id: 'censusEmailActiveRecipientListId', value: 'list-a' });
 
+    const telemetrySpy = vi.spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry');
     await clearSessionScopedClientState('manual');
     // Logout must never write ownerKey/telemetry back into localStorage after clearing.
-    expect(getOperationalTelemetryEvents()).toEqual([]);
+    expect(telemetrySpy).not.toHaveBeenCalled();
+    expect(localStorage.getItem('operationalTelemetryEvents')).toBeNull();
+    telemetrySpy.mockRestore();
     expect(await hospitalDB.settings.get('censusEmailRecipients')).toBeUndefined();
     expect(await hospitalDB.settings.get('censusEmailActiveRecipientListId')).toBeUndefined();
 

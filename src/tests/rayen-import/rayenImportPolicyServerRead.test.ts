@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Timestamp, type Firestore } from 'firebase/firestore';
-import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
+import {
+  admitSyntheticSession,
+  clearSyntheticSession,
+  replaceStoredSessionOwner,
+} from '@/tests/utils/syntheticSession';
 
 const session = vi.hoisted(() => ({
   headers: vi.fn(async () => ({ Authorization: 'Bearer synthetic-token' })),
@@ -86,7 +90,7 @@ describe('reading the sync policy straight from the Firestore server', () => {
         const response = new Response(JSON.stringify({ fields: {} }), { status: 200 });
         const json = response.json.bind(response);
         response.json = async () => {
-          admitSyntheticSession('user:synthetic-b', 'generation-a');
+          replaceStoredSessionOwner('user:synthetic-b');
           return json();
         };
         return response;

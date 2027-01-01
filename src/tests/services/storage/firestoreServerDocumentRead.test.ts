@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Firestore } from 'firebase/firestore';
-import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
+import {
+  admitSyntheticSession,
+  clearSyntheticSession,
+  replaceStoredSessionOwner,
+} from '@/tests/utils/syntheticSession';
 
 vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: async () => ({ Authorization: 'Bearer synthetic-token' }),
@@ -74,7 +78,7 @@ describe('reading one Firestore document straight from the server', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        admitSyntheticSession('user:synthetic-b', 'generation-b');
+        replaceStoredSessionOwner('user:synthetic-b');
         throw new TypeError('Failed to fetch');
       })
     );

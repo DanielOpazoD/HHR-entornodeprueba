@@ -31,8 +31,11 @@ const failSubscription = async (error: unknown) => {
   const callback = vi.fn();
   const onError = vi.fn();
   ReminderRepository.subscribe(callback, { onError });
-  const event = getOperationalTelemetryEvents().at(-1);
-  return { status: event?.status as 'failed' | 'degraded', onError };
+  const event = getOperationalTelemetryEvents().find(
+    entry => entry.operation === 'subscribe_reminders'
+  );
+  expect(event).toBeDefined();
+  return { status: event!.status as 'failed' | 'degraded', onError };
 };
 
 describe('reminder listener alerts', () => {
