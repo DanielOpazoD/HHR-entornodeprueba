@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { replaceEqualDeep, type QueryClient } from '@tanstack/react-query';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type {
   DailyRecordQueryResult,
@@ -90,19 +90,18 @@ export const setAcknowledgedDailyRecordQueryData = async (
       retainCached && cachedRecord ? cachedRecord : incomingRecord,
       cachedRecord ?? undefined
     );
-    if (
+    const nextResult =
       previous &&
       (retainCached ||
         (!isConfirmedProjection &&
           !retainedProjection &&
           cachedRecord?.lastUpdated === displayRecord.lastUpdated))
-    ) {
-      return { ...previous, record, runtime: { ...previous.runtime, serverConfirmed: true } };
-    }
-    return createDailyRecordQueryResult(
-      record,
-      createProjectionRuntime(date, isConfirmedProjection)
-    );
+        ? { ...previous, record, runtime: { ...previous.runtime, serverConfirmed: true } }
+        : createDailyRecordQueryResult(
+            record,
+            createProjectionRuntime(date, isConfirmedProjection)
+          );
+    return replaceEqualDeep(previous, nextResult);
   });
   return true;
 };
