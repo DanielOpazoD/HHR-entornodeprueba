@@ -1,21 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-const {
-  getAllRecords,
-  getRecordsRange,
-  readServerHistory,
-  getRecordsRangeFromFirestore,
-  isFirestoreEnabled,
-} = vi.hoisted(() => ({
-  getAllRecords: vi.fn(),
-  getRecordsRange: vi.fn(),
-  readServerHistory: vi.fn(),
-  getRecordsRangeFromFirestore: vi.fn(),
-  isFirestoreEnabled: vi.fn(),
-}));
+const { getAllRecords, getRecordsRange, readServerHistory, getRecordsRangeFromFirestore } =
+  vi.hoisted(() => ({
+    getAllRecords: vi.fn(),
+    getRecordsRange: vi.fn(),
+    readServerHistory: vi.fn(),
+    getRecordsRangeFromFirestore: vi.fn(),
+  }));
 
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   visitLocalRecords: async (visit: (record: unknown) => void) =>
@@ -28,10 +23,6 @@ vi.mock('@/services/storage/firestore', () => ({
     yield Object.values(await readServerHistory({ requireServer: true }));
   },
   getRecordsRangeFromFirestore,
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled,
 }));
 
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
@@ -58,10 +49,11 @@ describe('patientHistoryService', () => {
     vi.resetAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-04-18T12:00:00.000Z'));
-    isFirestoreEnabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
   });
 
   afterEach(() => {
+    setFirestoreEnabled(true);
     vi.useRealTimers();
   });
 
@@ -355,7 +347,7 @@ describe('patientHistoryService', () => {
   });
 
   it('uses only local history when firestore sync is disabled', async () => {
-    isFirestoreEnabled.mockReturnValue(false);
+    setFirestoreEnabled(false);
     getAllRecords.mockResolvedValue({
       '2026-04-07': buildRecord('2026-04-07', {
         beds: {
@@ -430,7 +422,7 @@ describe('patientHistoryService', () => {
   });
 
   it('tracks crib admissions and crib moves as part of the current hospitalization', async () => {
-    isFirestoreEnabled.mockReturnValue(false);
+    setFirestoreEnabled(false);
     getAllRecords.mockResolvedValue({
       '2026-04-07': buildRecord('2026-04-07', {
         beds: {

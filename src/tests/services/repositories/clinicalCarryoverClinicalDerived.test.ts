@@ -1,10 +1,10 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 
 const mocks = vi.hoisted(() => ({
-  isFirestoreEnabled: vi.fn(() => true),
   readDocs: vi.fn(),
   readDoc: vi.fn(),
   getForDate: vi.fn(),
@@ -13,9 +13,6 @@ const mocks = vi.hoisted(() => ({
   recordOperationalTelemetry: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: mocks.isFirestoreEnabled,
-}));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDocs: mocks.readDocs,
   readClinicalDerivedEpisodeDoc: mocks.readDoc,
@@ -128,7 +125,7 @@ describe('client day creation from a split source day (D10)', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
-    mocks.isFirestoreEnabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
     mocks.loadRemote.mockResolvedValue({ record: null, serverConfirmed: true });
     mocks.save.mockResolvedValue(undefined);
   });

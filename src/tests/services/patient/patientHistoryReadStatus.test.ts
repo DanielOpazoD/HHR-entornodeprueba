@@ -1,19 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
-const {
-  getAllRecords,
-  getRecordsRange,
-  readServerHistory,
-  getRecordsRangeFromFirestore,
-  isFirestoreEnabled,
-} = vi.hoisted(() => ({
-  getAllRecords: vi.fn(),
-  getRecordsRange: vi.fn(),
-  readServerHistory: vi.fn(),
-  getRecordsRangeFromFirestore: vi.fn(),
-  isFirestoreEnabled: vi.fn(),
-}));
+const { getAllRecords, getRecordsRange, readServerHistory, getRecordsRangeFromFirestore } =
+  vi.hoisted(() => ({
+    getAllRecords: vi.fn(),
+    getRecordsRange: vi.fn(),
+    readServerHistory: vi.fn(),
+    getRecordsRangeFromFirestore: vi.fn(),
+  }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   visitLocalRecords: async (visit: (record: unknown) => void) =>
     Object.values(await getAllRecords()).forEach(visit),
@@ -25,7 +20,6 @@ vi.mock('@/services/storage/firestore', () => ({
   },
   getRecordsRangeFromFirestore,
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled }));
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
 const buildRecord = (date: string, overrides: Partial<DailyRecord> = {}): DailyRecord =>
   ({ date, beds: {}, discharges: [], transfers: [], cma: [], ...overrides }) as DailyRecord;
@@ -33,7 +27,10 @@ const buildRecord = (date: string, overrides: Partial<DailyRecord> = {}): DailyR
 describe('patient movement history read status', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    isFirestoreEnabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
+  });
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
   it('distinguishes unavailable empty local history from authoritative empty server history', async () => {
     getAllRecords.mockResolvedValue({});
@@ -76,7 +73,7 @@ describe('patient movement history read status', () => {
     expect(result.history?.movements).toHaveLength(1);
   });
   it('distinguishes configured local-only operation from a failed remote read', async () => {
-    isFirestoreEnabled.mockReturnValue(false);
+    setFirestoreEnabled(false);
     getAllRecords.mockResolvedValue({});
     await expect(getPatientMovementHistoryDetailed('test-1')).resolves.toEqual({
       history: null,
