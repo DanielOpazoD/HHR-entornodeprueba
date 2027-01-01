@@ -1,7 +1,7 @@
 import {
   isOccupiedCensusPatient as isOccupied,
   isUnavailableForAdmission as hasBedState,
-} from './censusReconciliationPredicates';
+} from '../domain/censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecord } from '@/types/domain/dailyRecord';

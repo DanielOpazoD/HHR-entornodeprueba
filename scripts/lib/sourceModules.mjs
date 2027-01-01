@@ -200,48 +200,246 @@ const accessedName = node =>
       ? node.argumentExpression.text
       : null;
 
+const collectBindingNames = (nameNode, target) => {
+  if (!nameNode) return;
+  if (ts.isIdentifier(nameNode)) {
+    target.add(nameNode.text);
+  } else if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const element of nameNode.elements) {
+      if (ts.isBindingElement(element)) collectBindingNames(element.name, target);
+    }
+  }
+};
+
+const collectHoistedVarNames = (node, target) => {
+  const visit = current => {
+    if (
+      ts.isFunctionDeclaration(current) ||
+      ts.isFunctionExpression(current) ||
+      ts.isArrowFunction(current) ||
+      ts.isMethodDeclaration(current) ||
+      ts.isGetAccessorDeclaration(current) ||
+      ts.isSetAccessorDeclaration(current) ||
+      ts.isConstructorDeclaration(current) ||
+      ts.isClassDeclaration(current) ||
+      ts.isClassExpression(current)
+    ) {
+      return;
+    }
+    if (
+      ts.isVariableDeclarationList(current) &&
+      !(current.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))
+    ) {
+      for (const decl of current.declarations) collectBindingNames(decl.name, target);
+    }
+    ts.forEachChild(current, visit);
+  };
+  ts.forEachChild(node, visit);
+};
+
+const collectDirectBlockDeclarations = (statements, target) => {
+  for (const stmt of statements) {
+    if (ts.isVariableStatement(stmt)) {
+      if (stmt.declarationList.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) {
+        for (const decl of stmt.declarationList.declarations) {
+          collectBindingNames(decl.name, target);
+        }
+      }
+    } else if (
+      (ts.isFunctionDeclaration(stmt) ||
+        ts.isClassDeclaration(stmt) ||
+        ts.isEnumDeclaration(stmt)) &&
+      stmt.name
+    ) {
+      target.add(stmt.name.text);
+    } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+      if (stmt.importClause.name) target.add(stmt.importClause.name.text);
+      const bindings = stmt.importClause.namedBindings;
+      if (bindings) {
+        if (ts.isNamespaceImport(bindings)) target.add(bindings.name.text);
+        else if (ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements) target.add(element.name.text);
+        }
+      }
+    } else if (ts.isImportEqualsDeclaration(stmt) && stmt.name) {
+      target.add(stmt.name.text);
+    }
+  }
+};
+
+const isDeclarationOrNonValueIdentifier = node => {
+  const parent = node.parent;
+  if (!parent) return false;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return true;
+  if (ts.isPropertyAssignment(parent) && parent.name === node) return true;
+  if (ts.isBindingElement(parent) && (parent.propertyName === node || parent.name === node))
+    return true;
+  if (
+    (ts.isVariableDeclaration(parent) ||
+      ts.isParameter(parent) ||
+      ts.isFunctionDeclaration(parent) ||
+      ts.isFunctionExpression(parent) ||
+      ts.isClassDeclaration(parent) ||
+      ts.isClassExpression(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isGetAccessorDeclaration(parent) ||
+      ts.isSetAccessorDeclaration(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isEnumDeclaration(parent) ||
+      ts.isEnumMember(parent) ||
+      ts.isImportClause(parent) ||
+      ts.isNamespaceImport(parent) ||
+      ts.isImportEqualsDeclaration(parent)) &&
+    parent.name === node
+  ) {
+    return true;
+  }
+  if (ts.isImportSpecifier(parent)) return true;
+  if (ts.isExportSpecifier(parent) && parent.name === node && parent.propertyName) return true;
+  if (
+    (ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent)) &&
+    parent.label === node
+  ) {
+    return true;
+  }
+  if (ts.isJsxAttribute(parent) && parent.name === node) return true;
+  return false;
+};
+
 /**
- * Whether the source uses one of `globals` as the browser global, by syntax: the free identifier
- * (`indexedDB.open()`) or a member of `window`, `globalThis` or `self`
- * (`window.indexedDB`, `window['indexedDB']`). Property names, types and local bindings with the
- * same name are not the global.
+ * Whether the source uses one of `globals` as the browser global, by lexical scope: the free
+ * identifier (`indexedDB.open()`) or a member of `window`, `globalThis` or `self`
+ * (`window.indexedDB`, `window['indexedDB']`). Property names, types and bindings in scope
+ * shadowing the name are not the global; bindings in sibling functions do not hide a global use
+ * outside their scope.
  */
 export const usesGlobal = (fileName, source, globals) => {
   if (!globals.some(name => source.includes(name))) return false;
-  const tree = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
-  const localNames = new Set();
-  const uses = [];
+  const globalSet = new Set(globals);
+  const tree = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    /x$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  );
+  const scopes = [];
+  let found = false;
+
+  const isBound = name => scopes.some(scope => scope.has(name));
+
+  const withScope = (scope, fn) => {
+    scopes.push(scope);
+    try {
+      fn();
+    } finally {
+      scopes.pop();
+    }
+  };
+
   const visit = node => {
+    if (found) return;
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isTypeNode(node)) {
+      return;
+    }
+
+    if (ts.isSourceFile(node)) {
+      const scope = new Set();
+      collectDirectBlockDeclarations(node.statements, scope);
+      collectHoistedVarNames(node, scope);
+      withScope(scope, () => ts.forEachChild(node, visit));
+      return;
+    }
+
     if (
-      (ts.isVariableDeclaration(node) ||
-        ts.isParameter(node) ||
-        ts.isFunctionDeclaration(node) ||
-        ts.isImportSpecifier(node) ||
-        ts.isImportClause(node) ||
-        ts.isBindingElement(node)) &&
-      node.name &&
-      ts.isIdentifier(node.name) &&
-      globals.includes(node.name.text)
-    )
-      localNames.add(node.name.text);
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isArrowFunction(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isSetAccessorDeclaration(node) ||
+      ts.isConstructorDeclaration(node)
+    ) {
+      const scope = new Set();
+      if (ts.isFunctionExpression(node) && node.name) scope.add(node.name.text);
+      withScope(scope, () => {
+        for (const param of node.parameters) {
+          if (param.initializer) visit(param.initializer);
+          collectBindingNames(param.name, scope);
+        }
+        if (node.body) {
+          if (ts.isBlock(node.body)) {
+            collectDirectBlockDeclarations(node.body.statements, scope);
+            collectHoistedVarNames(node.body, scope);
+            ts.forEachChild(node.body, visit);
+          } else {
+            visit(node.body);
+          }
+        }
+      });
+      return;
+    }
+
+    if (ts.isBlock(node) || ts.isModuleBlock(node)) {
+      const scope = new Set();
+      collectDirectBlockDeclarations(node.statements, scope);
+      withScope(scope, () => ts.forEachChild(node, visit));
+      return;
+    }
+
+    if (ts.isCaseBlock(node)) {
+      const scope = new Set();
+      for (const clause of node.clauses) collectDirectBlockDeclarations(clause.statements, scope);
+      withScope(scope, () => ts.forEachChild(node, visit));
+      return;
+    }
+
+    if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node)) {
+      const scope = new Set();
+      if (
+        node.initializer &&
+        ts.isVariableDeclarationList(node.initializer) &&
+        node.initializer.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)
+      ) {
+        for (const decl of node.initializer.declarations) collectBindingNames(decl.name, scope);
+      }
+      withScope(scope, () => ts.forEachChild(node, visit));
+      return;
+    }
+
+    if (ts.isCatchClause(node)) {
+      const scope = new Set();
+      if (node.variableDeclaration) collectBindingNames(node.variableDeclaration.name, scope);
+      withScope(scope, () => ts.forEachChild(node, visit));
+      return;
+    }
+
     const member = accessedName(node);
     if (
       member &&
-      globals.includes(member) &&
+      globalSet.has(member) &&
       ts.isIdentifier(node.expression) &&
-      GLOBAL_OBJECTS.has(node.expression.text)
-    )
-      uses.push({ name: member, free: false });
+      GLOBAL_OBJECTS.has(node.expression.text) &&
+      !isBound(node.expression.text)
+    ) {
+      found = true;
+      return;
+    }
+
     if (
       ts.isIdentifier(node) &&
-      globals.includes(node.text) &&
-      node.parent?.name !== node && // a property, parameter, variable or member name
-      node.parent?.propertyName !== node && // the key of a destructured property: `{ indexedDB: x }`
-      !insideType(node)
-    )
-      uses.push({ name: node.text, free: true });
+      globalSet.has(node.text) &&
+      !isDeclarationOrNonValueIdentifier(node) &&
+      !insideType(node) &&
+      !isBound(node.text)
+    ) {
+      found = true;
+      return;
+    }
+
     ts.forEachChild(node, visit);
   };
+
   visit(tree);
-  return uses.some(use => !use.free || !localNames.has(use.name));
+  return found;
 };

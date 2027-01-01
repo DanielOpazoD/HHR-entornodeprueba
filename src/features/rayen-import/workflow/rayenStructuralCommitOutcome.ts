@@ -4,7 +4,7 @@ import {
   hasSkippedPreviousDayCorrections,
   type ConfirmedRayenImportResult,
 } from './confirmRayenImport';
-import { applyRayenHistoricalCorrectionState } from '../domain/rayenCensusPersistenceGuard';
+import { applyRayenHistoricalCorrectionState } from './rayenCensusPersistenceGuard';
 import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
 import { defaultMonotonicNow, elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 

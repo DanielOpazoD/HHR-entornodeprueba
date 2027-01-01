@@ -24,7 +24,7 @@ import { recoverCudyrMonthlyReports } from '@/features/cudyr/recovery/cudyrMonth
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import { pendingCudyrRecoveryPlan } from '@/features/cudyr/recovery/cudyrMonthlyRecoveryPlan';
 import { planCudyrReads } from '@/features/rayen-import/domain/cudyrCapturePlan';
-import { createClinicalCudyrCoordinator } from '@/features/rayen-import/domain/clinicalCudyrCoordinator';
+import { createClinicalCudyrCoordinator } from '@/features/rayen-import/services/clinicalCudyrCoordinator';
 import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
 import { DataFactory } from '@/tests/factories/DataFactory';

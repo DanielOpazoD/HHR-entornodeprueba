@@ -3,10 +3,10 @@ import type {
   NursingStaffingProposal,
   RayenNursingActivity,
 } from '../contracts/nursingShiftInference';
-import { collectClinicalFillCandidates } from './clinicalFillCandidates';
-import { createConcurrencyGate } from './concurrencyGate';
+import { collectClinicalFillCandidates } from '../domain/clinicalFillCandidates';
+import { createConcurrencyGate } from '../domain/concurrencyGate';
 import { inferNursingShifts, type NursingActivityObservation } from './inferNursingShifts';
-import { isOccupiedCensusPatient } from './censusReconciliationPredicates';
+import { isOccupiedCensusPatient } from '../domain/censusReconciliationPredicates';
 
 interface NursingHistoryResult {
   nursingActivity: RayenNursingActivity[];

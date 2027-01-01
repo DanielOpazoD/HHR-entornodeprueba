@@ -19,6 +19,7 @@ const AREAS = [
   'src/features/census/services',
   'src/features/clinical-documents/services/ClinicalAttachmentRepository.ts',
   'src/features/clinical-library/services',
+  'src/features/cudyr/services',
   'src/features/document-scanner/services',
   'src/features/handoff/services',
   'src/features/laboratory/services',

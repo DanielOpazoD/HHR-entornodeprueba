@@ -4,14 +4,14 @@ import type {
   RayenCensusSnapshot,
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { relevantHistoricalReportRows } from '@/features/rayen-import/domain/historicalAdministrativeEvidence';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
+import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import {
   buildAppliedRayenSyncEvent,
   buildRayenSyncCoverage,
   completeRayenSyncEvent,
-} from '@/features/rayen-import/domain/rayenSyncHistory';
+} from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

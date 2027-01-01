@@ -16,19 +16,19 @@ import {
   parseStatisticalEgresoInstant,
 } from '../mapping/reportEgresoDateTime';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
-import { reportRowStamp, correctedReportClock, reportClocks } from './egresoReportStamps';
-import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
-import { matchesEgresoLookup } from './egresoLookupIdentity';
-import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
+import { reportRowStamp, correctedReportClock, reportClocks } from '../domain/egresoReportStamps';
+import { decodePdfBase64 } from '../domain/historicalStatisticalDischargeRecovery';
+import { matchesEgresoLookup } from '../domain/egresoLookupIdentity';
+import { isPavilionRecoveryLocation } from '../domain/pavilionRecoverySyncPolicy';
 import {
   recoverHistoricalReportEpisodes,
   type HistoricalReportEpisodeDependencies,
-} from './historicalReportEpisodeRecovery';
+} from '../domain/historicalReportEpisodeRecovery';
 import {
   previousCensusEgresoIdentity,
   previousCensusEgresoRowIdentity,
   type PreviousCensusEgresoCandidate,
-} from './previousCensusEgresoCandidates';
+} from '../domain/previousCensusEgresoCandidates';
 
 interface ReportOnlyDischargeDependencies {
   lookupEgresos: (targets: EgresoLookupTarget[]) => Promise<EgresoLookupResult[]>;

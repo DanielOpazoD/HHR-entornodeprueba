@@ -25,7 +25,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { getLocalForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
-import { computePreviousDayEdits } from '@/features/rayen-import/domain/previousDayCorrections';
+import { computePreviousDayEdits } from '@/features/rayen-import/workflow/previousDayCorrections';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';

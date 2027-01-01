@@ -7,7 +7,7 @@ import { cleanInvalidEpisodeFromPreviousDay } from '@/features/census/controller
 import {
   rayenCheckpointOptions,
   rayenStructuralSaveOptions,
-} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/workflow/rayenCensusPersistenceGuard';
 import {
   resolveDailyRecordWriteIntent,
   serverDecidedWrite,
@@ -81,7 +81,7 @@ describe('serverDecidedWrite', () => {
     ],
     [
       'rayenStructuralWriteGuard',
-      'src/features/rayen-import/domain/rayenCensusPersistenceGuard.ts',
+      'src/features/rayen-import/workflow/rayenCensusPersistenceGuard.ts',
     ],
   ])('only its contract writes %s: true', (flag, contract) => {
     const ROOT = process.cwd();

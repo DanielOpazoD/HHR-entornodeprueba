@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { recoverHistoricalReportEpisodes } from '@/features/rayen-import/domain/historicalReportEpisodeRecovery';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';

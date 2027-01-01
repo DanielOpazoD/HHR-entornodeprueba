@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { buildHistoricalAdmissionPatch } from '@/features/rayen-import/domain/historicalAdmissionPatch';
+import { buildHistoricalAdmissionPatch } from '@/features/rayen-import/workflow/historicalAdmissionPatch';
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
 import { extractDailyRecordBedTreePatch } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { normalizeDailyRecordInvariants } from '@/utils/recordInvariants';
@@ -10,7 +10,7 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import {
   historicalRecord,
   motherAndNewbornDiff,

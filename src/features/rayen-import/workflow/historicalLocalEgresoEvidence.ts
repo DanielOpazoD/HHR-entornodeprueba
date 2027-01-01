@@ -1,16 +1,16 @@
-import { mapWithConcurrency } from './concurrencyGate';
+import { mapWithConcurrency } from '../domain/concurrencyGate';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import { isSameForeignDocument, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
-import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from './egresoLookupIdentity';
-import { historicalEncounterFromLocal } from './historicalEncounterFromLocal';
-import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from '../domain/egresoLookupIdentity';
+import { historicalEncounterFromLocal } from '../domain/historicalEncounterFromLocal';
+import { isPavilionRecoveryLocation } from '../domain/pavilionRecoverySyncPolicy';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
 import { parseStatisticalDischargeEvidence } from '../mapping/parseStatisticalDischargeReport';
-import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
+import { decodePdfBase64 } from '../domain/historicalStatisticalDischargeRecovery';
 
 interface IndividualDischargeProof {
   fetchDischargeReport?: (encounterId: string) => Promise<PatientFlowReportResult>;

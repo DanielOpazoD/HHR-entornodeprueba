@@ -10,7 +10,7 @@ import {
   rayenSyncMetaFromEvent,
   upsertRayenSyncEvent,
   type RayenSyncRun,
-} from '@/features/rayen-import/domain/rayenSyncHistory';
+} from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { mergeRayenSyncPerformance } from '@/features/rayen-import/domain/rayenSyncPerformance';
 
 const run = (id = 'run-1', startedAt = '2026-07-14T10:00:00.000Z'): RayenSyncRun => ({

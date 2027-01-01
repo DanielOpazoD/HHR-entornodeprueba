@@ -10,7 +10,7 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
   ensureDbReady: db.ready,
 }));
 import { registerEloisaStaff, readEloisaStaff } from '@/services/staff/eloisaStaffRegistry';
-import { inferNursingShifts } from '@/features/rayen-import/domain/inferNursingShifts';
+import { inferNursingShifts } from '@/features/rayen-import/workflow/inferNursingShifts';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 // Remote sync off for this file through the real runtime switch, not a module double.

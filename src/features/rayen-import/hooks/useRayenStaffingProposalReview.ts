@@ -6,7 +6,7 @@ import {
   hasNursingShiftReview,
   hasPendingStaffingDecision,
   reconcileNursingShiftProposal,
-} from '../domain/applyNursingShiftProposal';
+} from '../workflow/applyNursingShiftProposal';
 import { isNursingStaffingCollectionContextCurrent } from '../domain/nursingStaffingCollectionContext';
 import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 import { requestHistoryScales } from '../bridge/rayenImportBridge';
@@ -81,7 +81,7 @@ export const useRayenStaffingProposalReview = ({
       const freshRecord = await loadFreshClinicalRecord(base.date);
       assertCurrent();
       const { collectNursingStaffingProposal } =
-        await import('../domain/collectNursingStaffingProposal');
+        await import('../workflow/collectNursingStaffingProposal');
       assertCurrent();
       const proposal = await collectNursingStaffingProposal(freshRecord, {
         fetchHistory: (encounterId, censusDate) => {

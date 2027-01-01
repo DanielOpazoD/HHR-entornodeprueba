@@ -11,12 +11,12 @@ import { applyCrossDayDiff } from '@/features/rayen-import/domain/applyCrossDayD
 import {
   applyHistoricalAdmissions,
   confirmedPreviousDayAdmissionsByDay,
-} from '@/features/rayen-import/domain/previousDayAdmissionCorrections';
+} from '@/features/rayen-import/workflow/previousDayAdmissionCorrections';
 import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
   verifyPreviousDayAdmissionPlacements,
-} from '@/features/rayen-import/domain/previousDayCorrections';
+} from '@/features/rayen-import/workflow/previousDayCorrections';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData } from '@/types/domain/movements';
 import type { PatientData } from '@/types/domain/patient';

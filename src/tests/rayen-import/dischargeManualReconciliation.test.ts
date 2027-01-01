@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { applyEgresoLookupFallback } from '@/features/rayen-import/domain/applyEgresoLookupFallback';

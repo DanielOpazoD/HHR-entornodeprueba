@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 
 const row: EgresoReportRow = {

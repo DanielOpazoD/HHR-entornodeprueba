@@ -12,8 +12,8 @@ import type {
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import { applyEgresoLookupFallback } from '@/features/rayen-import/domain/applyEgresoLookupFallback';
-import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
-import { recoverPreviousCensusDischarges } from '@/features/rayen-import/domain/recoverPreviousCensusDischarges';
+import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
+import { recoverPreviousCensusDischarges } from '@/features/rayen-import/workflow/recoverPreviousCensusDischarges';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import {
   getRecordForDateStrict,
@@ -273,7 +273,7 @@ it('el historial conserva la elección de main entre la fila corregida de las 00
 });
 it('archivar en el censo previo conserva el día y la hora incluso tras reintento', async () => {
   const { fileCrossDayCorrections, computePreviousDayEdits } =
-    await import('@/features/rayen-import/domain/previousDayCorrections');
+    await import('@/features/rayen-import/workflow/previousDayCorrections');
   type Port = import('@/application/ports/dailyRecordPort').DailyRecordRepositoryPort;
   const day = '2026-11-08',
     current = { ...record(day), beds: {} },

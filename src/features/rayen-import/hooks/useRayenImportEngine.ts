@@ -22,7 +22,7 @@ import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { savedStaffRows } from '@/services/staff/eloisaStaffIdentity';
 import { invalidateRayenFillAttempt, reportRayenStaffingOutcome } from './useRayenFillStatus';
 import { useRayenStaffingProposalActions } from './useRayenStaffingProposalActions';
-import { hasPendingStaffingDecision } from '../domain/applyNursingShiftProposal';
+import { hasPendingStaffingDecision } from '../workflow/applyNursingShiftProposal';
 import { createRayenSyncRecordAccess } from '../workflow/rayenSyncRecordAccess';
 import { createRayenCensusDiffApplication } from '../workflow/rayenCensusDiffApplication';
 import { shouldPreservePostImportFlow } from '../domain/rayenPreviewClosePolicy';
@@ -44,7 +44,7 @@ import {
 import {
   isConfirmedRayenCensusHandoff,
   rayenStructuralSaveOptions,
-} from '../domain/rayenCensusPersistenceGuard';
+} from '../workflow/rayenCensusPersistenceGuard';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { createRayenSyncRequestController } from '../workflow/rayenSyncRequestLifecycle';
 
