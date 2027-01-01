@@ -57,7 +57,7 @@ const DICOM_TRIGGER_PATTERNS = [
 const PERF_TRIGGER_PATTERNS = [
   /^(?:index\.html|vite\.config\.ts|package\.json|package-lock\.json|playwright\.census-performance\.config\.ts)$/,
   /^src\/(?:index\.tsx|App\.tsx|app-shell\/|context\/|features\/census\/|services\/storage\/|services\/repositories\/|services\/firebase-runtime\/)/,
-  /^scripts\/(?:config\/(?:bundle-budget\.json|chunkingPolicy|pwaPrecacheGraph|onlineOnlyAssets)|census-startup-performance)/,
+  /^scripts\/(?:config\/(?:bundle-budget\.json|chunkingPolicy|pwaPrecacheGraph|onlineOnlyAssets)|feature-dependency-matrix\.json|census-startup-performance)/,
   /^e2e\/census-(?:startup|interaction)\.measurement\.ts$/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];
