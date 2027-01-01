@@ -115,7 +115,7 @@ describe('vitals window on a split day (D10)', () => {
     );
     expect(mocks.readDoc).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ver historial' }));
-    expect(await screen.findByText('Historial · 4 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('4 controles · 4 guardados')).toBeInTheDocument();
     expect(mocks.readDoc).toHaveBeenCalledWith(DATE, GENERATION, 'ep_synthetic', {
       source: 'default',
     });
@@ -127,7 +127,7 @@ describe('vitals window on a split day (D10)', () => {
     );
     openWindow(GENERATION);
 
-    expect(await screen.findByText('Historial · 4 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('4 controles · 4 guardados')).toBeInTheDocument();
     expect(mocks.readDoc).toHaveBeenCalledTimes(1);
     expect(mocks.readDoc).toHaveBeenCalledWith(DATE, GENERATION, 'ep_synthetic', {
       source: 'default',
@@ -139,7 +139,7 @@ describe('vitals window on a split day (D10)', () => {
     openWindow(GENERATION);
 
     await screen.findByText('Última toma');
-    await waitFor(() => expect(screen.queryByText(/Historial/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/[2-9] guardados$/)).not.toBeInTheDocument());
   });
 
   it.each([
@@ -152,7 +152,7 @@ describe('vitals window on a split day (D10)', () => {
     await screen.findByText('Última toma');
     await waitFor(() => expect(mocks.readDoc).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
-    expect(screen.queryByText(/Historial/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/[2-9] guardados$/)).not.toBeInTheDocument();
   });
 
   it('shows unavailable history when the read throws', async () => {
@@ -165,7 +165,7 @@ describe('vitals window on a split day (D10)', () => {
   it('reads nothing on an unmarked day', async () => {
     openWindow();
 
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(mocks.readDoc).not.toHaveBeenCalled();
   });
 
@@ -207,13 +207,13 @@ describe('vitals window on a split day (D10)', () => {
         source: 'default',
       })
     );
-    await waitFor(() => expect(screen.queryByText(/Historial/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/[2-9] guardados$/)).not.toBeInTheDocument());
   });
 
   it('reads nothing for an episode active twice on the day (D4)', async () => {
     openRowWindow(['ep_synthetic']);
 
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(mocks.readDoc).not.toHaveBeenCalled();
   });
 

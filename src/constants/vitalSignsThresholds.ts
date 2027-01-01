@@ -1,12 +1,6 @@
 export type VitalStatus = 'neutral' | 'normal' | 'warn' | 'alert';
 export type VitalSignsProfile =
-  | 'unknown'
-  | 'newborn'
-  | 'infant'
-  | 'child_1_4'
-  | 'child_5_11'
-  | 'adolescent_12_17'
-  | 'adult';
+  'unknown' | 'newborn' | 'infant' | 'child_1_4' | 'child_5_11' | 'adolescent_12_17' | 'adult';
 export type VitalSignsMetricKey = 'pa' | 'fc' | 'spo2' | 'temp' | 'fr' | 'eva' | 'hgt' | 'ins';
 
 interface RangeRule {
@@ -375,3 +369,33 @@ export const classifyVitalSign = (
   }
   return value < rule.normal.min || value > rule.normal.max ? 'warn' : 'normal';
 };
+
+/** Which side of the normal range a value is on; `null` inside it or when the age has no range. */
+export const vitalSignDeviation = (
+  profile: VitalSignsProfile,
+  metric: VitalSignsMetricKey,
+  value: number
+): 'low' | 'high' | null => {
+  const status = classifyVitalSign(profile, metric, value);
+  if (status !== 'warn' && status !== 'alert') return null;
+  const rule = VITAL_SIGNS_THRESHOLDS[profile][metric].rule;
+  if (rule.kind === 'range') return value < rule.normal.min ? 'low' : 'high';
+  return rule.kind === 'low' ? 'low' : 'high';
+};
+
+/** Ends of the normal band; a missing end is open. `null` when the age has no band for the sign. */
+export const vitalSignNormalRange = (
+  profile: VitalSignsProfile,
+  metric: VitalSignsMetricKey
+): { min?: number; max?: number } | null => {
+  const rule = VITAL_SIGNS_THRESHOLDS[profile][metric].rule;
+  if (rule.kind === 'range') return rule.normal;
+  if (rule.kind === 'low') return { min: rule.normalAtOrAbove };
+  return rule.kind === 'high' ? { max: rule.warnAtOrAbove } : null;
+};
+
+/**
+ * How many measurements to keep — enough for "7 días o más" at typical ward frequency (~3–4/day)
+ * while bounding the daily-record document size for busy (ICU-hourly) patients.
+ */
+export const MAX_VITALS_HISTORY = 48;

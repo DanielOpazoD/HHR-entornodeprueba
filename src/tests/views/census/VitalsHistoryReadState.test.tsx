@@ -128,7 +128,7 @@ describe('split episode vitals history read state', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Cargando historial'));
     expect(screen.getByText('Última toma')).toBeInTheDocument();
     await act(async () => pending.resolve(resolved([9, 8])));
-    expect(await screen.findByText('Historial · 2 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('2 controles · 2 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -151,7 +151,7 @@ describe('split episode vitals history read state', () => {
       setFirestoreEnabled(true);
       reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
       fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-      expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     }
   );
@@ -185,17 +185,17 @@ describe('split episode vitals history read state', () => {
     reader.readDoc.mockResolvedValueOnce(resolved([9, 8]));
     const view = render(<CensusDay />);
     await open();
-    expect(await screen.findByText('Historial · 2 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('2 controles · 2 guardados')).toBeInTheDocument();
 
     const pending = deferred();
     reader.readDoc.mockReturnValueOnce(pending.promise);
     view.rerender(<CensusDay revision={5} />);
     await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(2));
-    expect(screen.getByText('Historial · 2 tomas')).toBeInTheDocument();
+    expect(screen.getByText('2 controles · 2 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await act(async () => pending.resolve(resolved([9, 8, 7])));
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -211,9 +211,9 @@ describe('split episode vitals history read state', () => {
 
     await act(async () => older.resolve(resolved([9, 8])));
     expect(screen.getByRole('status')).toHaveTextContent('Cargando historial');
-    expect(screen.queryByText('Historial · 2 tomas')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 controles · 2 guardados')).not.toBeInTheDocument();
     await act(async () => newer.resolve(resolved([9, 8, 7])));
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
   });
 
   it.each(['success', 'failure', 'rejection'])(
@@ -228,7 +228,7 @@ describe('split episode vitals history read state', () => {
       view.rerender(<CensusDay revision={5} />);
       await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(2));
       await act(async () => newer.resolve(resolved([9, 8, 7])));
-      expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
       await act(async () => {
         if (outcome === 'rejection') older.reject(new Error('synthetic late failure'));
         else
@@ -236,7 +236,7 @@ describe('split episode vitals history read state', () => {
             outcome === 'success' ? resolved([9, 8]) : { status: 'failed', code: 'unavailable' }
           );
       });
-      expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     }
@@ -255,9 +255,9 @@ describe('split episode vitals history read state', () => {
     view.rerender(<CensusDay revision={5} />);
     await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(3));
     await act(async () => newer.resolve(resolved([9, 8, 7])));
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
     await act(async () => retry.resolve({ status: 'failed', code: 'unavailable' }));
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -267,7 +267,7 @@ describe('split episode vitals history read state', () => {
       reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
       const view = render(<CensusDay />);
       await open();
-      expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
       if (outcome === 'rejected')
         reader.readDoc.mockRejectedValueOnce(new Error('synthetic transient failure'));
       else reader.readDoc.mockResolvedValueOnce({ status: 'failed', code: 'unavailable' });
@@ -275,15 +275,15 @@ describe('split episode vitals history read state', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'No se pudo actualizar el historial'
       );
-      expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
       const retry = deferred();
       reader.readDoc.mockReturnValueOnce(retry.promise);
       fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
       await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(3));
-      expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       await act(async () => retry.resolve(resolved([9, 8, 7, 6])));
-      expect(await screen.findByText('Historial · 4 tomas')).toBeInTheDocument();
+      expect(await screen.findByText('4 controles · 4 guardados')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     }
   );
@@ -292,7 +292,7 @@ describe('split episode vitals history read state', () => {
     reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
     const view = render(<CensusDay />);
     await open();
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
     const pending = deferred();
     reader.readDoc.mockReturnValueOnce(pending.promise);
     view.rerender(
@@ -301,7 +301,7 @@ describe('split episode vitals history read state', () => {
       />
     );
     await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText('Historial · 3 tomas')).not.toBeInTheDocument();
+    expect(screen.queryByText('3 controles · 3 guardados')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando historial');
     await act(async () => pending.reject(new Error('synthetic other failure')));
     expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible');
@@ -316,17 +316,17 @@ describe('split episode vitals history read state', () => {
       reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
       const view = render(<CensusDay />);
       await open();
-      expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
 
       const pending = deferred();
       reader.readDoc.mockReturnValueOnce(pending.promise);
       view.rerender(<CensusDay {...change} />);
       await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(2));
-      expect(screen.queryByText(/Historial ·/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/guardados?$/)).not.toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('Cargando historial');
       await act(async () => pending.resolve({ status: 'failed', code: 'unavailable' }));
       expect(screen.getByRole('alert')).toHaveTextContent('Historial no disponible');
-      expect(screen.queryByText(/Historial ·/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/guardados?$/)).not.toBeInTheDocument();
       expect(screen.getByText('Última toma')).toBeInTheDocument();
     }
   );
@@ -335,24 +335,24 @@ describe('split episode vitals history read state', () => {
     reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
     const view = render(<CensusDay />);
     await open();
-    expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(await screen.findByText('3 controles · 3 guardados')).toBeInTheDocument();
     const refresh = deferred();
     reader.readDoc.mockReturnValueOnce(refresh.promise);
     view.rerender(<CensusDay revision={5} />);
     await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(2));
     await act(async () => refresh.resolve({ status: 'failed', code: 'unavailable' }));
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo actualizar el historial');
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
 
     const retry = deferred();
     reader.readDoc.mockReturnValueOnce(retry.promise);
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(reader.readDoc).toHaveBeenCalledTimes(3));
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await act(async () => retry.resolve({ status: 'failed', code: 'unavailable' }));
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo actualizar el historial');
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -381,7 +381,7 @@ describe('split episode vitals history read state', () => {
       render(<CensusDay patient={unsplit()} />);
       await open();
       await act(async () => vi.dynamicImportSettled());
-      expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+      expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     }
@@ -393,17 +393,17 @@ describe('split episode vitals history read state', () => {
     render(<CensusDay patient={unsplit()} />);
     await open();
     await waitFor(() => expect(reader.readDoc).toHaveBeenCalledOnce());
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await act(async () => pending.resolve({ status: 'resolved', doc: null, fromCache: false }));
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
   });
 
   it('keeps embedded history for an invalid episode id without a read or retry notice', async () => {
     render(<CensusDay patient={unsplit('ep/invalid')} />);
     await open();
     await act(async () => vi.dynamicImportSettled());
-    expect(screen.getByText('Historial · 3 tomas')).toBeInTheDocument();
+    expect(screen.getByText('3 controles · 3 guardados')).toBeInTheDocument();
     expect(reader.readDoc).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -428,10 +428,12 @@ describe('split episode vitals history read state', () => {
       await act(async () => initial.resolve(doc));
       const expectKeptHistory = () => {
         if (outcome === 'null' || outcome === 'empty') {
-          expect(screen.queryByText(/Historial ·/)).not.toBeInTheDocument();
+          expect(screen.getByText('1 control · 1 guardado')).toBeInTheDocument();
         } else {
           expect(
-            screen.getByText(`Historial · ${outcome === 'history' ? 4 : 3} tomas`)
+            screen.getByText(
+              outcome === 'history' ? '4 controles · 4 guardados' : '3 controles · 3 guardados'
+            )
           ).toBeInTheDocument();
         }
         expect(screen.getByText('Última toma')).toBeInTheDocument();
@@ -469,10 +471,12 @@ describe('split episode vitals history read state', () => {
       }
       await act(async () => pending.resolve(doc));
       if (outcome === 'null' || outcome === 'empty') {
-        expect(screen.queryByText(/Historial ·/)).not.toBeInTheDocument();
+        expect(screen.getByText('1 control · 1 guardado')).toBeInTheDocument();
       } else {
         expect(
-          screen.getByText(`Historial · ${outcome === 'history' ? 4 : 3} tomas`)
+          screen.getByText(
+            outcome === 'history' ? '4 controles · 4 guardados' : '3 controles · 3 guardados'
+          )
         ).toBeInTheDocument();
       }
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -110,7 +110,8 @@
       "@/features/rayen-import/RayenImportButton",
       "@/features/rayen-import/admission-audit",
       "@/features/rayen-import/census-status",
-      "@/features/rayen-import/clinical-panel"
+      "@/features/rayen-import/clinical-panel",
+      "@/features/rayen-import/stay-vitals"
     ],
     "reminders": [
       "@/features/reminders/badge",
