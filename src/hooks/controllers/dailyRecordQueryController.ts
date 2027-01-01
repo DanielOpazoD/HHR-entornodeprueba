@@ -1,5 +1,9 @@
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
-import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
+import {
+  replaceEqualDeep,
+  type QueryClient,
+  type QueryFunctionContext,
+} from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -429,7 +433,7 @@ export const setAuthoritativeDailyRecordRead = (
       previous?.record ?? undefined,
       hasSamePatientEpisodeIdentity
     );
-    return createDailyRecordQueryResult(selected, {
+    const nextResult = createDailyRecordQueryResult(selected, {
       ...createDefaultRuntime(date, record),
       serverConfirmed: true,
       baseSource: 'remote',
@@ -437,6 +441,7 @@ export const setAuthoritativeDailyRecordRead = (
       sourceOfTruth: selected === record ? 'remote' : 'local',
       observabilityTags: ['daily_record', 'read', 'remote_confirmed'],
     });
+    return replaceEqualDeep(previous, nextResult);
   });
 
 export const setDailyRecordQueryData = (
@@ -446,12 +451,13 @@ export const setDailyRecordQueryData = (
 ) => {
   queryClient.setQueryData<DailyRecordQueryResult>(getDailyRecordQueryKey(date), previous => {
     const nextRecord = typeof updater === 'function' ? updater(previous?.record ?? null) : updater;
-    return createDailyRecordQueryResult(
+    const nextResult = createDailyRecordQueryResult(
       nextRecord,
       !nextRecord && previous?.runtime.availabilityState === 'temporarily_unavailable'
         ? { ...previous.runtime, serverConfirmed: false }
         : createDefaultRuntime(date, nextRecord)
     );
+    return replaceEqualDeep(previous, nextResult);
   });
 };
 

@@ -145,7 +145,19 @@ const createFullSaveHandler =
         txnAttempts += 1;
         pendingHistoryData = null;
         clinicalDerivedTelemetry = undefined;
-        const snapshot = await transaction.get(docRef);
+        const readSpecialtyPolicy = specialtyEpisodeEnabled() && isCurrentRapaNuiDay(date);
+        const [snapshot, policySnapshot, specialtyPolicySnapshot = null] =
+          typeof transaction.getAll === 'function'
+            ? await transaction.getAll(
+                docRef,
+                policyRef,
+                ...(readSpecialtyPolicy ? [specialtyPolicyRef] : [])
+              )
+            : await Promise.all([
+                transaction.get(docRef),
+                transaction.get(policyRef),
+                ...(readSpecialtyPolicy ? [transaction.get(specialtyPolicyRef)] : []),
+              ]);
         // Day bootstrap first writes an empty census, then imports Eloísa. The first
         // occupied write still needs yesterday's confirmed episode decisions.
         /**
@@ -205,10 +217,6 @@ const createFullSaveHandler =
         assertNoPatientErasures({ snapshot, record });
         assertNoPersistedEpisodeDowngrades({ snapshot, record });
 
-        const [policySnapshot, specialtyPolicySnapshot] = await Promise.all([
-          transaction.get(policyRef),
-          specialtyEpisodeEnabled() ? transaction.get(specialtyPolicyRef) : Promise.resolve(null),
-        ]);
         const incomingSerialized =
           responseMode === 'compact' && !dryRun ? JSON.stringify(record) : null;
         const remoteData = /** @type {DailyRecordDoc} */ (

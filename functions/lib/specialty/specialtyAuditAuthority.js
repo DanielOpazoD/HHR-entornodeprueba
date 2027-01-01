@@ -7,12 +7,14 @@ const {
 
 /**
  * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {Set<string> | null} [bedIdSet]
  * @returns {DailyRecordPatientDoc[]}
  */
-const targets = record => {
+const targets = (record, bedIdSet = null) => {
   /** @type {DailyRecordPatientDoc[]} */
   const entries = [];
   for (const bedId of Object.keys(record?.beds || {})) {
+    if (bedIdSet && !bedIdSet.has(bedId)) continue;
     for (const target of ['bed', 'clinicalCrib']) {
       const patient = getPatient(record, bedId, target);
       if (patient?.specialtyAssignment != null) entries.push(patient);
@@ -99,6 +101,7 @@ const assertTrustedSpecialtyPatient = async ({ transaction, hospitalRef, patient
  *   hospitalRef: FirestoreDocumentRefLike,
  *   records: Array<DailyRecordDoc | JsonRecord | null | undefined>,
  *   verifiedPaths?: Set<string>,
+ *   bedIds?: Iterable<string>,
  * }} params
  * @returns {Promise<void>}
  */
@@ -107,8 +110,10 @@ const assertTrustedSpecialtyAssignments = async ({
   hospitalRef,
   records,
   verifiedPaths,
+  bedIds,
 }) => {
-  const patients = records.flatMap(targets);
+  const bedIdSet = bedIds ? new Set(bedIds) : null;
+  const patients = records.flatMap(record => targets(record, bedIdSet));
   if (patients.length === 0) return;
 
   /** @type {Array<{ patient: DailyRecordPatientDoc, meta: import('./specialtyDecisionContract').SpecialtyAssignmentMeta, key: string }>} */

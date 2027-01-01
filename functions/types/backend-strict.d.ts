@@ -158,7 +158,8 @@ declare global {
 
   type ResolveRoleForEmailFn = (
     email: string | undefined,
-    context?: CallableContextLike
+    context?: CallableContextLike,
+    options?: { bypassRolesCache?: boolean }
   ) => Promise<string | null | undefined>;
 
   interface FirebaseAuthUserRecordLike {
