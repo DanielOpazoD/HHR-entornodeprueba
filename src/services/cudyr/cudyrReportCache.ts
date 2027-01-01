@@ -20,6 +20,7 @@ interface SessionCacheState {
   epoch: number;
   globalMonthEpoch: number;
   monthEpochs: Map<string, number>;
+  monthDataVersions: Map<string, number>;
   reports: Map<string, CachedCudyrReport>;
   listeners: Set<CacheInvalidationListener>;
 }
@@ -141,6 +142,7 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       epoch: cacheSessionEpoch,
       globalMonthEpoch: 0,
       monthEpochs: new Map(),
+      monthDataVersions: new Map(),
       reports: new Map(),
       listeners: new Set(),
     };
@@ -148,7 +150,7 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
     activeReportMaps.add(state.reports);
     if (persist && scope) restoreFromSessionStorage(scope, state.reports);
   }
-  const { reports, listeners, monthEpochs } = state;
+  const { reports, listeners, monthEpochs, monthDataVersions } = state;
   const epochFor = (month: string): number =>
     state!.globalMonthEpoch + (monthEpochs.get(month) ?? 0);
   const bumpMonthEpoch = (month: string) => {
@@ -157,6 +159,9 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       return;
     }
     monthEpochs.set(month, (monthEpochs.get(month) ?? 0) + 1);
+  };
+  const bumpMonthDataVersion = (month: string) => {
+    monthDataVersions.set(month, (monthDataVersions.get(month) ?? 0) + 1);
   };
   const save = () => {
     if (!persist || !scope || state!.epoch !== cacheSessionEpoch) return;
@@ -208,6 +213,11 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       return epochFor(month);
     },
 
+    indicatorEpochFor(month: string): number {
+      if (state!.epoch !== cacheSessionEpoch) return -1;
+      return epochFor(month) + (monthDataVersions.get(month) ?? 0);
+    },
+
     put(
       report: CudyrReportDataset & { readStartedAt?: string; indicatorSyncAt?: string },
       expectedMonthEpoch?: number
@@ -228,16 +238,24 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       ) {
         return false;
       }
-      if (singleMonth && report.policyVersion === 3 && typeof report.monthRevision === 'number') {
-        const currentFull = reports.get(rangeKey(`${singleMonth}-01`, lastDayOfMonth(singleMonth)));
-        if (
-          currentFull?.policyVersion === 3 &&
-          typeof currentFull.monthRevision === 'number' &&
-          report.monthRevision < currentFull.monthRevision
-        ) {
-          return false;
-        }
+      const existingFull = singleMonth
+        ? reports.get(rangeKey(`${singleMonth}-01`, lastDayOfMonth(singleMonth)))
+        : undefined;
+      if (
+        existingFull?.policyVersion === 3 &&
+        report.policyVersion === 3 &&
+        typeof existingFull.monthRevision === 'number' &&
+        typeof report.monthRevision === 'number' &&
+        report.monthRevision < existingFull.monthRevision
+      ) {
+        return false;
       }
+      const changedMonthContent = Boolean(
+        singleMonth &&
+        (!existingFull ||
+          existingFull.monthRevision !== report.monthRevision ||
+          existingFull.officialSnapshot?.version !== report.officialSnapshot?.version)
+      );
       const entry: CachedCudyrReport = {
         ...report,
         loadedAt: report.loadedAt || new Date().toISOString(),
@@ -272,6 +290,7 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
         }
       }
       reports.set(rangeKey(entry.from, entry.to), entry);
+      if (changedMonthContent) bumpMonthDataVersion(singleMonth);
       save();
       return true;
     },

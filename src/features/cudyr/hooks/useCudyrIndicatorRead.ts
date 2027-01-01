@@ -268,7 +268,12 @@ export const useCudyrYearIndicatorSummary = (
     Boolean(scope) &&
     yearMonths.length > 0 &&
     yearMonths.every(m =>
-      isEntryFresh(storeForRender.get(m), slot, syncMarkers[m] || '', sharedCache?.epochFor(m) ?? 0)
+      isEntryFresh(
+        storeForRender.get(m),
+        slot,
+        syncMarkers[m] || '',
+        sharedCache?.indicatorEpochFor(m) ?? 0
+      )
     );
 
   useEffect(() => {
@@ -291,6 +296,21 @@ export const useCudyrYearIndicatorSummary = (
       }
     };
 
+    const invalidateOnSummaryResponse = (raw: unknown) => {
+      if (authoringSessionScope() !== scope || !raw || typeof raw !== 'object') return;
+      const monthsMap = (raw as { months?: Record<string, CudyrIndicatorMonthEntry> }).months;
+      if (!monthsMap || typeof monthsMap !== 'object') return;
+      for (const m of yearMonths) {
+        const entry = monthsMap[m];
+        if (
+          entry &&
+          (entry.state === 'partial' || !hasValidCounts(entry.eligible, entry.categorized))
+        ) {
+          invalidateShared(m);
+        }
+      }
+    };
+
     const applyReply = (
       reply: Awaited<ReturnType<typeof readCudyrIndicatorSummary>>,
       keepMissingBusy: boolean,
@@ -300,6 +320,15 @@ export const useCudyrYearIndicatorSummary = (
       for (const m of yearMonths) {
         const entry = reply.months[m];
         const prevSummary = store.get(m)?.summary ?? null;
+        if (cache.indicatorEpochFor(m) !== startedEpochs[m]) {
+          store.delete(m);
+          nextReads[m] = {
+            summary: prevSummary,
+            busy: false,
+            error: 'El mes cambió durante la consulta.',
+          };
+          continue;
+        }
         if (!entry || entry.state === 'missing') {
           store.delete(m);
           nextReads[m] = {
@@ -323,7 +352,7 @@ export const useCudyrYearIndicatorSummary = (
         store.set(m, {
           day: slot,
           firstSyncAt: syncMarkers[m] || '',
-          cacheEpoch: startedEpochs[m] ?? cache.epochFor(m),
+          cacheEpoch: startedEpochs[m] ?? cache.indicatorEpochFor(m),
           summary,
         });
         nextReads[m] = { summary, busy: false, error: '' };
@@ -347,7 +376,7 @@ export const useCudyrYearIndicatorSummary = (
         const base = prev.scope === scope ? { ...prev.reads } : {};
         for (const m of yearMonths) {
           const hit = store.get(m);
-          if (!isEntryFresh(hit, slot, syncMarkers[m] || '', cache.epochFor(m))) {
+          if (!isEntryFresh(hit, slot, syncMarkers[m] || '', cache.indicatorEpochFor(m))) {
             base[m] = {
               summary: base[m]?.summary ?? hit?.summary ?? null,
               busy: true,
@@ -362,8 +391,12 @@ export const useCudyrYearIndicatorSummary = (
 
       let handledPriorDataLoss = false;
       try {
-        const firstEpochs = Object.fromEntries(yearMonths.map(m => [m, cache.epochFor(m)]));
-        let reply = await readCudyrIndicatorSummary(selectedMonth, guard);
+        const firstEpochs = Object.fromEntries(
+          yearMonths.map(m => [m, cache.indicatorEpochFor(m)])
+        );
+        let reply = await readCudyrIndicatorSummary(selectedMonth, guard, {
+          onResponse: invalidateOnSummaryResponse,
+        });
         if (controller.signal.aborted || authoringSessionScope() !== scope) return;
 
         const missingPrior = yearMonths.filter(
@@ -378,7 +411,18 @@ export const useCudyrYearIndicatorSummary = (
             try {
               const matReply = await readCudyrMonthProjection(
                 { month: missingMonth, detail: 'control' },
-                guard
+                guard,
+                {
+                  onResponse: raw => {
+                    if (
+                      authoringSessionScope() === scope &&
+                      raw?.policyVersion === 3 &&
+                      raw.readIncomplete === true
+                    ) {
+                      invalidateShared(missingMonth);
+                    }
+                  },
+                }
               );
               if (
                 authoringSessionScope() === scope &&
@@ -397,8 +441,12 @@ export const useCudyrYearIndicatorSummary = (
             }
           }
           if (controller.signal.aborted || authoringSessionScope() !== scope) return;
-          const secondEpochs = Object.fromEntries(yearMonths.map(m => [m, cache.epochFor(m)]));
-          reply = await readCudyrIndicatorSummary(selectedMonth, guard);
+          const secondEpochs = Object.fromEntries(
+            yearMonths.map(m => [m, cache.indicatorEpochFor(m)])
+          );
+          reply = await readCudyrIndicatorSummary(selectedMonth, guard, {
+            onResponse: invalidateOnSummaryResponse,
+          });
           if (controller.signal.aborted || authoringSessionScope() !== scope) return;
           applyReply(reply, false, secondEpochs);
         }
@@ -410,7 +458,7 @@ export const useCudyrYearIndicatorSummary = (
           const base = prev.scope === scope ? { ...prev.reads } : {};
           for (const m of yearMonths) {
             const hit = store.get(m);
-            if (!isEntryFresh(hit, slot, syncMarkers[m] || '', cache.epochFor(m))) {
+            if (!isEntryFresh(hit, slot, syncMarkers[m] || '', cache.indicatorEpochFor(m))) {
               base[m] = {
                 summary: hit?.summary ?? base[m]?.summary ?? null,
                 busy: false,
@@ -433,7 +481,10 @@ export const useCudyrYearIndicatorSummary = (
     state.scope === scope ? { ...state.reads } : {};
   for (const m of yearMonths) {
     const hit = storeForRender.get(m);
-    if (hit && isEntryFresh(hit, slot, syncMarkers[m] || '', sharedCache?.epochFor(m) ?? 0)) {
+    if (
+      hit &&
+      isEntryFresh(hit, slot, syncMarkers[m] || '', sharedCache?.indicatorEpochFor(m) ?? 0)
+    ) {
       effectiveReads[m] = { summary: hit.summary, busy: false, error: '' };
     }
   }

@@ -114,7 +114,8 @@ describe('Interactive census CUDYR card (1-call aggregate indicator)', () => {
     expect(readCudyrIndicatorSummary).toHaveBeenCalledTimes(1);
     expect(readCudyrIndicatorSummary).toHaveBeenCalledWith(
       '2026-10',
-      expect.objectContaining({ check: expect.any(Function) })
+      expect.objectContaining({ check: expect.any(Function) }),
+      expect.objectContaining({ onResponse: expect.any(Function) })
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
@@ -250,7 +251,8 @@ describe('Interactive census CUDYR card (1-call aggregate indicator)', () => {
     await waitFor(() => expect(screen.getByText(/Acum\. 2026/)).toHaveTextContent('56%'));
     expect(readCudyrMonthProjection).toHaveBeenCalledWith(
       { month: '2026-09', detail: 'control' },
-      expect.any(Object)
+      expect.any(Object),
+      expect.objectContaining({ onResponse: expect.any(Function) })
     );
   });
 
