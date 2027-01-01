@@ -25,6 +25,7 @@ type Props = Pick<ToolComponentProps, 'onBack' | 'onClose' | 'onMinimize' | 'onD
   formId: ClinicalFormId;
   onFormChange: (id: ClinicalFormId) => void;
   hiddenEntryIds?: ReadonlyArray<string>;
+  documentTitles?: ReadonlyMap<string, string>;
 };
 
 const NO_PATIENTS: ReadonlyArray<ClinicalFormPatientOption> = [];
@@ -95,6 +96,7 @@ const ClinicalFormSession: React.FC<
   formId,
   onFormChange,
   hiddenEntryIds,
+  documentTitles,
   onBack,
   onClose,
   onMinimize,
@@ -126,6 +128,7 @@ const ClinicalFormSession: React.FC<
       onFormChange={onFormChange}
       patients={patients}
       hiddenEntryIds={hiddenEntryIds}
+      documentTitles={documentTitles}
       onBack={onBack}
       onClose={onClose}
       onMinimize={onMinimize}

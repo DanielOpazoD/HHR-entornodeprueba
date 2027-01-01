@@ -85,6 +85,7 @@ export const CnafSheetTool: React.FC<ToolComponentProps> = props => {
 };
 
 const CnafSelector: React.FC<ToolComponentProps> = ({
+  documentTitle,
   onBack,
   onClose,
   onMinimize,
@@ -111,7 +112,7 @@ const CnafSelector: React.FC<ToolComponentProps> = ({
   );
   return (
     <ToolFrame
-      title={CNAF_TITLE + ' (CNAF)'}
+      title={documentTitle ?? CNAF_TITLE + ' (CNAF)'}
       testId="library-tool-registro-cnaf"
       icon={<Wind size={16} aria-hidden="true" />}
       onBack={onBack}

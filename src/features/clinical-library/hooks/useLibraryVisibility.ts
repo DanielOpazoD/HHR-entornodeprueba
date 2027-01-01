@@ -34,6 +34,9 @@ export interface UseLibraryVisibilityOptions {
 }
 
 export interface UseLibraryVisibilityResult {
+  actor: ClinicalLibraryVisibilityActor;
+  hospitalId: string;
+  scopeKey: string;
   snapshot: ClinicalLibraryVisibilitySnapshot;
   status: LibraryVisibilityStatus;
   hasConfirmedCache: boolean;
@@ -239,6 +242,9 @@ export const useLibraryVisibility = ({
   ]);
 
   return {
+    actor,
+    hospitalId,
+    scopeKey,
     snapshot: effectiveState.snapshot,
     status: effectiveState.status,
     hasConfirmedCache: effectiveState.hasConfirmedCache,
