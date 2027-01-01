@@ -2,7 +2,7 @@ import type { Workbook, Worksheet } from 'exceljs';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import { CATEGORIES } from '@/services/cudyr/cudyrWorkbookSections';
+import { CATEGORIES } from '@/features/cudyr/services/cudyrWorkbookSections';
 
 /** Verify exported totals against HHR and reconcile monthly counts with the daily sheets. */
 export const validateCudyrWorkbookTotals = (

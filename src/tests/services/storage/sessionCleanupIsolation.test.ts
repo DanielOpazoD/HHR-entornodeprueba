@@ -10,7 +10,7 @@ import {
   setSessionGeneration,
 } from '@/services/session/sessionStorageTransition';
 import { AUDIT_CONNECTION_OUTBOX_PREFIX } from '@/services/admin/auditSession/auditConnectionOutbox';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
 import {
   dicomImageInfo,
   registerDicomImage,

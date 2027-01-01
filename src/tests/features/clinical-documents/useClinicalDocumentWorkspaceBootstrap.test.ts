@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useClinicalDocumentWorkspaceBootstrap } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceBootstrap';
-import * as clinicalDocumentUseCases from '@/application/clinical-documents/clinicalDocumentUseCases';
+import * as clinicalDocumentUseCases from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 
 import {
   buildDocument,
@@ -24,10 +24,10 @@ vi.mock('@/features/clinical-documents/controllers/clinicalDocumentEpisodeContro
   buildClinicalDocumentEpisodeContext: controllerMocks.buildClinicalDocumentEpisodeContext,
 }));
 
-vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', async () => {
+vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', async () => {
   const actual = await vi.importActual<
-    typeof import('@/application/clinical-documents/clinicalDocumentUseCases')
-  >('@/application/clinical-documents/clinicalDocumentUseCases');
+    typeof import('@/features/clinical-documents/services/clinicalDocumentUseCases')
+  >('@/features/clinical-documents/services/clinicalDocumentUseCases');
   return {
     ...actual,
     subscribeClinicalDocumentsByEpisodeKeys: vi.fn(),

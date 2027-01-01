@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/services/cudyr/cudyrCensusApproval', () => ({
   prepareCudyrCensusApproval: mocks.prepare,
 }));
-vi.mock('@/services/cudyr/cudyrVerifiedContextService', () => ({
+vi.mock('@/features/cudyr/services/cudyrVerifiedContextService', () => ({
   loadCudyrVerifiedContexts: mocks.load,
   approveCudyrReconstructedCensus: mocks.approve,
 }));

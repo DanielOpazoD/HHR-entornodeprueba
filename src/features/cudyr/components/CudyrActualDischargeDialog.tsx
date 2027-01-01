@@ -10,7 +10,7 @@ import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import {
   bindDischargeAuthorGuard,
   correctCudyrDischarge,
-} from '@/services/cudyr/cudyrDischargeService';
+} from '@/features/cudyr/services/cudyrDischargeService';
 import type {
   CorrectCudyrDischargeRequest,
   CudyrDischargeCorrection,

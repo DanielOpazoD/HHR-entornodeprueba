@@ -5,11 +5,11 @@ import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCall
 import {
   bindDischargeAuthorGuard,
   correctCudyrDischarge,
-} from '@/services/cudyr/cudyrDischargeService';
+} from '@/features/cudyr/services/cudyrDischargeService';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useCudyrReport } from '@/features/cudyr/hooks/useCudyrReport';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import {
   confirmedReportInput,
