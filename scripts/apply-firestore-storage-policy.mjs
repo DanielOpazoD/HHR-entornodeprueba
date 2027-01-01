@@ -15,7 +15,20 @@ if (
     'Usage: node scripts/apply-firestore-storage-policy.mjs --project=<hhr-pruebas|hhr-serviciohospitalizados> [--apply]'
   );
 }
-const payloadFields = ['beds', 'discharges', 'transfers', 'cma', 'rayenSyncHistory'];
+const payloadFields = [
+  'beds',
+  'discharges',
+  'transfers',
+  'cma',
+  'rayenSyncHistory',
+  'medicalHandoffBySpecialty',
+  'staffingDetailsV1',
+  'rayenBedCollisionResolutions',
+  'handoffNovedadesDayShift',
+  'handoffNovedadesNightShift',
+  'medicalHandoffNovedades',
+  'rayenSync',
+];
 const allowed = new Set([
   ...['dailyRecords', 'history', 'deletedRecords'].flatMap(group =>
     payloadFields.map(field => `${group}/${field}`)
@@ -24,6 +37,23 @@ const allowed = new Set([
   'clinicalDerived/clinicalSyncCheckpoint',
   'clinicalDerived/vitalSignsHistory',
   'history/clinicalDerivedPrevious',
+  // Large nested payloads never queried by field (verified 0 .where/.orderBy references).
+  'clinicalDocuments/sections',
+  'clinicalDocuments/versionHistory',
+  'clinicalDocuments/patientFields',
+  'clinicalDocuments/renderedText',
+  'clinicalDocuments/annexContent',
+  'clinicalDocuments/audit',
+  'clinicalDocuments/ieehDraft',
+  'specialtyPolicies/rules',
+  'specialtyPolicies/memory',
+  'users/recentEvents',
+  'users/repositoryPerformance',
+  'users/operationalTelemetry',
+  'users/syncTelemetry',
+  'resolutions/history',
+  'cudyrVerifiedContexts/entries',
+  'cudyrVerifiedContexts/files',
   'conflictSnapshots/record',
   'conflictSnapshots/expireAt',
   'prescriptionPinLockouts/expireAt',

@@ -307,6 +307,7 @@ const createSpecialtyJevFunctions = ({ firestore: rawFirestore, resolveRoleForEm
       requestSpecialtyJevSuggestionHandler,
       {
         memory: '512MiB',
+        concurrency: 10,
         timeoutSeconds: 30,
         secrets: ['TYPESAFE_API_KEY'],
       }

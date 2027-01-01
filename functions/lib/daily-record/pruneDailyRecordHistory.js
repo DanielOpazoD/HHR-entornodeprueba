@@ -13,8 +13,11 @@ const DELETE_BATCH_SIZE = 20;
 // Scheduled nightly runs scan a bounded rolling window older than cutoffDay (O(1) per night
 // instead of re-reading every year of already-pruned history). Manual backfills pass null.
 const NIGHTLY_PRUNE_LOOKBACK_DAYS = 60;
+// Bounded rolling window for nightly CUDYR day revision cleanup so historical months stay untouched.
+const CUDYR_REVISION_PRUNE_LOOKBACK_DAYS = 90;
 // Grace window before deleting superseded CUDYR day revision docs (>> 120 s max callable timeout).
 const CUDYR_REVISION_GRACE_MS = 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * @typedef {FirestoreLike | import('firebase-admin/firestore').Firestore} PruneFirestoreLike
@@ -118,6 +121,7 @@ const runDailyRecordHistoryPrune = async ({
  *   firestore: PruneFirestoreLike,
  *   apply?: boolean,
  *   now?: Date,
+ *   lookbackDays?: number | null,
  *   elapsedMs?: () => number,
  *   maxDurationMs?: number,
  * }} params
@@ -126,6 +130,7 @@ const runCudyrDayRevisionPrune = async ({
   firestore,
   apply = false,
   now = new Date(),
+  lookbackDays = 0,
   elapsedMs = (() => {
     const started = performance.now();
     return () => performance.now() - started;
@@ -146,15 +151,29 @@ const runCudyrDayRevisionPrune = async ({
     return true;
   };
   const cutoffMs = now.getTime() - CUDYR_REVISION_GRACE_MS;
+  const earliestUpdatedMs =
+    typeof lookbackDays === 'number' && Number.isInteger(lookbackDays) && lookbackDays > 0
+      ? now.getTime() - lookbackDays * DAY_MS
+      : null;
   const cudyrMonths = /** @type {ListableFirestoreCollectionRefLike} */ (
     getHospitalRef(db).collection('cudyrMonths')
   );
   if (typeof cudyrMonths.listDocuments !== 'function' || outOfTime()) return counts;
   const monthRefs = await cudyrMonths.listDocuments();
-  for (const monthRef of monthRefs) {
+  if (monthRefs.length === 0 || outOfTime()) return counts;
+  const batchReadableDb =
+    /** @type {FirestoreLike & { getAll?: (...refs: FirestoreDocumentRefLike[]) => Promise<FirestoreDocumentSnapshotLike[]> }} */ (
+      db
+    );
+  const monthSnaps =
+    typeof batchReadableDb.getAll === 'function'
+      ? await batchReadableDb.getAll(...monthRefs)
+      : await Promise.all(monthRefs.map(ref => ref.get()));
+  for (let index = 0; index < monthRefs.length; index += 1) {
     if (outOfTime()) break;
-    const monthSnap = await monthRef.get();
-    if (!monthSnap.exists) continue;
+    const monthRef = monthRefs[index];
+    const monthSnap = monthSnaps[index];
+    if (!monthRef || !monthSnap?.exists) continue;
     const indexData = monthSnap.data();
     const indexDays =
       indexData && typeof indexData.days === 'object' && indexData.days !== null
@@ -162,8 +181,10 @@ const runCudyrDayRevisionPrune = async ({
         : null;
     const indexUpdatedMs =
       indexData && typeof indexData.updatedAt === 'string' ? Date.parse(indexData.updatedAt) : NaN;
-    // Skip any month whose index changed within the grace window so active readers cannot lose a revision.
+    // Skip any month whose index changed within the grace window (active readers) or before
+    // the rolling lookback window (already settled in earlier nightly runs).
     if (!indexDays || !Number.isFinite(indexUpdatedMs) || indexUpdatedMs > cutoffMs) continue;
+    if (earliestUpdatedMs !== null && indexUpdatedMs < earliestUpdatedMs) continue;
     counts.monthsReviewed += 1;
     const daysCol = monthRef.collection('days');
     const revSnaps = await daysCol.select('date', 'revision', 'materializedAt').get();
@@ -236,6 +257,7 @@ const createDailyRecordHistoryFunctions = ({ firestore }) => ({
             const cudyrCounts = await runCudyrDayRevisionPrune({
               firestore,
               apply: true,
+              lookbackDays: CUDYR_REVISION_PRUNE_LOOKBACK_DAYS,
               elapsedMs,
             });
             logger.info('cudyr_day_revision_prune', cudyrCounts);

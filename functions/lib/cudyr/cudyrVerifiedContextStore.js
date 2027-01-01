@@ -253,42 +253,78 @@ const saveCudyrVerifiedContext = async ({ hospital, data, actor, runTransaction 
       ]),
     ];
     const monthMap = await readMonthIndicesForDatesInTx(tx, hospital, affectedDates);
-    for (const id of new Set(input.entries.map(e => e.reportId))) {
-      const source = await tx.get(hospital.collection('cudyrMonthlySupplements').doc(id));
-      if (!source.exists) fail('Monthly source is missing.', 'failed-precondition');
-      const s = source.data();
-      const file = await tx.get(hospital.collection('cudyrSupplementFiles').doc(s.file.sha256));
-      if (!file.exists || s.capture?.source !== 'extension_monthly_report') fail();
-      const bytes = Buffer.from(file.data().base64, 'base64');
-      if (digest(bytes) !== s.file.sha256) fail();
-      verifySupplementBytes(bytes, s.report);
-      for (const e of input.entries.filter(e => e.reportId === id)) {
-        const next = addCalendarDays(e.date, 1);
-        if (e.basis === 'reviewed_report_absence') {
-          const mother = s.report.patients.find(p => p.sourceRow === e.maternalSourceRow);
-          const maternalBinding =
-            e.modality === 'cuna' &&
-            mother &&
-            documentKey(mother.document) === documentKey(e.document) &&
-            !/^(RN|RECI[EÉ]N NACID[OA])\b/i.test(String(mother.patientName).trim()) &&
-            nameKey(mother.patientName) !== nameKey(e.patientName);
-          if (e.maternalSourceRow !== undefined && !maternalBinding)
-            fail('Invalid documentary maternal identity.', 'failed-precondition');
-          if (
-            s.report.month !== next.slice(0, 7) ||
-            s.report.patients.some(
-              p =>
-                !(maternalBinding && p.sourceRow === e.maternalSourceRow) &&
-                (documentKey(p.document) === documentKey(e.document) ||
-                  nameKey(p.patientName) === nameKey(e.patientName))
-            )
-          )
-            fail('The report does not support an absent patient identity.', 'failed-precondition');
-          continue;
+    const reportIds = [...new Set(input.entries.map(e => e.reportId))];
+    if (reportIds.length > 0) {
+      const sourceRefs = reportIds.map(id =>
+        hospital.collection('cudyrMonthlySupplements').doc(id)
+      );
+      const sourceSnaps =
+        typeof tx.getAll === 'function'
+          ? await tx.getAll(...sourceRefs)
+          : await Promise.all(sourceRefs.map(sourceRef => tx.get(sourceRef)));
+      const sourcesById = new Map();
+      const uniqueFileHashes = [];
+      const seenFileHashes = new Set();
+      for (let i = 0; i < reportIds.length; i += 1) {
+        const source = sourceSnaps[i];
+        if (!source?.exists) fail('Monthly source is missing.', 'failed-precondition');
+        const s = source.data();
+        sourcesById.set(reportIds[i], s);
+        const fileHash = s.file?.sha256;
+        if (fileHash && !seenFileHashes.has(fileHash)) {
+          seenFileHashes.add(fileHash);
+          uniqueFileHashes.push(fileHash);
         }
-        const p = s.report.patients.find(p => p.sourceRow === e.sourceRow);
-        const cell = p?.days.find(d => d.sourceDate === next);
-        if (!cell || !['category', 'blank'].includes(cell.state)) fail('No valid source cell.');
+      }
+      const fileRefs = uniqueFileHashes.map(hash =>
+        hospital.collection('cudyrSupplementFiles').doc(hash)
+      );
+      const fileSnaps =
+        fileRefs.length === 0
+          ? []
+          : typeof tx.getAll === 'function'
+            ? await tx.getAll(...fileRefs)
+            : await Promise.all(fileRefs.map(fileRef => tx.get(fileRef)));
+      const fileSnapByHash = new Map(uniqueFileHashes.map((hash, pos) => [hash, fileSnaps[pos]]));
+
+      for (const id of reportIds) {
+        const s = sourcesById.get(id);
+        const file = fileSnapByHash.get(s.file?.sha256);
+        if (!file?.exists || s.capture?.source !== 'extension_monthly_report') fail();
+        const bytes = Buffer.from(file.data().base64, 'base64');
+        if (digest(bytes) !== s.file.sha256) fail();
+        verifySupplementBytes(bytes, s.report);
+        for (const e of input.entries.filter(e => e.reportId === id)) {
+          const next = addCalendarDays(e.date, 1);
+          if (e.basis === 'reviewed_report_absence') {
+            const mother = s.report.patients.find(p => p.sourceRow === e.maternalSourceRow);
+            const maternalBinding =
+              e.modality === 'cuna' &&
+              mother &&
+              documentKey(mother.document) === documentKey(e.document) &&
+              !/^(RN|RECI[EÉ]N NACID[OA])\b/i.test(String(mother.patientName).trim()) &&
+              nameKey(mother.patientName) !== nameKey(e.patientName);
+            if (e.maternalSourceRow !== undefined && !maternalBinding)
+              fail('Invalid documentary maternal identity.', 'failed-precondition');
+            if (
+              s.report.month !== next.slice(0, 7) ||
+              s.report.patients.some(
+                p =>
+                  !(maternalBinding && p.sourceRow === e.maternalSourceRow) &&
+                  (documentKey(p.document) === documentKey(e.document) ||
+                    nameKey(p.patientName) === nameKey(e.patientName))
+              )
+            )
+              fail(
+                'The report does not support an absent patient identity.',
+                'failed-precondition'
+              );
+            continue;
+          }
+          const p = s.report.patients.find(p => p.sourceRow === e.sourceRow);
+          const cell = p?.days.find(d => d.sourceDate === next);
+          if (!cell || !['category', 'blank'].includes(cell.state)) fail('No valid source cell.');
+        }
       }
     }
     const review = {

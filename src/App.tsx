@@ -16,9 +16,8 @@ import {
   preloadSignInRoute,
   useLoadedAuthenticatedAppShell,
 } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
-import { VersionProvider } from '@/context/VersionContext';
+import { VersionProvider, useVersion } from '@/context/VersionContext';
 import { AppUpdateBanner } from '@/components/shared/AppUpdateBanner';
-import { VersionMismatchOverlay } from '@/components/shared/VersionMismatchOverlay';
 import {
   InitialLoadingScreen,
   LoginShellLoadingScreen,
@@ -40,9 +39,25 @@ import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 
+const LazyVersionMismatchOverlay = React.lazy(() =>
+  import('@/components/shared/VersionMismatchOverlay').then(module => ({
+    default: module.VersionMismatchOverlay,
+  }))
+);
+
+const VersionMismatchGate = () => {
+  const { isOutdated } = useVersion();
+  if (!isOutdated) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <LazyVersionMismatchOverlay />
+    </React.Suspense>
+  );
+};
+
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider deferInitialCheck>
-    <VersionMismatchOverlay />
+    <VersionMismatchGate />
     <AppUpdateBanner />
     {children}
   </VersionProvider>
