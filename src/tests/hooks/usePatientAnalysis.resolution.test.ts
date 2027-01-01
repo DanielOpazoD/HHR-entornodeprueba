@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { renderHook, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { usePatientAnalysis } from '@/features/admin/hooks/usePatientAnalysis';
 import {
   defaultDailyRecordAnalysisPort,
@@ -31,10 +32,17 @@ vi.mock('@/services/repositories/PatientMasterRepository', () => ({
     bulkUpsertPatients: vi.fn(),
   },
 }));
-
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: vi.fn().mockReturnValue('test@test.com'),
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      vi.fn().mockReturnValue('test@test.com') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
 
 describe('usePatientAnalysis — conflict resolution, migration & errors', () => {
   const asRepoRecord = <T>(value: T) =>

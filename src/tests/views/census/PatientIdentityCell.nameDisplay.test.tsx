@@ -5,10 +5,6 @@ import { PatientIdentityCell } from '@/features/census/components/patient-row/Pa
 import { UIProvider } from '@/context/UIContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ professionalsCatalog: [] }),
-}));
-
 const renderCell = (data: ReturnType<typeof DataFactory.createMockPatient>) =>
   render(
     <UIProvider>

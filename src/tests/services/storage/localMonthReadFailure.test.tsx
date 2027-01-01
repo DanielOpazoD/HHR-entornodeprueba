@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import 'fake-indexeddb/auto';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -18,7 +19,15 @@ setFirestoreEnabled(false);
 
 const mocks = vi.hoisted(() => ({ saveAs: vi.fn() }));
 vi.mock('@/services/storage/firestore', () => ({}));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.saveAs }));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(mocks.saveAs as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 const failRead = () =>
   vi.spyOn(core.hospitalDB.dailyRecords, 'where').mockImplementation(() => {

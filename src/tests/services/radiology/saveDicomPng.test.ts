@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { downloadBlob } from '@/utils/downloadBlob';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { saveDicomPng } from '@/features/radiology/services/saveDicomPng';
 import type { DicomCapture } from '@/domain/radiology/dicomTypes';
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 const capture = vi.fn().mockResolvedValue({ png: new Uint8Array([1, 2, 3]) } as DicomCapture);
 describe('DICOM capture download', () => {
+  let downloadBlobSpy: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    downloadBlobSpy = vi.spyOn(downloadBlobModule, 'downloadBlob').mockImplementation(() => {});
+  });
   afterEach(() => {
     Reflect.deleteProperty(window, 'showSaveFilePicker');
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    capture.mockClear();
   });
   it('requests the Desktop picker before asynchronous capture and writes only the selected PNG', async () => {
     const write = vi.fn();
@@ -26,7 +30,7 @@ describe('DICOM capture download', () => {
   });
   it('uses a normal browser download when the picker is unavailable and respects cancellation', async () => {
     await saveDicomPng(capture);
-    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'captura-dicom.png');
+    expect(downloadBlobSpy).toHaveBeenCalledWith(expect.any(Blob), 'captura-dicom.png');
     capture.mockClear();
     Object.assign(window, {
       showSaveFilePicker: vi.fn().mockRejectedValue(new DOMException('cancel', 'AbortError')),

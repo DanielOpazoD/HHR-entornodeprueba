@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { downloadBlob } from '@/utils/downloadBlob';
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClinicalFormEditor } from '@/features/clinical-library/components/tools/forms/ClinicalFormEditor';
 import { PATIENT_CLINICAL_FORMS } from '@/features/clinical-library/domain/forms/clinicalFormCatalog';
 import type {
@@ -10,7 +10,6 @@ import type {
   ClinicalFormPatientOption,
 } from '@/features/clinical-library/domain/forms/clinicalFormTypes';
 
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 const checklistApi = vi.hoisted(() => vi.fn());
 vi.mock('@/services/clinical-checklists/checklistService', () => ({
   clinicalChecklist: checklistApi,
@@ -63,13 +62,19 @@ const mount = (initial: ClinicalFormId = 'consentimiento-informado', options = p
 };
 
 describe('clinical forms editor', () => {
+  let downloadBlobSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     localStorage.clear();
     generate.mockClear();
     generateDocx.mockClear();
-    vi.mocked(downloadBlob).mockClear();
+    downloadBlobSpy = vi.spyOn(downloadBlobModule, 'downloadBlob').mockImplementation(() => {});
     URL.createObjectURL = vi.fn(() => 'blob:clinical-form-test');
     URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    downloadBlobSpy.mockRestore();
   });
 
   it('fills IRA from the census and leaves clinical answers for manual review', async () => {
@@ -275,13 +280,11 @@ describe('clinical forms editor', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar Nombre y apellidos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Variables y preferencias' }));
     fireEvent.click(screen.getByRole('button', { name: 'Word (.docx)' }));
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledOnce());
+    await waitFor(() => expect(downloadBlobSpy).toHaveBeenCalledOnce());
     expect(generateDocx.mock.calls[0][0].id).toBe('informe-traslado-hospital-salvador');
     expect(generateDocx.mock.calls[0][1].paciente_nombre_completo).toBe('ALFA');
     expect(generateDocx.mock.calls[0][2]).toContain('paciente_nombre_completo');
-    expect(vi.mocked(downloadBlob).mock.calls[0][1]).toBe(
-      'informe-traslado-hospital-salvador.docx'
-    );
+    expect(downloadBlobSpy.mock.calls[0][1]).toBe('informe-traslado-hospital-salvador.docx');
   });
 
   it('discards Word if the source changes during generation', async () => {
@@ -303,7 +306,7 @@ describe('clinical forms editor', () => {
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('Los datos cambiaron')
     );
-    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(downloadBlobSpy).not.toHaveBeenCalled();
   });
 
   it('requires a deliberate replacement before changing patients or starting a blank manual form', () => {

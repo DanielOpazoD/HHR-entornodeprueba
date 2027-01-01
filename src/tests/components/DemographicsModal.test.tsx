@@ -7,12 +7,6 @@ import type { DemographicSubset } from '@/features/census/components/demographic
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({
-    logPatientView: vi.fn(),
-  }),
-}));
-
 const createEmptyDemographics = (): DemographicSubset =>
   DataFactory.createMockPatient('R1', {
     patientName: ' ',

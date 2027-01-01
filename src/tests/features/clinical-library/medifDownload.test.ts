@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { emptyMedifValues } from '@/features/clinical-library/domain/medifDraft';
 import { emptyMedifPreferences } from '@/features/clinical-library/domain/medifPreferences';
 
@@ -11,15 +11,20 @@ vi.mock('@/features/clinical-library/services/medifPdf', () => ({
   createMedifPdf: createPdf,
   MEDIF_TEMPLATE_URL: '/synthetic-medif.pdf',
 }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: saveAs }));
 vi.mock('@/features/clinical-library/services/libraryDocumentActions', () => ({
   printLibraryDocument: printDoc,
 }));
 
 describe('MEDIF download cancellation', () => {
-  beforeEach(() => {
+  let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+  beforeEach(async () => {
     vi.resetModules();
     vi.clearAllMocks();
+    const freshDownloadBlob = await import('@/utils/downloadBlob');
+    downloadBlobSpy = vi
+      .spyOn(freshDownloadBlob, 'downloadBlob')
+      .mockImplementation(saveAs as typeof freshDownloadBlob.downloadBlob);
     createPdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
     vi.stubGlobal(
       'fetch',
@@ -28,6 +33,10 @@ describe('MEDIF download cancellation', () => {
         arrayBuffer: async () => new ArrayBuffer(4),
       })
     );
+  });
+
+  afterEach(() => {
+    downloadBlobSpy?.mockRestore();
   });
 
   it('does not load or save an already cancelled export', async () => {

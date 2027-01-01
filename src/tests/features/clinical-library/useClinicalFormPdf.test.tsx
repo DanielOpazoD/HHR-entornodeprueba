@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { StrictMode } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { useClinicalFormPdf } from '@/features/clinical-library/components/tools/forms/useClinicalFormPdf';
 import { getClinicalForm } from '@/features/clinical-library/domain/forms/clinicalFormCatalog';
 
 const { saveAs, print } = vi.hoisted(() => ({ saveAs: vi.fn(), print: vi.fn() }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: saveAs }));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(saveAs as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
+
 vi.mock('@/features/clinical-library/services/libraryDocumentActions', () => ({
   printLibraryDocument: print,
 }));

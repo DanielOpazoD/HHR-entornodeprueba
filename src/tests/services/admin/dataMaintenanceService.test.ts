@@ -1,3 +1,5 @@
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -46,18 +48,28 @@ vi.mock('@/services/storage/firestore', () => ({
 vi.mock('@/services/admin/auditService', () => ({
   logAuditEvent: mockLogAuditEvent,
 }));
-
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'admin@hanga.roa',
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation((() => 'admin@hanga.roa') as typeof auditUtilsModule.getCurrentUserEmail);
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
 
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   saveDetailed: mockRepositorySave,
 }));
-
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: mockSaveAs,
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(mockSaveAs as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 describe('dataMaintenanceService', () => {
   beforeEach(() => {

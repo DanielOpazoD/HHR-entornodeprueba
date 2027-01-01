@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { isFirestoreEnabled, readDocs, readDoc, recordOperationalTelemetry } = vi.hoisted(() => ({
@@ -9,9 +10,18 @@ const { isFirestoreEnabled, readDocs, readDoc, recordOperationalTelemetry } = vi
 }));
 
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
+
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDocs: readDocs,
   readClinicalDerivedEpisodeDoc: readDoc,

@@ -34,10 +34,6 @@ vi.mock('firebase/firestore', () => ({
   })),
 }));
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  db: {},
-}));
-
 describe('Bookmark Service', () => {
   beforeEach(() => {
     vi.clearAllMocks();

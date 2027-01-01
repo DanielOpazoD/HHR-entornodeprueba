@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { AdmissionAuditView } from '@/features/admin/admission-audit/AdmissionAuditView';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
@@ -25,9 +26,18 @@ const render = createAuthRender(() =>
 vi.mock('@/features/admin/services/admissionAuditCensus', () => ({
   readAdmissionAuditCensus: (...args: unknown[]) => mocks.read(...args),
 }));
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (...args: unknown[]) => mocks.download(...args),
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(
+      (...args: unknown[]) => mocks.download(...args) as typeof downloadBlobModule.downloadBlob
+    );
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
+
 vi.mock('@/features/rayen-import/admission-audit', async original => ({
   ...(await original<typeof import('@/features/rayen-import/admission-audit')>()),
   requestClinicalPanel: (...args: unknown[]) => mocks.history(...args),

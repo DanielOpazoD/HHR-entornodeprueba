@@ -1,17 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 
 const { dispatched, mockGetDynamicRoleForEmail } = vi.hoisted(() => ({
   dispatched: [] as OperationalTelemetryEvent[],
   mockGetDynamicRoleForEmail: vi.fn(),
 }));
-
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: async (event: OperationalTelemetryEvent) => {
-    dispatched.push(event);
-    return true;
-  },
-}));
+let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
+    .mockImplementation((async (event: OperationalTelemetryEvent) => {
+      dispatched.push(event);
+      return true;
+    }) as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally);
+});
+afterEach(() => {
+  telemetryExternalSpy?.mockRestore();
+});
 
 vi.mock('@/services/auth/authRoleLookup', () => ({
   getDynamicRoleForEmail: (email: string) => mockGetDynamicRoleForEmail(email),

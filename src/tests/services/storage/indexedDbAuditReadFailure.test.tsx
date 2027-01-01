@@ -26,8 +26,6 @@ vi.unmock('@/services/admin/auditService');
 vi.unmock('../services/admin/auditService');
 
 vi.unmock('@/context/AuthContext');
-
-vi.mock('@/context/AuditContext', () => ({ useAuditContext: () => ({ logEvent: vi.fn() }) }));
 const UIWrapper = createUIWrapper(createTestUIValue({ confirm: vi.fn() }));
 const render = createAuthRender(createTestAuthValue({ role: 'admin' }), UIWrapper);
 vi.mock('@/features/admin/components/internal/audit/ExportKeysPanel', () => ({

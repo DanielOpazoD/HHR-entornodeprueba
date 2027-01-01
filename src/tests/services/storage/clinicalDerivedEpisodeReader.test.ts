@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const firestore = vi.hoisted(() => ({
   collection: vi.fn((parent: unknown, name: string) => ({ kind: 'collection', parent, name })),
@@ -21,9 +22,18 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: () => ({ kind: 'db' }) },
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
+
 vi.mock('@/services/auth/sessionPermissionStormDetector', () => ({
   reportBasicReadPermissionDenied,
 }));

@@ -9,18 +9,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 vi.unmock('@/context/DailyRecordContext');
 vi.unmock('../context/DailyRecordContext');
 
-// Explicit mocks for hooks that need to be available in integration tests
-vi.mock('@/hooks/useStabilityRules', () => ({
-  useStabilityRules: () => ({
-    isDateLocked: false,
-    isDayShiftLocked: false,
-    isNightShiftLocked: false,
-    canEditField: () => true,
-    canPerformActions: true,
-    lockReason: undefined,
-  }),
-}));
-
 type IntegrationAuthState = import('@/hooks/useAuthState').UseAuthStateReturn & {
   isAuthenticated: boolean;
 };

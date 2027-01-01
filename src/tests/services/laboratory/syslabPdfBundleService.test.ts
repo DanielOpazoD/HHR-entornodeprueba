@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as downloadBlobModule from '@/utils/downloadBlob';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 
 const mockFetchSyslabPdfArrayBuffer = vi.fn();
@@ -36,10 +37,17 @@ vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
   downloadSyslabPdfBundleThroughExtension: (...args: unknown[]) =>
     mockDownloadExtensionBundle(...args),
 }));
-
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (...args: unknown[]) => mockDownloadBlob(...args),
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(
+      (...args: unknown[]) => mockDownloadBlob(...args) as typeof downloadBlobModule.downloadBlob
+    );
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 import { downloadCombinedSyslabPdf } from '@/features/laboratory/services/syslabPdfBundleService';
 

@@ -25,10 +25,6 @@ vi.mock('firebase/firestore', async () => {
   };
 });
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  db: {},
-}));
-
 vi.mock('@/services/repositories/dataMigration', () => ({
   migrateLegacyData: vi.fn((record: Record<string, unknown>, docId: string) => ({
     date: docId,

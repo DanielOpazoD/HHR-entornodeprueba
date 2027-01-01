@@ -1,3 +1,4 @@
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
@@ -34,9 +35,18 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 // Export helpers only: they load the web Firestore runtime, which the restore does not use.
 vi.mock('@/features/admin/services/dataMaintenanceSupport', () => ({}));
 vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: async () => undefined }));
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'admin@example.invalid',
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      (() => 'admin@example.invalid') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
+
 // The restore confirms the saved day with the real client reader: an administrator reading the
 // emulator under the real rules, never a configured Firebase project.
 

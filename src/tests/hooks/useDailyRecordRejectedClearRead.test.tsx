@@ -19,10 +19,6 @@ import {
 const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({ checkVersion: vi.fn(), currentVersion: 1, isOutdated: false }),
-}));
-
 const mockExecuteSyncDailyRecord = vi.hoisted(() => vi.fn());
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
   executeSyncDailyRecord: mockExecuteSyncDailyRecord,

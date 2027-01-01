@@ -35,20 +35,6 @@ const mockDailyRecordRepositoryPort = {
 };
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 const ui = createCensusTestUIValue({ confirm: vi.fn(), alert: vi.fn() });
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({
-    checkVersion: vi.fn(),
-    checkRuntimeContract: vi.fn(),
-    currentVersion: '1.0.0',
-    isOutdated: false,
-    appVersion: 1,
-    remoteVersion: null,
-    updateReason: 'current',
-    runtimeContract: null,
-    forceUpdate: vi.fn(),
-  }),
-  VersionProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 const createWrapper = () => {
   const { wrapper } = createQueryClientTestWrapper({

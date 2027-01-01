@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 /**
  * Un run de Eloísa que termina mal debe dejar rastro fuera de la consola: el build de producción
@@ -6,10 +7,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const mocks = vi.hoisted(() => ({ recordOperationalTelemetry: vi.fn() }));
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: mocks.recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      mocks.recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 import { reportRayenSyncTerminal } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
 import { buildServiceSummaries } from '@/features/admin/services/functionsTelemetryService';

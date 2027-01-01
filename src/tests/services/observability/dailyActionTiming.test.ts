@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
 import { renderHook } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,9 +9,17 @@ import type { OperationalTelemetryEvent } from '@/shared/observability/operation
 const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(async (_event: OperationalTelemetryEvent) => true),
 }));
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: mocks.dispatch,
-}));
+let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
+    .mockImplementation(
+      mocks.dispatch as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally
+    );
+});
+afterEach(() => {
+  telemetryExternalSpy?.mockRestore();
+});
 
 import { createOperationalTelemetryHandler } from '../../../../netlify/functions/operational-telemetry';
 import type { AlertQueue } from '../../../../netlify/functions/lib/telemetry-alerts/queueTypes';

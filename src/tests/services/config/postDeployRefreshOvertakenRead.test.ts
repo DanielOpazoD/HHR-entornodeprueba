@@ -1,12 +1,22 @@
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 /* Synthetic only: the post-deploy refresh through the real sync path and the real local stores. */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const recordOperationalTelemetry = vi.hoisted(() => vi.fn());
 const loadRemoteRecordWithFallback = vi.hoisted(() => vi.fn());
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
+
 vi.mock('@/services/repositories/dailyRecordRemoteLoader', () => ({
   loadRemoteRecordWithFallback,
 }));

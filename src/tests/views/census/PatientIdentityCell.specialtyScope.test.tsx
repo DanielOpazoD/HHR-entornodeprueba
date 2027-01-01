@@ -4,10 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { UIProvider } from '@/context/UIContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { PatientIdentityCell } from '@/features/census/components/patient-row/PatientIdentityCell';
-
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ professionalsCatalog: [] }),
-}));
 vi.mock('@/features/census/components/patient-row/SpecialtyChip', () => ({
   SpecialtyChip: ({ scope }: { scope?: { bedId: string; target: string; episodeId: string } }) => (
     <span

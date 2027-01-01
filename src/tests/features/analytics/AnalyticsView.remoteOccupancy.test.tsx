@@ -49,11 +49,6 @@ vi.mock('@/services/records/recordQueryService', () => ({
   syncRecordsRange: (...args: unknown[]) => mockSyncRecordsRange(...args),
 }));
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  getFunctionsInstance: vi.fn().mockResolvedValue({}),
-  getRegionalFunctionsInstance: vi.fn().mockResolvedValue({}),
-}));
-
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => mockCallable,
 }));

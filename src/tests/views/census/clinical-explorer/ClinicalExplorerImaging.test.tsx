@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { buildTestCensusRows } from '../censusBedRows.testSupport';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { useState, type ComponentProps } from 'react';
@@ -22,9 +23,18 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
     fetchMMRADPdfBlob: (...args: unknown[]) => mocks.blob(...args),
   };
 });
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (...args: unknown[]) => mocks.download(...args),
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(
+      (...args: unknown[]) => mocks.download(...args) as typeof downloadBlobModule.downloadBlob
+    );
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
+
 vi.mock('@/features/radiology/dicom-viewer/useDicomReviewCache', () => ({
   useDicomReviewCache: () => undefined,
 }));

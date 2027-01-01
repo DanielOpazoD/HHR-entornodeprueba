@@ -12,10 +12,6 @@ import {
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { CLINICAL_DRAFTS_KEY } from '@/services/storage/indexeddb/clinicalDraftStorage';
 import { DataFactory } from '@/tests/factories/DataFactory';
-
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ professionalsCatalog: [] }),
-}));
 const patient = DataFactory.createMockPatient('R1', {
   clinicalEpisodeId: 'synthetic-episode',
   pathology: 'Original',

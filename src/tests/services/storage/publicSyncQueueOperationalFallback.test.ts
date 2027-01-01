@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const ensureDbReady = vi.fn();
 const getStats = vi.fn();
@@ -37,10 +38,17 @@ vi.mock('@/services/storage/sync/syncQueueEngine', () => ({
     ensureOnlineListener: vi.fn(),
   }),
 }));
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 describe('publicSyncQueue operational fallback', () => {
   beforeEach(() => {

@@ -1,3 +1,4 @@
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { useState } from 'react';
@@ -54,10 +55,18 @@ vi.mock('@/application/ports/auditPort', () => ({
 vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
   recordOperationalOutcome: (...args: unknown[]) => mockRecordOperationalOutcome(...args),
 }));
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: (...args: unknown[]) => mockRecordOperationalTelemetry(...args),
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(((...args: unknown[]) =>
+      mockRecordOperationalTelemetry(
+        ...args
+      )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry);
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 type ResolvedAuthBootstrapOptions = Parameters<typeof useResolvedAuthBootstrap>[0];
 

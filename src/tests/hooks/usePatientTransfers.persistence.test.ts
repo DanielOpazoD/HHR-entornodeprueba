@@ -8,10 +8,6 @@ import type {
   PersistDailyRecord,
 } from '@/application/shared/dailyRecordCoreContracts';
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({ logEvent: vi.fn(), logPatientTransfer: vi.fn() }),
-}));
-
 const packId = 'hospital-salvador';
 const draft = {
   version: 1 as const,
