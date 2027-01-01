@@ -10,7 +10,7 @@ vi.mock(
 );
 import { listActiveClinicalDocumentTemplates } from '@/features/clinical-documents/controllers/clinicalDocumentTemplateController';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { httpsCallable } from 'firebase/functions';
 import { generateClinicalDocumentPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfService';
@@ -25,6 +25,7 @@ import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTy
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
 vi.mock('@/features/clinical-documents/services/clinicalDocumentPdfService', () => ({
@@ -52,9 +53,7 @@ const notificationApi = {
   confirm: vi.fn().mockResolvedValue(true),
 };
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => notificationApi,
-}));
+const render = createUIRender(createTestUIValue(notificationApi));
 
 vi.mock('@/constants/firestorePaths', async importOriginal => {
   const actual = await importOriginal<typeof import('@/constants/firestorePaths')>();

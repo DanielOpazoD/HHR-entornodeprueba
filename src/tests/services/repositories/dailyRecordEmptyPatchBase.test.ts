@@ -7,11 +7,10 @@ import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
-vi.mock('@/services/repositories/repositoryConfig', async original => ({
-  ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => false,
-}));
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 const date = '2026-10-24';
 const record = (): DailyRecord => ({

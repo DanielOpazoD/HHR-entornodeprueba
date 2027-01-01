@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import ExcelJS from 'exceljs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnalyticsView } from '@/features/analytics/public';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import type { SpecialtyReclassification } from '@/types/domain/minsal';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();
@@ -16,17 +17,7 @@ const mockDownloadBlob = vi.fn();
 const mockNotifyError = vi.fn();
 const mockCallable = vi.fn();
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({
-    notify: vi.fn(),
-    success: vi.fn(),
-    error: mockNotifyError,
-    warning: vi.fn(),
-    info: vi.fn(),
-    dismiss: vi.fn(),
-    dismissAll: vi.fn(),
-  }),
-}));
+const render = createUIRender(createTestUIValue({ error: mockNotifyError }));
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => mockCallable,

@@ -1,10 +1,6 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => false,
-}));
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
@@ -14,6 +10,10 @@ import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 const date = '2026-10-24';
 const baseVersion = '2026-10-24T10:00:00.000Z';

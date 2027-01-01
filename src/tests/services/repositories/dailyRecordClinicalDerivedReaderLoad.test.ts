@@ -10,7 +10,6 @@ const loader = vi.hoisted(() => ({
   recordOperationalTelemetry: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: loader.recordOperationalTelemetry,
 }));
@@ -66,12 +65,15 @@ const expectOneReaderUnavailableEvent = (readScope: 'day' | 'episode') => {
 };
 
 describe('clinicalDerived read service · reader chunk that fails to load', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
     // Registered per test: a chunk that loaded in one test must not stay loaded in the next.
     vi.doMock('@/services/storage/firestore/clinicalDerivedEpisodeReader', loadReaderChunk);
     vi.clearAllMocks();
     Object.assign(loader, { failures: 0, imports: 0 });
+    // The reset also discards the sync switch: remote sync is turned on, through the real runtime
+    // switch and not a module double, in the instance the modules under test are about to read.
+    (await import('@/services/repositories/repositoryConfig')).setFirestoreEnabled(true);
   });
 
   afterEach(() => vi.useRealTimers());

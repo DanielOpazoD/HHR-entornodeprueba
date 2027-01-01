@@ -9,6 +9,10 @@ import {
   describeIncompleteClinicalDerivedBackup,
 } from '@/services/exporters/clinicalDerivedBackupSection';
 import { restoreClinicalDerivedBackupDay } from '@/services/exporters/clinicalDerivedBackupRestore';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const firestore = vi.hoisted(() => ({
   collection: vi.fn((parent: unknown, name: string) => ({ kind: 'collection', parent, name })),
@@ -20,7 +24,6 @@ const firestore = vi.hoisted(() => ({
 }));
 
 vi.mock('firebase/firestore', () => firestore);
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordDocRef: vi.fn((date: string) => ({ kind: 'recordDocRef', date })),
   docToRecord: function normalizedRecordFixtureToDailyRecord(

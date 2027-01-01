@@ -38,10 +38,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
   subscribeToRecord: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
 import {
   getRecordForDateStrict as getRecordFromIndexedDB,
@@ -50,6 +46,10 @@ import {
 import { subscribeToRecord } from '@/services/storage/firestore/firestoreRecordQueries';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 describe('dailyRecordRepositorySyncService', () => {
   const subscriptions: Array<() => void> = [];

@@ -29,6 +29,7 @@ import type {
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import { getDefaultConfig } from '@/services/storage/tableConfigService';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 import { createTestQueryClient } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
@@ -43,18 +44,7 @@ export const createCensusTestStabilityRules = (
   ...overrides,
 });
 
-export const createCensusTestUIValue = (overrides: Partial<UIContextType> = {}): UIContextType => ({
-  notify: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  dismiss: vi.fn(),
-  dismissAll: vi.fn(),
-  confirm: vi.fn().mockResolvedValue(true),
-  alert: vi.fn().mockResolvedValue(undefined),
-  ...overrides,
-});
+export const createCensusTestUIValue = createTestUIValue;
 
 export const createCensusTestTableConfigValue = (
   overrides: Partial<TableConfigContextType> = {}

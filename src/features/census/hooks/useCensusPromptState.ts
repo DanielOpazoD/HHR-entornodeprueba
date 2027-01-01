@@ -4,7 +4,7 @@ import {
   type CensusCopySource,
   type PreviousCensusRead,
 } from '@/features/census/hooks/censusPromptController';
-import { defaultDailyRecordReadPort } from '@/application/ports/dailyRecordPort';
+import { useRepositories } from '@/context/RepositoryContext';
 import {
   DAILY_RECORD_STORE_CHANGED_EVENT,
   type DailyRecordStoreChangedEventDetail,
@@ -15,6 +15,7 @@ export const useCensusPromptState = (
   currentDateString: string,
   enabled = true
 ): CensusCopySource => {
+  const { dailyRecord } = useRepositories();
   const [reloadVersion, setReloadVersion] = useState(0);
   const retry = useCallback(() => setReloadVersion(version => version + 1), []);
   // A different day, a new demand interval or a retry cannot reuse an earlier answer.
@@ -47,13 +48,13 @@ export const useCensusPromptState = (
   useEffect(() => {
     if (!scope.enabled) return;
     let disposed = false;
-    void readPreviousCensus(scope.currentDateString, defaultDailyRecordReadPort).then(state => {
+    void readPreviousCensus(scope.currentDateString, dailyRecord).then(state => {
       if (!disposed) setLoaded({ scope, state });
     });
     return () => {
       disposed = true;
     };
-  }, [scope]);
+  }, [scope, dailyRecord]);
 
   if (loaded?.scope !== scope) return { status: 'loading' };
   return loaded.state.status === 'unavailable' ? { status: 'unavailable', retry } : loaded.state;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +8,7 @@ import {
   createDefaultClinicalAIProviderRoutingDocument,
   type ClinicalAIProviderRoutingDocument,
 } from '@/features/admin/domain/clinicalAIProviderRouting';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const setRoutingMock = vi.fn();
 const saveMock = vi.fn();
@@ -22,11 +23,7 @@ vi.mock('@/context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({
-    notify: notifyMock,
-  }),
-}));
+const render = createUIRender(createTestUIValue({ notify: notifyMock }));
 
 vi.mock('@/features/admin/hooks/useClinicalAIProviderRouting', () => ({
   useClinicalAIProviderRouting: () => ({

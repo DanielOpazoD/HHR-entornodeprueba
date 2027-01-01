@@ -26,6 +26,10 @@ import {
 } from '@/hooks/controllers/dailyRecordPendingPatchController';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const mocks = vi.hoisted(() => ({
   subscribe: vi.fn(),
@@ -58,7 +62,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
   subscribeToRecord: mocks.subscribe,
   getRecordFromFirestoreDetailed: mocks.getRemote,
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 const date = '2026-10-27';
 const createRecord = () =>
   DataFactory.createMockDailyRecord(date, {

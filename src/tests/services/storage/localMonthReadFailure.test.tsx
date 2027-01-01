@@ -11,10 +11,13 @@ import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExpo
 import { useExistingDaysQuery } from '@/hooks/useExistingDaysQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 const mocks = vi.hoisted(() => ({ saveAs: vi.fn() }));
 vi.mock('@/services/storage/firestore', () => ({}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.saveAs }));
 
 const failRead = () =>

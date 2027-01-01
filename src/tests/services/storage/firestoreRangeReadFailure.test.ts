@@ -42,7 +42,6 @@ vi.mock(
   '@/services/storage/firestore',
   async () => import('@/services/storage/firestore/firestoreRecordQueries')
 );
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   saveDetailed: vi.fn(),
 }));
@@ -64,6 +63,10 @@ import {
   exportMonthRecordsWithOutcome,
   exportYearToDateRecordsWithOutcome,
 } from '@/features/admin/services/dataMaintenanceService';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const localDay = { date: '2026-04-02', beds: {}, lastUpdated: '2026-04-02T12:00:00Z' };
 

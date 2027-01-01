@@ -1,15 +1,26 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useCensusEmail } from '@/features/census/email/hooks/useCensusEmail';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const storage = vi.hoisted(() => ({
   settings: new Map<string, unknown>(),
   load: vi.fn(),
   save: vi.fn(),
 }));
-vi.mock('@/context/UIContext', () => ({ useConfirmDialog: () => ({}) }));
+// These flows never reach a dialog or a toast: any call fails the test, as an absent channel did.
+const unexpectedUICall = () => {
+  throw new Error('Unexpected UI call');
+};
+const renderHook = createUIRenderHook(
+  createTestUIValue({
+    confirm: unexpectedUICall,
+    warning: unexpectedUICall,
+    error: unexpectedUICall,
+  })
+);
 vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
   getSetting: async (key: string, fallback: unknown) => storage.settings.get(key) ?? fallback,
   saveSettings: async (values: Record<string, unknown>) => {

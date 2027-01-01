@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderBare, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hospitalDB, ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
@@ -14,18 +15,20 @@ import { defaultAuditPort } from '@/application/ports/auditPort';
 import { saveAuditLog } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase';
 import { AuditView } from '@/features/admin/components/AuditView';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 vi.unmock('@/services/admin/auditService');
 vi.unmock('../services/admin/auditService');
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
 vi.mock('@/context/AuditContext', () => ({ useAuditContext: () => ({ logEvent: vi.fn() }) }));
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => ({ confirm: vi.fn() }),
-  useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
-}));
+const UIWrapper = createUIWrapper(createTestUIValue({ confirm: vi.fn() }));
+const render = (element: ReactElement) => renderBare(element, { wrapper: UIWrapper });
 vi.mock('@/features/admin/components/internal/audit/ExportKeysPanel', () => ({
   ExportKeysPanel: () => null,
 }));
