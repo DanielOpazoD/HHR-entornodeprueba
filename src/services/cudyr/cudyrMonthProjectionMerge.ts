@@ -370,9 +370,10 @@ export const applyLocalPendingCudyrOverlay = (
           unmatchedMonthWide || affectedDates.has(date)
             ? {
                 ...status,
-                state: 'pending' as const,
+                // A day still within its application window stays open: nothing is overdue yet.
+                state: status.state === 'open' ? ('open' as const) : ('pending' as const),
                 reason: 'local_unsaved' as const,
-                archiveState: 'pending' as const,
+                archiveState: status.state === 'open' ? ('open' as const) : ('pending' as const),
                 approvable: false,
               }
             : status,
@@ -380,7 +381,7 @@ export const applyLocalPendingCudyrOverlay = (
       )
     : undefined;
   const nextArchivedCoverage = dataset.archivedCoverage?.map(day =>
-    unmatchedMonthWide || affectedDates.has(day.date)
+    (unmatchedMonthWide || affectedDates.has(day.date)) && day.state !== 'open'
       ? {
           ...day,
           state: 'pending' as const,
@@ -415,7 +416,14 @@ export const applyLocalPendingCudyrOverlay = (
     ...(nextArchivedCoverage ? { archivedCoverage: nextArchivedCoverage } : {}),
     ...(nextDayIssues ? { dayIssues: nextDayIssues } : {}),
     ...(nextMonthIssues ? { monthIssues: nextMonthIssues } : {}),
-    ...(unmatchedInRange ? { readIncomplete: true, issues: nextIssues } : {}),
+    // The issue alone blocks export and approval. Firebase was read in full, so this must not be
+    // reported as an incomplete read: that would discard the month just received.
+    ...(unmatchedInRange
+      ? {
+          readIncomplete: dataset.readIncomplete ?? Boolean(dataset.issues.length),
+          issues: nextIssues,
+        }
+      : {}),
   };
 };
 

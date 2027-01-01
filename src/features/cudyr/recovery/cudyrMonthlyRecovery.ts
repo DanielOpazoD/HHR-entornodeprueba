@@ -101,7 +101,13 @@ export const recoverCudyrMonthlyReports = async (
   const remember = (data: CudyrReportDataset, expectedEpoch?: number): boolean => {
     check();
     if (ports.readCensus === loadCudyrReport && scope) {
-      return cudyrReportCache(loadCudyrReport, scope, true).put(
+      const cache = cudyrReportCache(loadCudyrReport, scope, true);
+      // Marks for this device's unsent saves never enter the shared cache (the loader already stored
+      // the clean month). The read itself is complete as long as nobody invalidated it meanwhile.
+      if (data.localPendingApplied) {
+        return expectedEpoch === undefined || cache.epochFor(month) === expectedEpoch;
+      }
+      return cache.put(
         {
           ...data,
           loadedAt: new Date().toISOString(),
