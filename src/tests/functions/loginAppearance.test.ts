@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import {
-  activeAppearance,
-  createLoginAppearanceHandler,
-} from '../../../functions/lib/loginAppearance/publicAppearance';
+import { activeAppearance } from '../../../functions/lib/loginAppearance/publicAppearance';
+import { createPublicSettingsHandler } from '../../../functions/lib/publicSettings';
 import {
   initialAppearance,
   validateAppearance,
@@ -70,17 +68,19 @@ describe('Configuración del acceso', () => {
     data.periods[0]!.start = '2099-12-24T18:00';
     data.periods[0]!.end = '2099-12-26T00:00';
     const doc = vi.fn(() => ({ get: async () => ({ data: () => data }) }));
-    const handler = createLoginAppearanceHandler(
-      () => ({ doc }),
-      () => false
-    );
+    const handler = createPublicSettingsHandler({ getFirestore: () => ({ doc }) });
     const response = { set: vi.fn(), json: vi.fn(), status: vi.fn(), end: vi.fn() };
     response.status.mockReturnValue(response);
-    const req = { method: 'GET', headers: {} };
+    const req = { method: 'GET', headers: {}, query: { surface: 'login' } };
     await handler(req, response);
     expect(response.json).toHaveBeenCalledWith(data.permanent);
-    await handler({ ...req, query: { image } }, response);
+    await handler({ ...req, query: { surface: 'login', image } }, response);
     expect(response.status).toHaveBeenCalledWith(404);
     expect(doc).toHaveBeenCalledTimes(2);
+    await handler({ method: 'GET', headers: {} }, response);
+    expect(doc).toHaveBeenLastCalledWith('hospitals/hanga_roa/settings/eloisaExtensionPolicy');
+    expect(response.json).toHaveBeenLastCalledWith(
+      expect.objectContaining({ schemaVersion: 1, medical: expect.any(Object) })
+    );
   });
 });
