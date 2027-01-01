@@ -275,6 +275,37 @@ test('scopes accounts-emulator, extension smokes, and cudyr-flow independently b
   assert.equal(unrelated.runCudyr, false);
 });
 
+test('triggers accounts, cudyr, and extension lanes on single-file shared dependency edits', () => {
+  for (const file of [
+    'src/hooks/useNursingSessionMonitor.ts',
+    'src/hooks/controllers/authBootstrapController.ts',
+    'src/config/queryCacheClearRegistry.ts',
+    'src/components/layout/UserMenu.tsx',
+    'src/services/storage/indexeddb/indexedDbCore.ts',
+  ]) {
+    const scope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });
+    assert.equal(scope.runAccounts, true, `expected runAccounts=true for ${file}`);
+  }
+
+  for (const file of [
+    'functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js',
+    'functions/lib/hospitalCalendarDay.js',
+    'scripts/config/playwrightSharedBase.ts',
+    'e2e/fixtures/auth.ts',
+    'src/domain/evaluationScales/importedCudyr.ts',
+    'src/services/exporters/excelUtils.ts',
+  ]) {
+    const scope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });
+    assert.equal(scope.runCudyr, true, `expected runCudyr=true for ${file}`);
+  }
+
+  const simScope = classifyCiScope({
+    eventName: 'pull_request',
+    changedFiles: ['src/tests/support/clinicalSyncSimulator/eloisaReaderPrototype.ts'],
+  });
+  assert.equal(simScope.runExtension, true);
+});
+
 test('fails open to full CI scope when file list is empty or truncated', () => {
   assert.deepEqual(
     classifyCiScope({ eventName: 'pull_request', changedFiles: [], truncated: false }),

@@ -69,7 +69,7 @@ const PERF_TRIGGER_PATTERNS = [
 ];
 
 const ACCOUNTS_TRIGGER_PATTERNS = [
-  /^src\/(?:index\.tsx|App\.tsx|app-shell\/|context\/|features\/admin\/|features\/auth\/|features\/handoff\/|services\/auth\/|services\/admin\/|services\/firebase-runtime\/|services\/session\/|services\/user-profile\/|shared\/access\/)/,
+  /^src\/(?:index\.tsx|App\.tsx|app-shell\/|components\/layout\/|config\/query(?:Client|CacheClearRegistry)\.ts|context\/|features\/admin\/|features\/auth\/|features\/handoff\/|hooks\/(?:use(?:Auth|Nursing|Session)|controllers\/auth)|services\/auth\/|services\/admin\/|services\/firebase-runtime\/|services\/session\/|services\/storage\/|services\/user-profile\/|shared\/(?:access|handoff|runtime|storage)\/|utils\/dateCoreUtils\.ts)/,
   /^src\/tests\/emulator\/(?:setup\.ts|emulatorFirebaseBinding\.ts|nursing-)/,
   /^e2e\/nursing-private-accounts\.spec\.ts$/,
   /^functions\//,
@@ -79,18 +79,18 @@ const ACCOUNTS_TRIGGER_PATTERNS = [
 ];
 
 const EXTENSION_TRIGGER_PATTERNS = [
-  /^src\/(?:features\/rayen-import\/|services\/transport\/|services\/auth\/|services\/firebase-runtime\/|app-shell\/)/,
+  /^src\/(?:features\/rayen-import\/|services\/transport\/|services\/auth\/|services\/firebase-runtime\/|app-shell\/|tests\/support\/clinicalSyncSimulator\/)/,
   /^scripts\/(?:smoke-rayen-extension-|smoke-urgency-dau-login|smoke-shared-offscreen-|lib\/rayenExtensionSmoke\/|fixtures\/shared-offscreen\/|check-rayen-extension-release|resolve-ci-scope\.mjs)/,
   /^(?:netlify\.toml|vite\.config\.ts|package\.json|package-lock\.json)$/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];
 
 const CUDYR_TRIGGER_PATTERNS = [
-  /^src\/(?:index\.tsx|App\.tsx|app-shell\/|context\/|features\/cudyr\/|features\/rayen-import\/|services\/cudyr\/|services\/auth\/|services\/firebase-runtime\/|services\/storage\/firestore\/|services\/repositories\/|shared\/cudyr\/|domain\/cudyr\/)/,
-  /^functions\/(?:index\.js|lib\/cudyr\/|lib\/auth\/)/,
-  /^e2e\/(?:cudyr-|fixtures\/cudyr)/,
+  /^src\/(?:index\.tsx|App\.tsx|app-shell\/|components\/layout\/|config\/queryClient\.ts|context\/|features\/cudyr\/|features\/rayen-import\/|hooks\/(?:use(?:Auth|Session)|controllers\/auth)|services\/cudyr\/|services\/auth\/|services\/firebase-runtime\/|services\/session\/|services\/storage\/|services\/repositories\/|services\/exporters\/excelUtils\.ts|shared\/(?:access|cudyr|runtime|storage)\/|domain\/(?:cudyr|evaluationScales)\/)/,
+  /^functions\/(?:index\.js|lib\/(?:cudyr|auth|daily-record|rayen|runtime|logging|generated)\/|lib\/hospitalCalendarDay\.js$)/,
+  /^e2e\/(?:cudyr-|fixtures\/(?:cudyr|auth\.ts$))/,
   /^(?:firestore\.rules|firebase\.json|index\.html|vite\.config\.ts|playwright\.emulator-critical\.config\.ts|package\.json|package-lock\.json)$/,
-  /^scripts\/(?:build-cudyr-|run-emulator-ci\.sh|lib\/firebase-emulator-ci\.sh|resolve-ci-scope\.mjs)/,
+  /^scripts\/(?:build-cudyr-|run-emulator-ci\.sh|lib\/firebase-emulator-ci\.sh|lib\/emulatorPorts\.mjs|config\/(?:playwrightSharedBase|criticalE2EEnvironment|testTimeZone)|resolve-ci-scope\.mjs)/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];
 
