@@ -7,7 +7,6 @@ const {
   correctionEvidenceDigest,
   auditEvidenceDigest,
   supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
   txGetAllDocs,
   verifyBinaryHashSnap,
 } = require('./cudyrEvidenceDigests');
@@ -56,7 +55,6 @@ const hydrateAndVerifyDayPayloadsEvidence = async ({
   const rowEpisodeIds = new Set();
   const auditIds = new Set();
   const supplementIds = new Set();
-  const censusSourceIds = new Set();
   const contextEvidenceHashes = new Set();
 
   const expectedObsDigests = new Map();
@@ -64,7 +62,6 @@ const hydrateAndVerifyDayPayloadsEvidence = async ({
   const expectedCorrDigests = new Map();
   const expectedAuditDigests = new Map();
   const expectedSuppDigests = new Map();
-  const expectedCensusDigests = new Map();
   let mismatchCount = 0;
 
   const recordExpectedDigest = (map, id, digestValue) => {
@@ -104,22 +101,11 @@ const hydrateAndVerifyDayPayloadsEvidence = async ({
       supplementIds.add(sid);
       recordExpectedDigest(expectedSuppDigests, sid, d);
     }
-    for (const csid of ev.censusSourceIds || []) censusSourceIds.add(csid);
-    for (const [csid, d] of Object.entries(ev.censusSourceDigests || {})) {
-      censusSourceIds.add(csid);
-      recordExpectedDigest(expectedCensusDigests, csid, d);
-    }
     for (const ch of ev.contextEvidenceHashes || []) {
       if (ch) contextEvidenceHashes.add(ch);
     }
     for (const ch of payload.coverage?.documentaryReconstruction?.evidenceHashes || []) {
       if (ch) contextEvidenceHashes.add(ch);
-    }
-    if (payload.coverage?.censusVerification?.reportId) {
-      censusSourceIds.add(payload.coverage.censusVerification.reportId);
-    }
-    for (const rid of payload.coverage?.censusVerification?.reportIds || []) {
-      if (rid) censusSourceIds.add(rid);
     }
     for (const row of payload.rows || []) {
       if (row.clinicalEpisodeId) rowEpisodeIds.add(row.clinicalEpisodeId);
@@ -138,31 +124,27 @@ const hydrateAndVerifyDayPayloadsEvidence = async ({
   const sortedCorrIds = [...correctionEpisodeIds].sort();
   const sortedAuditIds = [...auditIds].sort();
   const sortedSuppIds = [...supplementIds].sort();
-  const sortedCensusIds = [...censusSourceIds].sort();
   const sortedContextHashes = [...contextEvidenceHashes].sort();
 
-  const [obsSnaps, capSnaps, corrSnaps, auditSnaps, suppSnaps, censusSnaps, contextEvSnaps] =
-    await Promise.all([
-      readDocs(sortedObsIds.map(id => hospital.collection('cudyrHistory').doc(id))),
-      readDocs(sortedCapIds.map(id => hospital.collection('cudyrCaptures').doc(id))),
-      readDocs(
-        sortedCorrIds.map(id =>
-          hospital.collection('cudyrDischargeCorrections').doc(dischargeKey(id))
-        )
-      ),
-      readDocs(sortedAuditIds.map(id => hospital.collection('cudyrDischargeAudit').doc(id))),
-      readDocs(sortedSuppIds.map(id => hospital.collection('cudyrMonthlySupplements').doc(id))),
-      readDocs(sortedCensusIds.map(id => hospital.collection('cudyrCensusSources').doc(id))),
-      readDocs(sortedContextHashes.map(h => hospital.collection('cudyrContextEvidence').doc(h))),
-    ]);
+  const [obsSnaps, capSnaps, corrSnaps, auditSnaps, suppSnaps, contextEvSnaps] = await Promise.all([
+    readDocs(sortedObsIds.map(id => hospital.collection('cudyrHistory').doc(id))),
+    readDocs(sortedCapIds.map(id => hospital.collection('cudyrCaptures').doc(id))),
+    readDocs(
+      sortedCorrIds.map(id =>
+        hospital.collection('cudyrDischargeCorrections').doc(dischargeKey(id))
+      )
+    ),
+    readDocs(sortedAuditIds.map(id => hospital.collection('cudyrDischargeAudit').doc(id))),
+    readDocs(sortedSuppIds.map(id => hospital.collection('cudyrMonthlySupplements').doc(id))),
+    readDocs(sortedContextHashes.map(h => hospital.collection('cudyrContextEvidence').doc(h))),
+  ]);
 
   let missingCount =
     obsSnaps.filter(s => !s?.exists).length +
     capSnaps.filter(s => !s?.exists).length +
     corrSnaps.filter(s => !s?.exists).length +
     auditSnaps.filter(s => !s?.exists).length +
-    suppSnaps.filter(s => !s?.exists).length +
-    censusSnaps.filter(s => !s?.exists).length;
+    suppSnaps.filter(s => !s?.exists).length;
 
   // R6-07: Verify every referenced `cudyrContextEvidence/{hash}` exists and matches sha256!
   contextEvSnaps.forEach((snap, idx) => {
@@ -201,19 +183,12 @@ const hydrateAndVerifyDayPayloadsEvidence = async ({
   suppSnaps.forEach((snap, idx) => {
     if (snap?.exists) suppById.set(sortedSuppIds[idx], snap.data());
   });
-  const censusById = new Map();
-  censusSnaps.forEach((snap, idx) => {
-    if (snap?.exists) censusById.set(sortedCensusIds[idx], snap.data());
-  });
 
   // R6-07: Verify every backing binary file in `cudyrSupplementFiles/{sha256}` for supplements
-  // and legacy census sources exists and matches its declared sha256!
+  // exists and matches its declared sha256!
   const supplementFileHashes = new Set();
   for (const supp of suppById.values()) {
     if (supp?.file?.sha256) supplementFileHashes.add(supp.file.sha256);
-  }
-  for (const cs of censusById.values()) {
-    if (cs?.fileHash) supplementFileHashes.add(cs.fileHash);
   }
   const sortedSuppFileHashes = [...supplementFileHashes].sort();
   // R7-08, R11-04, R12-05 & R13-04: Verify EVERY capture's observationIds are non-blank, unique,
@@ -439,12 +414,6 @@ const hydrateAndVerifyDayPayloadsEvidence = async ({
       mismatchCount += 1;
     }
   }
-  for (const [id, expected] of expectedCensusDigests) {
-    const doc = censusById.get(id);
-    if (doc && (doc.bytesVerified === false || censusSourceEvidenceDigest(doc) !== expected)) {
-      mismatchCount += 1;
-    }
-  }
 
   for (const payload of dayPayloads) {
     // R11-08: Verify index day totals agree with unpacked payload rows when `indexDays` is supplied.
@@ -613,7 +582,6 @@ module.exports = {
   correctionEvidenceDigest,
   auditEvidenceDigest,
   supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
   txGetAllDocs,
   verifyCorrectionAuditChain,
   verifyCaptureObservationsForDate,

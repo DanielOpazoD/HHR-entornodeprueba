@@ -68,7 +68,6 @@ const {
   saveCudyrVerifiedContext,
   readCudyrVerifiedContext,
 } = require('./cudyrVerifiedContextStore');
-const { saveCudyrCensusSource, readCudyrCensusSources } = require('./cudyrCensusSourceStore');
 const { saveCudyrExclusion, readCudyrExclusions } = require('./cudyrExclusionStore');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { isDeepStrictEqual } = require('node:util');
@@ -176,12 +175,10 @@ const createCudyrHistoryFunctions = ({
         actor,
       });
     }
-    if (data?.kind === 'import-monthly-supplement' || data?.kind === 'import-daily-census-source') {
+    if (data?.kind === 'import-monthly-supplement') {
       if (!isAdminOrHospitalNurseRole(role))
         throw new HttpsError('permission-denied', 'Monthly import permission is required.');
-      return (
-        data.kind === 'import-daily-census-source' ? saveCudyrCensusSource : saveCudyrSupplement
-      )({
+      return saveCudyrSupplement({
         hospital,
         data,
         runTransaction: runArchiveTransaction,
@@ -442,7 +439,6 @@ const createCudyrHistoryFunctions = ({
     if (data?.kind === 'discharge-audit') return readDischargeAudit(hospital, data);
     if (data?.kind === 'verified-context') return readCudyrVerifiedContext(hospital, data);
     if (data?.kind === 'monthly-reviews') return readCudyrReviews(hospital, data);
-    if (data?.kind === 'daily-census-sources') return readCudyrCensusSources(hospital, data);
     if (data?.kind === 'monthly-supplements') return readCudyrSupplements(hospital, data);
     if (data?.kind === 'monthly-supplement-file') return readCudyrSupplementFile(hospital, data);
     const { from, to, limit, cursor, kind } = parseHistoryQuery(data);

@@ -2,7 +2,6 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { App } from 'firebase-admin/app';
 import type { Firestore } from 'firebase-admin/firestore';
-import { utils, write } from 'xlsx';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
 import { mergeCudyrMonthProjection } from '@/services/cudyr/cudyrMonthProjectionMerge';
 
@@ -689,51 +688,7 @@ describe('Policy v3 daily CUDYR persistence, immutability, surgical invalidation
     expect(beforeCap.days['2026-10-31'].state).toBe('pending');
     expect(beforeCap.days['2026-10-31'].reason).toBe('missing_eloisa');
 
-    // 2. Import a legacy historical census source AFTER cudyrMonths/2026-10 already exists (P1-4)!
-    const book = utils.book_new();
-    utils.book_append_sheet(
-      book,
-      utils.aoa_to_sheet([
-        ['CENSO DIARIO DE PACIENTES'],
-        ['Fecha: 31-10-2026'],
-        ['N°', 'NOMBRES Y APELLIDOS', 'ALTA', 'TRASLADO', 'FALLECIDO'],
-        [1, 'Paciente Persistencia', 'NO', 'NO', 'NO'],
-      ]),
-      'Censo'
-    );
-    await fns.archiveCudyrHistorySantiago.run({
-      data: {
-        kind: 'import-daily-census-source',
-        confirmed: true,
-        observedAt: '2026-11-02T18:00:00Z',
-        base64: write(book, { bookType: 'biff8', type: 'base64' }),
-        source: {
-          date: '2026-10-31',
-          patients: [
-            {
-              name: 'Paciente Persistencia',
-              discharged: false,
-              transferred: false,
-              deceased: false,
-            },
-          ],
-        },
-      },
-      ...context,
-    });
-    const indexAfterLegacy = (await db.doc(`${hospitalPath}/cudyrMonths/2026-10`).get()).data()!;
-    expect(indexAfterLegacy.legacyCensusDates).toContain('2026-10-31');
-
-    const afterLegacy = await fns.readCudyrHistorySantiago.run({
-      data: { kind: 'month-projection', month: '2026-10', detail: 'control' },
-      ...context,
-    });
-    const day31Legacy = afterLegacy.changedDays.find(
-      (d: { date: string }) => d.date === '2026-10-31'
-    );
-    expect(day31Legacy?.coverage?.censusVerification?.state).toBe('verified');
-
-    // 3. Archive an EMPTY complete post-noon capture on 2026-11-01 (0 evaluations) -> MUST dirty & settle 2026-10-31 as `conforme`!
+    // 2. Archive an EMPTY complete post-noon capture on 2026-11-01 (0 evaluations) -> MUST dirty & settle 2026-10-31 as `conforme`!
     await fns.archiveCudyrHistorySantiago.run({
       data: {
         schemaVersion: 1,

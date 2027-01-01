@@ -358,13 +358,6 @@ const commitMaterializedMonthTransaction = async ({
         tx.create(item.ref, item.data);
       }
 
-      const mergedLegacyDates =
-        sources.legacyCensusDates.length > 0
-          ? [
-              ...new Set([...(current?.legacyCensusDates || []), ...sources.legacyCensusDates]),
-            ].sort()
-          : current?.legacyCensusDates || [];
-
       const nextIndex = {
         schemaVersion: 1,
         policyVersion: POLICY_V3,
@@ -374,7 +367,6 @@ const commitMaterializedMonthTransaction = async ({
         reviewRevision: sources.reviews[0]?.revision ?? current?.reviewRevision ?? 0,
         days: nextDays,
         episodeKeys: unionEpisodeKeys(nextDays),
-        legacyCensusDates: mergedLegacyDates,
         monthIssues,
         ...(current?.official && !clearedOfficial ? { official: current.official } : {}),
       };
