@@ -2,13 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   liveQuery: vi.fn(() => ({ subscribe: () => ({ unsubscribe: vi.fn() }) })),
-  isFirestoreEnabled: vi.fn(() => true),
   subscribeShared: vi.fn(() => vi.fn()),
 }));
 vi.mock('dexie', () => ({ liveQuery: mocks.liveQuery }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: mocks.isFirestoreEnabled,
-}));
 vi.mock('@/services/staff/sharedEloisaStaffCatalog', () => ({
   subscribeSharedStaffCatalog: mocks.subscribeShared,
 }));

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/storage/firestore', () => ({
   firestoreDb: {
@@ -11,12 +11,8 @@ vi.mock('@/services/storage/firestore', () => ({
   },
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
 import { firestoreDb } from '@/services/storage/firestore';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 
 import { buildDoc } from './clinicalDocumentRepositoryFixture';
@@ -25,7 +21,11 @@ describe('ClinicalDocumentRepository local recovery', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
+  });
+
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
 
   it('reads one snapshot for a batch and subscribes in the same date and episode order', async () => {
@@ -66,7 +66,7 @@ describe('ClinicalDocumentRepository local recovery', () => {
   });
 
   it('keeps failed local writes authoritative through reads, subscriptions and recovery', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     const episode = 'recovery__2026-03-01';
     const document = buildDoc('recovery', episode, '2026-03-05T10:00:00.000Z');
     const callback = vi.fn();
@@ -137,7 +137,7 @@ describe('ClinicalDocumentRepository local recovery', () => {
   });
 
   it('retains the last readable local document when storage becomes inaccessible', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     const document = buildDoc('last-readable', 'read__2026-03-01', '2026-03-05T10:00:00.000Z');
     await ClinicalDocumentRepository.createDraft(document, 'hhr');
     await ClinicalDocumentRepository.get(document.id, 'hhr');

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 
 vi.mock('@/services/storage/firestore', () => ({
@@ -19,12 +19,8 @@ vi.mock(
   () => import('@/services/storage/firestore')
 );
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
 import { firestoreDb } from '@/services/storage/firestore';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 
 import { countClinicalDocuments } from '@/services/repositories/clinicalDocumentStore';
@@ -34,11 +30,15 @@ describe('ClinicalDocumentRepository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
+  });
+
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
 
   it('persists and serves local-only draft documents without querying Firestore when disabled', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     const document = buildDoc('doc-local', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z');
 
     await expect(

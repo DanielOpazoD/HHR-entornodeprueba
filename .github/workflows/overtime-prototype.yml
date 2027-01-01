@@ -17,6 +17,7 @@ jobs:
   prototype:
     name: Overtime calculation, Excel and build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/horas-extras

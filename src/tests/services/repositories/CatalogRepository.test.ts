@@ -2,11 +2,11 @@
 // Unmock the repository so we can test the real thing
 // (it is mocked globally in tests/setup.ts)
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import * as catalogService from '@/services/storage/indexeddb/indexedDbCatalogService';
 import * as firestoreService from '@/services/storage/firestore';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 
 vi.mock('@/services/storage/indexeddb/indexedDbCatalogService', () => ({
@@ -27,14 +27,15 @@ vi.mock('@/services/storage/firestore', () => ({
   saveProfessionalsCatalogToFirestore: vi.fn(),
   subscribeToProfessionalsCatalog: vi.fn(() => () => {}),
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
 
 describe('CatalogRepository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
+  });
+
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
 
   describe('Nurses', () => {
@@ -70,7 +71,7 @@ describe('CatalogRepository', () => {
     });
 
     it('subscribeNurses should use local catalog without opening Firestore when disabled', async () => {
-      vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+      setFirestoreEnabled(false);
       vi.mocked(catalogService.getCatalog).mockResolvedValueOnce([' Nurse Local ', '']);
       const cb = vi.fn();
 
@@ -115,7 +116,7 @@ describe('CatalogRepository', () => {
     });
 
     it('subscribeTens should use local catalog without opening Firestore when disabled', async () => {
-      vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+      setFirestoreEnabled(false);
       vi.mocked(catalogService.getCatalog).mockResolvedValueOnce([' TENS Local ', '']);
       const cb = vi.fn();
 
@@ -152,7 +153,7 @@ describe('CatalogRepository', () => {
     });
 
     it('subscribeProfessionals should use local catalog without opening Firestore when disabled', async () => {
-      vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+      setFirestoreEnabled(false);
       const professionals: ProfessionalCatalogItem[] = [
         { name: 'Dr. Local', specialty: 'Medicina Interna', phone: '' },
       ];

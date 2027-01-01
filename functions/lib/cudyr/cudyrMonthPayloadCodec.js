@@ -2,6 +2,7 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { createHash } = require('node:crypto');
 const { gzipSync, gunzipSync } = require('node:zlib');
 const { addCalendarDays, isCalendarDay } = require('../hospitalCalendarDay');
+const { monthValue } = require('./cudyrSupplementContract');
 const { dischargeKey } = require('./cudyrDischargeContract');
 const { POLICY_V3, monthRef } = require('./cudyrMonthInvalidation');
 const { buildDetailEvidence: buildDetailEvidenceCore } = require('./cudyrEvidenceIntegrity');
@@ -610,9 +611,29 @@ const buildDetailEvidence = (
     cudyrReportTotals
   );
 
+const parseMonthProjectionRequest = data => {
+  if (!data || data.hospitalId !== undefined) fail('Invalid month projection request.');
+  const month = monthValue(data.month);
+  const detail =
+    data.detail === 'full'
+      ? 'full'
+      : data.detail === undefined || data.detail === 'control'
+        ? 'control'
+        : fail('Invalid detail mode.');
+  const knownDays = parseKnownDays(data.knownDays);
+  const knownRevision =
+    data.knownRevision === undefined
+      ? undefined
+      : Number.isSafeInteger(data.knownRevision) && data.knownRevision >= 0
+        ? data.knownRevision
+        : fail('Invalid knownRevision.');
+  return { month, detail, knownDays, knownRevision };
+};
+
 module.exports = {
   fail,
   dayRevisionRef,
+  parseMonthProjectionRequest,
   hasValidContentDigest,
   daySummaryDigest,
   hasValidSummaryDigest,

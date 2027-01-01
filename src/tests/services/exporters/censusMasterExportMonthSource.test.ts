@@ -15,7 +15,6 @@ vi.mock('@/services/storage/firestore', () => ({
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getRecordsForMonth: mocks.getRecordsForMonth,
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/exporters/censusMasterWorkbook', () => ({
   buildCensusMasterBinary: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
   getCensusMasterFilename: () => 'Censo_2026-03-06.xlsx',
@@ -25,10 +24,6 @@ vi.mock('@/utils/excelValidation', () => ({
   XLSX_MIME_TYPE: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 }));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.saveAs }));
-vi.mock('@/shared/runtime/e2eRuntime', () => ({
-  isE2ERuntimeEnabled: () => false,
-  recordE2EDownloadArtifact: vi.fn(),
-}));
 
 import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExport';
 

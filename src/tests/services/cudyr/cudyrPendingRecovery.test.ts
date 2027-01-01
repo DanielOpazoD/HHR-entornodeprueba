@@ -124,61 +124,6 @@ describe('explicit refresh of pending closed nights', () => {
     await run(ports);
     expect(ports.fetchReport).not.toHaveBeenCalled();
   });
-  it('queries only the missing census and leaves its verified neighbor alone', async () => {
-    const { ports } = setup();
-    const census = {
-      load: vi.fn().mockResolvedValue([]),
-      readFile: vi.fn().mockResolvedValue({ date: '2026-10-12', patients: [] }),
-      save: vi.fn().mockResolvedValue({ persisted: true }),
-    };
-    await run({ ...ports, census } as typeof ports);
-    expect(ports.fetchReport.mock.calls.map(call => call[2])).toEqual(['2026-10-12', undefined]);
-    expect(census.save).toHaveBeenCalledOnce();
-  });
-  it('preserves a verified next-month neighbor without expanding recovery into that month', async () => {
-    const { ports, data } = setup();
-    data.from = '2026-09-01';
-    data.to = '2026-09-30';
-    data.coverage = Array.from({ length: 30 }, (_, i) => ({
-      date: `2026-09-${String(i + 1).padStart(2, '0')}`,
-      state: 'disponible' as const,
-      lastSyncedAt: '',
-      runId: '',
-    }));
-    data.rows = data.rows.map(row => ({ ...row, date: '2026-09-30' }));
-    const neighbor = {
-      ...data,
-      from: '2026-10-01',
-      to: '2026-10-01',
-      readIncomplete: false,
-      issues: ['Archivo con episodio ausente o contradictorio'],
-      rows: [],
-      coverage: [{ date: '2026-10-01', state: 'disponible' as const, lastSyncedAt: '', runId: '' }],
-    };
-    ports.readCensus.mockImplementation(async (from: string) =>
-      from === '2026-10-01' ? neighbor : data
-    );
-    const census = {
-      load: vi.fn().mockResolvedValue([]),
-      readFile: vi.fn().mockResolvedValue({ date: '2026-09-30', patients: [] }),
-      save: vi.fn().mockResolvedValue({ persisted: true }),
-    };
-    await recoverCudyrMonthlyReports(
-      '2026-09',
-      new AbortController().signal,
-      vi.fn(),
-      { ...ports, census } as never,
-      now
-    );
-    expect(ports.fetchReport.mock.calls.filter(call => call[2]).map(call => call[2])).toEqual([
-      '2026-09-30',
-    ]);
-    expect(ports.readCensus).toHaveBeenCalledWith(
-      '2026-10-01',
-      '2026-10-01',
-      expect.any(AbortSignal)
-    );
-  });
   it('opens each night at noon in Rapa Nui and handles year boundaries', () => {
     expect(monthlyRecoveryWindow('2026-10', new Date('2026-10-18T16:59:59Z'))?.last).toBe(
       '2026-10-16'

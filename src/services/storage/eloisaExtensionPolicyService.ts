@@ -316,7 +316,6 @@ export const createEloisaExtensionPolicyService = (
 });
 
 const defaultService = createEloisaExtensionPolicyService();
-export const loadEloisaExtensionPolicy = () => defaultService.load();
 export const saveEloisaExtensionPolicy = (
   draft: Pick<EloisaExtensionPolicy, 'medical' | 'nursing' | 'unknown' | 'minVersion'>,
   adminUid: string

@@ -21,6 +21,8 @@ interface SessionCacheState {
   globalMonthEpoch: number;
   monthEpochs: Map<string, number>;
   monthDataVersions: Map<string, number>;
+  /** Months the server rejected with `data-loss`: only a complete `full` read clears them. */
+  auditRequired: Set<string>;
   reports: Map<string, CachedCudyrReport>;
   listeners: Set<CacheInvalidationListener>;
 }
@@ -104,14 +106,38 @@ onSessionChange(() => {
   }
 });
 
-const restoreFromSessionStorage = (scope: string, target: Map<string, CachedCudyrReport>) => {
+const MONTH_RE = /^\d{4}-\d{2}$/;
+const restoredCounters = (value: unknown): Array<[string, number]> =>
+  value && typeof value === 'object'
+    ? Object.entries(value).filter(
+        (entry): entry is [string, number] =>
+          MONTH_RE.test(entry[0]) && Number.isInteger(entry[1]) && entry[1] >= 0
+      )
+    : [];
+
+const restoreFromSessionStorage = (scope: string, state: SessionCacheState) => {
   try {
     if (typeof sessionStorage === 'undefined') return;
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
     if (saved?.scope !== scope || !Array.isArray(saved.reports)) return;
     for (const item of saved.reports) {
       if (isValidCachedReport(item)) {
-        target.set(rangeKey(item.from, item.to), item);
+        state.reports.set(rangeKey(item.from, item.to), item);
+      }
+    }
+    // The census indicator outlives a page reload with the epoch it was read at, so the counters
+    // it is compared against must survive too; restarting them at 0 would revive a stale figure.
+    const { globalMonthEpoch } = saved;
+    if (Number.isInteger(globalMonthEpoch) && globalMonthEpoch >= 0) {
+      state.globalMonthEpoch = globalMonthEpoch;
+    }
+    for (const [month, n] of restoredCounters(saved.monthEpochs)) state.monthEpochs.set(month, n);
+    for (const [month, n] of restoredCounters(saved.monthDataVersions)) {
+      state.monthDataVersions.set(month, n);
+    }
+    if (Array.isArray(saved.auditRequired)) {
+      for (const month of saved.auditRequired) {
+        if (typeof month === 'string' && MONTH_RE.test(month)) state.auditRequired.add(month);
       }
     }
   } catch {
@@ -119,11 +145,27 @@ const restoreFromSessionStorage = (scope: string, target: Map<string, CachedCudy
   }
 };
 
-const persistToSessionStorage = (scope: string, reports: Map<string, CachedCudyrReport>) => {
+const persistToSessionStorage = (state: SessionCacheState) => {
+  const write = (reports: CachedCudyrReport[]) =>
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        scope: state.scope,
+        reports,
+        globalMonthEpoch: state.globalMonthEpoch,
+        monthEpochs: Object.fromEntries(state.monthEpochs),
+        monthDataVersions: Object.fromEntries(state.monthDataVersions),
+        auditRequired: [...state.auditRequired],
+      })
+    );
   try {
     if (typeof sessionStorage === 'undefined') return;
-    const entries = [...reports.values()].filter(report => !report.localPendingApplied).slice(-6);
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ scope, reports: entries }));
+    try {
+      write([...state.reports.values()].filter(report => !report.localPendingApplied).slice(-6));
+    } catch {
+      // Over quota: drop the reports (Firebase has them), never the audit marks and counters.
+      write([]);
+    }
   } catch {
     /* Quota failures leave the in-memory cache usable. */
   }
@@ -143,14 +185,15 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       globalMonthEpoch: 0,
       monthEpochs: new Map(),
       monthDataVersions: new Map(),
+      auditRequired: new Set(),
       reports: new Map(),
       listeners: new Set(),
     };
     caches.set(owner, state);
     activeReportMaps.add(state.reports);
-    if (persist && scope) restoreFromSessionStorage(scope, state.reports);
+    if (persist && scope) restoreFromSessionStorage(scope, state);
   }
-  const { reports, listeners, monthEpochs, monthDataVersions } = state;
+  const { reports, listeners, monthEpochs, monthDataVersions, auditRequired } = state;
   const epochFor = (month: string): number =>
     state!.globalMonthEpoch + (monthEpochs.get(month) ?? 0);
   const bumpMonthEpoch = (month: string) => {
@@ -165,10 +208,22 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
   };
   const save = () => {
     if (!persist || !scope || state!.epoch !== cacheSessionEpoch) return;
-    persistToSessionStorage(scope, reports);
+    persistToSessionStorage(state!);
   };
   const notify = (month: string, kind: CacheInvalidationKind) => {
     for (const listener of [...listeners]) listener(month, kind);
+  };
+
+  const invalidateMonth = (month: string) => {
+    if (state!.epoch !== cacheSessionEpoch) return;
+    bumpMonthEpoch(month);
+    for (const [id, report] of [...reports.entries()]) {
+      if (month === '*' || (report.from.slice(0, 7) <= month && report.to.slice(0, 7) >= month)) {
+        reports.delete(id);
+      }
+    }
+    save();
+    notify(month, 'invalidated');
   };
 
   return {
@@ -220,7 +275,8 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
 
     put(
       report: CudyrReportDataset & { readStartedAt?: string; indicatorSyncAt?: string },
-      expectedMonthEpoch?: number
+      expectedMonthEpoch?: number,
+      options?: { audited?: boolean }
     ): boolean {
       if (state!.epoch !== cacheSessionEpoch) return false;
       if (
@@ -237,6 +293,10 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
         epochFor(singleMonth) !== expectedMonthEpoch
       ) {
         return false;
+      }
+      if (singleMonth && auditRequired.has(singleMonth)) {
+        if (!options?.audited) return false;
+        auditRequired.delete(singleMonth);
       }
       const existingFull = singleMonth
         ? reports.get(rangeKey(`${singleMonth}-01`, lastDayOfMonth(singleMonth)))
@@ -295,28 +355,28 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       return true;
     },
 
-    invalidateMonth(month: string) {
+    invalidateMonth,
+
+    /**
+     * The server found missing or altered evidence (`data-loss`). A routine `control` read does not
+     * look at that evidence, so the month stays blocked until a `full` read verifies it.
+     */
+    requireFullAudit(month: string) {
       if (state!.epoch !== cacheSessionEpoch) return;
-      bumpMonthEpoch(month);
-      for (const [id, report] of [...reports.entries()]) {
-        if (month === '*' || (report.from.slice(0, 7) <= month && report.to.slice(0, 7) >= month)) {
-          reports.delete(id);
-        }
-      }
-      save();
-      notify(month, 'invalidated');
+      auditRequired.add(month);
+      invalidateMonth(month);
     },
+
+    needsFullAudit: (month: string): boolean => auditRequired.has(month),
 
     requireVerification(options?: { notifyConsumers?: boolean }) {
       if (state!.epoch !== cacheSessionEpoch) return;
       for (const [id, report] of reports) {
         reports.set(id, { ...report, cacheVerificationRequired: true });
       }
+      if (options?.notifyConsumers) bumpMonthEpoch('*');
       save();
-      if (options?.notifyConsumers) {
-        bumpMonthEpoch('*');
-        notify('*', 'revalidate');
-      }
+      if (options?.notifyConsumers) notify('*', 'revalidate');
     },
 
     clear() {
