@@ -13,7 +13,7 @@
     "src/tests/emulator-ui": 70,
     "src/tests/features": 307,
     "src/tests/functions": 1,
-    "src/tests/hooks": 316,
+    "src/tests/hooks": 293,
     "src/tests/integration": 86,
     "src/tests/netlify": 2,
     "src/tests/rayen-import": 128,

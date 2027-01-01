@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIProvider } from '@/context/UIContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -11,26 +12,12 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
 
-const mockDailyRecordRepositoryPort = await vi.hoisted(async () => {
-  const { buildMockDailyRecordRepository } =
-    await import('@/tests/factories/dailyRecordRepositoryMock');
-  return vi.mocked(buildMockDailyRecordRepository());
-});
+const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
   getTodayISO: () => '2025-12-27',
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
-  useRepositories: () => ({ dailyRecord: mockDailyRecordRepositoryPort }),
 }));
 
 vi.mock('@/context/VersionContext', () => ({
@@ -64,8 +51,13 @@ const createDeferred = <T,>() => {
 };
 
 const createWrapper = () =>
-  createQueryClientTestWrapper({ wrapChildren: children => <UIProvider>{children}</UIProvider> })
-    .wrapper;
+  createQueryClientTestWrapper({
+    wrapChildren: children => (
+      <RepositoryProvider value={repositories}>
+        <UIProvider>{children}</UIProvider>
+      </RepositoryProvider>
+    ),
+  }).wrapper;
 
 const buildClinicalCribCreateOptions = (record: DailyRecord, bedId = 'R1') => ({
   consistency: 'remote_confirmed' as const,
@@ -109,12 +101,10 @@ describe('remote-confirmed clinical crib optimism', () => {
       rut: '',
     });
     const write = createDeferred<DailyRecordWriteResult>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, occupiedRecord, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -122,7 +112,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     await waitFor(() => {
       expect(result.current.record?.beds.R1.patientName).toBe('Paciente principal');
     });
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockClear();
 
     let createPromise!: Promise<void>;
     act(() => {
@@ -137,11 +127,8 @@ describe('remote-confirmed clinical crib optimism', () => {
         'RN de Paciente principal'
       );
     });
-    expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-      mockDate,
-      true
-    );
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, true);
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       { 'beds.R1.clinicalCrib': newCrib },
       expect.objectContaining({
@@ -186,15 +173,11 @@ describe('remote-confirmed clinical crib optimism', () => {
       lastUpdated: '2026-01-01T00:00:01.000Z',
     });
     const write = createDeferred<DailyRecordWriteResult>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, occupiedRecord, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
-    vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).mockResolvedValue(
-      authoritativeBase
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
+    mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockResolvedValue(authoritativeBase);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'local_only'), {
       wrapper: createWrapper(),
@@ -213,7 +196,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     await waitFor(() => {
       expect(result.current.record?.beds.R1.clinicalCrib?.clinicalEpisodeId).toBe('ep-new-crib');
     });
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       { 'beds.R1.clinicalCrib': newCrib },
       expect.objectContaining({
@@ -270,12 +253,10 @@ describe('remote-confirmed clinical crib optimism', () => {
         R1: { ...occupiedRecord.beds.R1, clinicalCrib: concurrentCrib },
       },
     });
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, occupiedRecord, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).mockResolvedValue(
-      authoritativeRecord
-    );
+    mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockResolvedValue(authoritativeRecord);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -296,7 +277,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     await waitFor(() =>
       expect(result.current.record?.beds.R1.clinicalCrib?.clinicalEpisodeId).toBe('concurrent-crib')
     );
-    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
   });
 
   it('refreshes the parent-derived crib name after a safe authoritative rebase', async () => {
@@ -333,13 +314,11 @@ describe('remote-confirmed clinical crib optimism', () => {
       },
       lastUpdated: '2026-01-01T00:00:03.000Z',
     };
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, occupiedRecord, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).mockResolvedValue(
-      authoritativeRecord
-    );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockResolvedValue({
+    mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockResolvedValue(authoritativeRecord);
+    mockDailyRecordRepositoryPort.updatePartial.mockResolvedValue({
       date: mockDate,
       savedHere: true,
       state: 'confirmed',
@@ -359,7 +338,7 @@ describe('remote-confirmed clinical crib optimism', () => {
       );
     });
 
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       {
         'beds.R1.clinicalCrib': expect.objectContaining({
@@ -387,12 +366,10 @@ describe('remote-confirmed clinical crib optimism', () => {
       },
     });
     const write = createDeferred<DailyRecordWriteResult>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, occupiedRecord, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
