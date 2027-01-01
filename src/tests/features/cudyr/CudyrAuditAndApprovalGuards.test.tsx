@@ -30,6 +30,7 @@ import {
 } from '@/services/cudyr/cudyrDayFingerprint';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
+import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 
 const syncDayContentDigest = (payload: {
   date: string;
@@ -1147,7 +1148,9 @@ describe('PR 3 audit incomplete isolation (P1-E) and live offline approval guard
     cache.clear();
     mocks.readProjection.mockReset();
     const nowIso13 = new Date().toISOString();
-    const todayClinical13 = nowIso13.slice(0, 10);
+    // The hook compares against the hospital calendar day, which differs from the UTC date
+    // between 19:00 and midnight on the island.
+    const todayClinical13 = getClinicalCalendarDateISO(new Date(nowIso13));
     const cachedV3For13: CudyrReportDataset & { readStartedAt?: string } = {
       ...makeFullMonthV3Dataset(1),
       policyVersion: 3,
