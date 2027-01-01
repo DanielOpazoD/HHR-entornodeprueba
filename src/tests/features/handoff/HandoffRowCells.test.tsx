@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { HandoffDevicesCell } from '@/features/handoff/components/HandoffRow';
 import { HandoffPatientCell } from '@/features/handoff/components/HandoffPatientCell';
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
 
 vi.mock('@/domain/clinical-episode/clinicalEpisode', () => ({
   buildClinicalEpisodeKey: vi.fn(() => 'episode-key-1'),
@@ -40,7 +42,41 @@ vi.mock('@/utils/clinicalStayDayUtils', async importOriginal => ({
 
 describe('HandoffRow cell components', () => {
   beforeEach(() => {
+    resetActiveFeaturesPolicyStoreForTests({
+      ...DEFAULT_ACTIVE_FEATURES_POLICY,
+      features: {
+        ...DEFAULT_ACTIVE_FEATURES_POLICY.features,
+        woundCare: 'active',
+      },
+    });
     vi.mocked(useWoundCarePhotoCount).mockReturnValue({ status: 'ready', count: 2 });
+  });
+
+  afterEach(() => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+  });
+
+  it('hides the audiovisual clinical record action by default when woundCare is hidden', () => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+    vi.mocked(useWoundCarePhotoCount).mockClear();
+    const patient = DataFactory.createMockPatient('R1', {
+      patientName: 'Paciente Demo',
+      rut: '11.111.111-1',
+      admissionDate: '2026-04-19',
+    });
+
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <HandoffPatientCell patient={patient} />
+          </tr>
+        </tbody>
+      </table>
+    );
+
+    expect(screen.queryByRole('button', { name: /registro clínico audiovisual/i })).toBeNull();
+    expect(vi.mocked(useWoundCarePhotoCount)).toHaveBeenLastCalledWith(undefined, 0);
   });
 
   const countStates: Array<{

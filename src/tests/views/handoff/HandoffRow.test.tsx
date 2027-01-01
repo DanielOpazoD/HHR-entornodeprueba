@@ -16,6 +16,8 @@ import { PatientStatus } from '@/types/domain/patientClassification';
 import { BedType, type BedDefinition } from '@/types/domain/beds';
 import * as handoffViewController from '@/features/handoff/controllers/handoffViewController';
 import { WoundCarePhotoRepository } from '@/features/wound-care/services/WoundCarePhotoRepository';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
 
 describe('HandoffRow', () => {
   const mockPatient = createMockPatient({
@@ -398,7 +400,61 @@ describe('HandoffRow', () => {
     }
   });
 
-  it('batches wound-care photo counts across occupied handoff beds into a single repository read', async () => {
+  it('skips wound-care photo reads when the audiovisual feature is hidden by default', async () => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+    const countSpy = vi.spyOn(WoundCarePhotoRepository, 'countByEpisodeKeys').mockResolvedValue({});
+
+    try {
+      const beds: BedDefinition[] = [{ id: 'R1', name: 'R1', type: BedType.UTI, isCuna: false }];
+      const record = createMockRecord('2026-11-22');
+      record.beds = {
+        R1: createMockPatient({
+          bedId: 'R1',
+          patientName: 'Paciente Uno',
+          rut: '11.111.111-1',
+          admissionDate: '2026-11-20',
+        }),
+      };
+      const stableRules = buildStabilityRules(
+        { date: record.date },
+        { isAdmin: false, isEditor: true, todayISO: record.date }
+      );
+
+      render(
+        <DailyRecordProvider
+          value={{
+            ...createMockDailyRecordContext(record),
+            stabilityRules: stableRules,
+          }}
+        >
+          <HandoffPatientTable
+            visibleBeds={beds}
+            record={record}
+            noteField="handoffNoteDayShift"
+            onNoteChange={vi.fn()}
+            tableHeaderClass="bg-slate-50"
+            readOnly={false}
+            shouldShowPatient={() => true}
+          />
+        </DailyRecordProvider>
+      );
+
+      await act(async () => {});
+
+      expect(countSpy).not.toHaveBeenCalled();
+    } finally {
+      countSpy.mockRestore();
+    }
+  });
+
+  it('batches wound-care photo counts across occupied handoff beds into a single repository read when enabled', async () => {
+    resetActiveFeaturesPolicyStoreForTests({
+      ...DEFAULT_ACTIVE_FEATURES_POLICY,
+      features: {
+        ...DEFAULT_ACTIVE_FEATURES_POLICY.features,
+        woundCare: 'active',
+      },
+    });
     const countSpy = vi.spyOn(WoundCarePhotoRepository, 'countByEpisodeKeys').mockResolvedValue({});
     const listSpy = vi.spyOn(WoundCarePhotoRepository, 'listByEpisode').mockResolvedValue([]);
 
@@ -459,6 +515,7 @@ describe('HandoffRow', () => {
       expect(countSpy.mock.calls[0][0]).toHaveLength(3);
       expect(listSpy).not.toHaveBeenCalled();
     } finally {
+      resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
       countSpy.mockRestore();
       listSpy.mockRestore();
     }

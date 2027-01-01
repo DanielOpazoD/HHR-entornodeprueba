@@ -7,6 +7,7 @@ import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
 
 const LazyWoundCareModalWithBoundary = React.lazy(() =>
@@ -53,13 +54,14 @@ const describePhotoCount = (state: ReturnType<typeof useWoundCarePhotoCount>): s
 export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient, isSubRow }) => {
   const [showWoundCare, setShowWoundCare] = useState(false);
   const [photoRefreshToken, setPhotoRefreshToken] = useState(0);
+  const woundCareEnabled = useActiveFeature('woundCare');
 
   const hasValidEpisode = Boolean(patient.rut?.trim()) && Boolean(patient.admissionDate?.trim());
   const episodeKey = hasValidEpisode
     ? buildClinicalEpisodeKey(patient.rut, patient.admissionDate, patient.admissionTime)
     : '';
   const photoCount = useWoundCarePhotoCount(
-    hasValidEpisode && !isSubRow ? episodeKey : undefined,
+    woundCareEnabled && hasValidEpisode && !isSubRow ? episodeKey : undefined,
     photoRefreshToken
   );
   const count =
@@ -91,7 +93,7 @@ export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient,
             {patient.rut}
           </div>
         </div>
-        {hasValidEpisode && !isSubRow && (
+        {woundCareEnabled && hasValidEpisode && !isSubRow && (
           <button
             type="button"
             onClick={() => setShowWoundCare(true)}
@@ -122,7 +124,7 @@ export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient,
         )}
       </div>
 
-      {showWoundCare && hasValidEpisode && (
+      {woundCareEnabled && showWoundCare && hasValidEpisode && (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={null}>
             <LazyWoundCareModalWithBoundary

@@ -15,6 +15,7 @@ export const ACTIVE_FEATURES_POLICY_SCHEMA_VERSION = 1 as const;
 export const ACTIVE_FEATURE_KEYS = [
   'clinicalExplorer',
   'documentScanner',
+  'woundCare',
   'transferPaperwork',
 ] as const;
 
@@ -66,6 +67,13 @@ export const ACTIVE_FEATURES_CATALOG: readonly ActiveFeatureMeta[] = [
     ],
   },
   {
+    key: 'woundCare',
+    label: 'Registro clínico audiovisual',
+    description:
+      'Registro fotográfico y consentimiento audiovisual por episodio desde Entrega de Turno.',
+    defaultStage: 'hidden',
+  },
+  {
     key: 'transferPaperwork',
     label: 'Formularios de traslado',
     description:
@@ -77,6 +85,7 @@ export const ACTIVE_FEATURES_CATALOG: readonly ActiveFeatureMeta[] = [
 export const DEFAULT_ACTIVE_FEATURE_STAGES: ActiveFeatureStages = {
   clinicalExplorer: 'hidden',
   documentScanner: 'hidden',
+  woundCare: 'hidden',
   transferPaperwork: 'active',
 };
 

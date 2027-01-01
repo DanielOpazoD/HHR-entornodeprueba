@@ -56,6 +56,7 @@ describe('ActiveFeaturesPanel', () => {
         features: {
           clinicalExplorer: 'hidden',
           documentScanner: 'admin',
+          woundCare: 'hidden',
           transferPaperwork: 'active',
         },
         updatedAt: '2026-12-31T12:00:00.000Z',
@@ -77,6 +78,7 @@ describe('ActiveFeaturesPanel', () => {
         {
           clinicalExplorer: 'hidden',
           documentScanner: 'admin',
+          woundCare: 'hidden',
           transferPaperwork: 'active',
         },
         'admin-uid-1',
@@ -131,6 +133,7 @@ describe('ActiveFeaturesPanel', () => {
           features: {
             clinicalExplorer: 'hidden',
             documentScanner: 'admin',
+            woundCare: 'hidden',
             transferPaperwork: 'active',
           },
         });
@@ -154,6 +157,7 @@ describe('ActiveFeaturesPanel', () => {
       features: {
         clinicalExplorer: 'hidden' as const,
         documentScanner: 'hidden' as const,
+        woundCare: 'hidden' as const,
         transferPaperwork: 'active' as const,
       },
     };
@@ -168,6 +172,7 @@ describe('ActiveFeaturesPanel', () => {
         {
           clinicalExplorer: 'active',
           documentScanner: 'admin',
+          woundCare: 'hidden',
           transferPaperwork: 'active',
         },
         'admin-uid-1',
