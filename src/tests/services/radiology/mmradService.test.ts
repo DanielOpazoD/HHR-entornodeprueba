@@ -2,11 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@/features/radiology/services/mmradService');
 
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock();
-});
-
 vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: vi.fn().mockResolvedValue({
     Authorization: 'Bearer token-123',

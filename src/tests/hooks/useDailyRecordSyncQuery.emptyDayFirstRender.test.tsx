@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -25,14 +26,6 @@ const mocks = vi.hoisted(() => ({ subscribe: vi.fn(), getLocal: vi.fn(async () =
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => true,
-  getFirestoreSyncState: () => ({ mode: 'enabled' }),
-}));
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordOutcome: vi.fn(), recordError: vi.fn(), recordEvent: vi.fn() },
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
   subscribeToRecord: mocks.subscribe,
@@ -47,10 +40,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 }));
 vi.mock('@/services/repositories/dailyRecordServerAbsence', () => ({
   confirmDailyRecordMissingOnServer: async () => {},
-}));
-vi.mock('@/utils/dateCoreUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/dateCoreUtils')>()),
-  getTodayISO: () => '2026-11-15',
 }));
 
 const date = '2026-11-15';
@@ -155,8 +144,11 @@ const openDay = async (
 describe('opening a day without census', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-15T18:00:00Z'));
+    setFirestoreEnabled(true);
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     cleanup();
     onlineManager.setOnline(true);
     vi.useRealTimers();

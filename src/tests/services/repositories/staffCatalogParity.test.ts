@@ -2,11 +2,11 @@
 // The nurse, TENS and professionals catalogs follow one read, save and subscription contract.
 // The same synthetic matrix runs through each catalog so a fix applied to one cannot miss another.
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import * as catalogService from '@/services/storage/indexeddb/indexedDbCatalogService';
 import * as firestoreService from '@/services/storage/firestore';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { CatalogConflictError } from '@/services/repositories/contracts/catalogChanges';
 import {
   CatalogRemoteSyncError,
@@ -29,9 +29,6 @@ vi.mock('@/services/storage/firestore', () => ({
   getProfessionalsCatalogFromFirestore: vi.fn(),
   saveProfessionalsCatalogToFirestore: vi.fn(),
   subscribeToProfessionalsCatalog: vi.fn(() => () => {}),
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
 }));
 
 type Item = string | ProfessionalCatalogItem;
@@ -118,7 +115,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 describe.each(cases)('staff catalog contract: $key', c => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     vi.mocked(catalogService.getCatalog).mockResolvedValue([]);
     vi.mocked(catalogService.getCatalogValues).mockResolvedValue([]);
     vi.mocked(catalogService.cacheCatalogValues).mockResolvedValue(undefined);
@@ -150,7 +147,7 @@ describe.each(cases)('staff catalog contract: $key', c => {
   });
 
   it('offers the same fallback without opening the remote copy when sync is off', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     expect(c.emptyFallback(await c.get())).toBe(true);
     expect(c.remoteGet).not.toHaveBeenCalled();
   });
@@ -186,7 +183,7 @@ describe.each(cases)('staff catalog contract: $key', c => {
   });
 
   it('refuses to save while sync is off, without writing anywhere', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     const error = await c.save(c.normalized, []).catch((value: unknown) => value);
     expect(error).toBeInstanceOf(CatalogRemoteSyncError);
     expect(c.remoteSave).not.toHaveBeenCalled();
@@ -207,7 +204,7 @@ describe.each(cases)('staff catalog contract: $key', c => {
   });
 
   it('reads the local copy once, normalized, when sync is off', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     c.readLocal.mockResolvedValue(c.raw);
     const callback = vi.fn();
     c.subscribe(callback);
@@ -217,7 +214,7 @@ describe.each(cases)('staff catalog contract: $key', c => {
   });
 
   it('stays silent after unsubscribing from the local copy', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     c.readLocal.mockResolvedValue(c.raw);
     const callback = vi.fn();
     c.subscribe(callback)();
@@ -226,7 +223,7 @@ describe.each(cases)('staff catalog contract: $key', c => {
   });
 
   it('passes a failed local read to the error handler', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     const failure = new Error('synthetic local failure');
     c.readLocal.mockRejectedValue(failure);
     const onError = vi.fn();
@@ -243,4 +240,8 @@ describe.each(cases)('staff catalog contract: $key', c => {
   it('rejects a callback that is not a function', () => {
     expect(() => c.subscribe('not a function' as unknown as () => void)).toThrow();
   });
+});
+
+afterEach(() => {
+  setFirestoreEnabled(true);
 });

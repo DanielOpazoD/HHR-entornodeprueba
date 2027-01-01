@@ -8,8 +8,6 @@ import type {
   UserSignatureService,
 } from '@/services/user-profile/userSignatureService';
 
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
-
 const service = {
   load: vi.fn(),
   save: vi.fn(),

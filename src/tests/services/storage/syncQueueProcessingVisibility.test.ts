@@ -10,9 +10,6 @@ vi.mock('@/services/storage/sync', () => ({
   retryQuarantinedSyncTask: vi.fn(),
   discardQuarantinedSyncTask: vi.fn(),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const now = 100_000;
 const task = (status: SyncTask['status']): SyncTask => ({

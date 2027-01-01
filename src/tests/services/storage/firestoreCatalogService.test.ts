@@ -31,20 +31,6 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   },
 }));
 
-vi.mock('@/constants/firestorePaths', () => ({
-  COLLECTIONS: {
-    HOSPITALS: 'hospitals',
-  },
-  HOSPITAL_COLLECTIONS: {
-    SETTINGS: 'settings',
-  },
-  SETTINGS_DOCS: {
-    NURSES: 'nurses_catalog',
-    TENS: 'tens_catalog',
-  },
-  getActiveHospitalId: vi.fn(() => 'hanga_roa'),
-}));
-
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   readStringCatalogFromSnapshot: vi.fn(
     (

@@ -22,11 +22,6 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: vi.fn().mockResolvedValue({ Authorization: 'Bearer test' }),
 }));
 
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock();
-});
-
 import {
   checkSyslabConnection,
   fetchSyslabExamDetails,

@@ -11,9 +11,6 @@ import { baseDay, resetParityWorld } from './dailyRecordWriteResultParity.test-s
 import { server } from './dailyRecordWriteResultParityServer.test-support';
 import { observePatchCase, type ParityCase } from './dailyRecordWriteResultParityView.test-support';
 
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedFirestoreRecordWrites(
     importOriginal
@@ -35,9 +32,6 @@ vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', async impor
 vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
   buildConflictId: () => 'synthetic-conflict',
   saveConflictVersionSnapshots: async () => ({ saved: false }),
-}));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
 }));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },

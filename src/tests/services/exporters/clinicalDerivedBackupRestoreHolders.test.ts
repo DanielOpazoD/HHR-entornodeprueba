@@ -21,7 +21,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 vi.mock('@/services/repositories/dailyRecordClinicalDerivedReadService', () => ({
   readClinicalDerivedDaySnapshot: vi.fn(),
 }));
-vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/services/admin/utils/auditUtils', () => ({
   getCurrentUserEmail: () => 'admin@example.invalid',
 }));

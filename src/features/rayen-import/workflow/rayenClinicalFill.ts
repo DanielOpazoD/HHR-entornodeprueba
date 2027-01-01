@@ -14,7 +14,7 @@ import {
   buildClinicalRetryToken,
   mergeClinicalRetrySummary,
 } from '../domain/clinicalStageResolution';
-import { enqueueLatestRayenClinicalFill } from '../domain/rayenClinicalFillQueue';
+import { enqueueLatestRayenClinicalFill } from './rayenClinicalFillQueue';
 import {
   buildGlobalClinicalFillError,
   classifyRayenSyncError,

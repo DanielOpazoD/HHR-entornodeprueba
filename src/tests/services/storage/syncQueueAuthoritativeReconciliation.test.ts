@@ -14,10 +14,6 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 const DATE = '2026-01-10';
 const LOCAL_REVISION = `${DATE}T12:00:00.000Z`;
 const REMOTE_REVISION = `${DATE}T12:00:01.000Z`;

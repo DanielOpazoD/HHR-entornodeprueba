@@ -13,10 +13,6 @@ import {
 } from '@/services/storage/indexeddb/indexedDbRecovery';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();

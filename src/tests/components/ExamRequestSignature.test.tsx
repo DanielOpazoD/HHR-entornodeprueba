@@ -23,7 +23,6 @@ vi.mock('@/services/user-profile/userSignatureService', async importOriginal => 
   ...(await importOriginal<typeof import('@/services/user-profile/userSignatureService')>()),
   userSignatureService: { load: loadSignature, save: vi.fn(), remove: vi.fn() },
 }));
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
 const patient = {
   bedId: 'bed-1',

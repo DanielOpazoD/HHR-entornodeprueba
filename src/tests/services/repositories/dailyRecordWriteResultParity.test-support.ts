@@ -5,6 +5,7 @@ import {
   setSessionGeneration,
 } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import * as writeService from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
@@ -83,7 +84,7 @@ export const resetParityWorld = async (): Promise<DailyRecord> => {
   setSessionGeneration('parity-generation-A');
   local.setItem(SESSION_OWNER_KEY, PARITY_OWNER);
   local.setItem(SESSION_GENERATION_KEY, 'parity-generation-A');
-  server.enabled = true;
+  setFirestoreEnabled(true);
   server.answer = { kind: 'accepts' };
   server.writes = 0;
   const day = baseDay();

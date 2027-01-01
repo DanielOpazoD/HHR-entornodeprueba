@@ -9,11 +9,6 @@ import {
   createCensusTestMovementActionsValue,
 } from '@/tests/support/censusTestHarness';
 
-vi.mock('@/hooks/useScrollLock', () => ({
-  useScrollLock: () => {},
-  default: () => {},
-}));
-
 describe('TransfersSection integration', () => {
   const undoTransfer = vi.fn().mockResolvedValue(undefined);
   const deleteTransfer = vi.fn().mockResolvedValue(undefined);

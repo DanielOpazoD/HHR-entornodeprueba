@@ -6,9 +6,6 @@ import { buildRecentUserHealthEvents } from '@/hooks/controllers/systemHealthRep
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { CreateSyncQueueEngineOptions } from '@/services/storage/sync/syncQueuePorts';
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({ saveErrorLog: vi.fn() }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 const patient = (id: string) => ({
   patientName: `Paciente ${id}`,
   clinicalEpisodeId: id,

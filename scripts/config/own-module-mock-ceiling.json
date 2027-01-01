@@ -3,23 +3,21 @@
   "ceilings": {
     "src/tests": 10,
     "src/tests/app-shell": 28,
-    "src/tests/application": 30,
-    "src/tests/components": 153,
-    "src/tests/config": 1,
+    "src/tests/application": 27,
+    "src/tests/components": 143,
     "src/tests/context": 5,
     "src/tests/e2e": 1,
-    "src/tests/emulator": 32,
-    "src/tests/emulator-ui": 70,
-    "src/tests/features": 263,
+    "src/tests/emulator": 31,
+    "src/tests/emulator-ui": 67,
+    "src/tests/features": 254,
     "src/tests/functions": 1,
-    "src/tests/hooks": 272,
-    "src/tests/integration": 70,
+    "src/tests/hooks": 226,
+    "src/tests/integration": 67,
     "src/tests/netlify": 2,
-    "src/tests/rayen-import": 125,
+    "src/tests/rayen-import": 119,
     "src/tests/repro": 5,
-    "src/tests/services": 633,
+    "src/tests/services": 585,
     "src/tests/shared": 1,
-    "src/tests/utils": 1,
-    "src/tests/views": 241
+    "src/tests/views": 235
   }
 }

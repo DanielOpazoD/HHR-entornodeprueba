@@ -6,7 +6,7 @@ import type {
 import {
   enqueueLatestRayenClinicalFill,
   resetRayenClinicalFillQueueForTests,
-} from '@/features/rayen-import/domain/rayenClinicalFillQueue';
+} from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
 import { buildAppliedRayenSyncEvent } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { buildRayenCapturePerformance } from '@/features/rayen-import/domain/rayenSyncSourceQuality';

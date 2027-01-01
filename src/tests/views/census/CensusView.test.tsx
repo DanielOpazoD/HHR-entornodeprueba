@@ -51,14 +51,6 @@ vi.mock('@/components/ui/ViewLoader', () => ({
   ViewLoader: () => <div data-testid="view-loader">View Loader</div>,
 }));
 
-vi.mock('@/utils/dateCoreUtils', async () => {
-  const actual = await vi.importActual('@/utils/dateCoreUtils');
-  return {
-    ...actual,
-    getTodayISO: () => '2025-01-01',
-  };
-});
-
 vi.mock('@/components/shared/SectionErrorBoundary', () => ({
   SectionErrorBoundary: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -84,6 +76,14 @@ vi.mock('@/features/census/components/CensusRegisterContent', () => ({
     </div>
   ),
 }));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2025-01-01T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('CensusView', () => {
   const defaultProps = {

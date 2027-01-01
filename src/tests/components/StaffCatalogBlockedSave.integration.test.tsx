@@ -10,9 +10,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   db.version(1).stores({ catalogs: 'id' });
   return { hospitalDB: db, ensureDbReady: () => db.open() };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
 vi.mock('@/services/storage/firestore', () => ({
   getNurseCatalogFromFirestore: vi.fn(async () => []),
   getTensCatalogFromFirestore: vi.fn(async () => []),
@@ -33,7 +30,7 @@ vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => eloisa.staff })
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import * as local from '@/services/storage/indexeddb/indexedDbCatalogService';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import * as remote from '@/services/storage/firestore';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { StaffManagerModal } from '@/features/census/components/staff-catalog/StaffManagerModal';
@@ -68,11 +65,15 @@ function Manager({ entry }: { entry: (typeof cases)[number] }) {
     <StaffManagerModal role="tens" isOpen onClose={() => {}} staffList={query.data} />
   );
 }
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('staff catalog blocked save visible integration', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     eloisa.staff = [];
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     await hospitalDB.open();
     await catalogs.clear();
   });

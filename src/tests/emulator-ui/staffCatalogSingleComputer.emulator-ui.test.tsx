@@ -11,9 +11,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   db.version(1).stores({ catalogs: 'id' });
   return { hospitalDB: db, ensureDbReady: () => db.open() };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
 vi.mock(
   '@/services/storage/firestore',
   () => import('@/services/storage/firestore/firestoreCatalogService')

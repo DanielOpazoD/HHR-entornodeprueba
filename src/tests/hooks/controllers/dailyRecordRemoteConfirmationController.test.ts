@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   getDailyRecordClinicalFieldLocksByBedId,
   markDailyRecordRemoteConfirmed,
@@ -6,13 +6,6 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: {
-    recordEvent: vi.fn(),
-    recordError: vi.fn(),
-  },
-}));
 
 describe('daily record remote confirmation locks', () => {
   const date = '2026-05-16';
