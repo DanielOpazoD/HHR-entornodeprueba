@@ -6,7 +6,7 @@ import { isClinicalFormRut } from './domain/forms/clinicalFormIdentity';
 import { formAgeAt } from './domain/forms/clinicalFormDates';
 import { isLibraryEntryVisible } from './domain/libraryVisibility';
 import { useLibraryVisibility } from './hooks/useLibraryVisibility';
-import { CnafSheet } from './components/tools/CnafSheetTool';
+import { CnafExitConfirmation, CnafSheet } from './components/tools/CnafSheetTool';
 import { CNAF_TITLE } from './controllers/cnafSheetPrint';
 
 interface PatientCnafDialogProps {
@@ -29,6 +29,8 @@ interface PatientCnafDialogProps {
 
 export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, date, onClose }) => {
   const { snapshot, notice } = useLibraryVisibility({ enabled: true });
+  const [dirty, setDirty] = React.useState(false);
+  const [pendingExit, setPendingExit] = React.useState(false);
   const rut = patient.rut?.trim() ?? '';
   const verified =
     patient.identityStatus !== 'provisional' &&
@@ -37,7 +39,7 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
   return (
     <BaseModal
       isOpen
-      onClose={onClose}
+      onClose={() => (dirty ? setPendingExit(!pendingExit) : onClose())}
       title={CNAF_TITLE + ' (CNAF)'}
       icon={<Wind size={16} />}
       size="5xl"
@@ -48,14 +50,22 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
         </p>
       )}
       {isLibraryEntryVisible('registro-cnaf', snapshot) ? (
-        <CnafSheet
-          patient={{
-            name: patient.patientName?.trim() ?? '',
-            rut: verified ? rut : '',
-            age: patient.age?.trim() || formAgeAt(patient.birthDate ?? '', date),
-            diagnosis: patient.pathology?.trim() || patient.cie10Description?.trim() || '',
-          }}
-        />
+        <>
+          {pendingExit && (
+            <CnafExitConfirmation onCancel={() => setPendingExit(false)} onConfirm={onClose} />
+          )}
+          <div hidden={pendingExit} inert={pendingExit}>
+            <CnafSheet
+              onDirtyChange={setDirty}
+              patient={{
+                name: patient.patientName?.trim() ?? '',
+                rut: verified ? rut : '',
+                age: patient.age?.trim() || formAgeAt(patient.birthDate ?? '', date),
+                diagnosis: patient.pathology?.trim() || patient.cie10Description?.trim() || '',
+              }}
+            />
+          </div>
+        </>
       ) : (
         <p role="alert">La planilla CNAF está oculta por administración.</p>
       )}

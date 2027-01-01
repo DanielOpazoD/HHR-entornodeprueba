@@ -4,18 +4,33 @@ import { useDraftValue } from '@/hooks/useChangedOnRender';
 import { NursingSheetPreview } from '@/components/shared/NursingSheetPreview';
 import { buildCnafSheet, CNAF_TITLE, type CnafPatient } from '../../controllers/cnafSheetPrint';
 import { useClinicalFormPatients, useClinicalFormSession } from './forms/useClinicalFormSession';
+import { LibraryExitConfirmation } from '../LibraryExitConfirmation';
+import { useToolDirtyGuard } from './useToolDirtyGuard';
 import { SelectField } from './ToolField';
 import { ToolFrame, type ToolComponentProps } from './ToolFrame';
 
+export const CnafExitConfirmation = (
+  props: React.ComponentProps<typeof LibraryExitConfirmation>
+) => (
+  <LibraryExitConfirmation
+    {...props}
+    title="¿Salir de la planilla CNAF?"
+    message="Se descartarán los cambios del diagnóstico y las marcas de Cabrini. Puedes imprimir la hoja antes de salir."
+  />
+);
+
 export const CnafSheet = ({
   patient,
+  onDirtyChange,
   children,
 }: {
   patient: CnafPatient;
+  onDirtyChange?: ToolComponentProps['onDirtyChange'];
   children?: React.ReactNode;
 }) => {
   // Scoped to this patient. Keep ticks when a diagnosis edit rebuilds the print frame.
   const marks = React.useRef(new Map<string, string>());
+  const [hasMarks, setHasMarks] = useState(false);
   const connectCriteria = (sheet: HTMLElement) => {
     const boxes = sheet.querySelectorAll<HTMLInputElement>('.cabrini input');
     boxes.forEach(box => {
@@ -23,6 +38,7 @@ export const CnafSheet = ({
       box.onchange = () => {
         if (box.checked) marks.current.set(box.name, box.value);
         else marks.current.delete(box.name);
+        setHasMarks(marks.current.size > 0);
         boxes.forEach(other => {
           if (other !== box && other.name === box.name) other.checked = false;
         });
@@ -31,6 +47,8 @@ export const CnafSheet = ({
   };
   const [includeReference, setIncludeReference] = useState(true);
   const [diagnosis, setDiagnosis] = useDraftValue(patient.diagnosis);
+  useToolDirtyGuard(hasMarks || diagnosis !== patient.diagnosis, onDirtyChange);
+  React.useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   return (
     <NursingSheetPreview
       title="Vista previa de CNAF"
@@ -66,7 +84,12 @@ export const CnafSheetTool: React.FC<ToolComponentProps> = props => {
   return <CnafSelector key={sessionKey} {...props} />;
 };
 
-const CnafSelector: React.FC<ToolComponentProps> = ({ onBack, onClose, onMinimize }) => {
+const CnafSelector: React.FC<ToolComponentProps> = ({
+  onBack,
+  onClose,
+  onMinimize,
+  onDirtyChange,
+}) => {
   const options = useClinicalFormPatients();
   const [key, setKey] = useState('');
   const values = options.find(option => option.key === key)?.values;
@@ -105,6 +128,7 @@ const CnafSelector: React.FC<ToolComponentProps> = ({ onBack, onClose, onMinimiz
       ) : (
         <CnafSheet
           key={key}
+          onDirtyChange={onDirtyChange}
           patient={{
             name: String(values?.paciente_nombre_completo ?? ''),
             rut: String(values?.paciente_rut ?? ''),

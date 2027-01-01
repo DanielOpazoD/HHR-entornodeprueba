@@ -425,6 +425,7 @@ test('prints the nursing guide and CNAF from both document entry points', async 
   await drawer.getByLabel('Diagnóstico para impresión').fill('Ejemplo para imprimir');
   await expect(cnaf.locator('.diagnosis')).toContainText('Ejemplo para imprimir');
   await expect(cnaf.locator('.cabrini input')).toHaveCount(13);
+  await expect(cnaf.locator('.cabrini input:checked')).toHaveCount(0);
   await expect(cnaf.locator('.risk')).toContainText('2 h ROX < 2,85');
   await expect(cnaf.locator('.risk')).toContainText('6 h ROX < 3,47');
   await expect(cnaf.locator('.risk')).toContainText('12 h ROX < 3,85');
@@ -445,12 +446,34 @@ test('prints the nursing guide and CNAF from both document entry points', async 
   await checkPrint('Vista previa de CNAF');
   await drawer.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();
 
+  const warning = drawer.getByRole('alertdialog');
+  await expect(warning).toContainText('¿Salir de la planilla CNAF?');
+  await warning.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' })).toBeChecked();
+  await drawer.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();
+  await warning.getByRole('button', { name: 'Salir y descartar' }).click();
+
   await openPatientClinicalTopic(page, 'R1', 'Documentos');
   await page.getByRole('button', { name: 'Planilla CNAF' }).click();
   const fromPatient = page.getByTitle('Vista previa de CNAF', { exact: true }).contentFrame();
   await expect(fromPatient.locator('.identity')).toContainText(SEEDED_PATIENT_NAME);
   await expect(fromPatient.locator('.diagnosis')).toContainText('DIAGNOSTICO PREVIEW');
+  await expect(fromPatient.locator('.cabrini input')).toHaveCount(13);
+  await expect(fromPatient.locator('.cabrini input:checked')).toHaveCount(0);
   await capture(page, 'cnaf-patient');
+  const criterion = fromPatient.getByRole('checkbox', { name: 'UMA · 1 punto' });
+  await criterion.check();
+  const closeSheet = page
+    .getByRole('dialog')
+    .filter({ has: page.getByTitle('Vista previa de CNAF') })
+    .last()
+    .getByRole('button', { name: 'Cerrar modal' });
+  await closeSheet.click();
+  await page.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(criterion).toBeChecked();
+  await criterion.uncheck();
+  await closeSheet.click();
+  await expect(page.getByTitle('Vista previa de CNAF')).toHaveCount(0);
 });
 
 test('fills the glycemia log from the census and generates a printable one-page sheet', async ({
