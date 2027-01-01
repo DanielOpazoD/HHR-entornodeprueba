@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { VitalsCell } from '@/features/census/components/patient-row/VitalsCell';
+import { VitalColorsVisibleContext } from '@/features/census/hooks/useCensusViewPreferences';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { PatientData } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
@@ -241,5 +242,39 @@ describe('VitalsCell', () => {
     );
     // Newest first: the latest row matches the cell.
     expect(history.getAllByText('88')[0].closest('td')).toHaveClass('text-red-600');
+  });
+
+  it('drops the colour and the spoken alert, never the value, once an admin turns colours off', async () => {
+    const row = (visible: boolean) => (
+      <VitalColorsVisibleContext.Provider value={visible}>
+        <table>
+          <tbody>
+            <tr>
+              <VitalsCell
+                data={DataFactory.createMockPatient('R1', {
+                  age: '44',
+                  birthDate: undefined,
+                  vitalSigns: { ...VITALS, systolic: 182, spo2: 91 },
+                })}
+              />
+            </tr>
+          </tbody>
+        </table>
+      </VitalColorsVisibleContext.Provider>
+    );
+    const view = render(row(true));
+    expect(screen.getByText('182/82')).toHaveClass('text-red-600');
+    expect(screen.getByText('91')).toHaveClass('text-amber-600');
+
+    view.rerender(row(false));
+    const cell = screen.getByRole('button', { name: /PA 182\/82 mmHg; FC 84 lpm; SAT 91 %; T°/ });
+    expect(cell.querySelector('.text-red-600, .text-amber-600')).toBeNull();
+
+    fireEvent.click(cell);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByText('182/82').length).toBeGreaterThan(0);
+    expect(
+      dialog.querySelector('.text-red-600, .text-amber-600, .bg-red-50, .bg-amber-50')
+    ).toBeNull();
   });
 });

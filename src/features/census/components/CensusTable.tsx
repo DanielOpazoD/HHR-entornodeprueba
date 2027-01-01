@@ -10,7 +10,10 @@ import React, {
 } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useTableConfig } from '@/context/TableConfigContext';
-import { NursingScalesVisibleContext } from '@/features/census/hooks/useCensusViewPreferences';
+import {
+  NursingScalesVisibleContext,
+  VitalColorsVisibleContext,
+} from '@/features/census/hooks/useCensusViewPreferences';
 import { hasCustomCensusWidths } from '../controllers/censusTableColumnProfileController';
 import { CensusTableViewport } from './CensusTableViewport';
 import { CensusTableHeader } from '@/features/census/components/CensusTableHeader';
@@ -90,7 +93,9 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
   scoresAction,
 }) => {
   const [activeEmptyBedId, setActiveEmptyBedId] = useState<string | null>(null);
-  const nursingScalesVisible = useTableConfig().config.nursingScalesVisible !== false;
+  const { config: tableConfig } = useTableConfig();
+  const nursingScalesVisible = tableConfig.nursingScalesVisible !== false;
+  const vitalColorsVisible = tableConfig.vitalColorsVisible !== false;
   const tableRootRef = useRef<HTMLDivElement>(null);
   const recordLastUpdatedRef = useRef<string | undefined>(undefined);
   const getRecordLastUpdated = useCallback(() => recordLastUpdatedRef.current, []);
@@ -260,16 +265,18 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
             style={tableStyle}
           >
             <NursingScalesVisibleContext.Provider value={nursingScalesVisible}>
-              <CensusTableHeader {...headerProps} scoresAction={scoresAction} />
-              <CensusClinicalDerivedDayBoundary currentDateString={currentDateString}>
-                <CensusTableBody
-                  {...bodyProps}
-                  getRecordLastUpdated={getRecordLastUpdated}
-                  unifiedRows={filteredUnifiedRows}
-                  onActivateEmptyBed={openEmptyBedDemographics}
-                  onBlockEmptyBed={canBlockEmptyBeds ? handleBlockEmptyBed : undefined}
-                />
-              </CensusClinicalDerivedDayBoundary>
+              <VitalColorsVisibleContext.Provider value={vitalColorsVisible}>
+                <CensusTableHeader {...headerProps} scoresAction={scoresAction} />
+                <CensusClinicalDerivedDayBoundary currentDateString={currentDateString}>
+                  <CensusTableBody
+                    {...bodyProps}
+                    getRecordLastUpdated={getRecordLastUpdated}
+                    unifiedRows={filteredUnifiedRows}
+                    onActivateEmptyBed={openEmptyBedDemographics}
+                    onBlockEmptyBed={canBlockEmptyBeds ? handleBlockEmptyBed : undefined}
+                  />
+                </CensusClinicalDerivedDayBoundary>
+              </VitalColorsVisibleContext.Provider>
             </NursingScalesVisibleContext.Provider>
           </table>
         </CensusTableViewport>

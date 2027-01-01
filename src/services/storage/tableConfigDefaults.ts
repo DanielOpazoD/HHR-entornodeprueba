@@ -34,6 +34,11 @@ export interface TableConfig {
    * Configuración › Visual (2026-11-04): nursing reports those scales in the chart alerts.
    */
   nursingScalesVisible?: boolean;
+  /**
+   * Vital signs out of range are coloured unless an admin turns it off for everyone in
+   * Configuración › Apariencia y censo (2027-01-01). The ranges themselves do not change.
+   */
+  vitalColorsVisible?: boolean;
   lastUpdated: string;
   version: number;
 }
@@ -64,6 +69,21 @@ export const DEFAULT_COLUMN_WIDTHS: TableColumnConfig = {
   cqx: 0,
   upc: 26,
 };
+
+/** Global clinical switches of the census; an absent value means on. */
+export type CensusSwitch = 'nursingScalesVisible' | 'vitalColorsVisible';
+export const CENSUS_SWITCHES: readonly CensusSwitch[] = [
+  'nursingScalesVisible',
+  'vitalColorsVisible',
+];
+
+/** The switches an admin has set, to carry them over a reset or an import that lacks them. */
+export const pickCensusSwitches = (
+  config: Pick<TableConfig, CensusSwitch>
+): Pick<TableConfig, CensusSwitch> =>
+  Object.fromEntries(
+    CENSUS_SWITCHES.filter(key => config[key] !== undefined).map(key => [key, config[key]])
+  );
 
 export const DEFAULT_PAGE_MARGIN = 12; // px (corresponds to p-3)
 // v5: rediseño "centro de vigilancia" — Estado como punto, columna Signos Vitales, Scores con nombres.

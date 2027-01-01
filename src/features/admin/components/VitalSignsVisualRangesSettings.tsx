@@ -1,10 +1,12 @@
 import React from 'react';
+import { Activity } from 'lucide-react';
 import {
   VITAL_SIGNS_THRESHOLDS,
   type VitalSignsMetricKey,
   type VitalSignsProfile,
   type VitalThresholdRule,
 } from '@/constants/vitalSignsThresholds';
+import { CensusSwitchSetting } from './CensusSwitchSetting';
 
 const PROFILES: ReadonlyArray<{ key: VitalSignsProfile; label: string }> = [
   { key: 'unknown', label: 'Sin edad suficiente' },
@@ -42,8 +44,18 @@ const redBand = (rule: VitalThresholdRule): string => {
   return limits.length > 0 ? limits.join(' / ') : '—';
 };
 
+export const VitalSignsColorsSetting: React.FC = () => (
+  <CensusSwitchSetting
+    switchKey="vitalColorsVisible"
+    icon={<Activity size={16} aria-hidden="true" />}
+    title="Colores de alerta en signos vitales"
+    description="Para todos los usuarios. Apagado muestra los valores sin naranjo ni rojo en el censo, el historial y el Explorador clínico. Los rangos no cambian."
+    label="Mostrar colores de alerta en signos vitales"
+  />
+);
+
 export const VitalSignsVisualRangesSettings: React.FC = () => (
-  <details className="mt-5 rounded-xl border border-slate-200 bg-slate-50">
+  <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50">
     <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
       Alarmas visuales de signos vitales
     </summary>

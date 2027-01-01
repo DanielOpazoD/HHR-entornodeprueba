@@ -17,7 +17,7 @@ import {
 } from '@/features/census/controllers/vitalSignsView';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { resolveVitalSignsProfile } from '@/features/census/domain/vitalSignsProfileResolver';
-import { VITAL_STATUS_CARD, VITAL_STATUS_TEXT } from './vitalStatusTone';
+import { VITAL_STATUS_CARD, VITAL_STATUS_TEXT, visibleVitalStatus } from './vitalStatusTone';
 import {
   resolveVitalsDetailHistory,
   useClinicalDerivedVitalsHistory,
@@ -37,6 +37,8 @@ interface VitalsDetailModalProps {
   age?: string;
   birthDate?: string;
   profile: VitalSignsProfile;
+  /** False once an admin turned off the colours of values out of range. */
+  colorsVisible?: boolean;
   onClose: () => void;
 }
 
@@ -57,6 +59,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   age,
   birthDate,
   profile,
+  colorsVisible = true,
   onClose,
 }) => {
   const documentHistory = useClinicalDerivedVitalsHistory(episodeDocument);
@@ -124,11 +127,11 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
               {vitals.readings.map(reading => (
                 <div
                   key={reading.key}
-                  className={`flex flex-col items-center rounded-lg border px-2 py-2 text-slate-700 ${VITAL_STATUS_CARD[reading.status]}`}
+                  className={`flex flex-col items-center rounded-lg border px-2 py-2 text-slate-700 ${VITAL_STATUS_CARD[visibleVitalStatus(reading.status, colorsVisible)]}`}
                 >
                   <span className="text-[10px] font-medium text-slate-500">{reading.label}</span>
                   <span
-                    className={`text-lg font-bold leading-tight tabular-nums ${VITAL_STATUS_TEXT[reading.status]}`}
+                    className={`text-lg font-bold leading-tight tabular-nums ${VITAL_STATUS_TEXT[visibleVitalStatus(reading.status, colorsVisible)]}`}
                   >
                     {reading.value}
                   </span>
@@ -209,7 +212,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
                             return (
                               <td
                                 key={column.key}
-                                className={`px-2 py-1 text-center ${cell ? VITAL_STATUS_TEXT[cell.status] : 'text-slate-300'}`}
+                                className={`px-2 py-1 text-center ${cell ? VITAL_STATUS_TEXT[visibleVitalStatus(cell.status, colorsVisible)] : 'text-slate-300'}`}
                               >
                                 {cell ? (
                                   <span className="inline-flex items-center justify-center gap-0.5">

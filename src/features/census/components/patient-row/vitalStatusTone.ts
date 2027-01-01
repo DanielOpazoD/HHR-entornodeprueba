@@ -1,5 +1,9 @@
 import type { VitalStatus } from '@/features/census/controllers/vitalSignsView';
 
+/** With the colours turned off by an admin, a value out of range reads like any other. */
+export const visibleVitalStatus = (status: VitalStatus, colorsVisible: boolean): VitalStatus =>
+  colorsVisible || status === 'neutral' ? status : 'normal';
+
 /** One severity tone per vital status, so the census cell and its detail read the same. */
 export const VITAL_STATUS_TEXT: Record<VitalStatus, string> = {
   neutral: 'text-slate-500',

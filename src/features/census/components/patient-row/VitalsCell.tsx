@@ -14,7 +14,8 @@ import {
   type VitalReadingView,
 } from '@/features/census/controllers/vitalSignsView';
 import { resolveVitalSignsProfile } from '@/features/census/domain/vitalSignsProfileResolver';
-import { VITAL_STATUS_TEXT } from './vitalStatusTone';
+import { useVitalColorsVisible } from '@/features/census/hooks/useCensusViewPreferences';
+import { VITAL_STATUS_TEXT, visibleVitalStatus } from './vitalStatusTone';
 
 const VitalsDetailModal = lazy(() =>
   import('./VitalsDetailModal').then(module => ({ default: module.VitalsDetailModal }))
@@ -67,6 +68,7 @@ const VitalsCellDetailModal: React.FC<VitalsCellDetailModalProps> = ({
   onClose,
 }) => {
   const dayRevision = useClinicalDerivedDayRevision();
+  const colorsVisible = useVitalColorsVisible();
   return (
     <ClinicalDetailLoadBoundary
       title={`Signos vitales — ${data.patientName}`}
@@ -88,6 +90,7 @@ const VitalsCellDetailModal: React.FC<VitalsCellDetailModalProps> = ({
         age={data.age}
         birthDate={data.birthDate}
         profile={vitalProfile}
+        colorsVisible={colorsVisible}
         onClose={onClose}
       />
     </ClinicalDetailLoadBoundary>
@@ -103,6 +106,7 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
   layoutGeneration,
 }) => {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const colorsVisible = useVitalColorsVisible();
   const skipVitals = isEmpty && !isSubRow;
 
   const vitalsSummary = useMemo(() => {
@@ -116,7 +120,10 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
     const readingsByKey = new Map<VitalReadingView['key'], VitalReadingView>();
     if (vitals) {
       for (const reading of vitals.readings) {
-        readingsByKey.set(reading.key, reading);
+        readingsByKey.set(reading.key, {
+          ...reading,
+          status: visibleVitalStatus(reading.status, colorsVisible),
+        });
       }
     }
     const readingsDescription = CELL_READINGS.map(({ key, label }) => {
@@ -131,7 +138,7 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
       readingsByKey,
       accessibleName: `Signos vitales: ${readingsDescription}. Abrir detalle`,
     };
-  }, [skipVitals, data.age, data.birthDate, data.vitalSigns]);
+  }, [skipVitals, data.age, data.birthDate, data.vitalSigns, colorsVisible]);
 
   if (!vitalsSummary) {
     return <PatientEmptyCell tdClassName="py-0.5 px-1 border-r border-slate-200 relative" />;
