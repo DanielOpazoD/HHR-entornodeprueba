@@ -355,8 +355,10 @@ export const chunkForModule = (
   if (has('/src/services/cudyr/CudyrScoreUtils.ts') || has('/src/services/cudyr/cudyrSummary.ts'))
     return 'cudyrSummary';
   if (has('/src/features/audit-documents/')) return 'audit-documents';
-  // Keep the menu controls shared by both shells independent of the login bundle.
+  // Keep the menu controls shared by both shells independent of the login bundle. The layer scale
+  // travels with them: they read it, and so does the login bundle, which already loads this chunk.
   if (
+    has('/src/shared/ui/layering.ts') ||
     has('/src/components/layout/date-strip/actions/') ||
     has('/src/components/layout/date-strip/DateStripButtonControls.tsx') ||
     has('/src/components/layout/date-strip/CensusOptionsMenu.tsx') ||

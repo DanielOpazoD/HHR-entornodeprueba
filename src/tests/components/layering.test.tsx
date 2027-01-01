@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { UIProvider, useUI } from '@/context/UIContext';
@@ -89,6 +90,51 @@ const productionSources = (directory: string): string[] =>
 const SOURCES = productionSources('src').filter(file => file !== 'src/shared/ui/layering.ts');
 const readSource = (file: string): string => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const sourceLines = (file: string): string[] => readSource(file).split('\n');
+
+/** Capa numérica escrita en línea: `zIndex: N`, `zIndex={N}` o `backdropZIndex={N}`. */
+const INLINE_NUMERIC_LAYER = /\b(?:zIndex|backdropZIndex)\s*[:=]\s*\{?\s*\d/;
+
+const isFixed = (classes: string): boolean => hasPlainClass(classes, 'fixed');
+const isPageBar = (classes: string): boolean =>
+  hasPlainClass(classes, 'hhr-navbar') ||
+  hasPlainClass(classes, 'hhr-date-strip') ||
+  hasPlainClass(classes, 'top-[var(--hhr-chrome-height)]');
+
+/**
+ * Elementos JSX cuyas clases cumplen `isTarget` y que fijan su capa con un valor suelto, sea una
+ * clase `z-N` o un `zIndex` numérico en `style`. Mira el elemento entero, así que no importa en
+ * cuántas líneas se repartan sus clases ni sus atributos.
+ */
+const elementsWithLooseLayer = (
+  file: string,
+  source: string,
+  isTarget: (classes: string) => boolean
+): string[] => {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const attribute = (name: string): string =>
+        node.attributes.properties
+          .filter(
+            (property): property is ts.JsxAttribute =>
+              ts.isJsxAttribute(property) && property.name.getText(tree) === name
+          )
+          .map(property => property.getText(tree))
+          .join(' ');
+      const classes = attribute('className');
+      if (
+        isTarget(classes) &&
+        (hasLooseClass(classes) || INLINE_NUMERIC_LAYER.test(attribute('style')))
+      ) {
+        found.push(`${file}:${tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1}`);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+};
 
 const backdropOf = (dialog: HTMLElement): HTMLElement => {
   const backdrop = dialog.closest<HTMLElement>('.fixed.inset-0');
@@ -253,10 +299,8 @@ describe('escala de capas', () => {
   });
 
   it('no deja valores sueltos en lo que se pinta con position: fixed', () => {
-    const classOffenders = SOURCES.filter(file => file.endsWith('.tsx') || file.endsWith('.ts'))
-      .filter(file =>
-        sourceLines(file).some(line => hasPlainClass(line, 'fixed') && hasLooseClass(line))
-      )
+    const classOffenders = SOURCES.filter(file => file.endsWith('.tsx'))
+      .filter(file => elementsWithLooseLayer(file, readSource(file), isFixed).length > 0)
       .sort();
     const cssOffenders = SOURCES.filter(file => file.endsWith('.css')).flatMap(file =>
       readSource(file)
@@ -269,13 +313,52 @@ describe('escala de capas', () => {
     expect(cssOffenders).toEqual([]);
   });
 
+  it('reconoce un valor suelto en un elemento fixed aunque no comparta línea con la clase', () => {
+    const splitClasses = [
+      'export const Probe = () => (',
+      '  <div',
+      '    className={clsx(',
+      "      'fixed inset-0',",
+      "      'z-40 bg-white'",
+      '    )}',
+      '  />',
+      ');',
+    ].join('\n');
+    const inlineStyle = [
+      'export const Probe = () => (',
+      '  <div',
+      '    className="fixed inset-0"',
+      '    style={{ zIndex: 40 }}',
+      '  />',
+      ');',
+    ].join('\n');
+    const fromScale = [
+      'export const Probe = () => (',
+      '  <div className="fixed inset-0" style={{ zIndex: LAYER_Z_INDEX.modal }}>',
+      '    <span className="relative z-10" />',
+      '  </div>',
+      ');',
+    ].join('\n');
+
+    expect(elementsWithLooseLayer('Probe.tsx', splitClasses, isFixed)).toEqual(['Probe.tsx:2']);
+    expect(elementsWithLooseLayer('Probe.tsx', inlineStyle, isFixed)).toEqual(['Probe.tsx:2']);
+    expect(elementsWithLooseLayer('Probe.tsx', fromScale, isFixed)).toEqual([]);
+    expect(
+      elementsWithLooseLayer('Probe.tsx', splitClasses.replace('fixed', 'hhr-navbar'), isPageBar)
+    ).toEqual(['Probe.tsx:2']);
+  });
+
+  it('no escribe capas numéricas en línea: toda capa en `style` sale de la escala', () => {
+    const offenders = SOURCES.filter(file => /\.tsx?$/.test(file)).filter(file =>
+      sourceLines(file).some(line => INLINE_NUMERIC_LAYER.test(line))
+    );
+
+    expect(offenders).toEqual([]);
+  });
+
   it('no deja valores sueltos en las barras fijas de la página', () => {
-    const isPageBar = (line: string): boolean =>
-      hasPlainClass(line, 'hhr-navbar') ||
-      hasPlainClass(line, 'hhr-date-strip') ||
-      hasPlainClass(line, 'top-[var(--hhr-chrome-height)]');
-    const classOffenders = SOURCES.filter(file => file.endsWith('.tsx')).filter(file =>
-      sourceLines(file).some(line => isPageBar(line) && hasLooseClass(line))
+    const classOffenders = SOURCES.filter(file => file.endsWith('.tsx')).filter(
+      file => elementsWithLooseLayer(file, readSource(file), isPageBar).length > 0
     );
     const cssOffenders = SOURCES.filter(file => file.endsWith('.css')).flatMap(file =>
       readSource(file)
