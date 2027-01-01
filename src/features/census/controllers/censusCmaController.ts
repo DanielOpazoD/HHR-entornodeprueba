@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 import type { CMAData } from '@/types/domain/movements';
 
-import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 import {
   type ControllerResult,
   failWithCode,

@@ -6,7 +6,7 @@ import type { RepositoryPerformanceSummary } from '@/services/repositories/repos
 import type { UserRole } from '@/types/authRoleTypes';
 import type { OperationalTelemetrySummary } from '@/services/observability/operationalTelemetryContracts';
 import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import type { SyncQueueOperationSnapshot } from '@/services/storage/sync';
 import type {
   FirestoreSyncReason,

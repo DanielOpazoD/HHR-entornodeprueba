@@ -11,7 +11,7 @@ import {
   pruneExcessAuditLogs,
   saveAuditLog,
 } from '@/services/storage/indexeddb/indexedDbAuditLogService';
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
 const buildErrorLog = (index: number): ErrorLog => ({

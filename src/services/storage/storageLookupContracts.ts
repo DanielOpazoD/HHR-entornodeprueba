@@ -1,4 +1,4 @@
-import type { StorageLookupStatus } from '@/services/backup/storageErrorPolicy';
+import type { StorageLookupStatus } from '@/services/storage/storageErrorPolicy';
 
 export interface StorageLookupResult {
   exists: boolean;

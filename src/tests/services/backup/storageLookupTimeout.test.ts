@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createStorageLookupResult,
   withStorageLookupTimeout,
-} from '@/services/backup/storageLookupContracts';
+} from '@/services/storage/storageLookupContracts';
 
 describe('withStorageLookupTimeout', () => {
   beforeEach(() => {

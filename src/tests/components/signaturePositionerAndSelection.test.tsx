@@ -9,7 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import PdfSignaturePositionerModal from '@/components/shared/PdfSignaturePositionerModal';
+import PdfSignaturePositionerModal from '@/features/clinical-library/components/tools/forms/PdfSignaturePositionerModal';
 import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 import { useImagingLogic } from '@/features/census/components/imaging-request/useImagingLogic';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';

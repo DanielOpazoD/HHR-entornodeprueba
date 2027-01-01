@@ -1,4 +1,4 @@
-import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 import {
   ControllerResult,
   fail,

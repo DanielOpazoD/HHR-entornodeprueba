@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { ClinicalPanelEntry } from '@/features/rayen-import/clinical-panel';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
-import { printHtmlDocument } from '@/utils/printIframeDocument';
+import { printHtmlDocument } from '@/features/census/services/printIframeDocument';
 import {
   buildMedicalEvolutionPrintHtml,
   type PrintableMedicalEvolutionPatient,

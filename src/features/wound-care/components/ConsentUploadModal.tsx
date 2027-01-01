@@ -13,7 +13,7 @@ import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import { useWoundCareUpload } from '../hooks/useWoundCareUpload';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
-import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
+import { useAuthenticatedStorageUrl } from '@/features/wound-care/hooks/useAuthenticatedStorageUrl';
 import { woundCareStorageService } from '@/features/wound-care/services/woundCareStorageService';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 

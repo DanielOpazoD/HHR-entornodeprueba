@@ -959,7 +959,10 @@ function addCensusRow(sheet, rowNumber, index, bedId, bedType, patient, location
   return rowNumber + 1;
 }
 
-// src/services/terminology/cribTerminology.ts
+// src/utils/stringUtils.ts
+var removeAccents = (str) => {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
 var LEGACY_CLINICAL_CRIB_LABEL = /cuna\s+cl[ií]nica/giu;
 var normalizeCribDisplayText = (value) => (value ?? "").replace(LEGACY_CLINICAL_CRIB_LABEL, "Cuna RN");
 
@@ -6852,11 +6855,6 @@ var normalizeFirestoreDailyRecordDoc = (docData, docId) => {
     activeExtraBeds: Array.isArray(rawData.activeExtraBeds) ? rawData.activeExtraBeds : []
   });
   return migrateLegacyData(rawData, docId);
-};
-
-// src/utils/stringUtils.ts
-var removeAccents = (str) => {
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 };
 
 // src/domain/census/censusEmailDiagnosisPrivacy.ts

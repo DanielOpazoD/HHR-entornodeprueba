@@ -8,7 +8,7 @@ import {
   executeDeleteCmaController,
   executeUndoCmaController,
 } from '@/features/census/controllers/censusCmaController';
-import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 import { buildMovementTypeConversionConfirmDialog } from '@/features/census/controllers/censusMovementActionConfirmController';
 
 interface UseCmaSectionActionsParams {

@@ -1,5 +1,5 @@
 import type { FirebaseStorage } from 'firebase/storage';
-import { withStorageDeadline } from '@/services/backup/storageLookupContracts';
+import { withStorageDeadline } from '@/services/storage/storageLookupContracts';
 import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
 
 const SIGNATURE_FILES_TIMEOUT_MS = 15_000;

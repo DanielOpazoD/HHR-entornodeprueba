@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getCurrentShift } from '@/utils/clinicalDayUtils';
-import { INSTITUTIONAL_ACCOUNTS } from '@/constants/identities';
+import { INSTITUTIONAL_ACCOUNTS } from '@/features/handoff/domain/institutionalIdentities';
 import {
   getNurseAuthors,
   getAttributedAuthors,

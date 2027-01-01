@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useConfirmedMovementAction } from '@/features/census/hooks/useConfirmedMovementAction';
-import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 
 interface UseMovementSectionActionsParams {
   undoDialog?: ControllerConfirmDescriptor;

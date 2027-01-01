@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), external: vi.fn() }));
 

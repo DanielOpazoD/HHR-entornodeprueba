@@ -3,7 +3,7 @@ import {
   isExpectedStorageLookupMiss,
   shouldLogStorageError,
   toStorageOperationalError,
-} from '@/services/backup/storageErrorPolicy';
+} from '@/services/storage/storageErrorPolicy';
 import { describe, expect, it } from 'vitest';
 
 describe('storageErrorPolicy', () => {

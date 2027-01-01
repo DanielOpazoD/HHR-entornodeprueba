@@ -10,7 +10,7 @@ import {
   clearErrorLogs,
   getErrorLogs,
 } from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({

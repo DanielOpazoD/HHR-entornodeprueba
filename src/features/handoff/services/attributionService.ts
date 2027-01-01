@@ -1,4 +1,4 @@
-import { isInstitutionalAccount } from '@/constants/identities';
+import { isInstitutionalAccount } from '@/features/handoff/domain/institutionalIdentities';
 import type { DailyRecordStaffingState } from '@/types/domain/dailyRecordSlices';
 import {
   resolveDayShiftNurses,

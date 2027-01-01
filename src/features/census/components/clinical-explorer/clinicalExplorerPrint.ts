@@ -3,7 +3,7 @@ import { formatAge } from '@/utils/ageDisplayUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { escapeHtml } from '@/utils/htmlEscape';
-export { printHtmlDocument } from '@/utils/printIframeDocument';
+export { printHtmlDocument } from '@/features/census/services/printIframeDocument';
 
 export interface PrintableIndication {
   title: string;

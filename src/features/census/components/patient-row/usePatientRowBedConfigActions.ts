@@ -6,7 +6,7 @@ import {
   executeToggleClinicalCribController,
   executeToggleCompanionCribController,
 } from '@/features/census/controllers/patientRowBedConfigController';
-import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 
 import type { ConfirmedBedOccupantIdentity } from '@/types/domain/intentionalBedClear';
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
