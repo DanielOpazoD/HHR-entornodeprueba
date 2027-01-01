@@ -269,19 +269,29 @@ describe('replanRayenStructure', () => {
         invalidEpisodeIds: new Set<string>(),
       } as const;
 
-      const initial = await replanRayenStructure(makeRecord({}), evidence, dependencies);
-      expect(initial.admissions).toHaveLength(1);
+      // The replan maps the capture «now», so the age it reports is today's. The clock is pinned
+      // to the day of the capture: on the real clock the patient (born on 1 January) turned a
+      // year older in 2027 and the unchanged bed became an update.
+      const captureDay = new Date('2026-07-28T12:00:00-06:00');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(captureDay);
+      try {
+        const initial = await replanRayenStructure(makeRecord({}), evidence, dependencies);
+        expect(initial.admissions).toHaveLength(1);
 
-      const mapped = rayenToPatientData(encounter, new Date('2026-07-28T12:00:00-06:00'));
-      const fresh = await replanRayenStructure(
-        makeRecord({ [mapped.bedId ?? 'H1C2']: mapped.patient }),
-        evidence,
-        dependencies
-      );
+        const mapped = rayenToPatientData(encounter, captureDay);
+        const fresh = await replanRayenStructure(
+          makeRecord({ [mapped.bedId ?? 'H1C2']: mapped.patient }),
+          evidence,
+          dependencies
+        );
 
-      expect(fresh.admissions).toHaveLength(0);
-      expect(fresh.updates).toHaveLength(0);
-      expect(fresh.unchangedCount).toBe(1);
+        expect(fresh.admissions).toHaveLength(0);
+        expect(fresh.updates).toHaveLength(0);
+        expect(fresh.unchangedCount).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('re-evaluates conflicts instead of carrying conflicts from an obsolete HHR revision', async () => {
