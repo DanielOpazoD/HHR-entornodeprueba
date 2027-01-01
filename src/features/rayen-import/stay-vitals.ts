@@ -1,11 +1,15 @@
 /**
- * Every vital signs control of a stay, read from Eloísa on demand and only shown, never stored.
+ * Vital signs controls and fluid balance of a stay, read from Eloísa on demand and only shown,
+ * never stored.
  * Light surface: it does not load census reconciliation or import runners.
  */
+import type { FluidBalanceRecord } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { requestHistoryScales } from './bridge/rayenImportBridge';
 import { requestRayenExtensionHealth } from './bridge/extensionHealthBridge';
+import { requestFluidBalance } from './bridge/patientClinicalBundleChannel';
+import { listFluidBalance } from './mapping/parseFluidBalance';
 import { mergeVitalSources, parseHistoryVitalSigns } from './mapping/parseHistoryVitalSigns';
 
 const DAY_MS = 86_400_000;
@@ -56,5 +60,45 @@ export const readStayVitals = async (
     complete: Boolean(
       result.coverageWindowStartIsoDay && result.coverageWindowStartIsoDay <= admissionDate
     ),
+  };
+};
+
+export interface StayFluidBalance {
+  /** Oldest first. */
+  records: FluidBalanceRecord[];
+  /** Entries left out of every sum because Eloísa did not give a readable hour, kind or volume. */
+  unread: number;
+  /** First whole day the read covers, `YYYY-MM-DD`. */
+  windowStart: string;
+}
+
+export const readStayFluidBalance = async (
+  {
+    encounterId,
+    censusDate,
+    lookbackDays,
+  }: { encounterId: string; censusDate: string; lookbackDays: number },
+  signal?: AbortSignal
+): Promise<({ status: 'ready' } & StayFluidBalance) | { status: 'error'; message: string }> => {
+  const { report } = await requestRayenExtensionHealth(undefined, { signal });
+  if (!report) return { status: 'error', message: 'No se detecta la extensión de Eloísa.' };
+  if (!report.capabilities?.includes('fluid-balance-entries')) {
+    return {
+      status: 'error',
+      message: 'Actualiza la extensión de Eloísa para ver el balance por horas.',
+    };
+  }
+  const result = await requestFluidBalance(encounterId, censusDate, lookbackDays, signal);
+  if (result.errorCode === 'episode_not_authorized') {
+    return {
+      status: 'error',
+      message: 'Sincroniza el censo con Eloísa en esta pestaña y vuelve a intentar.',
+    };
+  }
+  if (result.error) return { status: 'error', message: result.error };
+  return {
+    status: 'ready',
+    ...listFluidBalance(result.entries),
+    windowStart: result.windowStart || censusDate,
   };
 };

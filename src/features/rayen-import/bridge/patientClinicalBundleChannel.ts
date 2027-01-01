@@ -6,6 +6,7 @@ import { CLINICAL_READ_TIMEOUT_MS } from '../contracts/clinicalReadPolicy';
 import type {
   RayenClinicalAlertsResult,
   RayenDeviceReportResult,
+  RayenFluidBalanceResult,
   RayenHistoryScaleEvent,
   RayenHistoryScalesResult,
   RayenHistoryVitalEvent,
@@ -111,18 +112,52 @@ export const mapClinicalAlertsPayload = (
   };
 };
 
-export const mapFluidBalancePayload = (data: Record<string, unknown>) => {
+export const mapFluidBalancePayload = (
+  data: Record<string, unknown>
+): RayenFluidBalanceResult & { windowStart: string } => {
   const entries = rows(data.entries);
   const censusDate = typeof data.censusDate === 'string' ? data.censusDate : '';
   return {
     entries: entries ?? [],
     censusDate,
+    windowStart: optionalString(data.windowStartIsoDay) ?? '',
     ...decodeClinicalReadFailure(
       data,
       entries && censusDate ? undefined : 'La extensión no entregó un balance verificable.'
     ),
   };
 };
+
+/** Every balance entry of the last `lookbackDays` days; older extensions never answer this. */
+export const requestFluidBalance = (
+  encId: string,
+  fecha: string,
+  lookbackDays: number,
+  signal?: AbortSignal
+) =>
+  requestViaBridgeChannel<ReturnType<typeof mapFluidBalancePayload>>({
+    prefix: 'fluid-balance',
+    requestType: 'HHR_RAYEN_FLUID_BALANCE_REQUEST',
+    resultType: 'HHR_RAYEN_FLUID_BALANCE_RESULT',
+    payload: { encId, fecha, lookbackDays },
+    timeoutMs: CLINICAL_READ_TIMEOUT_MS,
+    signal,
+    onDispatchError: () => ({
+      entries: [],
+      censusDate: fecha,
+      windowStart: '',
+      error: 'No se pudo consultar la extensión.',
+      errorCode: 'source_unavailable',
+    }),
+    onTimeout: () => ({
+      entries: [],
+      censusDate: fecha,
+      windowStart: '',
+      error: 'Eloísa tardó demasiado en entregar el balance.',
+      errorCode: 'source_timeout',
+    }),
+    mapResult: data => mapFluidBalancePayload(verifyClinicalResponse(data, encId, fecha)),
+  });
 
 const allSectionsFailed = (
   error: string,

@@ -262,3 +262,14 @@ export interface PatientFluidBalance {
   day: FluidBalancePeriod;
   night: FluidBalancePeriod;
 }
+
+/** One intake or output of Eloísa's balance. Read on demand and only shown, never stored. */
+export interface FluidBalanceRecord {
+  key: string;
+  /** Hospital wall clock anchored in UTC, like the vital signs rows. */
+  at: number;
+  kind: 'in' | 'out';
+  name: string;
+  isUrine: boolean;
+  ml: number;
+}

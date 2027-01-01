@@ -35,7 +35,8 @@ import { VitalsSummaryStrip } from '../vital-signs/VitalsSummaryStrip';
 import { VitalsWorkspace, type VitalsView } from '../vital-signs/VitalsWorkspace';
 import { buildVitalsPrintHtml } from '../vital-signs/vitalsPrint';
 import { CopyButton, FeedbackButton } from '../vital-signs/vitalsUi';
-import { useStayVitals } from '../vital-signs/useStayVitals';
+import { FluidBalanceView } from '../vital-signs/FluidBalanceView';
+import { useFluidBalance, useStayVitals } from '../vital-signs/useStayVitals';
 import {
   resolveVitalsDetailHistory,
   useClinicalDerivedVitalsHistory,
@@ -112,6 +113,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   const { storedHistory, notice } = resolveStoredHistory(documentHistory, vitalSignsHistory);
   const day = censusDate ?? episodeDocument?.date;
   const stay = useStayVitals({ encounterId, admissionDate, censusDate: day });
+  const balance = useFluidBalance({ encounterId, censusDate: day });
   const stored = resolveVitalsDetailHistory(storedHistory, latestReading);
   const history = stay.state.phase === 'ready' ? stay.state.records : stored;
   const profileOf = (record: PatientVitalSigns): VitalSignsProfile => {
@@ -143,10 +145,14 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   const historyKnown = notice !== 'loading' && notice !== 'unavailable';
   const [lastControl] = inPeriod;
   // On paper nobody can look up what "Todo" covered, so the sheet says it.
+  const measuredPeriod =
+    period === 'dates'
+      ? `Del ${formatDateDDMMYYYY(dates.from)} al ${formatDateDDMMYYYY(dates.to)}`
+      : period === 'all'
+        ? undefined
+        : `Últim${period === 168 ? 'os 7 días' : `as ${period} horas`}`;
   const printedPeriod = (): string => {
-    if (period === 'dates')
-      return `Del ${formatDateDDMMYYYY(dates.from)} al ${formatDateDDMMYYYY(dates.to)}`;
-    if (period !== 'all') return `Últim${period === 168 ? 'os 7 días' : `as ${period} horas`}`;
+    if (measuredPeriod) return measuredPeriod;
     if (stay.state.phase !== 'ready') return 'Todos los controles guardados en HHR';
     return stay.state.complete ? 'Toda la estadía' : 'Estadía, puede faltar algún control';
   };
@@ -168,7 +174,8 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   };
   const actions = (className: string) =>
     lastControl &&
-    historyKnown && (
+    historyKnown &&
+    view !== 'balance' && (
       <>
         <CopyButton
           label="Copiar"
@@ -212,6 +219,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
                   }
                 : undefined
             }
+            onOpenBalance={historyKnown && balance.available ? () => setView('balance') : undefined}
           />
         ) : (
           <FluidBalanceDetail balance={fluidBalance} censusDate={day} />
@@ -262,9 +270,24 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
               ...stay,
               load: () => stay.load(stored, () => setPeriod('all')),
             }}
+            balance={
+              balance.available &&
+              day && (
+                <FluidBalanceView
+                  {...balance}
+                  patient={{ patientName, rut, age }}
+                  censusDate={day}
+                  admissionDate={admissionDate}
+                  period={period}
+                  periodName={measuredPeriod ?? 'Toda la estadía'}
+                  dates={dates}
+                  saved={fluidBalance}
+                />
+              )
+            }
           />
         )}
-        {lastControl && historyKnown && (
+        {lastControl && historyKnown && view !== 'balance' && (
           <div className="sticky -bottom-4 z-30 -mx-5 -mb-4 flex gap-2 border-t border-slate-100 bg-white px-5 py-2 sm:hidden">
             {actions('!min-h-11 flex-1')}
           </div>
