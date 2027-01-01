@@ -91,6 +91,9 @@ describe('useDatabaseFallbackStatus', () => {
   });
 
   it('re-checks fallback state when returning to a visible document', () => {
+    indexedDbCoreSupport.setDatabaseFallbackMode(true);
+    window.__HHR_E2E_OVERRIDE__ = {};
+
     const visibilityStateDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
@@ -101,12 +104,11 @@ describe('useDatabaseFallbackStatus', () => {
     expect(result.current).toBe(false);
 
     act(() => {
-      indexedDbCoreSupport.setDatabaseFallbackMode(true);
+      window.__HHR_E2E_OVERRIDE__ = undefined;
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    // Subscription already reacts immediately; verify visibility transition keeps it synchronized.
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(false);
 
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
@@ -114,11 +116,10 @@ describe('useDatabaseFallbackStatus', () => {
     });
 
     act(() => {
-      indexedDbCoreSupport.setDatabaseFallbackMode(false);
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    expect(result.current).toBe(false);
+    expect(result.current).toBe(true);
 
     if (visibilityStateDescriptor) {
       Object.defineProperty(document, 'visibilityState', visibilityStateDescriptor);
