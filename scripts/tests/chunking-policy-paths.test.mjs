@@ -60,6 +60,19 @@ const expandAlternatives = source => {
   return alternatives;
 };
 
+/**
+ * The package a path names is the one after its last `/node_modules/`, so a nested package is
+ * checked itself, not through the package that contains it. A complete name must be in the
+ * lockfile exactly; an unfinished one (`/node_modules/d3-`, `/node_modules/@firebase/`) is a
+ * prefix of several packages. What follows the package name is a path inside it, not verified.
+ */
+const packageIsAlive = (text, ids = packageIds) => {
+  const marker = '/node_modules/';
+  const at = text.lastIndexOf(marker) + marker.length;
+  const [name] = /^(?:@[^/]+\/[^/]+|[^@/][^/]*)\//.exec(text.slice(at)) ?? [];
+  return name ? ids.includes(text.slice(0, at) + name) : ids.some(id => id.startsWith(text));
+};
+
 /** Every path the policy file names, as `{ line, kind, text, alive }`. */
 const readPolicyPaths = file => {
   const sourceFile = ts.createSourceFile(
@@ -77,8 +90,7 @@ const readPolicyPaths = file => {
     if (ts.isStringLiteralLike(node)) {
       const text = node.text;
       if (text.includes('/node_modules/')) {
-        const alive = packageIds.some(id => id.startsWith(text) || text.startsWith(id));
-        add(node, 'package', text, alive);
+        add(node, 'package', text, packageIsAlive(text));
       } else if (/^\/\w/.test(text)) {
         const matches = /\.\w+$/.test(text) ? 'endsWith' : 'includes';
         add(
@@ -122,6 +134,20 @@ describe('chunking and precache policy paths', () => {
     assert.throws(() => expandAlternatives('a(b|c)'), /unsupported group/);
     assert.throws(() => expandAlternatives('a(?:b|c)?'), /quantified group/);
     assert.throws(() => expandAlternatives('a(?:b|c'), /unbalanced group/);
+  });
+
+  it('checks a nested package itself, not the package that contains it', () => {
+    const ids = ['/node_modules/pdf-lib/', '/node_modules/pdf-lib/node_modules/pako/'];
+    assert.equal(packageIsAlive('/node_modules/pdf-lib/node_modules/pako/', ids), true);
+    assert.equal(packageIsAlive('/node_modules/pdf-lib/node_modules/pakoo/', ids), false);
+    assert.equal(packageIsAlive('/node_modules/pdf-lib/cjs/index.js', ids), true);
+    assert.equal(packageIsAlive('/node_modules/pdf-', ids), true);
+    assert.equal(packageIsAlive('/node_modules/pdf-lib-extra/', ids), false);
+    assert.equal(packageIsAlive('/node_modules/@pdf-lib/', ['/node_modules/@pdf-lib/upng/']), true);
+    assert.equal(
+      packageIsAlive('/node_modules/@pdf-lib/fontkit/', ['/node_modules/@pdf-lib/upng/']),
+      false
+    );
   });
 
   for (const file of POLICY_FILES) {
