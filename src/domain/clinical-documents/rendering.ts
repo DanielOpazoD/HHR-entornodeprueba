@@ -8,6 +8,32 @@ const NAMED_HTML_ENTITIES: Record<string, string> = {
   gt: '>',
   quot: '"',
   apos: "'",
+  aacute: 'á',
+  eacute: 'é',
+  iacute: 'í',
+  oacute: 'ó',
+  uacute: 'ú',
+  ntilde: 'ñ',
+  uuml: 'ü',
+  Aacute: 'Á',
+  Eacute: 'É',
+  Iacute: 'Í',
+  Oacute: 'Ó',
+  Uacute: 'Ú',
+  Ntilde: 'Ñ',
+  Uuml: 'Ü',
+  iexcl: '¡',
+  iquest: '¿',
+  deg: '°',
+  plusmn: '±',
+  le: '≤',
+  ge: '≥',
+  times: '×',
+  micro: 'µ',
+  mu: 'μ',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
 };
 
 const decodeHtmlEntities = (value: string): string =>
@@ -24,7 +50,7 @@ const decodeHtmlEntities = (value: string): string =>
         ? String.fromCodePoint(codePoint)
         : match;
     }
-    return NAMED_HTML_ENTITIES[token.toLowerCase()] ?? match;
+    return NAMED_HTML_ENTITIES[token] ?? NAMED_HTML_ENTITIES[token.toLowerCase()] ?? match;
   });
 
 const stripTags = (value: string): string =>
@@ -38,7 +64,7 @@ const stripTags = (value: string): string =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-const stripClinicalDocumentHtmlToText = (value: string): string => {
+export const stripClinicalDocumentHtmlToText = (value: string): string => {
   if (!value.trim()) {
     return '';
   }

@@ -1,7 +1,10 @@
 import { firestoreDb } from '@/services/storage/firestore';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
-import { renderClinicalDocument } from '@/domain/clinical-documents/rendering';
+import {
+  renderClinicalDocument,
+  stripClinicalDocumentHtmlToText,
+} from '@/domain/clinical-documents/rendering';
 import {
   hydrateClinicalDocumentRecord,
   normalizeClinicalDocumentForPersistence,
@@ -84,9 +87,24 @@ const persistLocalClinicalDocument = (
   return record;
 };
 
+const stripClinicalDocumentHtmlInRuntime = (value: string): string => {
+  if (!value.trim()) {
+    return '';
+  }
+  if (typeof document === 'undefined') {
+    return stripClinicalDocumentHtmlToText(value);
+  }
+  const template = document.createElement('template');
+  template.innerHTML = value;
+  return (
+    (template.content.textContent || '').replace(/\n{3,}/g, '\n\n').trim() ||
+    stripClinicalDocumentHtmlToText(value)
+  );
+};
+
 const enrichRecord = (record: ClinicalDocumentRecord): ClinicalDocumentRecord => {
   const hydrated = parseClinicalDocumentRecord(normalizeClinicalDocumentForPersistence(record));
-  return { ...hydrated, ...renderClinicalDocument(hydrated) };
+  return { ...hydrated, ...renderClinicalDocument(hydrated, stripClinicalDocumentHtmlInRuntime) };
 };
 
 const validateReadRecord = (record: ClinicalDocumentRecord): ClinicalDocumentRecord | null => {
