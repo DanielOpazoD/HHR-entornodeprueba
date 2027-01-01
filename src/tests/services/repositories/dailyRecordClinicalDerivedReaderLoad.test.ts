@@ -28,10 +28,6 @@ const loadReaderChunk = () => {
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
-import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-
-// Remote sync on for this file through the real runtime switch, not a module double.
-setFirestoreEnabled(true);
 
 const DATE = '2026-11-02';
 const GENERATION = 'gen_synthetic_a';
@@ -69,12 +65,15 @@ const expectOneReaderUnavailableEvent = (readScope: 'day' | 'episode') => {
 };
 
 describe('clinicalDerived read service · reader chunk that fails to load', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
     // Registered per test: a chunk that loaded in one test must not stay loaded in the next.
     vi.doMock('@/services/storage/firestore/clinicalDerivedEpisodeReader', loadReaderChunk);
     vi.clearAllMocks();
     Object.assign(loader, { failures: 0, imports: 0 });
+    // The reset also discards the sync switch: remote sync is turned on, through the real runtime
+    // switch and not a module double, in the instance the modules under test are about to read.
+    (await import('@/services/repositories/repositoryConfig')).setFirestoreEnabled(true);
   });
 
   afterEach(() => vi.useRealTimers());
