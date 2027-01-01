@@ -14,7 +14,7 @@
     "lib/http/**/*.js",
     "lib/logging/**/*.js",
     "lib/mail/**/*.js",
-    "lib/prescriptions/**/*.js",
+    "lib/document-scanner/scanner*.js",
     "lib/rayen/**/*.js",
     "lib/runtime/**/*.js",
     "lib/specialty/**/*.js",

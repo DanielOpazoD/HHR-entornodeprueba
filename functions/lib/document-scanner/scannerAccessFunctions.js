@@ -14,17 +14,17 @@ const {
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,
   sanitizePickerOptionsForTransport,
-} = require('./prescriptionUploadReadSupport');
+} = require('./scannerUploadReadSupport');
 const {
   generatePinSalt,
   hashPin,
   hashPinLegacySha256,
   resolveUploadPickerAccess,
   validatePinAgainstConfig,
-} = require('./prescriptionPinAuth');
+} = require('./scannerPinAuth');
 
 /**
- * @typedef {import('./prescriptionUploadReadSupport').PrescriptionFirestore} PrescriptionFirestore
+ * @typedef {import('./scannerUploadReadSupport').PrescriptionFirestore} PrescriptionFirestore
  * @typedef {{ firestore: PrescriptionFirestore; resolveRoleForEmail: ResolveRoleForEmailFn }} PickerAuthDeps
  */
 

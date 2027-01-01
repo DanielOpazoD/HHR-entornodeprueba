@@ -24,7 +24,7 @@ const {
 } = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');
 const {
   validatePinAgainstConfig,
-} = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
+} = require('../../../functions/lib/document-scanner/scannerAccessFunctions.js');
 
 beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-25T03:30:00.000Z'));

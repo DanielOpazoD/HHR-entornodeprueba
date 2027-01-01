@@ -42,7 +42,7 @@ const {
 } = require('../../../functions/lib/daily-record/dailyRecordRestoreFunctions.js');
 const {
   createDocumentScannerPickerFunctions,
-} = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
+} = require('../../../functions/lib/document-scanner/scannerAccessFunctions.js');
 const {
   createDocumentScannerFunctions,
 } = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');

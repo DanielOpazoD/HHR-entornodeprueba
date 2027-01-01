@@ -9,7 +9,7 @@ const {
   getAccessConfigRef,
   getFunctionsTelemetryRef,
   getPinLockoutRef,
-} = require('./prescriptionUploadReadSupport');
+} = require('./scannerUploadReadSupport');
 
 // All QR access PINs must be at least 6 characters; legacy 4-digit or pre-v2
 // PIN configurations must be rotated by an administrator.
@@ -33,7 +33,7 @@ const GLOBAL_PIN_LOCKOUT_MINUTES = 15;
 const GLOBAL_PIN_LOCKOUT_MS = GLOBAL_PIN_LOCKOUT_MINUTES * 60 * 1000;
 
 /**
- * @typedef {import('./prescriptionUploadReadSupport').PrescriptionFirestore} PrescriptionFirestore
+ * @typedef {import('./scannerUploadReadSupport').PrescriptionFirestore} PrescriptionFirestore
  */
 
 /**
