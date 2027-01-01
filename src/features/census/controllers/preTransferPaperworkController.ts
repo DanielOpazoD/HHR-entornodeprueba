@@ -7,6 +7,7 @@ import type { PatientData } from '@/types/domain/patient';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { fieldValueDigest } from '@/services/storage/sync/fieldWriteAttribution';
 import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
 import { getTransferPaperworkSubject } from './transferPaperworkSubject';
 
 export const getPreparedPaperworkForHospital = (
@@ -110,11 +111,7 @@ export const savePreTransferPaperwork = async ({
   if (isE2ELocalOnlySyncForced()) {
     await patchRecord(patch);
   } else {
-    await patchRecord(patch, {
-      consistency: 'remote_confirmed',
-      requireAtomicCas: true,
-      baseRecord: record,
-    });
+    await patchRecord(patch, dailyRecordWrite.signedRevision(record));
   }
   return true;
 };

@@ -71,7 +71,7 @@ import {
 } from '@/hooks/useDailyRecordSyncQuerySupport';
 
 // Only explicit server decisions carry their clinical intent and base through the write boundary.
-const censusPatchOptions = (
+export const censusPatchOptions = (
   authoringSession: AuthoringSession,
   options: ApplyDailyRecordPatchOptions = {}
 ): PartialUpdateDailyRecordOptions => {
