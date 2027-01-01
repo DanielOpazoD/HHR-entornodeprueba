@@ -472,6 +472,7 @@ describe('CUDYR months with saves still pending on this device', () => {
     const result = await recover();
     expect(result.verificationError).toBeUndefined();
     expect(result.remainingDays).toEqual(['2026-09-10']);
+    expect(result.localPendingDays).toEqual(['2026-09-10']);
   });
 
   it('reports both kinds of pending day when Eloísa also has to be consulted', async () => {
@@ -504,6 +505,7 @@ describe('CUDYR months with saves still pending on this device', () => {
     expect(result.failures).toEqual(['2026-09']);
     expect(result.verificationError).toBeUndefined();
     expect(result.remainingDays).toEqual(['2026-09-10', '2026-09-12']);
+    expect(result.localPendingDays).toEqual(['2026-09-10']);
 
     // A problem reported by the server still means the count cannot be trusted.
     vi.mocked(readCudyrMonthProjection).mockResolvedValue(
