@@ -6,7 +6,6 @@ const {
   correctionEvidenceDigest,
   auditEvidenceDigest,
   supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
 } = require('./cudyrProjectionSources');
 
 const normalizeDocKey = value =>
@@ -69,7 +68,6 @@ const pushToMapList = (map, key, item) => {
  *   corrections?: any[];
  *   dischargeAudit?: any[];
  *   supplements?: any[];
- *   censusSources?: any[];
  * }} params
  */
 const createDayEvidenceCache = ({
@@ -79,7 +77,6 @@ const createDayEvidenceCache = ({
   corrections = [],
   dischargeAudit = [],
   supplements = [],
-  censusSources = [],
 }) => {
   const capturesByDate = new Map();
   const capturesByEpisode = new Map();
@@ -128,11 +125,6 @@ const createDayEvidenceCache = ({
 
   const supplementById = new Map(supplements.filter(s => s?.id).map(s => [s.id, s]));
   const baseSupplementIds = [...supplementById.keys()].sort();
-  const censusById = new Map(censusSources.filter(s => s?.id).map(s => [s.id, s]));
-  const censusIdsByDate = new Map();
-  for (const cs of censusSources) {
-    if (cs?.date && cs.id) pushToMapList(censusIdsByDate, cs.date, cs.id);
-  }
 
   const makeMemo = (keyFn, digestFn) => {
     const memo = new Map();
@@ -163,15 +155,12 @@ const createDayEvidenceCache = ({
     auditsByEpisode,
     supplementById,
     baseSupplementIds,
-    censusById,
-    censusIdsByDate,
     captureInvalidMemo: new Map(),
     getCaptureDigest: makeMemo(c => c.id, captureEvidenceDigest),
     getObservationDigest: makeMemo(o => o.id, observationEvidenceDigest),
     getCorrectionDigest: makeMemo(c => c.clinicalEpisodeId, correctionEvidenceDigest),
     getAuditDigest: makeMemo(e => e.id, auditEvidenceDigest),
     getSupplementDigest,
-    getCensusDigest: makeMemo(cs => cs.id, censusSourceEvidenceDigest),
   };
 };
 
@@ -313,7 +302,6 @@ const hasMismatchedDayEvidenceDocs = params => {
  *   corrections: any[];
  *   dischargeAudit: any[];
  *   supplements: any[];
- *   censusSources: any[];
  *   reviews: any[];
  *   evidenceCache?: any;
  *   selectedItems?: any;
@@ -329,7 +317,6 @@ const collectDayEvidenceRefs = ({
   corrections,
   dischargeAudit,
   supplements,
-  censusSources,
   reviews,
   evidenceCache = null,
   selectedItems = null,
@@ -355,7 +342,6 @@ const collectDayEvidenceRefs = ({
   const getSuppDigest = evidenceCache
     ? evidenceCache.getSupplementDigest
     : supplementEvidenceDigest;
-  const getCenDigest = evidenceCache ? evidenceCache.getCensusDigest : censusSourceEvidenceDigest;
 
   const captureIds = [...new Set(matchingCaptures.map(cap => cap.id).filter(Boolean))].sort();
   const captureDigests = {};
@@ -421,26 +407,6 @@ const collectDayEvidenceRefs = ({
     if (supp) supplementDigests[sid] = getSuppDigest(supp);
   }
 
-  const censusById = evidenceCache
-    ? evidenceCache.censusById
-    : new Map(censusSources.filter(s => s?.id).map(s => [s.id, s]));
-  const censusSourceIds = [
-    ...new Set(
-      [
-        dayCoverage?.censusVerification?.reportId,
-        ...(dayCoverage?.censusVerification?.reportIds || []),
-        ...(evidenceCache
-          ? evidenceCache.censusIdsByDate.get(date) || []
-          : censusSources.filter(s => s.date === date).map(s => s.id)),
-      ].filter(Boolean)
-    ),
-  ].sort();
-  const censusSourceDigests = {};
-  for (const csid of censusSourceIds) {
-    const cs = censusById.get(csid);
-    if (cs) censusSourceDigests[csid] = getCenDigest(cs);
-  }
-
   const reviewRevision = reviews[0]?.revision;
   const contextEvidenceHashes = [
     ...new Set(
@@ -465,8 +431,6 @@ const collectDayEvidenceRefs = ({
     ...(Object.keys(auditDigests).length ? { auditDigests } : {}),
     supplementIds,
     ...(Object.keys(supplementDigests).length ? { supplementDigests } : {}),
-    censusSourceIds,
-    ...(Object.keys(censusSourceDigests).length ? { censusSourceDigests } : {}),
     ...(contextEvidenceHashes.length ? { contextEvidenceHashes } : {}),
     ...(typeof reviewRevision === 'number' ? { reviewRevision } : {}),
   };

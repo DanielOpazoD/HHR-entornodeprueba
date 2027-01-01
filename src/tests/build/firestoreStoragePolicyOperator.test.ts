@@ -37,7 +37,7 @@ describe('Firestore storage operator boundaries', () => {
   it('only changes field metadata and the narrowly scoped conflict, telemetry, lockout and ephemeral TTL policies', async () => {
     await run('hhr-pruebas', true);
     const writes = cliMock.mock.calls.filter(([, args]) => isUpdate(args));
-    expect(writes).toHaveLength(93);
+    expect(writes).toHaveLength(92);
     expect(
       writes
         .filter(([, args]) => args.some((arg: string) => arg.includes('clinicalDerived')))

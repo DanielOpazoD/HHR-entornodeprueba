@@ -136,8 +136,6 @@
     "src/services/cudyr/cudyrArchiveCoverage.ts",
     "src/services/cudyr/cudyrCensusApproval.ts",
     "src/services/cudyr/cudyrCensusContinuity.ts",
-    "src/services/cudyr/cudyrCensusParser.ts",
-    "src/services/cudyr/cudyrCensusSource.ts",
     "src/services/cudyr/cudyrDayFingerprint.ts",
     "src/services/cudyr/cudyrDayStatus.ts",
     "src/services/cudyr/cudyrFirstNightRecovery.ts",
@@ -184,7 +182,6 @@
     "src/utils/rutUtils.ts"
   ],
   "cudyrSourceParser": [
-    "src/services/cudyr/cudyrCensusParser.ts",
     "src/services/cudyr/cudyrSourceServerEntry.ts",
     "src/services/cudyr/cudyrSupplementBinary.ts",
     "src/services/cudyr/cudyrSupplementParser.ts",

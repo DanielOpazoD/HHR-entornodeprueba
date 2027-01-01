@@ -381,11 +381,6 @@
       "indexes": []
     },
     {
-      "collectionGroup": "cudyrCensusSources",
-      "fieldPath": "source",
-      "indexes": []
-    },
-    {
       "collectionGroup": "cudyrOfficialReports",
       "fieldPath": "report",
       "indexes": []

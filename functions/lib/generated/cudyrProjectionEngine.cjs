@@ -2374,52 +2374,6 @@ var applyCudyrCensusContinuity = (data, reconstructedDates = /* @__PURE__ */ new
   return { ...data, rows };
 };
 
-// src/services/cudyr/cudyrRecoveredRow.ts
-var createCudyrRecoveredRow = (date3, name, document) => ({
-  key: `${date3}:documentary:${document}:${name}`,
-  date: date3,
-  clinicalEpisodeId: "",
-  authorityDate: date3,
-  patientName: name,
-  firstName: "",
-  lastName: "",
-  secondLastName: "",
-  rut: document,
-  documentType: "",
-  diagnosis: "",
-  diagnosisCode: "",
-  identitySource: "Conciliaci\xF3n documental",
-  identitySourceDate: date3,
-  admissionDate: "",
-  admissionTime: "",
-  bedId: "",
-  bedName: "",
-  service: "",
-  specialty: "",
-  group: "sin_grupo",
-  modality: "desconocida",
-  eligibility: "por_revisar",
-  eligibilityReason: "Contexto documental pendiente.",
-  contextSource: "verified_documentary_context",
-  referenceAt: "",
-  cudyrStatus: "sin_captura",
-  evaluation: null,
-  evaluationCount: 0,
-  lastCaptureAt: "",
-  lastPersistedAt: "",
-  captureActor: "",
-  captureId: "",
-  sourceRunId: "",
-  dailyCudyrSavedAt: "",
-  dailyCudyrSavedBy: "",
-  medicalEpicrisisStatus: "",
-  nursingEpicrisisStatus: "",
-  epicrisisRegisteredAt: "",
-  movements: [],
-  warnings: [],
-  applicationPending: false
-});
-
 // src/utils/eloisaPersonName.ts
 var toTitleCaseName = (value) => (value ?? "").trim().replace(/\s+/g, " ").toLowerCase().replace(new RegExp("(^|[\\s'\u2019-])(\\p{L})", "gu"), (_match, sep, ch) => sep + ch.toUpperCase());
 var ADMINISTRATIVE_NAME_TOKENS = /* @__PURE__ */ new Set(["urgencia", "urgencias", "sapu"]);
@@ -2967,6 +2921,149 @@ var createCudyrIdentityResolver = (data, reports, neonatalContexts) => {
     return identity;
   };
 };
+
+// src/services/cudyr/cudyrFirstNightRecovery.ts
+var applyCudyrFirstNightRecovery = (data, sources, neonatalContexts, liveMovements = [], liveMovementDates) => {
+  const liveMovementsByEpisode = /* @__PURE__ */ new Map();
+  for (const movement of liveMovements) {
+    if (!movement.clinicalEpisodeId) continue;
+    const list = liveMovementsByEpisode.get(movement.clinicalEpisodeId) || [];
+    list.push(movement);
+    liveMovementsByEpisode.set(movement.clinicalEpisodeId, list);
+  }
+  const isDischargeReviewReason = (reason) => /egreso|falta hora para resolver el día/i.test(reason || "");
+  const effectiveAnchorMovements = (row) => {
+    const hasLiveDates = Boolean(liveMovementDates && liveMovementDates.size > 0);
+    const liveMoves = liveMovementsByEpisode.get(row.clinicalEpisodeId) || [];
+    if (!liveMoves.length && !hasLiveDates) return row.movements;
+    const kept = hasLiveDates ? row.movements.filter((m) => !liveMovementDates.has(m.censusDate)) : row.movements;
+    const mergedMap = /* @__PURE__ */ new Map();
+    for (const m of [...kept, ...liveMoves]) {
+      mergedMap.set(`${m.censusDate}:${m.section}:${m.id || ""}:${m.date}:${m.time}`, m);
+    }
+    const merged = [...mergedMap.values()];
+    if (merged.length === row.movements.length && merged.every((m, idx) => m === row.movements[idx])) {
+      return row.movements;
+    }
+    return merged;
+  };
+  const original = data.rows.filter(
+    (r) => r.clinicalEpisodeId && r.contextSource !== "eloisa_monthly_report"
+  );
+  const identity = createCudyrIdentityResolver(data, sources, neonatalContexts);
+  const consumed = /* @__PURE__ */ new Set();
+  const recovered = data.rows.filter((r) => r.contextSource === "eloisa_monthly_report").flatMap((source) => {
+    if (source.monthlyEvidence?.state !== "found" || !source.rut.trim() || data.rows.filter(
+      (row) => row.contextSource === "eloisa_monthly_report" && row.date === source.date && identity(row.rut, row.patientName) === identity(source.rut, source.patientName)
+    ).length !== 1)
+      return [];
+    const sourceIsNewborn = isNewbornReportRow(source, neonatalContexts);
+    const own2 = original.filter(
+      (r) => isNewbornReportRow(r, neonatalContexts) === sourceIsNewborn && identity(r.rut, r.patientName) === identity(source.rut, source.patientName)
+    );
+    const episodes = new Set(own2.map((r) => r.clinicalEpisodeId));
+    const next = own2.filter((r) => r.date === getNextDay(source.date));
+    if (episodes.size !== 1 || next.length !== 1 || own2.some((r) => r.date <= source.date))
+      return [];
+    const context = next[0];
+    const contextMovements = context ? effectiveAnchorMovements(context) : [];
+    const effectiveContext = context && contextMovements !== context.movements ? reconcileCudyrDischarge({
+      ...context,
+      movements: contextMovements,
+      resolvedSystemDeparture: false,
+      eligibility: context.eligibility === "por_revisar" && isDischargeReviewReason(context.eligibilityReason) ? "elegible" : context.eligibility
+    }) : context;
+    if (!context || !effectiveContext || !context.hospitalAdmissionAt || effectiveContext.eligibility === "por_revisar" || context.bedHistory?.some(
+      (movement) => movement.status !== "anulada" && (movement.status === "contradictoria" || movement.modality !== "hospitalizacion" || movement.bed.replace(/\s/g, "").toUpperCase() !== context.bedName.replace(/\s/g, "").toUpperCase())
+    ) || !context.hospitalStayAdmissionAt || resolveClinicalDayForDateTime(context.admissionDate, context.admissionTime) !== source.date || context.admissionEvidenceConflict || context.exclusion || context.modality !== "hospitalizacion" || context.group === "sin_grupo" || !source.evaluation || !source.monthlyEvidence)
+      return [];
+    const referenceAt = cudyrReferenceInstant(source.date);
+    if (!referenceAt) return [];
+    const eligible = Date.parse(referenceAt) - Date.parse(context.hospitalStayAdmissionAt) >= CUDYR_MIN_HOSPITALIZATION_MS;
+    const candidate = {
+      ...context,
+      key: `${source.date}:${context.clinicalEpisodeId}:first-night`,
+      date: source.date,
+      contextSource: "hhr_first_night_recovery",
+      authorityDate: context.date,
+      referenceAt,
+      eligibility: eligible ? "elegible" : "no_elegible",
+      eligibilityReason: eligible ? "Ingreso hospitalario documentado antes de las 17:00; primer turno recuperado." : "Hospitalizaci\xF3n menor de 8 horas al corte de 01:00 del d\xEDa siguiente.",
+      evaluation: source.evaluation,
+      evaluationCount: source.evaluationCount,
+      evaluationCapturedAt: source.evaluationCapturedAt,
+      captureId: source.captureId,
+      captureActor: source.captureActor,
+      sourceRunId: source.sourceRunId,
+      lastCaptureAt: source.lastCaptureAt,
+      lastPersistedAt: source.lastPersistedAt,
+      dailyCudyrSavedAt: source.dailyCudyrSavedAt,
+      dailyCudyrSavedBy: source.dailyCudyrSavedBy,
+      applicationPending: source.applicationPending,
+      verifiedContext: void 0,
+      monthlyEvidence: source.monthlyEvidence,
+      cudyrStatus: "registrado",
+      resolvedSystemDeparture: false,
+      movements: contextMovements,
+      exclusion: void 0,
+      warnings: [
+        `Primer turno recuperado con ingreso hospitalario del censo ${context.date} y CUDYR de Elo\xEDsa.`
+      ]
+    };
+    const reconciled = reconcileCudyrDischarge(candidate);
+    if (reconciled.eligibility === "por_revisar" || effectiveContext.resolvedSystemDeparture && !context.correction?.actualDischarge && !contextMovements.some((m) => ["discharges", "transfers"].includes(m.section)))
+      return [];
+    consumed.add(source.key);
+    return [reconciled];
+  });
+  return { ...data, rows: [...data.rows.filter((r) => !consumed.has(r.key)), ...recovered] };
+};
+
+// src/services/cudyr/cudyrRecoveredRow.ts
+var createCudyrRecoveredRow = (date3, name, document) => ({
+  key: `${date3}:documentary:${document}:${name}`,
+  date: date3,
+  clinicalEpisodeId: "",
+  authorityDate: date3,
+  patientName: name,
+  firstName: "",
+  lastName: "",
+  secondLastName: "",
+  rut: document,
+  documentType: "",
+  diagnosis: "",
+  diagnosisCode: "",
+  identitySource: "Conciliaci\xF3n documental",
+  identitySourceDate: date3,
+  admissionDate: "",
+  admissionTime: "",
+  bedId: "",
+  bedName: "",
+  service: "",
+  specialty: "",
+  group: "sin_grupo",
+  modality: "desconocida",
+  eligibility: "por_revisar",
+  eligibilityReason: "Contexto documental pendiente.",
+  contextSource: "verified_documentary_context",
+  referenceAt: "",
+  cudyrStatus: "sin_captura",
+  evaluation: null,
+  evaluationCount: 0,
+  lastCaptureAt: "",
+  lastPersistedAt: "",
+  captureActor: "",
+  captureId: "",
+  sourceRunId: "",
+  dailyCudyrSavedAt: "",
+  dailyCudyrSavedBy: "",
+  medicalEpicrisisStatus: "",
+  nursingEpicrisisStatus: "",
+  epicrisisRegisteredAt: "",
+  movements: [],
+  warnings: [],
+  applicationPending: false
+});
 
 // src/services/cudyr/cudyrMonthlyEpisodeLink.ts
 var recordedDay = (row) => {
@@ -3720,323 +3817,6 @@ var applyCudyrMonthlySources = (input, archives, neonatalContexts, extraObservat
   return finish();
 };
 
-// src/services/cudyr/cudyrDayStatus.ts
-var ISO_DAY_PATTERN = /\b(20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))\b/g;
-var partitionCudyrIssuesByDate = (issues, validDates) => {
-  const dayIssuesByDate = /* @__PURE__ */ new Map();
-  const globalIssues = [];
-  for (const raw of [...new Set((issues || []).filter(Boolean))]) {
-    const issue2 = String(raw);
-    const matchedDates = [];
-    for (const match of issue2.matchAll(ISO_DAY_PATTERN)) {
-      const candidate = match[1];
-      if (!candidate) continue;
-      if (!validDates || validDates.has(candidate)) matchedDates.push(candidate);
-    }
-    if (matchedDates.length > 0) {
-      for (const date3 of [...new Set(matchedDates)]) {
-        const list = dayIssuesByDate.get(date3) || [];
-        list.push(issue2);
-        dayIssuesByDate.set(date3, list);
-      }
-    } else {
-      globalIssues.push(issue2);
-    }
-  }
-  return { dayIssuesByDate, globalIssues };
-};
-var hasRowIdentityConflict = (rows) => rows.some(
-  (row) => row.eligibility !== "no_elegible" && (row.cudyrStatus === "por_revisar" || row.monthlyEvidence?.state === "conflict" || row.contextSource === "eloisa_monthly_report")
-);
-var classifyCudyrDay = ({
-  date: date3,
-  rows,
-  coverage,
-  archive,
-  captures,
-  captureCheck,
-  issues = [],
-  now,
-  hasLocalPending = false
-}) => {
-  const cutoff = cudyrApplicationClosesAt(date3);
-  const closed = now.getTime() >= cutoff;
-  const totals = cudyrReportTotals(rows);
-  const censusAccepted = cudyrCensusAccepted(coverage);
-  const identityConflict = hasRowIdentityConflict(rows);
-  const relevantRows = rows.filter((row) => row.eligibility !== "no_elegible");
-  let needsEloisa = false;
-  if (closed && coverage?.state === "disponible" && !issues.length && archive.state === "pending") {
-    if (captureCheck || captures) {
-      const complete = captureCheck ?? createCudyrCaptureCheck(captures, now);
-      needsEloisa = relevantRows.some(
-        (row) => row.cudyrStatus !== "por_revisar" && row.monthlyEvidence?.state !== "conflict" && row.contextSource !== "eloisa_monthly_report" && !complete(row, cutoff)
-      );
-    } else {
-      needsEloisa = relevantRows.some(
-        (row) => row.cudyrStatus !== "por_revisar" && row.monthlyEvidence?.state !== "conflict" && row.contextSource !== "eloisa_monthly_report" && !(row.monthlyEvidence && ["found", "absent"].includes(row.monthlyEvidence.state))
-      );
-    }
-  }
-  const approvable = closed && coverage?.state === "disponible" && archive.state === "complete" && totals.review === 0 && !identityConflict && issues.length === 0;
-  if (!closed) {
-    return {
-      date: date3,
-      state: "open",
-      ...hasLocalPending ? { reason: "local_unsaved" } : {},
-      archiveState: "open",
-      censusAccepted,
-      approvable: false,
-      needsEloisa: false,
-      eligible: totals.eligible,
-      categorized: totals.categorized,
-      review: totals.review,
-      excluded: totals.excluded
-    };
-  }
-  let reason;
-  if (!coverage || coverage.state !== "disponible" || !censusAccepted) {
-    reason = "census_missing";
-  } else if (identityConflict) {
-    reason = "identity_conflict";
-  } else if (totals.review > 0 || issues.length > 0) {
-    reason = "eligibility_review";
-  } else if (archive.state !== "complete") {
-    reason = "missing_eloisa";
-  } else if (hasLocalPending) {
-    reason = "local_unsaved";
-  }
-  return {
-    date: date3,
-    state: reason ? "pending" : "conforme",
-    ...reason ? { reason } : {},
-    archiveState: archive.state,
-    censusAccepted,
-    approvable,
-    needsEloisa,
-    eligible: totals.eligible,
-    categorized: totals.categorized,
-    review: totals.review,
-    excluded: totals.excluded
-  };
-};
-
-// src/services/cudyr/cudyrCensusSource.ts
-var activeSource = (source) => source?.source.patients.filter((p) => !p.discharged && !p.transferred && !p.deceased) || [];
-var counts = (names) => {
-  const result = /* @__PURE__ */ new Map();
-  for (const name of names) result.set(name, (result.get(name) || 0) + 1);
-  return result;
-};
-var applyCudyrCensusEvidence = (data, archives) => {
-  const now = Date.parse(data.generatedAt);
-  const sourcesByDate = /* @__PURE__ */ new Map();
-  for (const archive of archives) {
-    if (!archive.source || archive.source.date !== archive.date) continue;
-    if (![archive.observedAt, archive.importedAt].every(
-      (t) => Number.isFinite(Date.parse(t)) && Date.parse(t) <= now
-    ))
-      continue;
-    const own2 = sourcesByDate.get(archive.date) || [];
-    own2.push(archive);
-    sourcesByDate.set(archive.date, own2);
-  }
-  for (const sources of sourcesByDate.values())
-    sources.sort(
-      (a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt) || b.importedAt.localeCompare(a.importedAt)
-    );
-  const sourceFor = (calendarDate, clinicalDate) => sourcesByDate.get(calendarDate)?.find(
-    (a) => [a.observedAt, a.importedAt].every(
-      (t) => resolveCudyrPendingStatus(clinicalDate, new Date(t)).phase === "overdue"
-    )
-  );
-  const unlinkedByDay = /* @__PURE__ */ new Map();
-  for (const row of data.rows)
-    if (row.contextSource === "eloisa_monthly_report" && row.evaluation)
-      unlinkedByDay.set(row.date, (unlinkedByDay.get(row.date) || 0) + 1);
-  const rowsByDay = /* @__PURE__ */ new Map();
-  for (const row of data.rows) {
-    if (row.resolvedSystemDeparture || row.contextSource === "eloisa_monthly_report") continue;
-    const own2 = rowsByDay.get(row.date) || [];
-    own2.push(row);
-    rowsByDay.set(row.date, own2);
-  }
-  const validDates = new Set(data.coverage.map((day) => day.date));
-  const { dayIssuesByDate, globalIssues } = partitionCudyrIssuesByDate(data.issues, validDates);
-  return {
-    ...data,
-    coverage: data.coverage.map((day) => {
-      const source = sourceFor(day.date, day.date);
-      if (!source)
-        return {
-          ...day,
-          censusVerification: {
-            state: "pending",
-            missing: 0,
-            extra: 0,
-            reason: "Falta contrastar los pacientes con el censo hist\xF3rico de Elo\xEDsa."
-          }
-        };
-      const actual = rowsByDay.get(day.date) || [];
-      const unlinkedResults = unlinkedByDay.get(day.date) || 0;
-      const actualCounts = counts(actual.map((r) => cudyrNameKey(r.patientName)));
-      const expectedCounts = counts(activeSource(source).map((p) => cudyrNameKey(p.name)));
-      const following = sourceFor(getNextDay(day.date), day.date);
-      const nextCounts = counts(activeSource(following).map((p) => cudyrNameKey(p.name)));
-      let matched = 0, nightShiftMatched = 0, resultBacked = 0, extra = 0, missing = 0;
-      const duplicate = [...actualCounts.values(), ...expectedCounts.values()].some((n) => n > 1);
-      for (const row of actual) {
-        const name = cudyrNameKey(row.patientName);
-        if (actualCounts.get(name) !== 1) {
-          extra++;
-          continue;
-        }
-        if (expectedCounts.get(name) === 1) {
-          matched++;
-          continue;
-        }
-        if (!expectedCounts.has(name) && !row.admissionEvidenceConflict && isOvernightCudyrAdmission(day.date, row.admissionDate, row.admissionTime) && nextCounts.get(name) === 1) {
-          nightShiftMatched++;
-          continue;
-        }
-        if (row.evaluation && isEloisaCudyr(row.evaluation.source) && row.monthlyEvidence?.state === "found" && row.clinicalEpisodeId && row.rut) {
-          resultBacked++;
-        } else extra++;
-      }
-      for (const [name, count] of expectedCounts) {
-        if (actualCounts.get(name) === 1 && count === 1) continue;
-        missing += count;
-      }
-      const dayHasIssues = globalIssues.length > 0 || (dayIssuesByDate.get(day.date)?.length || 0) > 0;
-      const verified = day.state === "disponible" && !missing && !extra && !duplicate && !resultBacked && !unlinkedResults && !dayHasIssues;
-      const parts = [
-        ...unlinkedResults ? [`${unlinkedResults} CUDYR oficiales sin asociaci\xF3n al censo HHR`] : [],
-        `${matched} coincidencias del d\xEDa`,
-        ...nightShiftMatched ? [`${nightShiftMatched} diferencias explicadas por turno nocturno`] : [],
-        ...resultBacked ? [
-          `${resultBacked} casos HHR respaldados por CUDYR de Elo\xEDsa, ausentes del censo calendario`
-        ] : [],
-        ...missing ? [`${missing} pacientes del informe sin correspondencia en HHR`] : [],
-        ...extra ? [`${extra} casos HHR pendientes de cotejo`] : [],
-        ...duplicate ? ["nombres repetidos: asociaci\xF3n no concluyente"] : []
-      ];
-      if (resultBacked) parts.push("El informe censal no acredita por s\xED solo toda la poblaci\xF3n");
-      return {
-        ...day,
-        censusVerification: {
-          state: verified ? "verified" : "mismatch",
-          reportId: source.id,
-          reportIds: [source.id, ...nightShiftMatched && following ? [following.id] : []],
-          missing,
-          extra,
-          matched,
-          nightShiftMatched,
-          resultBacked,
-          unlinkedResults,
-          reason: parts.join(" \xB7 ") + "."
-        }
-      };
-    })
-  };
-};
-
-// src/services/cudyr/cudyrFirstNightRecovery.ts
-var applyCudyrFirstNightRecovery = (data, sources, neonatalContexts, liveMovements = [], liveMovementDates) => {
-  const liveMovementsByEpisode = /* @__PURE__ */ new Map();
-  for (const movement of liveMovements) {
-    if (!movement.clinicalEpisodeId) continue;
-    const list = liveMovementsByEpisode.get(movement.clinicalEpisodeId) || [];
-    list.push(movement);
-    liveMovementsByEpisode.set(movement.clinicalEpisodeId, list);
-  }
-  const isDischargeReviewReason = (reason) => /egreso|falta hora para resolver el día/i.test(reason || "");
-  const effectiveAnchorMovements = (row) => {
-    const hasLiveDates = Boolean(liveMovementDates && liveMovementDates.size > 0);
-    const liveMoves = liveMovementsByEpisode.get(row.clinicalEpisodeId) || [];
-    if (!liveMoves.length && !hasLiveDates) return row.movements;
-    const kept = hasLiveDates ? row.movements.filter((m) => !liveMovementDates.has(m.censusDate)) : row.movements;
-    const mergedMap = /* @__PURE__ */ new Map();
-    for (const m of [...kept, ...liveMoves]) {
-      mergedMap.set(`${m.censusDate}:${m.section}:${m.id || ""}:${m.date}:${m.time}`, m);
-    }
-    const merged = [...mergedMap.values()];
-    if (merged.length === row.movements.length && merged.every((m, idx) => m === row.movements[idx])) {
-      return row.movements;
-    }
-    return merged;
-  };
-  const original = data.rows.filter(
-    (r) => r.clinicalEpisodeId && r.contextSource !== "eloisa_monthly_report"
-  );
-  const identity = createCudyrIdentityResolver(data, sources, neonatalContexts);
-  const consumed = /* @__PURE__ */ new Set();
-  const recovered = data.rows.filter((r) => r.contextSource === "eloisa_monthly_report").flatMap((source) => {
-    if (source.monthlyEvidence?.state !== "found" || !source.rut.trim() || data.rows.filter(
-      (row) => row.contextSource === "eloisa_monthly_report" && row.date === source.date && identity(row.rut, row.patientName) === identity(source.rut, source.patientName)
-    ).length !== 1)
-      return [];
-    const sourceIsNewborn = isNewbornReportRow(source, neonatalContexts);
-    const own2 = original.filter(
-      (r) => isNewbornReportRow(r, neonatalContexts) === sourceIsNewborn && identity(r.rut, r.patientName) === identity(source.rut, source.patientName)
-    );
-    const episodes = new Set(own2.map((r) => r.clinicalEpisodeId));
-    const next = own2.filter((r) => r.date === getNextDay(source.date));
-    if (episodes.size !== 1 || next.length !== 1 || own2.some((r) => r.date <= source.date))
-      return [];
-    const context = next[0];
-    const contextMovements = context ? effectiveAnchorMovements(context) : [];
-    const effectiveContext = context && contextMovements !== context.movements ? reconcileCudyrDischarge({
-      ...context,
-      movements: contextMovements,
-      resolvedSystemDeparture: false,
-      eligibility: context.eligibility === "por_revisar" && isDischargeReviewReason(context.eligibilityReason) ? "elegible" : context.eligibility
-    }) : context;
-    if (!context || !effectiveContext || !context.hospitalAdmissionAt || effectiveContext.eligibility === "por_revisar" || context.bedHistory?.some(
-      (movement) => movement.status !== "anulada" && (movement.status === "contradictoria" || movement.modality !== "hospitalizacion" || movement.bed.replace(/\s/g, "").toUpperCase() !== context.bedName.replace(/\s/g, "").toUpperCase())
-    ) || !context.hospitalStayAdmissionAt || resolveClinicalDayForDateTime(context.admissionDate, context.admissionTime) !== source.date || context.admissionEvidenceConflict || context.exclusion || context.modality !== "hospitalizacion" || context.group === "sin_grupo" || !source.evaluation || !source.monthlyEvidence)
-      return [];
-    const referenceAt = cudyrReferenceInstant(source.date);
-    if (!referenceAt) return [];
-    const eligible = Date.parse(referenceAt) - Date.parse(context.hospitalStayAdmissionAt) >= CUDYR_MIN_HOSPITALIZATION_MS;
-    const candidate = {
-      ...context,
-      key: `${source.date}:${context.clinicalEpisodeId}:first-night`,
-      date: source.date,
-      contextSource: "hhr_first_night_recovery",
-      authorityDate: context.date,
-      referenceAt,
-      eligibility: eligible ? "elegible" : "no_elegible",
-      eligibilityReason: eligible ? "Ingreso hospitalario documentado antes de las 17:00; primer turno recuperado." : "Hospitalizaci\xF3n menor de 8 horas al corte de 01:00 del d\xEDa siguiente.",
-      evaluation: source.evaluation,
-      evaluationCount: source.evaluationCount,
-      evaluationCapturedAt: source.evaluationCapturedAt,
-      captureId: source.captureId,
-      captureActor: source.captureActor,
-      sourceRunId: source.sourceRunId,
-      lastCaptureAt: source.lastCaptureAt,
-      lastPersistedAt: source.lastPersistedAt,
-      dailyCudyrSavedAt: source.dailyCudyrSavedAt,
-      dailyCudyrSavedBy: source.dailyCudyrSavedBy,
-      applicationPending: source.applicationPending,
-      verifiedContext: void 0,
-      monthlyEvidence: source.monthlyEvidence,
-      cudyrStatus: "registrado",
-      resolvedSystemDeparture: false,
-      movements: contextMovements,
-      exclusion: void 0,
-      warnings: [
-        `Primer turno recuperado con ingreso hospitalario del censo ${context.date} y CUDYR de Elo\xEDsa.`
-      ]
-    };
-    const reconciled = reconcileCudyrDischarge(candidate);
-    if (reconciled.eligibility === "por_revisar" || effectiveContext.resolvedSystemDeparture && !context.correction?.actualDischarge && !contextMovements.some((m) => ["discharges", "transfers"].includes(m.section)))
-      return [];
-    consumed.add(source.key);
-    return [reconciled];
-  });
-  return { ...data, rows: [...data.rows.filter((r) => !consumed.has(r.key)), ...recovered] };
-};
-
 // src/services/cudyr/cudyrMonthlyAbsenceLinks.ts
 var applyCudyrMonthlyAbsenceLinks = (data, sources, neonatalContexts) => {
   const now = new Date(data.generatedAt);
@@ -4527,7 +4307,6 @@ var projectCudyrPeriod = async ({
   input,
   supplements,
   reviews,
-  censusSources,
   nextDayObservations = [],
   nextDayMovements = [],
   liveNeighborMovementDates,
@@ -4625,8 +4404,7 @@ var projectCudyrPeriod = async ({
     nextDayObservations
   );
   const withAbsences = applyCudyrMonthlyAbsenceLinks(withVerified, supplements, neonatalContexts);
-  const withCensus = applyCudyrCensusEvidence(withAbsences, censusSources);
-  let finalDataset = await applyCudyrCensusApprovals(withCensus, reviews);
+  let finalDataset = await applyCudyrCensusApprovals(withAbsences, reviews);
   const computedArchive = cudyrArchiveCoverage(finalDataset, new Date(finalDataset.generatedAt));
   const archiveByDate = new Map(
     computedArchive.map((item) => [item.date, item])
@@ -4656,6 +4434,83 @@ var projectCudyrPeriod = async ({
     dataset: finalDataset,
     neonatalContexts,
     archiveByDate
+  };
+};
+
+// src/services/cudyr/cudyrDayStatus.ts
+var hasRowIdentityConflict = (rows) => rows.some(
+  (row) => row.eligibility !== "no_elegible" && (row.cudyrStatus === "por_revisar" || row.monthlyEvidence?.state === "conflict" || row.contextSource === "eloisa_monthly_report")
+);
+var classifyCudyrDay = ({
+  date: date3,
+  rows,
+  coverage,
+  archive,
+  captures,
+  captureCheck,
+  issues = [],
+  now,
+  hasLocalPending = false
+}) => {
+  const cutoff = cudyrApplicationClosesAt(date3);
+  const closed = now.getTime() >= cutoff;
+  const totals = cudyrReportTotals(rows);
+  const censusAccepted = cudyrCensusAccepted(coverage);
+  const identityConflict = hasRowIdentityConflict(rows);
+  const relevantRows = rows.filter((row) => row.eligibility !== "no_elegible");
+  let needsEloisa = false;
+  if (closed && coverage?.state === "disponible" && !issues.length && archive.state === "pending") {
+    if (captureCheck || captures) {
+      const complete = captureCheck ?? createCudyrCaptureCheck(captures, now);
+      needsEloisa = relevantRows.some(
+        (row) => row.cudyrStatus !== "por_revisar" && row.monthlyEvidence?.state !== "conflict" && row.contextSource !== "eloisa_monthly_report" && !complete(row, cutoff)
+      );
+    } else {
+      needsEloisa = relevantRows.some(
+        (row) => row.cudyrStatus !== "por_revisar" && row.monthlyEvidence?.state !== "conflict" && row.contextSource !== "eloisa_monthly_report" && !(row.monthlyEvidence && ["found", "absent"].includes(row.monthlyEvidence.state))
+      );
+    }
+  }
+  const approvable = closed && coverage?.state === "disponible" && archive.state === "complete" && totals.review === 0 && !identityConflict && issues.length === 0;
+  if (!closed) {
+    return {
+      date: date3,
+      state: "open",
+      ...hasLocalPending ? { reason: "local_unsaved" } : {},
+      archiveState: "open",
+      censusAccepted,
+      approvable: false,
+      needsEloisa: false,
+      eligible: totals.eligible,
+      categorized: totals.categorized,
+      review: totals.review,
+      excluded: totals.excluded
+    };
+  }
+  let reason;
+  if (!coverage || coverage.state !== "disponible" || !censusAccepted) {
+    reason = "census_missing";
+  } else if (identityConflict) {
+    reason = "identity_conflict";
+  } else if (totals.review > 0 || issues.length > 0) {
+    reason = "eligibility_review";
+  } else if (archive.state !== "complete") {
+    reason = "missing_eloisa";
+  } else if (hasLocalPending) {
+    reason = "local_unsaved";
+  }
+  return {
+    date: date3,
+    state: reason ? "pending" : "conforme",
+    ...reason ? { reason } : {},
+    archiveState: archive.state,
+    censusAccepted,
+    approvable,
+    needsEloisa,
+    eligible: totals.eligible,
+    categorized: totals.categorized,
+    review: totals.review,
+    excluded: totals.excluded
   };
 };
 

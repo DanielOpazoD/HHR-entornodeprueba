@@ -52,12 +52,6 @@ const sourceDocuments = async (
   // documentary revisions or daily exceptions require a new approved report revision.
   const queries = [
     hospital.collection('cudyrMonthlySupplements').where('month', 'in', b.months),
-    // Immutable report archives written only by explicit Complete/verify month,
-    // not the routine dailyRecords census synchronization.
-    hospital
-      .collection('cudyrCensusSources')
-      .where('date', '>=', b.from)
-      .where('date', '<=', b.next),
     hospital.collection('cudyrDailyExclusions').where('month', '==', month),
   ];
   const pages = await Promise.all(
