@@ -39,6 +39,7 @@ export interface ClinicalFormEditorProps {
   onFormChange: (id: ClinicalFormId) => void;
   patients: ReadonlyArray<ClinicalFormPatientOption>;
   hiddenEntryIds?: ReadonlyArray<string>;
+  documentTitles?: ReadonlyMap<string, string>;
   onBack: () => void;
   onClose: () => void;
   onMinimize?: () => void;
@@ -58,6 +59,7 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
   onFormChange,
   patients,
   hiddenEntryIds = NO_HIDDEN_ENTRIES,
+  documentTitles,
   onBack,
   onClose,
   onMinimize,
@@ -174,7 +176,7 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
   };
   return (
     <ToolFrame
-      title={form.title}
+      title={documentTitles?.get(form.id) ?? form.title}
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
@@ -201,7 +203,7 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
                 >
                   {visiblePatientForms.map(item => (
                     <option key={item.id} value={item.id}>
-                      {item.title}
+                      {documentTitles?.get(item.id) ?? item.title}
                     </option>
                   ))}
                 </select>

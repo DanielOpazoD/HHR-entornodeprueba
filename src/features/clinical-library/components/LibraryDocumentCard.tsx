@@ -1,6 +1,6 @@
 import React from 'react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { Printer, Star } from 'lucide-react';
+import { Download, Printer, Star } from 'lucide-react';
 import type { LibraryDocumentEntry } from '../domain/libraryCatalogTypes';
 import { toLibraryDocumentHref } from '../services/libraryDocumentActions';
 
@@ -26,7 +26,7 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
 }) => (
   <li
     data-testid={`library-document-${entry.id}`}
-    className="group flex min-h-9 items-center gap-0.5 rounded-md px-1 py-0.5 transition-colors hover:bg-medical-50/50 focus-within:bg-medical-50/40"
+    className="group flex min-h-9 items-center gap-0.5 rounded-md px-1 transition-colors hover:bg-medical-50/50 focus-within:bg-medical-50/40"
   >
     {entry.editorId && onFill ? (
       <button
@@ -36,7 +36,7 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
         title="Abrir formulario"
         className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500"
       >
-        <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-slate-800 group-hover:text-medical-900">
+        <span className="min-w-0 flex-1 break-words text-[13px] font-medium leading-snug text-slate-800 group-hover:text-medical-900">
           {entry.title}
         </span>
         {entry.format === 'docx' && (
@@ -47,7 +47,7 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
       </button>
     ) : (
       <div className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-1.5 py-1">
-        <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-slate-800">
+        <span className="min-w-0 flex-1 break-words text-[13px] font-medium leading-snug text-slate-800">
           {entry.title}
         </span>
         {entry.format === 'docx' && (
@@ -72,13 +72,13 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
           'icon',
           isFavorite
             ? 'size-8 shrink-0 text-amber-500 hover:text-amber-600'
-            : 'size-8 shrink-0 text-slate-300 hover:text-amber-500'
+            : 'size-8 shrink-0 text-slate-400 hover:text-amber-500'
         )}
       >
         <Star size={14} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
       </button>
     )}
-    {entry.format === 'docx' ? (
+    {entry.format === 'docx' && !entry.uploaded ? (
       <a
         href={toLibraryDocumentHref(entry.url)}
         download
@@ -87,7 +87,7 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
         className={buttonClassName(
           'ghost',
           'icon',
-          'size-8 shrink-0 text-slate-400 hover:text-medical-700'
+          'size-8 shrink-0 text-slate-500 hover:text-medical-700'
         )}
       >
         <Printer size={15} aria-hidden="true" />
@@ -96,15 +96,19 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
       <button
         type="button"
         onClick={() => onPrint(entry)}
-        aria-label={`Imprimir ${entry.title}`}
-        title="Imprimir formulario en blanco"
+        aria-label={`${entry.format === 'docx' ? 'Descargar' : 'Imprimir'} ${entry.title}`}
+        title={entry.format === 'docx' ? 'Descargar Word' : 'Imprimir formulario en blanco'}
         className={buttonClassName(
           'ghost',
           'icon',
-          'size-8 shrink-0 text-slate-400 hover:text-medical-700'
+          'size-8 shrink-0 text-slate-500 hover:text-medical-700'
         )}
       >
-        <Printer size={15} aria-hidden="true" />
+        {entry.format === 'docx' ? (
+          <Download size={15} aria-hidden="true" />
+        ) : (
+          <Printer size={15} aria-hidden="true" />
+        )}
       </button>
     )}
   </li>

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context/AuthContext';
+import * as documentsService from '@/features/clinical-library/services/libraryDocumentsService';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import {
   CLINICAL_LIBRARY_ENTRY_IDS,
@@ -67,6 +68,7 @@ vi.mock('@/features/clinical-library/services/libraryVisibilityService', async i
   };
 });
 
+let publishDocuments: Parameters<typeof documentsService.subscribeDocuments>[2];
 const renderWithRole = (ui: React.ReactElement, role: AuthContextType['role'], uid?: string) => {
   auth = createAuth(role, uid);
   return render(ui);
@@ -77,11 +79,22 @@ describe('Admin visibility settings UI and personal favorites', () => {
     window.localStorage.clear();
     resetLibraryFavoritesRegistryForTests();
     serviceMocks.reset();
+    vi.spyOn(documentsService, 'subscribeDocuments').mockImplementation(
+      (_hospital, _actor, publish) => {
+        publishDocuments = publish;
+        publish({ revision: 0, items: [] }, true);
+        return vi.fn();
+      }
+    );
     serviceMocks.readCache.mockReturnValue({ hasValue: false });
     Object.defineProperty(window.navigator, 'onLine', {
       configurable: true,
       value: true,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('shows the visibility settings button ONLY for admin (both Documentos and UCI)', () => {
@@ -105,6 +118,120 @@ describe('Admin visibility settings UI and personal favorites', () => {
 
     renderWithRole(<ClinicalLibraryDrawer mode="icu" onClose={vi.fn()} />, 'admin');
     expect(screen.getByTestId('clinical-library-visibility-settings-trigger')).toBeInTheDocument();
+  });
+
+  it('shares a renamed title, keeps the original search term and requires confirmation to delete', async () => {
+    const id = 'solicitud-imagenologia';
+    const title = 'Radiología';
+    const save = vi
+      .spyOn(documentsService, 'saveDocument')
+      .mockResolvedValueOnce({ revision: 1, items: [{ id, title }] })
+      .mockResolvedValueOnce({ revision: 2, items: [{ id, removed: true }] });
+    renderWithRole(<ClinicalLibraryDrawer onClose={vi.fn()} />, 'admin');
+    act(() => serviceMocks.emit({ revision: 1, hiddenEntryIds: [], hiddenScoreIds: [] }));
+    const button = (name: string) => screen.getByRole('button', { name });
+    const edit = () =>
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Editar documento',
+          description: title,
+        })
+      );
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Editar documento', description: /imagenología/i })
+    );
+    fireEvent.change(screen.getByLabelText('Título para todo el hospital'), {
+      target: { value: title },
+    });
+    await act(async () => fireEvent.click(button('Guardar documento')));
+    fireEvent.click(button('Volver al listado'));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'imagenologia' } });
+    expect(button('Completar Radiología')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    edit();
+    fireEvent.click(button('Eliminar…'));
+    fireEvent.click(button('Cancelar'));
+    expect(save).toHaveBeenCalledTimes(1);
+    fireEvent.click(button('Eliminar…'));
+    await act(async () => fireEvent.click(button('Eliminar definitivamente')));
+    expect(save).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ role: 'admin' }),
+      1,
+      { operation: 'delete', id }
+    );
+    fireEvent.click(button('Volver al listado'));
+    expect(screen.queryByTestId('library-document-' + id)).not.toBeInTheDocument();
+  });
+
+  it('adds a template in the selected category and preserves the title after a failed upload', async () => {
+    const item = {
+      id: 'upload-' + 'b'.repeat(32),
+      title: 'Planilla nueva',
+      group: 'monitoring',
+      format: 'pdf',
+      size: 100,
+      hidden: false,
+    } as const;
+    const save = vi
+      .spyOn(documentsService, 'saveDocument')
+      .mockRejectedValueOnce(new Error('Error de conexión'))
+      .mockResolvedValueOnce({ revision: 1, items: [item] });
+    renderWithRole(<ClinicalLibraryDrawer onClose={vi.fn()} />, 'admin');
+    act(() => serviceMocks.emit({ revision: 1, hiddenEntryIds: [], hiddenScoreIds: [] }));
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    click('Nuevo documento');
+    const file = new File(['test'], 'planilla.pdf');
+    fireEvent.change(screen.getByLabelText(/Plantilla sin datos/), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Título para todo el hospital'), {
+      target: { value: item.title },
+    });
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: item.group } });
+    await act(async () =>
+      fireEvent.submit(screen.getByRole('button', { name: 'Agregar documento' }).closest('form')!)
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Error de conexión');
+    expect(screen.getByLabelText('Título para todo el hospital')).toHaveValue(item.title);
+    await act(async () =>
+      fireEvent.submit(screen.getByRole('button', { name: 'Agregar documento' }).closest('form')!)
+    );
+    expect(save).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ role: 'admin' }),
+      0,
+      { operation: 'add', file, title: item.title, group: item.group }
+    );
+    click('Volver al listado');
+    click('Cuidados');
+    expect(screen.getByRole('button', { name: 'Imprimir Planilla nueva' })).toBeInTheDocument();
+  });
+
+  it('applies a shared upload and later hiding to a reader with personal favorites', () => {
+    renderWithRole(<ClinicalLibraryDrawer onClose={vi.fn()} />, 'nurse_hospital');
+    const item = {
+      id: 'upload-' + 'a'.repeat(32),
+      title: 'Informe de traslado',
+      format: 'docx',
+      group: 'transfers',
+      size: 500,
+      hidden: false,
+    } as const;
+    act(() => publishDocuments({ revision: 1, items: [item] }, true));
+    fireEvent.click(screen.getByRole('button', { name: 'Traslados' }));
+    expect(
+      screen.getByRole('button', { name: 'Descargar Informe de traslado' })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('library-favorite-' + item.id));
+    fireEvent.click(screen.getByRole('button', { name: /^Favoritos/ }));
+    expect(screen.getByTestId('library-document-' + item.id)).toBeInTheDocument();
+    act(() => publishDocuments({ revision: 2, items: [{ ...item, hidden: true }] }, true));
+    expect(screen.queryByTestId('library-document-' + item.id)).not.toBeInTheDocument();
+    act(() =>
+      publishDocuments({ revision: 3, items: [{ ...item, title: 'Traslado actualizado' }] }, true)
+    );
+    expect(screen.getByText('Traslado actualizado')).toBeInTheDocument();
   });
 
   it('lists all 24 catalog entries and 9 scores, and commits one transactional save with baseRevision', async () => {

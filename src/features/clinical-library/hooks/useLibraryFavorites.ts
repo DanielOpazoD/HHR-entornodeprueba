@@ -11,6 +11,7 @@ import { getActiveHospitalId } from '@/constants/firestorePaths';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { useAuth, type AuthContextType } from '@/context/AuthContext';
 import { createLocalStorageSyncStore, type LocalStorageSyncStore } from '@/utils/localStorageStore';
+import { isUploadedId } from '../domain/libraryDocuments';
 import { getLibraryEntriesForMode } from '../domain/libraryCatalog';
 import { resolveLibraryVisibilityProjectId } from '../services/libraryVisibilityService';
 
@@ -42,7 +43,11 @@ const parseFavorites = (raw: string | null): readonly string[] => {
   const seen = new Set<string>();
   const valid: string[] = [];
   for (const item of parsed) {
-    if (typeof item === 'string' && DOCUMENT_ENTRY_ID_SET.has(item) && !seen.has(item)) {
+    if (
+      typeof item === 'string' &&
+      (DOCUMENT_ENTRY_ID_SET.has(item) || isUploadedId(item)) &&
+      !seen.has(item)
+    ) {
       seen.add(item);
       valid.push(item);
     }
@@ -83,7 +88,7 @@ export const useLibraryFavorites = (hospitalId: string = getActiveHospitalId()) 
 
   const toggleFavorite = useCallback(
     (entryId: string) => {
-      if (!DOCUMENT_ENTRY_ID_SET.has(entryId)) return;
+      if (!DOCUMENT_ENTRY_ID_SET.has(entryId) && !isUploadedId(entryId)) return;
       const current = store.getSnapshot();
       const next = current.includes(entryId)
         ? current.filter(id => id !== entryId)
