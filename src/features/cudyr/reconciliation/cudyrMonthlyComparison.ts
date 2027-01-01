@@ -2,10 +2,28 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { createCudyrIdentityResolver } from '@/services/cudyr/cudyrNameReconciliation';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
-import type {
-  CudyrComparisonItem,
-  CudyrComparisonStatus,
-} from '@/features/cudyr/types/cudyrReconciliation';
+
+export type CudyrComparisonStatus =
+  | 'compatible'
+  | 'category_difference'
+  | 'date_review'
+  | 'identity_review'
+  | 'no_hhr_candidate'
+  | 'no_hhr_result'
+  | 'hhr_only';
+
+export interface CudyrComparisonItem {
+  key: string;
+  source: string;
+  sourceRow?: number;
+  sourceDate: string;
+  sourceValue: string;
+  patientName: string;
+  document: string;
+  status: CudyrComparisonStatus;
+  reason: string;
+  candidateKeys: string[];
+}
 
 const documentKey = (v: string) => v.replace(/[.\s-]/g, '').toUpperCase();
 const sourceDate = (r: CudyrReportRow) => {

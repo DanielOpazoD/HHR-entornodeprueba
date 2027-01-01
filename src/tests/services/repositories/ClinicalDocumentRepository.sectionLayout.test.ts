@@ -4,7 +4,7 @@ import type {
   ClinicalDocumentRecord,
   ClinicalDocumentSection,
 } from '@/domain/clinical-documents/entities';
-import { createClinicalDocumentHash } from '@/domain/clinical-documents/hash';
+import { createClinicalDocumentHash } from '@/domain/clinical-documents/rendering';
 import { resolveClinicalDocumentPlanSectionLayout } from '@/features/clinical-documents/controllers/clinicalDocumentPlanSectionController';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { buildDoc } from './clinicalDocumentRepositoryFixture';

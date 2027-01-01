@@ -7,7 +7,7 @@ import { DicomMeasureTools } from './DicomMeasureTools';
 import { DicomMeasurementsPanel } from './DicomMeasurementsPanel';
 import { useDicomMeasurementFocus, type DicomMeasurementRequest } from './useDicomMeasurementFocus';
 import type { DicomMeasurementStore } from '../services/dicomMeasurementStore';
-import { Camera, Columns2, Download } from 'lucide-react';
+import { Camera, Columns2, Contrast, Download, Keyboard, Undo2 } from 'lucide-react';
 import type { DicomCapture, DicomSeries, DicomStudy } from '@/domain/radiology/dicomTypes';
 import type {
   DicomMode,
@@ -15,8 +15,6 @@ import type {
   DicomTool,
   DicomOrientation,
 } from '../services/dicomRuntime';
-import { DicomWindowControls } from './DicomWindowControls';
-import { DicomKeyboardControls } from './DicomKeyboardControls';
 import { DicomCineControls } from './DicomCineControls';
 import { DicomVolumeVideoControls } from './DicomVolumeVideoControls';
 import { DicomAdvancedControls } from './DicomAdvancedControls';
@@ -27,6 +25,91 @@ import type { DicomStackState } from '../services/dicomProgressiveStack';
 import { saveDicomPng } from '../services/saveDicomPng';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+
+const DicomWindowControls: React.FC<{
+  runtime: DicomRuntime | null;
+  mode: DicomMode;
+  modality: string;
+  disabled: boolean;
+}> = ({ runtime, mode, modality, disabled }) => {
+  const [inverted, setInverted] = useState(false);
+  return (
+    <>
+      <select
+        aria-label="Ventana predefinida"
+        defaultValue=""
+        disabled={!runtime || disabled || mode === '3d' || modality !== 'CT'}
+        onChange={e => {
+          const [width, center] = e.target.value.split(',').map(Number);
+          if (width && center !== undefined) runtime?.window(width, center);
+        }}
+      >
+        <option value="" disabled>
+          Ventana
+        </option>
+        <option value="400,40">Tejidos blandos</option>
+        <option value="1500,-600">Pulmón</option>
+        <option value="2000,500">Hueso</option>
+        <option value="80,40">Cerebro</option>
+      </select>
+      {mode !== '3d' && (
+        <button
+          type="button"
+          aria-label="Invertir grises"
+          title="Invertir grises"
+          aria-pressed={inverted}
+          disabled={!runtime || disabled}
+          onClick={() => {
+            setInverted(!inverted);
+            runtime?.invert(!inverted);
+          }}
+        >
+          <Contrast size={16} />
+        </button>
+      )}
+    </>
+  );
+};
+
+const DicomKeyboardControls: React.FC<{
+  enabled: boolean;
+  change: (value: boolean) => void;
+  undo: () => void;
+  disabled: boolean;
+  canUndo: boolean;
+}> = ({ enabled, change, undo, disabled, canUndo }) => (
+  <details className="dicom-popover dicom-keyboard">
+    <summary aria-label="Teclado" title="Teclado">
+      <Keyboard size={16} />
+    </summary>
+    <div className="dicom-popover-body">
+      <label>
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={disabled}
+          onChange={e => change(e.target.checked)}
+        />{' '}
+        Atajos en el plano
+      </label>
+      <dl>
+        <dt>↑ / ↓</dt>
+        <dd>Corte anterior / siguiente</dd>
+        <dt>Re Pág / Av Pág</dt>
+        <dd>10 cortes</dd>
+        <dt>← / →</dt>
+        <dd>Plano anterior / siguiente</dd>
+        <dt>⌘ Z / Ctrl Z</dt>
+        <dd>Deshacer última medición</dd>
+        <dt>Tab</dt>
+        <dd>Recorrer controles</dd>
+      </dl>
+      <button type="button" disabled={disabled || !canUndo} onClick={undo}>
+        <Undo2 size={15} /> Deshacer medición
+      </button>
+    </div>
+  </details>
+);
 
 export const DicomSeriesView: React.FC<{
   study: DicomStudy;

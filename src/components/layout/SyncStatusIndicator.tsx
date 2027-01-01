@@ -1,16 +1,60 @@
+import { useEffect, useId, useRef } from 'react';
+import type { FocusEvent, KeyboardEvent } from 'react';
 import { AlertTriangle, Cloud, CloudOff, Database, RefreshCw, WifiOff } from 'lucide-react';
 import clsx from 'clsx';
 import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { useDatabaseFallbackStatus } from '@/hooks/useDatabaseFallbackStatus';
+import { useDropdownMenu } from '@/hooks/useDropdownMenu';
 import {
   useSyncQueueAlertCounts,
   type SyncQueueAlertCounts,
 } from '@/hooks/useSyncQueueAlertCounts';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
 import StorageStatusBadge from './StorageStatusBadge';
+
+/** Local navigation disclosures; no shared application or clinical state. */
+const useNavbarDisclosure = (scopeKey?: string) => {
+  const { isOpen, menuRef, toggle, close } = useDropdownMenu();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    close();
+  }, [close, scopeKey]);
+
+  const closeAndRestoreFocus = () => {
+    close();
+    triggerRef.current?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAndRestoreFocus();
+    }
+  };
+
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+      close();
+    }
+  };
+
+  return {
+    isOpen,
+    menuRef,
+    triggerRef,
+    panelId,
+    toggle,
+    close,
+    closeAndRestoreFocus,
+    onKeyDown,
+    onBlur,
+  };
+};
 
 const slot =
   'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1 rounded-full border text-[10px] font-semibold uppercase';

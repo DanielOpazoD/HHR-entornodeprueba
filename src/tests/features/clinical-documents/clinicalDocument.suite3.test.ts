@@ -1,5 +1,5 @@
 import type { ClinicalDocumentAuditActor } from '@/domain/clinical-documents/entities';
-import { createClinicalDocumentHash } from '@/domain/clinical-documents/hash';
+import { createClinicalDocumentHash } from '@/domain/clinical-documents/rendering';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 import {
   buildClinicalDocumentsReadOnlyMessage,

@@ -12,7 +12,7 @@ Recargar, cerrar sesión y limpiar almacenamiento son acciones distintas; ningun
 4. **Limpieza destructiva solo con autorización explícita del responsable** cuando la cola esté legible y en cero (pendientes, procesando, reintentando, fallidas y conflictos) y los cambios estén confirmados remotamente.
 5. Tras recuperar, verificar fecha, camas, altas, traslados, CMA y outbox. Que desaparezca un banner no acredita recuperación.
 
-Umbrales accionables en `Admin > System Health` (`src/features/admin/services/systemHealthOperationalBudgets.ts`):
+Umbrales accionables en `Admin > System Health` (`src/features/admin/components/systemHealthStatusPolicy.ts`):
 
 - `warning`: `oldestPendingAgeMs >= 5 min` (`300000`) o `retryingSyncTasks >= 1` o `pendingMutations >= 1`.
 - `critical`: `oldestPendingAgeMs >= 15 min` (`900000`) o `retryingSyncTasks >= 3` o `failed/conflict > 0` o `pendingMutations >= 8`.

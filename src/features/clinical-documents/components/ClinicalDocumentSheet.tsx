@@ -6,8 +6,9 @@ import { getTodayISO } from '@/utils/dateCoreUtils';
 import { ClinicalDocumentFooterSection } from '@/features/clinical-documents/components/ClinicalDocumentFooterSection';
 import { ClinicalDocumentLockBanner } from '@/features/clinical-documents/components/ClinicalDocumentLockBanner';
 import { ClinicalDocumentPatientInfoSection } from '@/features/clinical-documents/components/ClinicalDocumentPatientInfoSection';
+import { CLINICAL_DOCUMENT_BRANDING } from '@/features/clinical-documents/domain/branding';
 import { ClinicalDocumentSectionList } from '@/features/clinical-documents/components/ClinicalDocumentSectionList';
-import { ClinicalDocumentSheetHeader } from '@/features/clinical-documents/components/ClinicalDocumentSheetHeader';
+import { InlineEditableTitle } from '@/features/clinical-documents/components/InlineEditableTitle';
 import { ClinicalDocumentAnnexPage } from '@/features/clinical-documents/components/ClinicalDocumentAnnexPage';
 import { ClinicalAttachmentsPanel } from '@/features/clinical-documents/components/ClinicalAttachmentsPanel';
 import type { ClinicalDocumentSheetProps } from '@/features/clinical-documents/components/clinicalDocumentSheetShared';
@@ -59,12 +60,26 @@ export const ClinicalDocumentSheet: React.FC<ClinicalDocumentSheetProps> = ({
         id="clinical-document-sheet"
         className="clinical-document-sheet"
       >
-        <ClinicalDocumentSheetHeader
-          title={selectedDocument.title}
-          canEdit={canEdit}
-          isLocked={selectedDocument.isLocked}
-          onChangeTitle={documentActions.patchDocumentTitle}
-        />
+        <div className="clinical-document-sheet-header">
+          <img
+            src={CLINICAL_DOCUMENT_BRANDING.leftLogoUrl}
+            alt="Logo institucional izquierdo"
+            className="clinical-document-sheet-logo"
+          />
+          <div className="clinical-document-title-wrap">
+            <InlineEditableTitle
+              value={selectedDocument.title}
+              onChange={documentActions.patchDocumentTitle}
+              disabled={!canEdit || selectedDocument.isLocked}
+              className="clinical-document-title"
+            />
+          </div>
+          <img
+            src={CLINICAL_DOCUMENT_BRANDING.rightLogoUrl}
+            alt="Logo institucional derecho"
+            className="clinical-document-sheet-logo justify-self-end"
+          />
+        </div>
 
         {(hiddenPatientFields.length > 0 || hiddenSections.length > 0) && (
           <div className="clinical-document-restore-panel">

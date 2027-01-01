@@ -9,7 +9,7 @@ import {
 import { resampleDicomVolume } from '@/features/radiology/domain/dicomResampling';
 import { createDicomDownloadQueue } from '@/features/radiology/services/dicomDownloadQueue';
 import { DicomTransferError } from '@/features/radiology/services/dicomLoadState';
-import { clearMp4CreationTimes } from '@/features/radiology/services/dicomMp4Metadata';
+import { clearMp4CreationTimes } from '@/features/radiology/services/dicomMp4';
 import {
   adjustTransfer,
   defaultVolumePresentation,

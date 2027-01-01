@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Users } from 'lucide-react';
 import {
   deleteUserHealthSnapshot,
@@ -17,7 +17,7 @@ import { SystemHealthIncidentQueue } from './SystemHealthIncidentQueue';
 import { SystemHealthSyncConvergencePanel } from './SystemHealthSyncConvergencePanel';
 import { SystemHealthTriageToolbar } from './SystemHealthTriageToolbar';
 import { buildSystemHealthSyncConvergencePanelModel } from './systemHealthSyncConvergenceModel';
-import { useVisibleSubscription } from './useVisibleSubscription';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import {
   buildSystemHealthTriageModel,
   exportSystemHealthIncidentsCsv,
@@ -38,6 +38,28 @@ import {
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
+
+const isDocumentVisible = () =>
+  typeof document === 'undefined' || document.visibilityState === 'visible';
+
+/**
+ * Releases live Firestore subscriptions while the tab is hidden and re-subscribes on return.
+ */
+export const useVisibleSubscription = (subscribe: () => () => void): void => {
+  const [visible, setVisible] = useState(isDocumentVisible);
+  const subscribeRef = useLatestRef(subscribe);
+
+  useEffect(() => {
+    const sync = () => setVisible(isDocumentVisible());
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    return subscribeRef.current();
+  }, [subscribeRef, visible]);
+};
 
 const todayInputValue = () => getTodayISO();
 

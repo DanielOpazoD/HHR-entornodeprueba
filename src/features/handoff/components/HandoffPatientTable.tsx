@@ -6,11 +6,8 @@ import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContract
 
 import type { ClinicalEvent } from '@/types/domain/patient';
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
+import { buildLegacyClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import {
-  buildSpecialistHandoffIdentity,
-  specialistHandoffIdentityKey,
-} from '@/features/handoff/services/specialistMedicalHandoffIdentity';
 import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { WoundCarePhotoCountProvider } from '@/features/wound-care/public';
 import { HandoffRow } from './HandoffRow';
@@ -19,7 +16,12 @@ import type { HandoffClinicalEventActions } from './handoffRowContracts';
 
 /** Rows remount when the patient or episode changes, never only by bed. */
 const handoffPatientKey = (patient: PatientData): string =>
-  specialistHandoffIdentityKey(buildSpecialistHandoffIdentity(patient));
+  JSON.stringify([
+    patient.documentType ?? 'RUT',
+    patient.rut?.trim() ?? '',
+    patient.patientName?.trim() ?? '',
+    patient.clinicalEpisodeId?.trim() || buildLegacyClinicalEpisodeId(patient) || '',
+  ]);
 
 const EMPTY_HANDOFF_PATIENT: PatientData = Object.freeze(createEmptyPatient(''));
 const EMPTY_EPISODE_KEYS: readonly string[] = Object.freeze([]);

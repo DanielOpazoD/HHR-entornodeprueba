@@ -6,7 +6,7 @@ import {
   MAX_FIREWORK_SPARKS,
   stepFireworks,
 } from '@/features/auth/components/loginFireworksFrame';
-import { isNewYearCelebrationDay } from '@/features/auth/components/newYearCelebration';
+import { isNewYearCelebrationDay } from '@/features/auth/components/LoginPage';
 
 const mockUseLoginPageController = vi.fn();
 

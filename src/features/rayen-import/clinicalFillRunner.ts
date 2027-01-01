@@ -41,6 +41,8 @@ import {
 import { buildClinicalPatientPatch } from './domain/clinicalPatientPatch';
 import { createClinicalCudyrCoordinator } from './services/clinicalCudyrCoordinator';
 import { buildClinicalFillError } from './observability/rayenSyncDiagnostics';
+import { loadPdfJsTextRuntime } from '@/services/pdf/pdfJsTextRuntime';
+import type { DeviceTextItem } from './mapping/parseInvasiveDevices';
 import { planCudyrReads } from './domain/cudyrCapturePlan';
 import { startCudyrSyncCapture } from './workflow/startCudyrSyncCapture';
 
@@ -76,7 +78,45 @@ const readFailure = (result: PromiseSettledResult<ClinicalReadFailure> | { statu
 export { countClinicalFillEligiblePatients } from './domain/clinicalFillCandidates';
 export { createClinicalFillWatchdog } from './services/clinicalFillWatchdog';
 export { retryFieldConflicts } from './workflow/clinicalFieldConflictRetry';
-export { extractDeviceTextItems } from './mapping/extractDeviceTextItems';
+const base64ToBytes = (base64: string): Uint8Array =>
+  Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+
+/**
+ * Extracts positioned text items (x/y) from a base64 PDF so `parseInvasiveDevices`
+ * can rebuild the DISPOSITIVOS INVASIVOS table by column. Browser-only (pdfjs worker).
+ */
+export const extractDeviceTextItems = async (base64: string): Promise<DeviceTextItem[]> => {
+  if (!base64) return [];
+  const pdfjs = await loadPdfJsTextRuntime();
+  const document = await pdfjs.getDocument({
+    data: base64ToBytes(base64),
+    useWorkerFetch: false,
+    isEvalSupported: false,
+  }).promise;
+
+  try {
+    const items: DeviceTextItem[] = [];
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const textContent = await page.getTextContent();
+      for (const item of textContent.items) {
+        if (
+          typeof item === 'object' &&
+          item !== null &&
+          'str' in item &&
+          'transform' in item &&
+          typeof item.str === 'string'
+        ) {
+          const transform = item.transform as number[] | Float32Array;
+          items.push({ x: Number(transform[4] ?? 0), y: Number(transform[5] ?? 0), str: item.str });
+        }
+      }
+    }
+    return items;
+  } finally {
+    await document.destroy();
+  }
+};
 export {
   createDailyCudyrRecoveryReader,
   collectDailyCudyrRecoveryEpisodes,

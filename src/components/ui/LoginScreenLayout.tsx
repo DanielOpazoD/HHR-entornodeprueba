@@ -1,10 +1,45 @@
-import React from 'react';
-import { LoginIslandPulse } from './LoginIslandPulse';
+import React, { useId } from 'react';
 import { MoonStar, SunMedium } from 'lucide-react';
 import {
   type LoginBackgroundMode,
   resolveLoginBackgroundImage,
 } from '@/hooks/controllers/loginBackgroundModeController';
+
+const LoginIslandPulse = () => {
+  const id = useId();
+  return (
+    <div aria-hidden="true" className="login-island">
+      <svg viewBox="0 0 300 132" fill="none">
+        <defs>
+          <path
+            id={id}
+            pathLength={400}
+            d="M2 76H35l5 -5 5 5h8l6 10 8 -32 7 24 5 -2H220l5 -5 5 5h4l6 10 8 -32 7 24 5 -2H298"
+          />
+        </defs>
+        <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">
+          <use href={'#' + id} stroke="#15726c" opacity=".2" />
+          <use
+            href={'#' + id}
+            data-testid="login-access-progress"
+            stroke="#077d72"
+            className="login-island-trace"
+          />
+          <use href={'#' + id} stroke="#efa624" strokeWidth="5.5" className="login-island-spark" />
+        </g>
+        <circle
+          className="login-island-ring"
+          cx="150"
+          cy="66"
+          r="56"
+          stroke="#168b81"
+          strokeWidth="1.5"
+        />
+        <circle cx="150" cy="66" r="61" stroke="#166259" strokeOpacity=".18" />
+      </svg>
+    </div>
+  );
+};
 
 export const LOGIN_INPUT_CLASS =
   'mt-1.5 min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-slate-950 shadow-[0_2px_4px_-2px_rgba(23,62,58,0.12)] outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-stone-600 enabled:hover:border-stone-400 focus:border-teal-700 focus:ring-4 focus:ring-teal-700/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-500 motion-reduce:transition-none';
