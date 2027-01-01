@@ -497,6 +497,62 @@ describe('one direction rule between the folders of src/', () => {
       });
       assert.equal(result.status, 0, result.output);
     });
+
+    it('still rejects a browser global when an unrelated sibling function has a parameter of the same name', () => {
+      const result = check({
+        'src/domain/census/rule.ts': [
+          'export const id = (document: { id: string }) => document.id;',
+          'export const load = () => document.createElement("div");',
+        ].join('\n'),
+      });
+      assert.equal(result.status, 1, result.output);
+      assert.ok(
+        result.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/domain/census/rule.ts usa global «document»'
+        ),
+        result.stderr
+      );
+    });
+
+    it('rejects a concise arrow expression returning a bare global or window member', () => {
+      const bare = check({
+        'src/domain/census/bare.ts': 'export const getDoc = () => document;\n',
+      });
+      assert.equal(bare.status, 1, bare.output);
+      assert.ok(
+        bare.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/domain/census/bare.ts usa global «document»'
+        )
+      );
+
+      const member = check({
+        'src/domain/census/member.ts': 'export const getStorage = () => globalThis.localStorage;\n',
+      });
+      assert.equal(member.status, 1, member.output);
+      assert.ok(
+        member.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/domain/census/member.ts usa global «localStorage»'
+        )
+      );
+    });
+
+    it('still rejects a browser global shadowed only inside a nested block', () => {
+      const result = check({
+        'src/features/alpha/domain/rule.ts': [
+          'export const run = () => {',
+          '  { const localStorage = { getItem: () => null }; localStorage.getItem("a"); }',
+          '  return localStorage.getItem("b");',
+          '};',
+        ].join('\n'),
+      });
+      assert.equal(result.status, 1, result.output);
+      assert.ok(
+        result.stderr.includes(
+          '[domain-must-not-use-browser-globals] src/features/alpha/domain/rule.ts usa global «localStorage»'
+        ),
+        result.stderr
+      );
+    });
   });
 
   it('rejects a top-level folder without a layer', () => {
