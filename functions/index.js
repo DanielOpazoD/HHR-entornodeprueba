@@ -16,11 +16,19 @@ const getRoleHelpers = () => {
   return cachedRoleHelpers;
 };
 
+/** Uncached role helpers for login verification & admin role mutations (immediate revocation). */
+const getUncachedRoleHelpers = () => {
+  const { createAuthHelpers } = require('./lib/auth/authHelpersFactory');
+  return createAuthHelpers({ firestore: appContext.firestore, rolesCacheTtlMs: 0 });
+};
+
 /** @param {string} token */
 const verifyIdToken = token => appContext.auth.verifyIdToken(token, true);
+/** @param {string} token */
+const verifyIdTokenFast = token => appContext.auth.verifyIdToken(token, false);
 /** @type {ResolveRoleForEmailFn} */
-const resolveRoleForEmail = (email, context) =>
-  getRoleHelpers().resolveRoleForEmail(email, context);
+const resolveRoleForEmail = (email, context, options) =>
+  getRoleHelpers().resolveRoleForEmail(email, context, options);
 /** @param {CallableContextLike | undefined} context */
 const hasCallableClinicalAccess = context => getRoleHelpers().hasCallableClinicalAccess(context);
 
@@ -30,8 +38,11 @@ const FUNCTION_GROUPS = [
     exports: ['checkUserRoleSantiago'],
     load: () => {
       const { createCheckUserRoleFunction } = require('./lib/auth/authFunctionsFactory');
+      const uncached = getUncachedRoleHelpers();
       return {
-        checkUserRoleSantiago: createCheckUserRoleFunction({ resolveRoleForEmail }),
+        checkUserRoleSantiago: createCheckUserRoleFunction({
+          resolveRoleForEmail: uncached.resolveRoleForEmail,
+        }),
       };
     },
   },
@@ -41,7 +52,7 @@ const FUNCTION_GROUPS = [
       const { createAuthRoleMutationFunctions } = require('./lib/auth/authFunctionsFactory');
       return createAuthRoleMutationFunctions({
         auth: appContext.auth,
-        helpers: getRoleHelpers(),
+        helpers: getUncachedRoleHelpers(),
       });
     },
   },
@@ -303,6 +314,7 @@ const FUNCTION_GROUPS = [
       return {
         mmradDicomSantiago: createMmradDicomSantiagoFunction({
           verifyIdToken,
+          verifyIdTokenFast,
           resolveRoleForEmail,
         }),
       };

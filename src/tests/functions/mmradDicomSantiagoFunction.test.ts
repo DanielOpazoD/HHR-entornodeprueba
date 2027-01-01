@@ -585,4 +585,42 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
       )
     ).toThrow();
   });
+
+  it('uses verifyIdTokenFast on warm-cache DICOM slices and escalates to full verifyIdToken after TTL expiry', async () => {
+    let clock = 10_000;
+    const verifyIdTokenFast = vi.fn(async (token: string) => {
+      if (token !== 'synthetic-id-token') throw new Error('invalid');
+      return { uid: SUBJECT, sub: SUBJECT, email: 'Clinico@Example.TEST' };
+    });
+    const deps = dependencies({
+      verifyIdTokenFast,
+      roleCacheTtlMs: 45_000,
+      now: () => clock,
+    });
+    await withFunction(deps, async endpoint => {
+      const ticket = ticketFor();
+      // First slice (cold cache): fast check verifies signature, misses cache, escalates to full revocation + role check.
+      const first = await post(endpoint, { action: 'instance', ticket });
+      expect(first.status).toBe(200);
+      expect(verifyIdTokenFast).toHaveBeenCalledTimes(1);
+      expect(deps.verifyIdToken).toHaveBeenCalledTimes(1);
+      expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(1);
+
+      // Second slice within 45s: verified locally by verifyIdTokenFast with 0 full revocation RPCs & 0 role reads.
+      clock += 10_000;
+      const second = await post(endpoint, { action: 'instance', ticket });
+      expect(second.status).toBe(200);
+      expect(verifyIdTokenFast).toHaveBeenCalledTimes(2);
+      expect(deps.verifyIdToken).toHaveBeenCalledTimes(1);
+      expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(1);
+
+      // After 45s TTL expiry: escalates back to full verifyIdToken + resolveRoleForEmail.
+      clock += 46_000;
+      const expired = await post(endpoint, { action: 'instance', ticket });
+      expect(expired.status).toBe(200);
+      expect(verifyIdTokenFast).toHaveBeenCalledTimes(3);
+      expect(deps.verifyIdToken).toHaveBeenCalledTimes(2);
+      expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(2);
+    });
+  });
 });

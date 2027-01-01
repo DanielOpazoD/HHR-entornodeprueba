@@ -18,7 +18,10 @@ import { buildCensusEmailBody } from '@/constants/email';
 import {
   formatCensusEmailBlockReason,
   resolveCensusEmailBlockingIssues,
+  type CensusEmailBlockingIssue,
 } from '@/shared/census/censusEmailPreflightPolicy';
+
+const EMPTY_BLOCKING_ISSUES: CensusEmailBlockingIssue[] = [];
 
 export interface UseCensusEmailParams {
   record: DailyRecord | null;
@@ -185,9 +188,17 @@ export const useCensusEmail = ({
     }
     await deliver();
   }, [recipientReview, deliver]);
-  const emailBlockingIssues = useMemo(
-    () => (recipientReview ? [] : resolveCensusEmailBlockingIssues(record, currentDateString)),
-    [recipientReview, record, currentDateString]
+  const rawEmailBlockingIssues = recipientReview
+    ? EMPTY_BLOCKING_ISSUES
+    : resolveCensusEmailBlockingIssues(record, currentDateString);
+  const emailBlockingIssuesKey =
+    rawEmailBlockingIssues.length === 0 ? '' : JSON.stringify(rawEmailBlockingIssues);
+  const emailBlockingIssues = useMemo<CensusEmailBlockingIssue[]>(
+    () =>
+      emailBlockingIssuesKey
+        ? (JSON.parse(emailBlockingIssuesKey) as CensusEmailBlockingIssue[])
+        : EMPTY_BLOCKING_ISSUES,
+    [emailBlockingIssuesKey]
   );
   const emailBlockedReason = recipientReview
     ? 'Revisa los destinatarios en la configuración de envío.'

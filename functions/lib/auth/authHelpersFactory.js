@@ -7,25 +7,55 @@ const { GENERAL_LOGIN_ROLES } = require('./authConfig');
 const { normalizeEmail } = require('./authEmailUtils');
 const { sanitizeLogValue } = require('../logging/redaction');
 
-/** @param {{ firestore: FirestoreDatabaseLike }} deps */
-const createAuthHelpers = ({ firestore }) => {
+const DEFAULT_ROLES_CACHE_TTL_MS = 20_000;
+
+/**
+ * @param {{
+ *   firestore: FirestoreDatabaseLike;
+ *   rolesCacheTtlMs?: number;
+ *   now?: () => number;
+ * }} deps
+ */
+const createAuthHelpers = ({
+  firestore,
+  rolesCacheTtlMs = DEFAULT_ROLES_CACHE_TTL_MS,
+  now = Date.now,
+}) => {
+  /** @type {{ doc: FirestoreDocumentSnapshotLike; expiresAt: number } | null} */
+  let cachedRolesDoc = null;
+
+  /** @param {boolean} bypassCache */
+  const readRolesDoc = async bypassCache => {
+    const currentMs = now();
+    if (
+      !bypassCache &&
+      rolesCacheTtlMs > 0 &&
+      cachedRolesDoc &&
+      cachedRolesDoc.expiresAt > currentMs
+    ) {
+      return cachedRolesDoc.doc;
+    }
+    const doc = await firestore.collection('config').doc('roles').get();
+    if (rolesCacheTtlMs > 0) {
+      cachedRolesDoc = { doc, expiresAt: now() + rolesCacheTtlMs };
+    }
+    return doc;
+  };
+
   /** @type {ResolveRoleForEmailFn} */
-  const resolveRoleForEmail = async (email, context) => {
+  const resolveRoleForEmail = async (email, context, options) => {
     const cleanEmail = normalizeEmail(email);
+    const bypassRolesCache = Boolean(options?.bypassRolesCache);
     const individualRolePromise = resolveIndividualAccountRole(firestore, context);
     const shouldPrefetchRoles =
       Boolean(cleanEmail) && Boolean(context?.auth?.uid) && !isIndividualAccountCaller(context);
     const prefetchedRolesPromise = shouldPrefetchRoles
-      ? firestore
-          .collection('config')
-          .doc('roles')
-          .get()
-          .then(
-            /** @param {FirestoreDocumentSnapshotLike} doc */
-            doc => /** @type {const} */ ({ ok: true, doc }),
-            /** @param {unknown} error */
-            error => /** @type {const} */ ({ ok: false, error })
-          )
+      ? readRolesDoc(bypassRolesCache).then(
+          /** @param {FirestoreDocumentSnapshotLike} doc */
+          doc => /** @type {const} */ ({ ok: true, doc }),
+          /** @param {unknown} error */
+          error => /** @type {const} */ ({ ok: false, error })
+        )
       : null;
 
     const individualRole = await individualRolePromise;
@@ -39,7 +69,7 @@ const createAuthHelpers = ({ firestore }) => {
         if (!prefetched.ok) throw prefetched.error;
         roleDoc = prefetched.doc;
       } else {
-        roleDoc = await firestore.collection('config').doc('roles').get();
+        roleDoc = await readRolesDoc(bypassRolesCache);
       }
       if (roleDoc.exists) {
         const rolesMap = roleDoc.data() || {};

@@ -58,6 +58,7 @@ const retryAfterSeconds = value => {
 
 const createMmradDicomSantiagoHandler = ({
   verifyIdToken,
+  verifyIdTokenFast = verifyIdToken,
   resolveRoleForEmail,
   fetchImpl = (url, init) => fetch(url, init),
   isRateLimited = createRateLimiter(1500, 60_000),
@@ -117,27 +118,50 @@ const createMmradDicomSantiagoHandler = ({
       json(401, { error: 'Se requiere una sesión con acceso a radiología.' });
     if (scheme !== 'Bearer' || !token) return unauthenticated();
 
-    let decoded;
-    try {
-      decoded = await verifyIdToken(token);
-    } catch {
-      return unauthenticated();
-    }
-    const subject = typeof decoded?.sub === 'string' ? decoded.sub : '';
-    const email = normalizeEmail(decoded?.email);
-    if (!subject || !email) return unauthenticated();
-
     const rawLength = Buffer.isBuffer(req.rawBody) ? req.rawBody.length : 0;
     const body = req.body;
     const isExplicitSliceAction =
       body && typeof body === 'object' && !Array.isArray(body) && body.action === 'instance';
 
-    // Opening a study always checks the user's radiology role and warms a short-lived cache.
-    // Per-slice instance requests reuse that 45s cache so rapid series streaming stays fast
-    // while revoked or suspended accounts lose DICOM access within seconds.
-    const roleCacheKey = `${subject}:${email}`;
+    // Opening a study always checks Auth revocation (`verifyIdToken`) and the user's radiology
+    // role, warming a short-lived 45s cache. Per-slice instance requests verify the JWT signature
+    // and expiry locally first and reuse that 45s cache so rapid series streaming avoids an
+    // Identity Toolkit RPC + Firestore read per slice while keeping revocation bounded to 45s.
     const currentMs = now();
-    if (!isExplicitSliceAction || !hasFreshAuthorizedRole(roleCacheKey, currentMs)) {
+    let decoded = null;
+    let roleVerifiedViaCache = false;
+    if (isExplicitSliceAction && verifyIdTokenFast !== verifyIdToken) {
+      let fastDecoded;
+      try {
+        fastDecoded = await verifyIdTokenFast(token);
+      } catch {
+        return unauthenticated();
+      }
+      const fastSubject = typeof fastDecoded?.sub === 'string' ? fastDecoded.sub : '';
+      const fastEmail = normalizeEmail(fastDecoded?.email);
+      if (!fastSubject || !fastEmail) return unauthenticated();
+      if (hasFreshAuthorizedRole(`${fastSubject}:${fastEmail}`, currentMs)) {
+        decoded = fastDecoded;
+        roleVerifiedViaCache = true;
+      }
+    }
+
+    if (!decoded) {
+      try {
+        decoded = await verifyIdToken(token);
+      } catch {
+        return unauthenticated();
+      }
+    }
+    const subject = typeof decoded?.sub === 'string' ? decoded.sub : '';
+    const email = normalizeEmail(decoded?.email);
+    if (!subject || !email) return unauthenticated();
+
+    const roleCacheKey = `${subject}:${email}`;
+    if (
+      !roleVerifiedViaCache &&
+      (!isExplicitSliceAction || !hasFreshAuthorizedRole(roleCacheKey, currentMs))
+    ) {
       let role;
       try {
         role = await resolveRoleForEmail(email, {

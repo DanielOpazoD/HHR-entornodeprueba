@@ -13,7 +13,12 @@ const { getHospitalRef } = require('../runtime/runtimeConfig');
 const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
 const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
 const { protectSpecialtyDecisions, getPatient } = require('../specialty/specialtyDecisionContract');
-const { applyPendingSpecialtyRules, isCurrentRapaNuiDay } = require('../specialty/specialtyRules');
+const {
+  applyPendingSpecialtyRules,
+  isCurrentRapaNuiDay,
+  normalizeCode,
+  validCode,
+} = require('../specialty/specialtyRules');
 const {
   assertTrustedSpecialtyAssignments,
   assertUnusedSpecialtyDecisionIds,
@@ -57,6 +62,95 @@ const {
 /**
  * @typedef {import('../specialty/specialtyDecisionContract').ParsedSpecialtyIntent} ParsedSpecialtyIntent
  */
+
+/**
+ * Collects beds in `remoteData` whose specialty provenance can affect this patch:
+ * every touched bed plus any source bed sharing an episode with a touched bed (e.g. bed move).
+ * Returns `undefined` when the root `beds` map itself is patched (verify all beds).
+ *
+ * @param {DailyRecordDoc} remoteData
+ * @param {DailyRecordDoc} patchedRecord
+ * @param {JsonRecord} authorizedPatch
+ * @param {ParsedSpecialtyIntent | null} specialtyIntent
+ * @returns {Set<string> | undefined}
+ */
+const collectPatchSpecialtyAuditBedIds = (
+  remoteData,
+  patchedRecord,
+  authorizedPatch,
+  specialtyIntent
+) => {
+  if (Object.hasOwn(authorizedPatch, 'beds')) return undefined;
+  /** @type {Set<string>} */
+  const relevantBedIds = new Set();
+  for (const path of Object.keys(authorizedPatch)) {
+    if (!path.startsWith('beds.')) continue;
+    const bedId = path.split('.')[1] || '';
+    if (bedId) relevantBedIds.add(bedId);
+  }
+  if (specialtyIntent?.bedId) relevantBedIds.add(specialtyIntent.bedId);
+  if (relevantBedIds.size === 0) return relevantBedIds;
+
+  /** @type {Set<string>} */
+  const touchedEpisodes = new Set();
+  for (const bedId of relevantBedIds) {
+    for (const target of /** @type {const} */ (['bed', 'clinicalCrib'])) {
+      const patient = getPatient(patchedRecord, bedId, target);
+      const episodeId =
+        typeof patient?.clinicalEpisodeId === 'string' ? patient.clinicalEpisodeId.trim() : '';
+      if (episodeId) touchedEpisodes.add(episodeId);
+    }
+  }
+  if (touchedEpisodes.size > 0) {
+    for (const bedId of Object.keys(remoteData?.beds || {})) {
+      if (relevantBedIds.has(bedId)) continue;
+      for (const target of /** @type {const} */ (['bed', 'clinicalCrib'])) {
+        const patient = getPatient(remoteData, bedId, target);
+        const episodeId =
+          typeof patient?.clinicalEpisodeId === 'string' ? patient.clinicalEpisodeId.trim() : '';
+        if (episodeId && touchedEpisodes.has(episodeId)) {
+          relevantBedIds.add(bedId);
+          break;
+        }
+      }
+    }
+  }
+  return relevantBedIds;
+};
+
+/**
+ * Checks whether any touched non-crib bed actually needs the `specialtyPolicies/active` catalog
+ * for automatic specialty resolution (pending episode + valid CIE-10 code).
+ *
+ * @param {DailyRecordDoc} remoteData
+ * @param {DailyRecordDoc} patchedRecord
+ * @param {string[]} eligibleBedIds
+ * @returns {boolean}
+ */
+const needsSpecialtyPolicyCatalog = (remoteData, patchedRecord, eligibleBedIds) => {
+  for (const bedId of eligibleBedIds) {
+    const patient = getPatient(patchedRecord, bedId, 'bed');
+    if (!patient || typeof patient !== 'object') continue;
+    if (patient.isBlocked || patient.bedMode === 'Cuna') continue;
+    const episodeId =
+      typeof patient.clinicalEpisodeId === 'string' ? patient.clinicalEpisodeId.trim() : '';
+    if (!episodeId) continue;
+    const existingSpecialty = typeof patient.specialty === 'string' ? patient.specialty.trim() : '';
+    if (existingSpecialty || patient.specialtyAssignment != null) continue;
+    const remote = getPatient(remoteData, bedId, 'bed');
+    const remoteEpisodeId =
+      typeof remote?.clinicalEpisodeId === 'string' ? remote.clinicalEpisodeId.trim() : '';
+    const remoteSpecialty = typeof remote?.specialty === 'string' ? remote.specialty.trim() : '';
+    if (
+      remote &&
+      remoteEpisodeId === episodeId &&
+      (remoteSpecialty || remote.specialtyAssignment != null)
+    )
+      continue;
+    if (validCode(normalizeCode(patient.cie10Code))) return true;
+  }
+  return false;
+};
 
 /**
  * @param {{
@@ -137,13 +231,14 @@ const createPatchHandler =
         pendingHistoryData = null;
         clinicalDerivedTelemetry = undefined;
         const specialtyEnabled = specialtyEpisodeEnabled();
+        const eagerReadSpecialtyPolicy = specialtyEnabled && Boolean(specialtyIntent);
         const [snapshot, policySnapshot, ...optional] = await transaction.getAll(
           docRef,
           policyRef,
-          ...(specialtyEnabled ? [specialtyPolicyRef] : []),
+          ...(eagerReadSpecialtyPolicy ? [specialtyPolicyRef] : []),
           ...(aiRequestRef ? [aiRequestRef] : [])
         );
-        const specialtyPolicySnapshot = specialtyEnabled ? optional.shift() : null;
+        let specialtyPolicySnapshot = eagerReadSpecialtyPolicy ? optional.shift() : null;
         const [aiRequestSnapshot] = optional;
         if (!snapshot.exists) {
           throw new HttpsError(
@@ -195,11 +290,6 @@ const createPatchHandler =
         if (intentionalBedClear) assertExactExpectedVersion({ snapshot, expectedLastUpdated });
         else assertExpectedVersion({ snapshot, expectedLastUpdated });
         assertExpectedRevision({ snapshot, syncContract });
-        await assertTrustedSpecialtyAssignments({
-          transaction,
-          hospitalRef,
-          records: [remoteData],
-        });
         if (specialtyIntent && specialtyEnabled && !specialtyPolicySnapshot?.exists) {
           throw new HttpsError(
             'failed-precondition',
@@ -311,6 +401,18 @@ const createPatchHandler =
                 fields: RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
               })
             : patchedCandidate;
+        const auditBedIds = collectPatchSpecialtyAuditBedIds(
+          remoteData,
+          patchedRecord,
+          authorizedPatch,
+          specialtyIntent
+        );
+        await assertTrustedSpecialtyAssignments({
+          transaction,
+          hospitalRef,
+          records: [remoteData],
+          bedIds: auditBedIds,
+        });
         const specialtyFieldsBefore = specialtyFieldSnapshot(patchedRecord);
         const specialtyDecisions = protectSpecialtyDecisions({
           remoteRecord: remoteData,
@@ -326,24 +428,35 @@ const createPatchHandler =
         if (!specialtyEnabled && specialtyIntent) {
           throw new HttpsError('failed-precondition', 'Specialty episode mode is disabled.');
         }
+        const eligibleBedIds = [
+          ...new Set(
+            Object.keys(authorizedPatch)
+              .filter(path => path.startsWith('beds.'))
+              .map(path => path.split('.')[1] || '')
+              .filter(Boolean)
+          ),
+        ];
+        const catalogEnabled = isCurrentRapaNuiDay(date);
+        if (
+          specialtyEnabled &&
+          !specialtyIntent &&
+          catalogEnabled &&
+          !specialtyPolicySnapshot &&
+          needsSpecialtyPolicyCatalog(remoteData, patchedRecord, eligibleBedIds)
+        ) {
+          specialtyPolicySnapshot = await transaction.get(specialtyPolicyRef);
+        }
         const automaticSpecialtyDecisions =
           specialtyEnabled && !specialtyIntent
             ? applyPendingSpecialtyRules({
-                catalogEnabled: isCurrentRapaNuiDay(date),
+                catalogEnabled,
                 remoteRecord: remoteData,
                 candidate: patchedRecord,
                 policy: specialtyPolicySnapshot?.exists ? specialtyPolicySnapshot.data() : null,
                 actorUid: context.auth?.uid,
                 mutationId: syncContract?.mutationId,
                 now: new Date().toISOString(),
-                eligibleBedIds: [
-                  ...new Set(
-                    Object.keys(authorizedPatch)
-                      .filter(path => path.startsWith('beds.'))
-                      .map(path => path.split('.')[1] || '')
-                      .filter(Boolean)
-                  ),
-                ],
+                eligibleBedIds,
               })
             : [];
         const decisions = [...specialtyDecisions, ...automaticSpecialtyDecisions];

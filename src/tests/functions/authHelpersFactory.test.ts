@@ -191,4 +191,46 @@ describe('functions authHelpersFactory', () => {
     ).resolves.toBe('nurse_hospital');
     expect(readPaths).toEqual(['hhr_account_access/hhrn_123']);
   });
+
+  it('caches config/roles within TTL, refreshes after expiry, and honors bypassRolesCache', async () => {
+    let clock = 1_000;
+    let roleReads = 0;
+    let roleValue = 'doctor_urgency';
+    const firestore = {
+      collection: (name: string) => ({
+        doc: (id: string) => ({
+          get: async () => {
+            if (name === 'config' && id === 'roles') {
+              roleReads += 1;
+              return { exists: true, data: () => ({ 'doc@example.com': roleValue }) };
+            }
+            return { exists: false, data: () => ({}) };
+          },
+        }),
+      }),
+    };
+    const helpers = createAuthHelpers({ firestore, rolesCacheTtlMs: 20_000, now: () => clock });
+
+    await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('doctor_urgency');
+    expect(roleReads).toBe(1);
+
+    clock += 10_000;
+    await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('doctor_urgency');
+    expect(roleReads).toBe(1);
+
+    // Explicit bypass (login / role mutations) reads fresh immediately and updates cache.
+    roleValue = 'admin';
+    await expect(
+      helpers.resolveRoleForEmail('doc@example.com', undefined, { bypassRolesCache: true })
+    ).resolves.toBe('admin');
+    expect(roleReads).toBe(2);
+
+    // Subsequent normal call sees refreshed role without another read until TTL expires.
+    await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('admin');
+    expect(roleReads).toBe(2);
+
+    clock += 25_000;
+    await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('admin');
+    expect(roleReads).toBe(3);
+  });
 });
