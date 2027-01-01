@@ -32,6 +32,8 @@ export interface MonthlyRecoveryResult {
   verificationError?: string;
   /** Closed days still unverified after this run; only set when the final HHR read is complete. */
   remainingDays?: string[];
+  /** Those of `remainingDays` with unsent saves on this device: they must be synced first. */
+  localPendingDays?: string[];
   reports: ArchivedCudyrSupplement[];
   recovered: number;
   reused: number;
@@ -65,6 +67,8 @@ const unresolvedClosedDays = (
     .filter(day => day.state === 'pending')
     .map(day => day.date);
 };
+const localPendingDays = (data: CudyrReportDataset, remaining: readonly string[]): string[] =>
+  remaining.filter(date => data.dayStatuses?.[date]?.reason === 'local_unsaved');
 const dependencies = {
   ...cudyrMonthlyReportPorts,
   load: loadCudyrSupplements,
@@ -142,6 +146,7 @@ export const recoverCudyrMonthlyReports = async (
       result.verificationError = FINAL_READ_INCOMPLETE;
     } else {
       result.remainingDays = unresolvedClosedDays(baseline, period, now);
+      result.localPendingDays = localPendingDays(baseline, result.remainingDays);
     }
     return result;
   }
@@ -256,6 +261,7 @@ export const recoverCudyrMonthlyReports = async (
       delete result.remainingDays;
     } else {
       result.remainingDays = unresolvedClosedDays(census, period, completedAt);
+      result.localPendingDays = localPendingDays(census, result.remainingDays);
     }
   } catch {
     check(); // Cancellation/session changes still invalidate this caller.

@@ -3,8 +3,22 @@ import {
   useCudyrMonthlyRecovery,
   type CudyrMonthlyRecoveryState,
 } from '@/features/cudyr/hooks/useCudyrMonthlyRecovery';
+import type { MonthlyRecoveryResult } from '@/features/cudyr/recovery/cudyrMonthlyRecovery';
 
 const formatShortDay = (day: string) => day.split('-').reverse().join('-');
+
+/** What is left to do for the days still unverified. A failed consultation is never hidden. */
+const remainingDaysHint = (
+  { remainingDays = [], localPendingDays = [], failures }: MonthlyRecoveryResult,
+  sourceHint: string
+): string => {
+  if (!localPendingDays.length) return sourceHint;
+  if (!failures.length && localPendingDays.length === remainingDays.length)
+    return 'Hay guardados CUDYR de este dispositivo sin sincronizar; sincronice y vuelva a actualizar.';
+  return `Falta sincronizar guardados de este dispositivo: ${localPendingDays
+    .map(formatShortDay)
+    .join(', ')}. ${sourceHint}`;
+};
 
 const progressSummary = (
   progress: CudyrMonthlyRecoveryState['progress'],
@@ -161,9 +175,12 @@ export const CudyrMonthlyRecoveryStrip = ({
                 ? 'Queda 1 día sin verificar'
                 : `Quedan ${result.remainingDays.length} días sin verificar`}
               : {result.remainingDays.map(formatShortDay).join(', ')}.{' '}
-              {hasFailures
-                ? latestFailureDetail || 'Algunas consultas no se completaron; puede reintentar.'
-                : 'Eloísa ya fue consultada; revise los casos pendientes en cada día.'}
+              {remainingDaysHint(
+                result,
+                hasFailures
+                  ? latestFailureDetail || 'Algunas consultas no se completaron; puede reintentar.'
+                  : 'Eloísa ya fue consultada; revise los casos pendientes en cada día.'
+              )}
             </span>
           </>
         ) : hasFailures ? (
@@ -336,9 +353,12 @@ export const CudyrMonthlyRecovery = ({
               ? 'Queda 1 día sin verificar'
               : `Quedan ${result.remainingDays.length} días sin verificar`}
             : {result.remainingDays.map(formatShortDay).join(', ')}.{' '}
-            {result.failures.length
-              ? 'Algunas consultas no se completaron; puede volver a actualizar.'
-              : 'Eloísa ya fue consultada para esos días y volver a actualizar no los completa. Requieren revisión: abra «CUDYR verificados» y el detalle de cada día para ver los pacientes por cotejar.'}
+            {remainingDaysHint(
+              result,
+              result.failures.length
+                ? 'Algunas consultas no se completaron; puede volver a actualizar.'
+                : 'Eloísa ya fue consultada para esos días y volver a actualizar no los completa. Requieren revisión: abra «CUDYR verificados» y el detalle de cada día para ver los pacientes por cotejar.'
+            )}
           </p>
         )}
       {result?.remainingDays?.length === 0 &&

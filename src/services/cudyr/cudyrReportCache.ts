@@ -32,7 +32,7 @@ const activeReportMaps = new Set<Map<string, CachedCudyrReport>>();
 let cacheSessionEpoch = 0;
 
 const rangeKey = (from: string, to: string) => `${from}:${to}`;
-const lastDayOfMonth = (month: string): string =>
+export const lastDayOfMonth = (month: string): string =>
   new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
     .toISOString()
     .slice(0, 10);

@@ -1,6 +1,7 @@
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
+import { LOCAL_PENDING_SAVE_ISSUE } from '@/services/cudyr/cudyrMonthProjectionMerge';
 import { cudyrReportIsVerified } from '@/services/cudyr/cudyrReportCache';
 import { cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import type {
@@ -80,6 +81,15 @@ export const buildCudyrRecordVersion = ({
         : '',
 });
 
+/**
+ * A save pending on this device already marks its own days in `archivedCoverage`. Its month-level
+ * notice still blocks approval and export, but must not count every other day as unverified.
+ */
+const withDayScopedIssues = (data: CudyrReportDataset): CudyrReportDataset =>
+  data.localPendingApplied && data.archivedCoverage?.length
+    ? { ...data, issues: data.issues.filter(issue => issue !== LOCAL_PENDING_SAVE_ISSUE) }
+    : data;
+
 export const buildCudyrViewModel = ({
   data,
   date,
@@ -106,7 +116,7 @@ export const buildCudyrViewModel = ({
   for (const row of rows) filterCounts[row.eligibility]++;
   const totals = cudyrReportTotals(data?.rows ?? []);
   const asOf = data?.generatedAt ? new Date(data.generatedAt) : (now ?? new Date());
-  const archiveDays = data ? cudyrArchiveCoverage(data, asOf) : [];
+  const archiveDays = data ? cudyrArchiveCoverage(withDayScopedIssues(data), asOf) : [];
   const archivePending = archiveDays.filter(day => day.state === 'pending').length;
   const censusPending = archiveDays.filter(
     day =>

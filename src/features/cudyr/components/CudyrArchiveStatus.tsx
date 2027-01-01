@@ -2,6 +2,7 @@ import { CudyrCensusApprovalButton } from './CudyrCensusApprovalButton';
 import { CheckCircle2, CircleAlert, Database, Info, RefreshCw } from 'lucide-react';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
+import { lastDayOfMonth } from '@/services/cudyr/cudyrReportCache';
 import { cudyrMomentLabel } from '@/services/cudyr/cudyrReportPresentation';
 import type { CudyrViewModel } from '../controllers/cudyrViewModelController';
 
@@ -23,6 +24,8 @@ export const CudyrArchiveStatus = ({
   const closed = days.filter(day => day.state !== 'open');
   const complete = closed.length - pending;
   const open = days.length - closed.length;
+  // The view reads from the 1st up to the open day; only a whole month can be approved.
+  const monthEnd = lastDayOfMonth(data.from.slice(0, 7));
   const approved = data.coverage.length > 0 && data.coverage.every(d => d.reconstructionApproval);
   const approval = data.coverage.find(d => d.reconstructionApproval)?.reconstructionApproval;
   const originalDifferences = closed.filter(d => d.censusState === 'mismatch').length;
@@ -104,7 +107,15 @@ export const CudyrArchiveStatus = ({
           !pending &&
           !open &&
           !busy &&
-          !error && <CudyrCensusApprovalButton data={data} onApproved={onApproved} />}
+          !error &&
+          (data.to === monthEnd ? (
+            <CudyrCensusApprovalButton data={data} onApproved={onApproved} />
+          ) : (
+            <p className="text-slate-500">
+              El mes se aprueba completo: abra su último día,{' '}
+              {monthEnd.split('-').reverse().join('-')}.
+            </p>
+          ))}
         <p className="text-slate-500">
           Última lectura: {cudyrMomentLabel(data.loadedAt || data.generatedAt)}
         </p>
