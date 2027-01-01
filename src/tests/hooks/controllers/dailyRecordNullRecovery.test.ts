@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createUnconfirmedDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import {
@@ -5,9 +6,13 @@ import {
   type DailyRecordReadResult,
   type DailyRecordQueryResult,
 } from '@/services/repositories/contracts/dailyRecordQueries';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { dailyRecordObservability } from '@/services/repositories/dailyRecordOperationalTelemetry';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
@@ -20,10 +25,6 @@ import {
   clearPendingDailyRecordPatchesForTests,
   registerPendingDailyRecordPatch,
 } from '@/hooks/controllers/dailyRecordPendingPatchController';
-
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn(), recordError: vi.fn() },
-}));
 
 const date = '2025-01-08';
 const readResult = (record: DailyRecord | null) =>
@@ -65,7 +66,16 @@ function setup() {
 }
 
 describe('null realtime recovery ownership', () => {
-  afterEach(clearPendingDailyRecordPatchesForTests);
+  beforeEach(() => {
+    admitSyntheticSession('user:test', 'test-null-recovery');
+    clearOperationalTelemetryEvents();
+  });
+
+  afterEach(() => {
+    clearOperationalTelemetryEvents();
+    clearSyntheticSession();
+    clearPendingDailyRecordPatchesForTests();
+  });
 
   it.each(['record', 'missing', 'error'] as const)(
     'does not overwrite a newer snapshot with delayed %s',
@@ -243,7 +253,7 @@ describe('null realtime recovery ownership', () => {
       date,
       client
     );
-    vi.mocked(dailyRecordObservability.recordEvent).mockClear();
+    clearOperationalTelemetryEvents();
     const isUnavailable = outcome.startsWith('unavailable');
     const mustKeepPrevious = isUnavailable || outcome === 'older';
     const unregister = mustKeepPrevious
@@ -292,30 +302,37 @@ describe('null realtime recovery ownership', () => {
           userSafeMessage: 'Synthetic unavailable',
         });
       if (outcome === 'older') {
-        expect(dailyRecordObservability.recordEvent).toHaveBeenCalledWith(
-          'recovered_null_realtime_record',
-          'degraded',
-          expect.objectContaining({
-            context: expect.objectContaining({
-              previousLastUpdated: record.lastUpdated,
-              recoveredLastUpdated: recoveredRecord?.lastUpdated,
-              retainedPreviousRecord: true,
+        expect(getOperationalTelemetryEvents()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              operation: 'recovered_null_realtime_record',
+              status: 'degraded',
+              context: expect.objectContaining({
+                previousLastUpdated: record.lastUpdated,
+                recoveredLastUpdated: recoveredRecord?.lastUpdated,
+                retainedPreviousRecord: true,
+              }),
             }),
-          })
+          ])
         );
       }
       if (outcome === 'unavailable' || outcome === 'confirmed_missing') {
         const confirmedMissing = outcome === 'confirmed_missing';
-        expect(dailyRecordObservability.recordEvent).toHaveBeenCalledWith(
-          confirmedMissing ? 'confirmed_null_realtime_record' : 'unavailable_null_realtime_record',
-          'degraded',
-          expect.objectContaining({ runtimeState: confirmedMissing ? 'retryable' : 'blocked' })
+        const events = getOperationalTelemetryEvents();
+        expect(events).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              operation: confirmedMissing
+                ? 'confirmed_null_realtime_record'
+                : 'unavailable_null_realtime_record',
+              status: 'degraded',
+              runtimeState: confirmedMissing ? 'retryable' : 'blocked',
+            }),
+          ])
         );
         if (!confirmedMissing)
-          expect(dailyRecordObservability.recordEvent).not.toHaveBeenCalledWith(
-            'confirmed_null_realtime_record',
-            expect.anything(),
-            expect.anything()
+          expect(events.some(event => event.operation === 'confirmed_null_realtime_record')).toBe(
+            false
           );
       }
       if (outcome === 'confirmed_missing')

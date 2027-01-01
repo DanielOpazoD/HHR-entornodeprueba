@@ -15,16 +15,6 @@ vi.mock('@/context/AuditContext', () => ({
   useAuditContext: vi.fn(),
 }));
 
-vi.mock('@/domain/patient/patientFactory', () => ({
-  createEmptyPatient: (bedId: string) => ({
-    bedId,
-    patientName: '',
-    firstSeenDate: undefined,
-    rut: '',
-    location: '',
-  }),
-}));
-
 describe('usePatientDischarges reclassification', () => {
   let mockRecord: DailyRecord;
   let mockSaveAndUpdate: PersistDailyRecord;

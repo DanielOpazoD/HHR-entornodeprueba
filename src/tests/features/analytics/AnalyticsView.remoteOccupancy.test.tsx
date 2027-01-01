@@ -12,6 +12,8 @@ import {
   createTestAuthUser,
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 
 const require = createRequire(import.meta.url);
 const {
@@ -22,18 +24,6 @@ const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();
 const mockCallable = vi.fn();
 const mockFetchReclassifications = vi.fn();
-
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({
-    notify: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
-    warning: vi.fn(),
-    info: vi.fn(),
-    dismiss: vi.fn(),
-    dismissAll: vi.fn(),
-  }),
-}));
 
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(
@@ -120,9 +110,11 @@ describe('AnalyticsView remote hospitalization snapshot', () => {
     });
 
     render(
-      <Wrapper>
-        <AnalyticsView />
-      </Wrapper>
+      <UIContext.Provider value={createTestUIValue()}>
+        <Wrapper>
+          <AnalyticsView />
+        </Wrapper>
+      </UIContext.Provider>
     );
 
     await waitFor(() => {
@@ -161,9 +153,11 @@ describe('AnalyticsView remote hospitalization snapshot', () => {
     });
 
     render(
-      <Wrapper>
-        <AnalyticsView />
-      </Wrapper>
+      <UIContext.Provider value={createTestUIValue()}>
+        <Wrapper>
+          <AnalyticsView />
+        </Wrapper>
+      </UIContext.Provider>
     );
 
     await waitFor(() => {

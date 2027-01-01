@@ -54,9 +54,6 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
       Promise.resolve({ rut, examenes: [] }),
   };
 });
-vi.mock('@/features/radiology/dicom-viewer/useDicomReviewCache', () => ({
-  useDicomReviewCache: () => undefined,
-}));
 // Syslab is out of reach in this test: the laboratory card shows a quiet failure.
 vi.mock('@/features/laboratory/hooks/useSyslabAccess', () => ({
   useSyslabAccess: () => ({

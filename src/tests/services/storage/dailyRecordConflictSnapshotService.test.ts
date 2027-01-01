@@ -40,11 +40,11 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: () => ({ kind: 'db' }) },
 }));
 
-const mockTelemetry = vi.fn();
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: (...args: unknown[]) => mockTelemetry(...args),
-}));
-
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { Timestamp } from 'firebase/firestore';
 import {
   buildConflictId,
@@ -61,10 +61,13 @@ const rec = (lastUpdated: string, patientName: string): DailyRecord =>
 describe('dailyRecordConflictSnapshotService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setSessionGeneration('test-conflict-snap', 'user:test');
+    clearOperationalTelemetryEvents();
     mockBatchCommit.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
+    setSessionGeneration(null);
     vi.useRealTimers();
   });
 
@@ -140,11 +143,13 @@ describe('dailyRecordConflictSnapshotService', () => {
       ttlMs: CONFLICT_SNAPSHOT_TTL_MS,
     });
 
-    expect(mockTelemetry).toHaveBeenCalledWith(
-      'firestore',
-      'save_conflict_version_snapshots',
-      expect.any(Error),
-      expect.objectContaining({ code: 'firestore_conflict_snapshot_failed' })
+    expect(getOperationalTelemetryEvents()).toContainEqual(
+      expect.objectContaining({
+        category: 'firestore',
+        operation: 'save_conflict_version_snapshots',
+        status: 'degraded',
+        context: expect.objectContaining({ errorCode: 'firestore_conflict_snapshot_failed' }),
+      })
     );
   });
 

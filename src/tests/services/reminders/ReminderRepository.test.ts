@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   getDocs: vi.fn(),
   getDocsFromServer: vi.fn(),
   waitForPendingWrites: vi.fn(),
-  recordEvent: vi.fn(),
 }));
 
 vi.mock('firebase/firestore', async importOriginal => ({
@@ -20,13 +19,6 @@ vi.mock('firebase/firestore', async importOriginal => ({
 vi.mock('@/features/reminders/services/reminderShared', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getRemindersCollectionRef: vi.fn(() => 'reminders-col'),
-}));
-
-vi.mock('@/features/reminders/services/reminderObservability', () => ({
-  reminderObservability: {
-    logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    recordEvent: mocks.recordEvent,
-  },
 }));
 
 import { createReminderRepository } from '@/features/reminders/services/ReminderRepository';

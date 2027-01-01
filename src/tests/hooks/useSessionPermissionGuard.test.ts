@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resetSessionPermissionGuardForTests,
   SESSION_PERMISSIONS_LOST_MESSAGE,
@@ -13,7 +13,10 @@ import {
 } from '@/services/auth/sessionPermissionStormDetector';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import type { AuthUser } from '@/types/authRoleTypes';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import { beginPendingLogout } from '@/services/auth/authLogoutState';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
@@ -26,9 +29,6 @@ const probe = vi.hoisted(() => ({
 }));
 const reload = vi.hoisted(() => vi.fn());
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 vi.mock('@/services/auth/sessionPermissionProbe', () => ({
   probeSessionReadPermission: async () => {
     probe.calls += 1;
@@ -76,8 +76,7 @@ const storm = async () => {
   await settle();
 };
 
-const telemetryOperations = () =>
-  vi.mocked(recordOperationalTelemetry).mock.calls.map(([event]) => event.operation);
+const telemetryOperations = () => getOperationalTelemetryEvents().map(event => event.operation);
 
 describe('useSessionPermissionGuard', () => {
   // The verdict is a lazy module: load it once so each storm settles within a few ticks.
@@ -95,9 +94,12 @@ describe('useSessionPermissionGuard', () => {
       calls: 0,
       wait: Promise.resolve(),
     });
-    setSessionGeneration(null);
+    setSessionGeneration('test-guard', 'user:u1');
     reload.mockReset();
-    vi.mocked(recordOperationalTelemetry).mockReset();
+    clearOperationalTelemetryEvents();
+  });
+  afterAll(() => {
+    setSessionGeneration(null);
   });
 
   it('una denegación pasajera se recupera en silencio: sin logout, una recarga y telemetría de recuperación', async () => {
@@ -112,7 +114,7 @@ describe('useSessionPermissionGuard', () => {
     expect(setSessionState).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(telemetryOperations()).toEqual(['session_permission_storm_recovered']);
-    expect(vi.mocked(recordOperationalTelemetry).mock.calls[0]?.[0].context).toMatchObject({
+    expect(getOperationalTelemetryEvents()[0]?.context).toMatchObject({
       count: 2,
       catalogDenialCount: 1,
       recordDenialCount: 1,
@@ -134,7 +136,7 @@ describe('useSessionPermissionGuard', () => {
       expect(handleLogout).toHaveBeenCalledWith('automatic');
       expect(reload).not.toHaveBeenCalled();
       expect(telemetryOperations()).toEqual(['session_permission_storm_logout']);
-      expect(vi.mocked(recordOperationalTelemetry).mock.calls[0]?.[0].context).toMatchObject({
+      expect(getOperationalTelemetryEvents()[0]?.context).toMatchObject({
         probeOutcome: outcome,
       });
     }

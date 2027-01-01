@@ -13,12 +13,9 @@ import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 vi.unmock('@/context/StaffContext');
-const boundary = vi.hoisted(() => ({ enabled: true, read: vi.fn() }));
-vi.mock('@/services/repositories/repositoryConfig', async original => ({
-  ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => boundary.enabled,
-}));
+const boundary = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@/services/storage/firestore', () => ({
   getNurseCatalogFromFirestore: boundary.read,
   getTensCatalogFromFirestore: boundary.read,
@@ -84,7 +81,7 @@ const revealNames = () => {
 describe('catalog selection reaches durable daily staffing', () => {
   beforeEach(async () => {
     pendingWrite = undefined;
-    boundary.enabled = true;
+    setFirestoreEnabled(true);
     boundary.read.mockReset().mockRejectedValue(new Error('Synthetic unavailable'));
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     await hospitalDB.open();
@@ -94,6 +91,7 @@ describe('catalog selection reaches durable daily staffing', () => {
     await hospitalDB.dailyRecords.put(record);
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     cleanup();
     vi.restoreAllMocks();
   });
@@ -134,7 +132,7 @@ describe('catalog selection reaches durable daily staffing', () => {
       );
       revealNames();
       expect(screen.queryAllByRole('option', { name: placeholder })).toHaveLength(0);
-      boundary.enabled = false;
+      setFirestoreEnabled(false);
       fireEvent.change(screen.getAllByRole('combobox')[0], {
         target: { value: 'Personal Sintético' },
       });
@@ -156,7 +154,7 @@ describe('catalog selection reaches durable daily staffing', () => {
       expect(select.querySelectorAll('option[value="Ana Peña"]')).toHaveLength(1);
       expect(select.querySelector('option[value="Ana Pena"]')).toBeNull();
       expect(pendingWrite).toBeUndefined();
-      boundary.enabled = false;
+      setFirestoreEnabled(false);
       fireEvent.change(select, { target: { value: 'Ana Peña' } });
       await pendingWrite;
       expect((await hospitalDB.dailyRecords.get(date))?.[`${role}DayShift`]).toContain('Ana Peña');
@@ -169,7 +167,7 @@ describe('catalog selection reaches durable daily staffing', () => {
       expect(screen.getAllByRole('option', { name: 'Asignada Sintética' }).length).toBeGreaterThan(
         0
       );
-      boundary.enabled = false;
+      setFirestoreEnabled(false);
       fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'Vacante' } });
       expect(pendingWrite).toBeDefined();
       await pendingWrite;

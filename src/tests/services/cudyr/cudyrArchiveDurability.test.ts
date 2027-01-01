@@ -1,7 +1,9 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { ArchiveCudyrHistoryRequest } from '@/types/domain/cudyrHistory';
+import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 
 const h = vi.hoisted(() => {
   // The imported queue registers its initial wakeup before beforeEach can set offline mode.
@@ -9,14 +11,6 @@ const h = vi.hoisted(() => {
   return { archive: vi.fn() };
 });
 vi.mock('@/services/cudyr/cudyrHistoryService', () => ({ archiveCudyrHistory: h.archive }));
-vi.mock('@/services/session/sessionOwnerKey', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/session/sessionOwnerKey')>()),
-  getStoredSessionOwnerKey: () => 'user:synthetic',
-}));
-vi.mock('@/services/session/sessionStorageTransition', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/session/sessionStorageTransition')>()),
-  getSessionGeneration: () => 'session-test',
-}));
 vi.mock('firebase/firestore', async importOriginal => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
   getDocFromServer: vi.fn().mockResolvedValue({
@@ -63,7 +57,11 @@ const request: ArchiveCudyrHistoryRequest = {
 beforeEach(async () => {
   await hospitalDB.syncQueue.clear();
   vi.clearAllMocks();
+  admitSyntheticSession('user:synthetic', 'session-test');
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+});
+afterEach(() => {
+  clearSyntheticSession();
 });
 describe('CUDYR archive real IndexedDB outbox', () => {
   it('keeps the shared capacity limit across concurrent captures using separate store instances', async () => {

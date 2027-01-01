@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context/AuthContext';
 import type { FirestoreSyncState } from '@/services/repositories/repositoryConfig';
 import type { AuthSessionState } from '@/types/authSessionTypes';
@@ -57,8 +57,6 @@ vi.mock('@/hooks/useStaleDayEditGuard', () => ({
 
 import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
 
-vi.mock('@/hooks/useClinicalToday', () => ({ useClinicalToday: () => '2026-03-27' }));
-
 const createAuthorizedUser = (): AuthUser => ({
   uid: 'user-1',
   email: 'admin@hospital.cl',
@@ -108,7 +106,8 @@ const createDateNavigation = (overrides: Record<string, unknown> = {}) => ({
 describe('useAuthenticatedAppRuntime', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-27T18:00:00Z'));
 
     mockUseDailyRecord.mockReturnValue({
       record: { date: '2026-03-27', beds: {} },
@@ -119,6 +118,10 @@ describe('useAuthenticatedAppRuntime', () => {
     mockUseCensusEmail.mockReturnValue({ sendEmail: vi.fn(), status: 'idle' });
     mockUseFileOperations.mockReturnValue({ handleExportJSON: vi.fn() });
     mockUseAppState.mockReturnValue({ currentModule: 'CENSUS' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('builds the authenticated runtime and preserves the current wiring inputs', () => {

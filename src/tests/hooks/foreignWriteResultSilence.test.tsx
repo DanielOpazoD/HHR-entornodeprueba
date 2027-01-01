@@ -11,10 +11,10 @@ import {
   getDailyRecordQueryKey,
 } from '@/hooks/controllers/dailyRecordQueryController';
 import { resetDailyRecordFreshnessGateForTests } from '@/hooks/controllers/dailyRecordFreshnessGateController';
-const notices = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
-vi.mock('@/context/UIContext', () => ({ useNotification: () => notices }));
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { clearOperationalTelemetryEvents } from '@/services/observability/operationalTelemetryRecorder';
 import { afterAll, beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -48,9 +48,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', async original => 
   updateRecordPartial: remote.write,
   saveRecordToFirestore: remote.write,
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const frame = document.createElement('iframe');
 document.body.append(frame);
@@ -58,6 +55,7 @@ const local = frame.contentWindow!.localStorage,
   session = frame.contentWindow!.sessionStorage;
 afterAll(() => frame.remove());
 const date = '2026-11-12';
+const notices = createTestUIValue();
 let base: DailyRecord & { meta?: { revision: number } };
 const nextRow = () => ({ ...base, nursesDayShift: ['SYNTHETIC B ROW'] });
 const nextTask = () => ({
@@ -86,7 +84,7 @@ beforeEach(async () => {
   resetDailyRecordFreshnessGateForTests();
   onlineManager.setOnline(true);
   Object.values(notices).forEach(n => n.mockClear());
-  vi.mocked(recordOperationalTelemetry).mockClear();
+  clearOperationalTelemetryEvents();
   local.clear();
   session.clear();
   setSessionGeneration('synthetic-A');
@@ -153,11 +151,13 @@ async function runCase(outcome: string, change: boolean, whole: boolean) {
   repository.save = (first, second, options) =>
     saveDetailed(first, second, authoredOptions(options ?? {}));
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>
-      <RepositoryProvider value={createRepositoryContainer({ dailyRecord: repository })}>
-        {children}
-      </RepositoryProvider>
-    </QueryClientProvider>
+    <UIContext.Provider value={notices}>
+      <QueryClientProvider client={client}>
+        <RepositoryProvider value={createRepositoryContainer({ dailyRecord: repository })}>
+          {children}
+        </RepositoryProvider>
+      </QueryClientProvider>
+    </UIContext.Provider>
   );
   const hook = renderHook(() => useDailyRecordSyncQuery(date), { wrapper });
   let release!: () => void;

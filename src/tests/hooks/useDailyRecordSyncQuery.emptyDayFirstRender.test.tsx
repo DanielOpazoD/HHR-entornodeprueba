@@ -18,14 +18,13 @@ import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryCont
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 
 // The real port, repository subscription and query controller; only the Firestore SDK
 // listener, the local database and the server read are synthetic.
 vi.unmock('@/application/ports/dailyRecordPort');
 const mocks = vi.hoisted(() => ({ subscribe: vi.fn(), getLocal: vi.fn(async () => null) }));
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
   subscribeToRecord: mocks.subscribe,
@@ -107,10 +106,13 @@ const openDay = async (
   });
   await seed?.(client);
   const renders: Array<{ bootstrapPhase: string; syncStatus: string }> = [];
+  const uiValue = createTestUIValue();
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>
-      <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
-    </QueryClientProvider>
+    <UIContext.Provider value={uiValue}>
+      <QueryClientProvider client={client}>
+        <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+      </QueryClientProvider>
+    </UIContext.Provider>
   );
   const view = renderHook(
     () => {

@@ -17,9 +17,10 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { sessionClosedTaskState } from '@/services/storage/sync/syncQueueTaskFactory';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-const notices = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
-vi.mock('@/context/UIContext', () => ({ useNotification: () => notices }));
+import { UIContext } from '@/context/UIContext';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { updatePartialDetailed as actualWrite } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -47,13 +48,25 @@ it('suppresses the previous author’s failure notice after a session change', a
   expect(error).not.toHaveBeenCalled();
 });
 
+const withNotices = (
+  BaseWrapper: ({ children }: { children: ReactNode }) => ReactNode,
+  notices: ReturnType<typeof createTestUIValue>
+) =>
+  function NoticeWrapper({ children }: { children: ReactNode }) {
+    return (
+      <UIContext.Provider value={notices}>
+        <BaseWrapper>{children}</BaseWrapper>
+      </UIContext.Provider>
+    );
+  };
+
 it('keeps late UI notifications from reaching the next session', async () => {
-  notices.error.mockClear();
-  notices.warning.mockClear();
-  notices.success.mockClear();
+  const notices = createTestUIValue();
   pauseWrite();
   const setup = setupHook();
-  const h = renderHook(() => useDailyRecordSyncQuery(date), { wrapper: setup.wrapper });
+  const h = renderHook(() => useDailyRecordSyncQuery(date), {
+    wrapper: withNotices(setup.wrapper, notices),
+  });
   act(() => {
     write.inFlight = h.result.current.patchRecord(patch).catch((e: unknown) => e);
   });
@@ -113,9 +126,11 @@ it.each(['user:C1-B', 'user:C1-A'])(
 );
 
 it('the same session still receives a failed persistence notice', async () => {
+  const notices = createTestUIValue();
   const setup = setupHook();
-  const h = renderHook(() => useDailyRecordSyncQuery(date), { wrapper: setup.wrapper });
-  notices.error.mockClear();
+  const h = renderHook(() => useDailyRecordSyncQuery(date), {
+    wrapper: withNotices(setup.wrapper, notices),
+  });
   abortQueueWrite();
   await act(async () => {
     await h.result.current.patchRecord(patch).catch(() => undefined);
