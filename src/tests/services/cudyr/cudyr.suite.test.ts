@@ -306,6 +306,37 @@ describe('cudyrCensusApproval', () => {
     const result = await applyCudyrCensusApprovals(read, [review]);
     expect(result.coverage.every(cudyrCensusAccepted)).toBe(true);
   });
+
+  it('preserves pre-existing Policy 2 approvals fingerprinted with the retired pending censusVerification', async () => {
+    const legacyPending = {
+      state: 'pending' as const,
+      missing: 0,
+      extra: 0,
+      reason: 'Falta contrastar los pacientes con el censo histórico de Eloísa.',
+    };
+    const data = fixture();
+    const date = data.coverage[0].date;
+    const legacyDataset = {
+      ...data,
+      coverage: data.coverage.map(d => ({ ...d, censusVerification: legacyPending })),
+    };
+    const legacyFingerprint = await cudyrDayFingerprint(legacyDataset, date);
+    const baseReview = await reviewFor(data);
+    const review: CudyrVerifiedContext = {
+      ...baseReview,
+      censusApproval: {
+        policyVersion: 2,
+        days: [{ date, fingerprint: legacyFingerprint }],
+        approvedAt: '2026-10-08T19:00:00Z',
+        approvedBy: { uid: 'u', name: 'Admin' },
+        reason: 'Aprobación histórica Policy 2',
+      },
+    };
+    const approved = await applyCudyrCensusApprovals(data, [review]);
+    expect(approved.coverage[0].reconstructionApproval?.reason).toBe(
+      'Aprobación histórica Policy 2'
+    );
+  });
 });
 
 describe('cudyrClosedDay', () => {
