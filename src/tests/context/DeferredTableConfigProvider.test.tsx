@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TableConfigContext,
@@ -16,12 +16,10 @@ import {
   cacheTableConfigLocally,
   getDefaultConfig,
 } from '@/services/storage/tableConfigService';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
-const mockUseAuth = vi.fn();
-
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => mockUseAuth(),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ remoteSyncStatus: 'ready' }));
 
 const createDeferredLoader = () => {
   let resolveLoader!: (component: TableConfigProviderComponent) => void;
@@ -67,7 +65,6 @@ describe('DeferredTableConfigProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
   });
 
   it('hydrates cached widths on render 0 and bridges the loaded provider without remounting children', async () => {

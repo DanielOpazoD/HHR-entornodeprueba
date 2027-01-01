@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 vi.mock(
   '@/services/storage/firestore',
   async () => import('@/services/storage/firestore/firestoreCatalogService')
@@ -12,7 +13,8 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: () => ({}), ready: Promise.resolve() },
 }));
 vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => [] }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ remoteSyncStatus: 'ready' }) }));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(createTestAuthValue({ remoteSyncStatus: 'ready' }));
 vi.mock('@/services/auth/sessionPermissionStormDetector', () => ({
   reportBasicReadPermissionDenied: vi.fn(),
 }));

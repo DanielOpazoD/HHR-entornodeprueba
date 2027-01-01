@@ -2,14 +2,19 @@
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusContext } from '@/context/CensusContext';
-import { useAuth } from '@/context/AuthContext';
+import type { AuthContextType } from '@/context/AuthContext';
 import {
   useDailyRecordRecordReader,
   useDailyRecordSyncStateReader,
 } from '@/context/DailyRecordContext';
 import { useExportManager } from '@/hooks/useExportManager';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
-import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
+import {
+  createAuthRenderHook,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const mockGenerateCensusMasterExcel = vi.fn();
 const warning = vi.fn();
@@ -29,11 +34,13 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordSyncStateReader: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: vi.fn(),
-}));
+vi.unmock('@/context/AuthContext');
 
-const renderHook = createUIRenderHook(createTestUIValue({ error, warning, info }));
+let auth = createTestAuthValue();
+const renderHook = createAuthRenderHook(
+  () => auth,
+  createUIWrapper(createTestUIValue({ error, warning, info }))
+);
 
 vi.mock('@/hooks/useExportManager', () => ({
   useExportManager: vi.fn(),
@@ -41,21 +48,19 @@ vi.mock('@/hooks/useExportManager', () => ({
 
 describe('useAppContentRuntime', () => {
   type CensusValue = ReturnType<typeof useCensusContext>;
-  type AuthValue = ReturnType<typeof useAuth>;
   const createAuthStub = (
     overrides: Partial<{
       email: string;
-      role: AuthValue['role'];
-      remoteSyncStatus: AuthValue['remoteSyncStatus'];
+      role: AuthContextType['role'];
+      remoteSyncStatus: AuthContextType['remoteSyncStatus'];
     }> = {}
-  ): AuthValue =>
-    ({
-      currentUser: { email: overrides.email ?? 'admin@hospital.cl' },
+  ) =>
+    createTestAuthValue({
+      currentUser: createTestAuthUser({ email: overrides.email ?? 'admin@hospital.cl' }),
       role: overrides.role ?? 'admin',
-      signOut: vi.fn(),
       isFirebaseConnected: true,
       remoteSyncStatus: overrides.remoteSyncStatus ?? 'ready',
-    }) as unknown as AuthValue;
+    });
   let syncStatusValue: 'saved' | 'saving' | 'error';
 
   let hasSaveException: boolean | undefined;
@@ -175,7 +180,7 @@ describe('useAppContentRuntime', () => {
         }) as unknown as CensusValue
     );
 
-    vi.mocked(useAuth).mockReturnValue(createAuthStub());
+    auth = createAuthStub();
 
     vi.mocked(useExportManager).mockReturnValue({
       handleExportPDF: vi.fn(),
@@ -243,9 +248,7 @@ describe('useAppContentRuntime', () => {
   });
 
   it('disables census exports for restricted specialist roles', () => {
-    vi.mocked(useAuth).mockReturnValue(
-      createAuthStub({ email: 'doctor@hospital.cl', role: 'doctor_urgency' })
-    );
+    auth = createAuthStub({ email: 'doctor@hospital.cl', role: 'doctor_urgency' });
 
     const { result } = renderHook(() => useAppContentRuntime({ ui }));
 

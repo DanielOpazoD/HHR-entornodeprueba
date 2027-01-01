@@ -22,16 +22,17 @@ const mocks = vi.hoisted(() => ({
   sessionIsCurrent: true,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ currentUser: mocks.currentUser, role: 'admin' }),
-}));
+vi.unmock('@/context/AuthContext');
 
-const renderHook = createUIRenderHook(
-  createTestUIValue({
-    success: mocks.notifySuccess,
-    error: mocks.notifyError,
-    confirm: mocks.confirm,
-  })
+const renderHook = createAuthRenderHook(
+  () => createTestAuthValue({ currentUser: mocks.currentUser, role: 'admin' }),
+  createUIWrapper(
+    createTestUIValue({
+      success: mocks.notifySuccess,
+      error: mocks.notifyError,
+      confirm: mocks.confirm,
+    })
+  )
 );
 
 vi.mock('@/features/reminders/application/reminderUseCases', () => ({
@@ -71,7 +72,8 @@ vi.mock('@/services/session/sessionStorageTransition', () => ({
 }));
 
 import { useReminderAdmin } from '@/features/reminders/hooks/useReminderAdmin';
-import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const createDeferred = <T,>() => {
   let resolve!: (value: T) => void;

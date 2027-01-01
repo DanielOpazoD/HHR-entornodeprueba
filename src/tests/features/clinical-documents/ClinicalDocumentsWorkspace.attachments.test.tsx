@@ -21,15 +21,21 @@ import type { ClinicalAttachmentRecord } from '@/features/clinical-documents/con
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import * as attachments from '@/features/clinical-documents/use-cases/clinicalAttachmentUseCases';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: { uid: 'doctor', email: 'doctor@example.test' },
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
+    currentUser: createTestAuthUser({ uid: 'doctor', email: 'doctor@example.test' }),
     role: 'doctor_urgency',
   }),
-}));
-const render = createUIRender(createTestUIValue());
+  createUIWrapper(createTestUIValue())
+);
 vi.mock('@/services/repositories/ClinicalDocumentRepository', () => ({
   ClinicalDocumentRepository: { subscribeByEpisodeKeys: vi.fn() },
 }));

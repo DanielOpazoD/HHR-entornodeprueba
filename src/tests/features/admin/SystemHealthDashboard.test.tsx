@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserHealthStatus } from '@/services/admin/healthService';
 import { SystemHealthDashboard } from '@/features/admin/components/SystemHealthDashboard';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const mocks = vi.hoisted(() => ({
   deleteUserHealthSnapshot: vi.fn(),
@@ -13,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
-  authRole: vi.fn(() => 'admin'),
+  authRole: vi.fn((): UserRole => 'admin'),
 }));
 
 // @flake-safe: Date.now only keeps fixture incidents recent relative to the test run.
@@ -23,20 +29,22 @@ const timestampMinutesAgo = (minutes: number): string =>
 const recentIncidentTimestamp = timestampMinutesAgo(20);
 const recentLastSeenTimestamp = timestampMinutesAgo(10);
 
-const render = createUIRender(
-  createTestUIValue({ confirm: mocks.confirm, success: mocks.success, error: mocks.error })
+const render = createAuthRender(
+  () =>
+    createTestAuthValue({
+      currentUser: createTestAuthUser({
+        uid: 'admin-1',
+        email: 'admin@example.com',
+        displayName: 'Admin User',
+      }),
+      role: mocks.authRole(),
+    }),
+  createUIWrapper(
+    createTestUIValue({ confirm: mocks.confirm, success: mocks.success, error: mocks.error })
+  )
 );
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: {
-      uid: 'admin-1',
-      email: 'admin@example.com',
-      displayName: 'Admin User',
-    },
-    role: mocks.authRole(),
-  }),
-}));
+vi.unmock('@/context/AuthContext');
 
 const userStatus: UserHealthStatus = {
   uid: 'u1',

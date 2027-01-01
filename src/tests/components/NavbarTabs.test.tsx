@@ -5,20 +5,26 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import { NavbarTabs } from '@/components/layout/NavbarTabs';
 import { ModuleType } from '@/constants/navigationConfig';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
-let mockRole = 'admin';
+let mockRole: UserRole = 'admin';
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() =>
+  createTestAuthValue({
     role: mockRole,
-    currentUser: { email: 'admin@test.com' },
-    signOut: vi.fn(),
+    currentUser: createTestAuthUser({ email: 'admin@test.com' }),
     isFirebaseConnected: true,
-  }),
-}));
+  })
+);
 
 describe('NavbarTabs', () => {
   const defaultProps = {

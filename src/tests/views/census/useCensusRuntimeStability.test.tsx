@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { useCensusTableBindingsModel } from '@/features/census/hooks/useCensusTableBindingsModel';
@@ -10,10 +10,12 @@ import {
   createCensusTestTableConfigValue,
   createCensusTestUIValue,
 } from '@/tests/support/censusTestHarness';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin', remoteSyncStatus: 'local_only' }),
-}));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(
+  createTestAuthValue({ role: 'admin', remoteSyncStatus: 'local_only' })
+);
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: () => ({}),
 }));

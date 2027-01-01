@@ -25,7 +25,9 @@ import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTy
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 // Remote sync off for this file through the real runtime switch, not a module double.
@@ -37,12 +39,10 @@ const { openClinicalDocumentBrowserPrintPreview } = vi.hoisted(() => ({
 
 const authState = {
   currentUser: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
-  role: 'doctor_urgency',
+  role: 'doctor_urgency' as UserRole,
 };
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => authState,
-}));
+vi.unmock('@/context/AuthContext');
 
 const notificationApi = {
   success: vi.fn(),
@@ -52,7 +52,10 @@ const notificationApi = {
   confirm: vi.fn().mockResolvedValue(true),
 };
 
-const render = createUIRender(createTestUIValue(notificationApi));
+const render = createAuthRender(
+  () => createTestAuthValue(authState),
+  createUIWrapper(createTestUIValue(notificationApi))
+);
 
 vi.mock('@/constants/firestorePaths', async importOriginal => {
   const actual = await importOriginal<typeof import('@/constants/firestorePaths')>();

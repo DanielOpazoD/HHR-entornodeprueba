@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /* @flake-safe: Date usage is limited to deriving the hospital day key for deterministic reminder receipts. */
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
 import { useReminderCenter } from '@/context/reminderCenterContextContract';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const subscribeMock = vi.fn();
 const getUserShiftReadStateMock = vi.fn();
@@ -15,8 +16,9 @@ let mockRemoteSyncStatus: 'ready' | 'bootstrapping' | 'local_only' = 'ready';
 
 const getCurrentDateKey = (): string => getClinicalCalendarDateISO();
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() =>
+  createTestAuthValue({
     currentUser: {
       uid: 'user-1',
       email: 'nurse@hospitalhangaroa.cl',
@@ -25,8 +27,8 @@ vi.mock('@/context/AuthContext', () => ({
     role: 'nurse_hospital',
     isAuthenticated: true,
     remoteSyncStatus: mockRemoteSyncStatus,
-  }),
-}));
+  })
+);
 
 vi.mock('@/features/reminders/services/ReminderImageService', () => ({
   ReminderImageService: {

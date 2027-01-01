@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { DischargesSection } from '@/features/census/components/DischargesSection';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import {
@@ -9,12 +9,12 @@ import {
   createCensusTestMovementActionsValue,
 } from '@/tests/support/censusTestHarness';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
-const access = vi.hoisted(() => ({ role: 'nurse_hospital', canPerformActions: true }));
-vi.mock('@/context/AuthContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/AuthContext')>()),
-  useAuth: () => ({ role: access.role }),
-}));
+const access = vi.hoisted(() => ({ role: 'nurse_hospital' as UserRole, canPerformActions: true }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() => createTestAuthValue({ role: access.role }));
 vi.mock('@/hooks/useStabilityRules', () => ({
   useStabilityRules: () => ({ canPerformActions: access.canPerformActions }),
 }));

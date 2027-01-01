@@ -2,24 +2,24 @@
   "description": "Techo de vi.mock/vi.doMock sobre módulos propios ('@/…' o rutas relativas) por área de src/tests. Solo baja: `npm run check:source-patterns -- --lower-mock-ceiling` lo ajusta al conteo actual y nunca lo sube. Un área ausente tiene techo 0. Ante un conflicto de fusión, quédate con cualquiera de los dos lados y vuelve a ejecutar ese comando.",
   "ceilings": {
     "src/tests": 10,
-    "src/tests/app-shell": 29,
+    "src/tests/app-shell": 28,
     "src/tests/application": 31,
-    "src/tests/components": 161,
+    "src/tests/components": 153,
     "src/tests/config": 1,
-    "src/tests/context": 8,
+    "src/tests/context": 5,
     "src/tests/e2e": 1,
     "src/tests/emulator": 33,
     "src/tests/emulator-ui": 70,
-    "src/tests/features": 292,
+    "src/tests/features": 263,
     "src/tests/functions": 1,
-    "src/tests/hooks": 279,
-    "src/tests/integration": 73,
+    "src/tests/hooks": 273,
+    "src/tests/integration": 72,
     "src/tests/netlify": 2,
-    "src/tests/rayen-import": 128,
+    "src/tests/rayen-import": 125,
     "src/tests/repro": 5,
-    "src/tests/services": 653,
+    "src/tests/services": 649,
     "src/tests/shared": 1,
     "src/tests/utils": 1,
-    "src/tests/views": 255
+    "src/tests/views": 243
   }
 }

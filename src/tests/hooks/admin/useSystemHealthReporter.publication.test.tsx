@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useSystemHealthReporter } from '@/hooks/admin/useSystemHealthReporter';
 import {
   readLastSystemHealthReportAt,
   readLastSystemHealthSignature,
 } from '@/hooks/controllers/systemHealthReporterController';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   write: vi.fn(),
@@ -13,15 +14,20 @@ const mocks = vi.hoisted(() => ({
   mutatingCount: 0,
   auth: {
     currentUser: { uid: 'synthetic-a', email: 'a@example.invalid', displayName: 'Synthetic A' },
-    role: 'admin',
-    remoteSyncStatus: 'ready',
-    remoteSyncState: { reason: 'ready' },
-    sessionState: 'authenticated',
+    role: 'admin' as const,
+    remoteSyncStatus: 'ready' as const,
+    remoteSyncState: { mode: 'enabled', reason: 'ready' } as const,
     isLoading: false,
     isFirebaseConnected: true,
   },
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => mocks.auth }));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(() =>
+  createTestAuthValue({
+    ...mocks.auth,
+    sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+  })
+);
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
 }));

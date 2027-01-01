@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RayenImportPolicy } from '@/features/rayen-import/settings/rayenImportSettings';
 import type { RayenImportPolicyStatus } from '@/features/rayen-import/hooks/useRayenImportMode';
@@ -11,6 +11,7 @@ import {
   useRayenImport,
   type UseRayenImportReturn,
 } from '@/features/rayen-import/hooks/useRayenImport';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   policyState: {
@@ -29,9 +30,8 @@ const mocks = vi.hoisted(() => ({
   engineTriggerImport: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin' }),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ role: 'admin' }));
 
 vi.mock('@/features/rayen-import/hooks/useRayenImportMode', async () => {
   const actual = await vi.importActual<

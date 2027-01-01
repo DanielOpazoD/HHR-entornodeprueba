@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import Dexie, { type Table } from 'dexie';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   const db = new Dexie('catalog-point-read-synthetic');
   db.version(1).stores({ catalogs: 'id' });
@@ -23,7 +24,8 @@ vi.mock('@/services/storage/firestore', () => ({
   subscribeToTensCatalog: vi.fn(() => () => {}),
   subscribeToProfessionalsCatalog: vi.fn(() => () => {}),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ remoteSyncStatus: 'disabled' }) }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ remoteSyncStatus: 'local_only' }));
 const eloisa = vi.hoisted(() => ({
   staff: [] as { key: string; role: string; name: string; aliases: string[] }[],
 }));

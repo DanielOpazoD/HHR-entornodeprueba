@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render as renderBare, screen, within, waitFor } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyRoundEntry } from '@/features/census/components/specialty-round/SpecialtyRoundEntry';
 import {
@@ -8,10 +8,13 @@ import {
   createCensusTestDailyRecordValue,
   createCensusTestUIValue,
 } from '@/tests/support/censusTestHarness';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
-const role = vi.hoisted(() => ({ value: 'admin' }));
+const role = vi.hoisted(() => ({ value: 'admin' as UserRole }));
 const candidates = vi.hoisted(() => ({ count: 1 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: role.value }) }));
+vi.unmock('@/context/AuthContext');
+
 vi.mock('@/utils/clinicalTimeZone', () => ({ getClinicalCalendarDateISO: () => '2026-09-24' }));
 vi.mock('@/features/census/components/specialty-round/specialtyRoundModel', () => ({
   hasPendingSpecialty: () => candidates.count > 0,
@@ -32,7 +35,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     {children}
   </CensusTestHarness>
 );
-const render = (node: ReactElement) => renderBare(node, { wrapper });
+const render = createAuthRender(() => createTestAuthValue({ role: role.value }), wrapper);
 
 describe('SpecialtyRoundEntry', () => {
   beforeEach(() => {

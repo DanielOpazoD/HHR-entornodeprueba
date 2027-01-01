@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { UpcClassificationWindow } from '@/features/census/components/patient-row/UpcClassificationWindow';
 import type { UpcRoundEvaluation } from '@/domain/upc/upcContracts';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { UPC_UCI_CRITERIA, UPC_UTI_CRITERIA } from '@/domain/upc/upcCriteria';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   beds: {} as Record<string, unknown>,
@@ -23,11 +24,8 @@ vi.mock('@/context/DailyRecordContext', () => ({
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
   useDailyRecordBedActions: () => ({ confirmUpcRound: mocks.confirmUpcRound }),
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: mocks.actor,
-  }),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() => createTestAuthValue({ currentUser: mocks.actor }));
 vi.mock('@/features/census/services/patientUpcHistoryService', () => ({
   loadPatientUpcHistory: mocks.loadPatientUpcHistory,
 }));

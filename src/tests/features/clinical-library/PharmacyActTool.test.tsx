@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PharmacyDisposalTool,
@@ -7,6 +7,8 @@ import {
 } from '@/features/clinical-library/components/tools/pharmacy/PharmacyActTool';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import { pharmacyProfileStorageKey } from '@/features/clinical-library/components/tools/pharmacy/pharmacyProfessionalProfile';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
 const { auth, generate, readIdentity } = vi.hoisted(() => ({
   auth: {
@@ -14,13 +16,14 @@ const { auth, generate, readIdentity } = vi.hoisted(() => ({
       uid: 'admin-a',
       displayName: 'Profesional A',
       email: 'test@example.invalid',
-      role: 'admin',
+      role: 'admin' as UserRole,
     },
   },
   generate: vi.fn(),
   readIdentity: vi.fn(),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() => createTestAuthValue(auth));
 vi.mock('@/features/clinical-library/services/pharmacyActPdf', () => ({
   generatePharmacyActPdf: generate,
 }));
@@ -276,7 +279,7 @@ describe('pharmacy act tool', () => {
   it.each(['doctor_urgency', 'doctor_specialist'])(
     'suggests an editable medical role for %s',
     role => {
-      auth.currentUser = { ...auth.currentUser, role };
+      auth.currentUser = { ...auth.currentUser, role: role as UserRole };
       render(<PharmacyReturnTool {...props()} />);
       expect(screen.getByLabelText('Cargo')).toHaveValue('Médico/a');
       expect(screen.getByLabelText('RUT del responsable')).toHaveValue('');

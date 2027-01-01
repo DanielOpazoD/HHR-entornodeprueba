@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { CensusEmailPreSendModal } from '@/features/census/components/CensusEmailPreSendModal';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   record: null as DailyRecord | null,
@@ -21,11 +22,12 @@ vi.mock('@/context/DailyRecordContext', () => ({
   }),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
     currentUser: { uid: 'doc-1', displayName: 'Dr. Prueba', email: 'doc@hospital.cl' },
-  }),
-}));
+  })
+);
 
 vi.mock('@/features/census/hooks/useCMA', () => ({
   useCMA: () => ({ addCMA: mocks.addCMA }),

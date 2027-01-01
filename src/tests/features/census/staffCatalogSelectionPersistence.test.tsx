@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { screen, fireEvent, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { updatePartial } from '@/services/repositories/dailyRecordRepositoryWriteService';
@@ -12,6 +12,7 @@ import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 vi.unmock('@/context/StaffContext');
 const boundary = vi.hoisted(() => ({ enabled: true, read: vi.fn() }));
 vi.mock('@/services/repositories/repositoryConfig', async original => ({
@@ -23,7 +24,8 @@ vi.mock('@/services/storage/firestore', () => ({
   getTensCatalogFromFirestore: boundary.read,
   getProfessionalsCatalogFromFirestore: async () => [],
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ remoteSyncStatus: 'disabled' }) }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ remoteSyncStatus: 'local_only' }));
 vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => [] }));
 const date = '2026-11-11';
 const record: DailyRecord = {
