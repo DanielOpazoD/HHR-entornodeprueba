@@ -5,10 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { useNativeReader } from './lib/rayenExtensionSmoke/readerComparison.mjs';
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
 import { extensionDirectory } from '@hhr/eloisa-extension/package';
+
+// The native reader is already in the artifact. Change only its static dependency in the
+// disposable worker. Never enable it via a message, a storage flag or a second live read.
+const useNativeReader = async extensionPath => {
+  const file = path.join(extensionPath, 'background.js');
+  const worker = await readFile(file, 'utf8');
+  const disabled = 'const clinicalSource = null;';
+  assert.equal(worker.split(disabled).length, 2, 'Expected one disabled native reader');
+  await writeFile(file, worker.replace(disabled, 'const clinicalSource = self.HhrClinicalSource;'));
+};
 
 // Pin the previous 0.48.56 release so this exercises the actual capability upgrade
 // while preserving the already-open documents and their MAIN readers.
