@@ -24,7 +24,8 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
   const jsFiles = fs.readdirSync(assetsDir).filter(f => f.endsWith('.js'));
 
   const isVendorChunk = name => name.startsWith('vendor-');
-  const isFeatureChunk = name => name.startsWith('feature-');
+  const isOptionalVendorStub = name => name.startsWith('_unused-');
+  const isAppOrFeatureChunk = name => !isVendorChunk(name) && !isOptionalVendorStub(name);
 
   const violations = [];
 
@@ -36,7 +37,7 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
     const allImports = [...new Set([...imports.static, ...imports.dynamic])];
 
     for (const dep of allImports) {
-      if (isFeatureChunk(dep)) {
+      if (isAppOrFeatureChunk(dep)) {
         violations.push({
           from: file,
           to: dep,

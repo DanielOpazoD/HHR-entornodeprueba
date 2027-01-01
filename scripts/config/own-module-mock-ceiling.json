@@ -13,11 +13,11 @@
     "src/tests/features": 263,
     "src/tests/functions": 1,
     "src/tests/hooks": 272,
-    "src/tests/integration": 72,
+    "src/tests/integration": 70,
     "src/tests/netlify": 2,
     "src/tests/rayen-import": 125,
     "src/tests/repro": 5,
-    "src/tests/services": 635,
+    "src/tests/services": 633,
     "src/tests/shared": 1,
     "src/tests/utils": 1,
     "src/tests/views": 241

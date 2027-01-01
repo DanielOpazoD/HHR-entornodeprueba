@@ -87,7 +87,6 @@ updates:
         patterns:
           - '@fontsource/*'
           - heic2any
-          - qrcode
         update-types:
           - patch
           - minor
@@ -153,7 +152,6 @@ updates:
       typescript-docs-toolchain-minor:
         patterns:
           - '@types/node'
-          - '@types/qrcode'
           - typescript
         update-types:
           - patch

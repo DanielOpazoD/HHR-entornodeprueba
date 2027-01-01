@@ -319,7 +319,6 @@ export default tseslint.config(
     files: ['src/{hooks,components,features,application}/**/*.{ts,tsx,js,jsx}'],
     ignores: [
       'src/hooks/controllers/**',
-      'src/features/backup/**',
       'src/application/ports/**',
       '**/*.d.ts',
       '**/*.test.*',
@@ -484,7 +483,6 @@ export default tseslint.config(
       'src/features/admin/services/**/*.{ts,tsx}',
       'src/features/analytics/services/**/*.{ts,tsx}',
       'src/features/clinical-documents/services/**/*.{ts,tsx}',
-      'src/features/prescriptions/services/**/*.{ts,tsx}',
       'src/features/wound-care/services/**/*.{ts,tsx}',
       'src/services/storage/sync/**/*.{ts,tsx}',
       'src/services/session/**/*.{ts,tsx}',

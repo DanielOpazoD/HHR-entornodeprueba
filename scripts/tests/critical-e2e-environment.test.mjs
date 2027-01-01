@@ -12,7 +12,6 @@ describe('critical E2E environment', () => {
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:18081',
       VITE_FIREBASE_PROJECT_ID: 'personal-project',
       VITE_FIREBASE_API_KEY_B64: 'personal-encoded-key',
-      VITE_GOOGLE_SIGN_IN_CLIENT_ID: 'personal-client',
       VITE_UNEXPECTED_FLAG: 'true',
     };
     const before = { ...parent };
@@ -21,7 +20,6 @@ describe('critical E2E environment', () => {
     assert.equal(env.VITE_E2E_MODE, 'true');
     assert.equal(env.VITE_FIREBASE_PROJECT_ID, 'demo-hhr-e2e');
     assert.equal(env.VITE_FIRESTORE_EMULATOR_HOST, '127.0.0.1:18081');
-    assert.equal(env.VITE_GOOGLE_SIGN_IN_CLIENT_ID, '');
     assert.equal(env.VITE_FIREBASE_API_KEY_B64, '');
     assert.equal(env.VITE_UNEXPECTED_FLAG, '');
     assert.deepEqual(parent, before);

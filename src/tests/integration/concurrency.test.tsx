@@ -30,10 +30,6 @@ const mockDailyRecordRepositoryPort = {
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 const ui = createCensusTestUIValue({ error: mockNotificationError });
 
-vi.mock('../../firebaseConfig', () => ({
-  auth: { onAuthStateChanged: vi.fn(() => () => {}) },
-}));
-
 const mockDate = '2024-12-28';
 
 const createWrapper = () => {

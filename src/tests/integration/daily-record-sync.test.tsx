@@ -67,16 +67,6 @@ const timingsOf = (operation: string) => {
     .map(({ context }) => ({ count: context?.count, degradedCount: context?.degradedCount }));
 };
 
-// Mock Firebase Auth
-vi.mock('../../firebaseConfig', () => ({
-  auth: {
-    onAuthStateChanged: vi.fn(cb => {
-      cb({ uid: 'test-user-123' }); // Simulate logged in user
-      return () => {}; // Unsubscribe
-    }),
-  },
-}));
-
 // Mock Utils
 vi.mock('../../services/utils/errorService', () => ({
   getUserFriendlyErrorMessage: vi.fn(_err => 'Friendly Error'),

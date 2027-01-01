@@ -42,10 +42,9 @@ describe('netlify security headers', () => {
     expect(netlifyToml).not.toContain('https://generativelanguage.googleapis.com');
     expect(netlifyToml).not.toContain('https://fonts.googleapis.com');
     expect(netlifyToml).not.toContain('https://fonts.gstatic.com');
+    expect(netlifyToml).not.toContain('accounts.google.com/gsi');
     for (const route of ['/*', '/documentos/escanear-demo*']) {
-      expect(extractHeaderBlock(netlifyToml, route)).toContain(
-        "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;"
-      );
+      expect(extractHeaderBlock(netlifyToml, route)).toContain("style-src 'self' 'unsafe-inline';");
     }
   });
 
