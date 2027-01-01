@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as renderBare,
+  renderHook as renderHookBare,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const service = vi.hoisted(() => ({
@@ -7,16 +15,6 @@ const service = vi.hoisted(() => ({
   save: vi.fn(),
   history: vi.fn(),
   current: vi.fn(),
-}));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => ({
-    R1: {
-      patientName: 'Paciente sintético',
-      cie10Code: 'F23',
-      cie10Description: 'Trastornos psicóticos agudos y transitorios',
-      specialty: 'Psiquiatría',
-    },
-  }),
 }));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordsRangeFromFirestore: service.history,
@@ -31,6 +29,31 @@ vi.mock('@/features/census/services/specialtyJevClient', () => ({
 import { SpecialtyRulesWindow } from '@/features/census/components/specialty-round/SpecialtyRulesWindow';
 
 import { useSpecialtyRulesEditor } from '@/features/census/components/specialty-round/useSpecialtyRulesEditor';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+
+const ui = createCensusTestUIValue();
+const dailyRecord = createCensusTestDailyRecordValue({
+  beds: {
+    R1: DataFactory.createMockPatient('R1', {
+      patientName: 'Paciente sintético',
+      cie10Code: 'F23',
+      cie10Description: 'Trastornos psicóticos agudos y transitorios',
+      specialty: 'Psiquiatría',
+    }),
+  },
+});
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui} dailyRecord={dailyRecord}>
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
+const renderHook = <Result,>(callback: () => Result) => renderHookBare(callback, { wrapper });
 
 describe('admin specialty rules panel', () => {
   beforeEach(() => {

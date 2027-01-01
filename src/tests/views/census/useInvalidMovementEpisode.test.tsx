@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook as renderHookBare } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useInvalidMovementEpisode } from '@/features/census/hooks/useInvalidMovementEpisode';
 import { TRANSFER_INVALID_CONFIRM_DIALOG } from '@/features/census/controllers/censusMovementActionConfirmController';
 import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
 const uiMocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -17,16 +19,18 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }))
 vi.mock('@/hooks/useStabilityRules', () => ({
   useStabilityRules: () => ({ canPerformActions: true }),
 }));
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => ({ confirm: uiMocks.confirm }),
-  useNotification: () => ({ error: uiMocks.error, warning: uiMocks.warning }),
-}));
 vi.mock('@/services/census/invalidClinicalEpisodeService', () => ({
   markClinicalEpisodeInvalid: markInvalidMock,
 }));
 vi.mock('@/features/census/controllers/invalidEpisodePreviousDayCleanup', () => ({
   cleanAndDescribePreviousDay: cleanPreviousDayMock,
 }));
+
+const ui = createCensusTestUIValue(uiMocks);
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui}>{children}</CensusTestHarness>
+);
+const renderHook = <Result,>(callback: () => Result) => renderHookBare(callback, { wrapper });
 
 describe('useInvalidMovementEpisode', () => {
   beforeEach(() => {

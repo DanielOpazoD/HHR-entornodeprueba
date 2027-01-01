@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StatisticalDischargeProvenanceBadge } from '@/features/census/components/StatisticalDischargeProvenanceBadge';
 import type { RayenHospitalizationReportResult } from '@/features/rayen-import/census-status';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
 const notifications = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const downloadReport = vi.hoisted(() =>
   vi.fn<(episodeId: string) => Promise<RayenHospitalizationReportResult>>()
 );
-vi.mock('@/context/UIContext', () => ({ useNotification: () => notifications }));
 vi.mock('@/features/rayen-import/census-status', () => ({
   loadRayenHospitalizationBridge: vi.fn(async () => ({
     requestRayenStatisticalDischargeReport: downloadReport,
@@ -24,16 +24,18 @@ describe('statistical discharge download feedback', () => {
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce({ ok: true, opened: true });
     render(
-      <StatisticalDischargeProvenanceBadge
-        clinicalEpisodeId="900001"
-        patientName="Paciente Sintético"
-        provenance={{
-          source: 'gestion_camas',
-          lineageId: 'synthetic-movement',
-          syncRunId: 'synthetic-run',
-          classifiedAt: '2026-04-03T12:00:00.000Z',
-        }}
-      />
+      <CensusTestHarness ui={createCensusTestUIValue(notifications)}>
+        <StatisticalDischargeProvenanceBadge
+          clinicalEpisodeId="900001"
+          patientName="Paciente Sintético"
+          provenance={{
+            source: 'gestion_camas',
+            lineageId: 'synthetic-movement',
+            syncRunId: 'synthetic-run',
+            classifiedAt: '2026-04-03T12:00:00.000Z',
+          }}
+        />
+      </CensusTestHarness>
     );
     fireEvent.click(screen.getByRole('button', { name: /Descargar PDF del egreso/ }));
     const busy = screen.getByRole('button', { name: /Descargando/ });

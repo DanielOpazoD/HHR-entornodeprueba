@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook as renderHookBare } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
-import { useDailyRecordRecord } from '@/context/DailyRecordContext';
-import {
-  useDailyRecordBedActions,
-  useDailyRecordPersistenceActions,
-} from '@/context/useDailyRecordScopedActions';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { ShiftType } from '@/types/domain/dailyRecord';
@@ -29,25 +30,9 @@ vi.mock('@/context/AuditContext', () => ({
   }),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: mockSuccess, error: mockError }),
-}));
-
 vi.mock('@/context/StaffContext', () => ({
   useStaffContext: () => ({ nursesList: ['Enfermera A'] }),
 }));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: vi.fn(),
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordRecordReader: () => useDailyRecordRecord,
-  useDailyRecordBedActions: vi.fn(),
-  useDailyRecordPersistenceActions: vi.fn(),
-}));
-
-type BedActions = ReturnType<typeof useDailyRecordBedActions>;
 
 const bedActions = {
   updatePatient: vi.fn(),
@@ -94,8 +79,29 @@ const buildRecord = (overrides: Partial<DailyRecord> = {}): DailyRecord =>
     ...overrides,
   }) as DailyRecord;
 
-const setRecord = (record: DailyRecord | null) =>
-  vi.mocked(useDailyRecordRecord).mockReturnValue(record);
+const ui = createCensusTestUIValue({ success: mockSuccess, error: mockError });
+// One set of actions for the whole file: only the record changes between renders.
+const dailyRecordActions = createCensusTestDailyRecordValue({
+  record: null,
+  overrides: {
+    ...bedActions,
+    saveAndUpdate: vi.fn().mockResolvedValue(undefined),
+    patchRecord: mockPatch,
+  },
+});
+let dailyRecord = dailyRecordActions;
+const setRecord = (record: DailyRecord | null) => {
+  dailyRecord = {
+    ...dailyRecordActions,
+    record,
+    bootstrapPhase: record ? 'record_ready' : 'confirmed_empty',
+  };
+};
+
+// Read on every render, so a rerender after `setRecord` sees the new record.
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(CensusTestHarness, { ui, dailyRecord }, children);
+const renderHook = <Result>(callback: () => Result) => renderHookBare(callback, { wrapper });
 
 const renderScreen = (selectedShift: ShiftType, readOnly = false) =>
   renderHook(() =>
@@ -109,11 +115,6 @@ describe('useHandoffViewScreenModel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setRecord(buildRecord());
-    vi.mocked(useDailyRecordBedActions).mockReturnValue(bedActions as unknown as BedActions);
-    vi.mocked(useDailyRecordPersistenceActions).mockReturnValue({
-      saveAndUpdate: vi.fn().mockResolvedValue(undefined),
-      patchRecord: mockPatch,
-    });
   });
 
   afterEach(() => {

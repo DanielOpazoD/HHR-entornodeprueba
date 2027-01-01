@@ -1,45 +1,66 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
+import { renderHook as renderHookBare } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { useCensusViewModel } from '@/features/census/hooks/useCensusViewModel';
-import { useTableConfig } from '@/context/TableConfigContext';
 import * as statsCalculator from '@/services/calculations/statsCalculator';
 import * as censusPromptStateHook from '@/features/census/hooks/useCensusPromptState';
+import { getDefaultConfig } from '@/services/storage/tableConfigService';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestTableConfigValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { PatientStatus } from '@/types/domain/patientClassification';
 
-const contextState = vi.hoisted(() => ({
-  beds: null as Record<string, unknown> | null,
-  activeExtraBeds: [] as string[],
-  bootstrapPhase: 'local_only' as string,
-}));
-
-const POPULATED_BEDS = {
-  R1: { patientName: 'Patient 1', status: 'ESTABLE' },
-  R2: { patientName: 'Patient 2', status: 'CRITICO' },
+const contextState: {
+  beds: DailyRecord['beds'] | null;
+  activeExtraBeds: string[];
+  bootstrapPhase: DailyRecordContextType['bootstrapPhase'];
+  pageMargin: number;
+} = {
+  beds: null,
+  activeExtraBeds: [],
+  bootstrapPhase: 'local_only',
+  pageMargin: 24,
 };
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBootstrapPhase: () => contextState.bootstrapPhase,
-  useDailyRecordBeds: () => contextState.beds,
-  useDailyRecordMeta: () => ({
-    date: '2026-02-15',
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: contextState.activeExtraBeds,
+const POPULATED_BEDS = {
+  R1: DataFactory.createMockPatient('R1', {
+    patientName: 'Patient 1',
+    status: PatientStatus.ESTABLE,
   }),
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordDayActions: () => ({
-    createDay: vi.fn(),
-    resetDay: vi.fn(),
+  R2: DataFactory.createMockPatient('R2', {
+    patientName: 'Patient 2',
+    status: PatientStatus.GRAVE,
   }),
-}));
+};
 
 vi.mock('@/services/calculations/statsCalculator');
 vi.mock('@/features/census/hooks/useCensusPromptState', () => ({
   useCensusPromptState: vi.fn(),
 }));
-vi.mock('@/context/TableConfigContext');
+
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(
+    CensusTestHarness,
+    {
+      dailyRecord: createCensusTestDailyRecordValue({
+        date: '2026-02-15',
+        ...(contextState.beds ? { beds: contextState.beds } : { record: null }),
+        activeExtraBeds: contextState.activeExtraBeds,
+        overrides: { bootstrapPhase: contextState.bootstrapPhase },
+      }),
+      tableConfig: createCensusTestTableConfigValue({
+        config: { ...getDefaultConfig(), pageMargin: contextState.pageMargin },
+      }),
+    },
+    children
+  );
+const renderHook = <Result>(callback: () => Result) => renderHookBare(callback, { wrapper });
 
 describe('useCensusViewModel', () => {
   beforeEach(() => {
@@ -47,6 +68,7 @@ describe('useCensusViewModel', () => {
     contextState.beds = POPULATED_BEDS;
     contextState.activeExtraBeds = [];
     contextState.bootstrapPhase = 'local_only';
+    contextState.pageMargin = 24;
 
     vi.mocked(statsCalculator.calculateStats).mockReturnValue(
       DataFactory.createMockStatistics({
@@ -58,9 +80,6 @@ describe('useCensusViewModel', () => {
       status: 'available',
       date: '2026-02-14',
     });
-    vi.mocked(useTableConfig).mockReturnValue({ config: { pageMargin: 24 } } as ReturnType<
-      typeof useTableConfig
-    >);
   });
 
   it('returns empty visible beds and margin style when record does not exist', () => {
@@ -76,9 +95,7 @@ describe('useCensusViewModel', () => {
   it('builds visible beds from active extra beds and computes stats', () => {
     contextState.beds = POPULATED_BEDS;
     contextState.activeExtraBeds = ['BOX1'];
-    vi.mocked(useTableConfig).mockReturnValue({ config: { pageMargin: 20 } } as ReturnType<
-      typeof useTableConfig
-    >);
+    contextState.pageMargin = 20;
 
     const { result } = renderHook(() => useCensusViewModel('2026-02-15'));
 
@@ -94,7 +111,7 @@ describe('useCensusViewModel', () => {
     ['for a day only known locally so far', null, 'local_only', false],
     ['once the day is confirmed empty', null, 'confirmed_empty', true],
     ['for a populated day', POPULATED_BEDS, 'confirmed_empty', false],
-  ])('asks for the copy source only %s', (_case, beds, bootstrapPhase, enabled) => {
+  ] as const)('asks for the copy source only %s', (_case, beds, bootstrapPhase, enabled) => {
     contextState.beds = beds;
     contextState.bootstrapPhase = bootstrapPhase;
     renderHook(() => useCensusViewModel('2026-02-15'));
