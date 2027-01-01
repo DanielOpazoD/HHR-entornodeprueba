@@ -2,7 +2,6 @@ const { hospitalDateTimeParts } = require('../hospitalCalendarDay');
 const {
   applySantiagoCors,
   createRateLimiter,
-  createSantiagoHttpFunction,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 
@@ -81,9 +80,4 @@ const createLoginAppearanceHandler =
     return res.type('image/webp').send(bytes);
   };
 
-const createLoginAppearanceFunction = getFirestore =>
-  createSantiagoHttpFunction(createLoginAppearanceHandler(getFirestore), {
-    options: { timeoutSeconds: 15, memory: '256MiB', maxInstances: 10 },
-  });
-
-module.exports = { activeAppearance, createLoginAppearanceHandler, createLoginAppearanceFunction };
+module.exports = { activeAppearance, createLoginAppearanceHandler };

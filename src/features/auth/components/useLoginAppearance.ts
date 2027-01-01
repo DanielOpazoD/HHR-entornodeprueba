@@ -4,7 +4,9 @@ import { builtInImage, isUploadedImage, type Scenes } from '@/shared/loginAppear
 import type { LoginBackgroundMode } from '@/hooks/controllers/loginBackgroundModeController';
 
 const endpoint = () =>
-  resolveSantiagoHttpEndpoint('loginAppearanceSantiago', '', { allowLocalEmulator: true });
+  resolveSantiagoHttpEndpoint('eloisaExtensionPolicySantiago', '?surface=login', {
+    allowLocalEmulator: true,
+  });
 
 /** A missing policy, a cold function or a failed image never delays the form. */
 export function useLoginAppearance(mode: LoginBackgroundMode, signingIn: boolean) {
@@ -55,7 +57,7 @@ export function useLoginAppearance(mode: LoginBackgroundMode, signingIn: boolean
 
   const scene = scenes?.[mode];
   const id = scene?.image ?? '';
-  const url = builtInImage(id) ?? (isUploadedImage(id) ? endpoint() + '?image=' + id : '');
+  const url = builtInImage(id) ?? (isUploadedImage(id) ? endpoint() + '&image=' + id : '');
   useEffect(() => {
     if (!url || signingIn || loaded === url) return;
     const photo = new Image();
