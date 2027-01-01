@@ -64,38 +64,76 @@ const {
  */
 
 /**
+ * Extracts clinical episode IDs referenced inside a raw patch value (bed object, crib object,
+ * or scalar clinicalEpisodeId string).
+ *
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+const extractEpisodeIdsFromPatchValue = value => {
+  /** @type {string[]} */
+  const ids = [];
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed) ids.push(trimmed);
+    return ids;
+  }
+  if (!value || typeof value !== 'object') return ids;
+  const record = /** @type {JsonRecord} */ (value);
+  if (typeof record.clinicalEpisodeId === 'string' && record.clinicalEpisodeId.trim()) {
+    ids.push(record.clinicalEpisodeId.trim());
+  }
+  const crib = record.clinicalCrib;
+  if (crib && typeof crib === 'object') {
+    const cribEpisodeId = /** @type {JsonRecord} */ (crib).clinicalEpisodeId;
+    if (typeof cribEpisodeId === 'string' && cribEpisodeId.trim()) {
+      ids.push(cribEpisodeId.trim());
+    }
+  }
+  return ids;
+};
+
+/**
  * Collects beds in `remoteData` whose specialty provenance can affect this patch:
  * every touched bed plus any source bed sharing an episode with a touched bed (e.g. bed move).
  * Returns `undefined` when the root `beds` map itself is patched (verify all beds).
  *
  * @param {DailyRecordDoc} remoteData
- * @param {DailyRecordDoc} patchedRecord
- * @param {JsonRecord} authorizedPatch
+ * @param {JsonRecord} rawPatch
  * @param {ParsedSpecialtyIntent | null} specialtyIntent
  * @returns {Set<string> | undefined}
  */
-const collectPatchSpecialtyAuditBedIds = (
-  remoteData,
-  patchedRecord,
-  authorizedPatch,
-  specialtyIntent
-) => {
-  if (Object.hasOwn(authorizedPatch, 'beds')) return undefined;
+const collectPatchSpecialtyAuditBedIds = (remoteData, rawPatch, specialtyIntent) => {
+  if (Object.hasOwn(rawPatch, 'beds')) return undefined;
   /** @type {Set<string>} */
   const relevantBedIds = new Set();
-  for (const path of Object.keys(authorizedPatch)) {
-    if (!path.startsWith('beds.')) continue;
-    const bedId = path.split('.')[1] || '';
-    if (bedId) relevantBedIds.add(bedId);
-  }
-  if (specialtyIntent?.bedId) relevantBedIds.add(specialtyIntent.bedId);
-  if (relevantBedIds.size === 0) return relevantBedIds;
-
   /** @type {Set<string>} */
   const touchedEpisodes = new Set();
+  for (const [path, value] of Object.entries(rawPatch)) {
+    if (!path.startsWith('beds.')) continue;
+    const segments = path.split('.');
+    const bedId = segments[1] || '';
+    if (!bedId) continue;
+    relevantBedIds.add(bedId);
+    if (
+      segments.length === 2 ||
+      (segments.length === 3 && segments[2] === 'clinicalCrib') ||
+      path.endsWith('.clinicalEpisodeId')
+    ) {
+      for (const episodeId of extractEpisodeIdsFromPatchValue(value)) {
+        touchedEpisodes.add(episodeId);
+      }
+    }
+  }
+  if (specialtyIntent?.bedId) relevantBedIds.add(specialtyIntent.bedId);
+  if (typeof specialtyIntent?.episodeId === 'string' && specialtyIntent.episodeId.trim()) {
+    touchedEpisodes.add(specialtyIntent.episodeId.trim());
+  }
+  if (relevantBedIds.size === 0) return relevantBedIds;
+
   for (const bedId of relevantBedIds) {
     for (const target of /** @type {const} */ (['bed', 'clinicalCrib'])) {
-      const patient = getPatient(patchedRecord, bedId, target);
+      const patient = getPatient(remoteData, bedId, target);
       const episodeId =
         typeof patient?.clinicalEpisodeId === 'string' ? patient.clinicalEpisodeId.trim() : '';
       if (episodeId) touchedEpisodes.add(episodeId);
@@ -290,6 +328,13 @@ const createPatchHandler =
         if (intentionalBedClear) assertExactExpectedVersion({ snapshot, expectedLastUpdated });
         else assertExpectedVersion({ snapshot, expectedLastUpdated });
         assertExpectedRevision({ snapshot, syncContract });
+        const auditBedIds = collectPatchSpecialtyAuditBedIds(remoteData, patch, specialtyIntent);
+        await assertTrustedSpecialtyAssignments({
+          transaction,
+          hospitalRef,
+          records: [remoteData],
+          bedIds: auditBedIds,
+        });
         if (specialtyIntent && specialtyEnabled && !specialtyPolicySnapshot?.exists) {
           throw new HttpsError(
             'failed-precondition',
@@ -401,18 +446,6 @@ const createPatchHandler =
                 fields: RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
               })
             : patchedCandidate;
-        const auditBedIds = collectPatchSpecialtyAuditBedIds(
-          remoteData,
-          patchedRecord,
-          authorizedPatch,
-          specialtyIntent
-        );
-        await assertTrustedSpecialtyAssignments({
-          transaction,
-          hospitalRef,
-          records: [remoteData],
-          bedIds: auditBedIds,
-        });
         const specialtyFieldsBefore = specialtyFieldSnapshot(patchedRecord);
         const specialtyDecisions = protectSpecialtyDecisions({
           remoteRecord: remoteData,

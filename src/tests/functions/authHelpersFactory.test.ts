@@ -202,7 +202,8 @@ describe('functions authHelpersFactory', () => {
           get: async () => {
             if (name === 'config' && id === 'roles') {
               roleReads += 1;
-              return { exists: true, data: () => ({ 'doc@example.com': roleValue }) };
+              const capturedRole = roleValue;
+              return { exists: true, data: () => ({ 'doc@example.com': capturedRole }) };
             }
             return { exists: false, data: () => ({}) };
           },
@@ -214,23 +215,26 @@ describe('functions authHelpersFactory', () => {
     await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('doctor_urgency');
     expect(roleReads).toBe(1);
 
+    // Role mutation in Firestore stays hidden within TTL on normal calls.
+    roleValue = 'admin';
     clock += 10_000;
     await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('doctor_urgency');
     expect(roleReads).toBe(1);
 
-    // Explicit bypass (login / role mutations) reads fresh immediately and updates cache.
-    roleValue = 'admin';
+    // Explicit bypass (login / role mutations / DICOM renewal) reads fresh immediately and updates cache.
     await expect(
       helpers.resolveRoleForEmail('doc@example.com', undefined, { bypassRolesCache: true })
     ).resolves.toBe('admin');
     expect(roleReads).toBe(2);
 
-    // Subsequent normal call sees refreshed role without another read until TTL expires.
+    // Subsequent normal call sees refreshed role and stays cached even if Firestore changes again.
+    roleValue = 'nurse_hospital';
     await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('admin');
     expect(roleReads).toBe(2);
 
+    // After TTL expires, normal call reads fresh from Firestore.
     clock += 25_000;
-    await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('admin');
+    await expect(helpers.resolveRoleForEmail('doc@example.com')).resolves.toBe('nurse_hospital');
     expect(roleReads).toBe(3);
   });
 });
