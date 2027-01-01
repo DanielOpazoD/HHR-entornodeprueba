@@ -5,7 +5,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
 const remote = vi.hoisted(() => ({
-  enabled: false,
   record: null as DailyRecord | null,
   writePatch: vi.fn(),
 }));
@@ -21,6 +20,7 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { applyPatches } from '@/utils/patchUtils';
@@ -87,7 +87,7 @@ describe('a direct write acknowledges only its own edit', () => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-24T12:00:00.000Z'));
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     remote.record = baseRecord();
     remote.writePatch.mockReset();
     remote.writePatch.mockImplementation(async (_date: string, patch: DailyRecordPatch) => {
@@ -96,6 +96,7 @@ describe('a direct write acknowledges only its own edit', () => {
     await hospitalDB.dailyRecords.put(baseRecord());
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -126,13 +127,13 @@ describe('a direct write acknowledges only its own edit', () => {
   });
 
   it('an edit queued in another tab survives this tab writing directly from the same base', async () => {
-    remote.enabled = false;
+    setFirestoreEnabled(false);
     await updatePartialDetailed(
       date,
       { nursesDayShift: ['SINTETICA OTRA PESTANA'] },
       { authoringSession: captureAuthoringSession(), baseRecord: baseRecord() }
     );
-    remote.enabled = true;
+    setFirestoreEnabled(true);
     vi.setSystemTime(new Date('2026-10-24T13:00:00.000Z'));
     await updatePartialDetailed(
       date,

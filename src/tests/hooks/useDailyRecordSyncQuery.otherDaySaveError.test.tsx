@@ -56,17 +56,10 @@ const settle = async () => {
   });
 };
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-11-15T18:00:00Z'));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe('opening a day without census after a save of another day failed', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-15T18:00:00Z'));
   });
   afterEach(() => {
     cleanup();

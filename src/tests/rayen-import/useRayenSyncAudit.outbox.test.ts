@@ -5,6 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -30,10 +31,11 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 beforeEach(async () => {
   await hospitalDB.syncQueue.clear();
   await hospitalDB.dailyRecords.clear();
-  server.enabled = false;
+  setFirestoreEnabled(false);
   server.writes = 0;
 });
 afterEach(() => {
+  setFirestoreEnabled(true);
   vi.restoreAllMocks();
   localStorage.removeItem(SESSION_OWNER_KEY);
 });
@@ -123,7 +125,7 @@ it('recovers a legacy history conflict on the next sync, preserving concurrent e
     rayenSync: { runId: prior.id, by: prior.by, at: prior.startedAt, status: 'complete' },
     rayenSyncHistory: [prior],
   };
-  server.enabled = true;
+  setFirestoreEnabled(true);
   server.remoteDay = day;
   server.answer = { kind: 'accepts_with_receipt' };
   const local = {

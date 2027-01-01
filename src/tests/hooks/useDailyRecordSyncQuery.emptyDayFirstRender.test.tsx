@@ -141,26 +141,14 @@ const openDay = async (
   };
 };
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-11-15T18:00:00Z'));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-beforeEach(() => {
-  setFirestoreEnabled(true);
-});
-afterEach(() => {
-  setFirestoreEnabled(true);
-});
-
 describe('opening a day without census', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-15T18:00:00Z'));
+    setFirestoreEnabled(true);
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     cleanup();
     onlineManager.setOnline(true);
     vi.useRealTimers();
