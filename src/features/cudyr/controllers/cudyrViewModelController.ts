@@ -2,7 +2,7 @@ import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
 import { LOCAL_PENDING_SAVE_ISSUE } from '@/services/cudyr/cudyrMonthProjectionMerge';
-import { cudyrReportIsVerified } from '@/services/cudyr/cudyrReportCache';
+import { cudyrReportIsVerified } from '@/features/cudyr/services/cudyrReportCache';
 import { cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import type {
   CudyrReportDataset,

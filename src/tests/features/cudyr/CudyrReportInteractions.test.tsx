@@ -8,7 +8,7 @@ import {
   reportPatient,
 } from '../../services/cudyr/reportFixtures';
 import { CudyrActualDischargeDialog } from '@/features/cudyr/components/CudyrActualDischargeDialog';
-import { correctCudyrDischarge } from '@/services/cudyr/cudyrDischargeService';
+import { correctCudyrDischarge } from '@/features/cudyr/services/cudyrDischargeService';
 import { useCudyrReport } from '@/features/cudyr/hooks/useCudyrReport';
 import { renderHook, act } from '@testing-library/react';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
@@ -29,11 +29,12 @@ const render = createAuthRender(
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-editor' }) },
 }));
-vi.mock('@/services/cudyr/cudyrDischargeService', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/cudyr/cudyrDischargeService')>();
+vi.mock('@/features/cudyr/services/cudyrDischargeService', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/features/cudyr/services/cudyrDischargeService')>();
   return { ...actual, correctCudyrDischarge: vi.fn() };
 });
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+vi.mock('@/features/cudyr/services/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
 }));
 const props = {

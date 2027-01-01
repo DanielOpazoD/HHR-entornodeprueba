@@ -2,8 +2,8 @@ import { CudyrCensusApprovalButton } from './CudyrCensusApprovalButton';
 import { CheckCircle2, CircleAlert, Database, Info, RefreshCw } from 'lucide-react';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
-import { lastDayOfMonth } from '@/services/cudyr/cudyrReportCache';
-import { cudyrMomentLabel } from '@/services/cudyr/cudyrReportPresentation';
+import { lastDayOfMonth } from '@/features/cudyr/services/cudyrReportCache';
+import { cudyrMomentLabel } from '@/features/cudyr/services/cudyrReportPresentation';
 import type { CudyrViewModel } from '../controllers/cudyrViewModelController';
 
 export const CudyrArchiveStatus = ({

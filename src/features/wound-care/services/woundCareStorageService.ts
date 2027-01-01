@@ -14,7 +14,7 @@ import {
   resolveBackupStorage,
   createBackupMutationResultFromError,
   type BackupStorageMutationResult,
-} from '@/services/backup/backupStorageRuntimeSupport';
+} from '@/features/wound-care/services/backupStorageRuntimeSupport';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 // ============================================================================

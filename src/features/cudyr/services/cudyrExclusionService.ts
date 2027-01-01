@@ -4,7 +4,7 @@ import {
   callCudyrFunction,
   readAllCudyrPages,
   type CudyrFunctionEndpoint,
-} from './cudyrFunctionsCall';
+} from '@/services/cudyr/cudyrFunctionsCall';
 
 /** Each call is its own operation, begun when the person acts: the guard is taken here. */
 const call = <T>(endpoint: CudyrFunctionEndpoint, request: unknown, signal?: AbortSignal) =>

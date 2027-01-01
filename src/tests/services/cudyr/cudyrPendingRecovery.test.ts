@@ -11,7 +11,7 @@ vi.mock('@/services/cudyr/cudyrSupplementService', () => ({
   importCudyrSupplement: vi.fn(),
   loadCudyrSupplements: vi.fn(),
 }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
+vi.mock('@/features/cudyr/services/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
 const now = new Date('2026-10-18T15:00:00Z'); // Before noon in Rapa Nui: last closed night is 16.
 const setup = () => {
   const data = buildCudyrReport(

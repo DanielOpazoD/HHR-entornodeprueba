@@ -68,16 +68,19 @@ vi.mock('@/features/laboratory', () => ({
 vi.mock('@/features/radiology/services/mmradService', () => ({
   searchMMRADExams: vi.fn(async () => ({ examenes: [] })),
 }));
-vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/application/clinical-documents/clinicalDocumentUseCases')
-  >()),
-  executePersistClinicalDocumentDraft: vi.fn(async () => ({
-    status: 'success',
-    data: null,
-    issues: [],
-  })),
-}));
+vi.mock(
+  '@/features/clinical-documents/services/clinicalDocumentUseCases',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/clinical-documents/services/clinicalDocumentUseCases')
+    >()),
+    executePersistClinicalDocumentDraft: vi.fn(async () => ({
+      status: 'success',
+      data: null,
+      issues: [],
+    })),
+  })
+);
 
 const date = '2026-03-06';
 const patients = ['11.111.111-1', '22.222.222-2'].map((rut, index) =>

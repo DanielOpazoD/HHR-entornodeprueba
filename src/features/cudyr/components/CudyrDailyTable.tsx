@@ -1,5 +1,5 @@
 import { CudyrHistoricalSourceDialog } from './CudyrHistoricalSourceDialog';
-import { cudyrHasHistoricalEvidence } from '@/services/cudyr/cudyrReportPresentation';
+import { cudyrHasHistoricalEvidence } from '@/features/cudyr/services/cudyrReportPresentation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CircleAlert,
@@ -12,7 +12,7 @@ import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { CudyrMovementsDialog } from './CudyrMovementsDialog';
 import type { CudyrReportDayCoverage, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { CUDYR_EXCLUSION_SHORT_LABELS } from '@/types/domain/cudyrExclusion';
-import { CUDYR_GROUP_LABELS } from '@/services/cudyr/cudyrReportPresentation';
+import { CUDYR_GROUP_LABELS } from '@/features/cudyr/services/cudyrReportPresentation';
 import { cudyrControlStatus, cudyrCompactMoment } from '@/features/cudyr/report/cudyrDailyControl';
 import { cudyrDailyExclusionTarget } from '@/services/cudyr/cudyrReportFacts';
 

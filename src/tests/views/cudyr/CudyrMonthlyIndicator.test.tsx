@@ -4,8 +4,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CudyrMonthlyIndicator } from '@/features/cudyr/public';
 import { clinicalIndicatorSlot } from '@/features/cudyr/hooks/useCudyrIndicatorRead';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
 import type { RayenSyncMeta } from '@/types/domain/rayenSync';
 import {
   readCudyrIndicatorSummary,

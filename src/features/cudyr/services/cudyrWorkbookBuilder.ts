@@ -14,7 +14,7 @@ import {
   type CudyrWorkbookSummary,
   type CudyrWorkbookTotals,
   type ResolvedCudyrWorkbookLabels,
-} from './cudyrWorkbookSections';
+} from '@/features/cudyr/services/cudyrWorkbookSections';
 
 const addDailySummaryTable = (
   sheet: Worksheet,

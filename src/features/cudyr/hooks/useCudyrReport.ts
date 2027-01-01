@@ -10,10 +10,10 @@ import {
   cudyrReportCache,
   cudyrReportReadIncomplete,
   monthsSpannedByRange,
-} from '@/services/cudyr/cudyrReportCache';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+} from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
 import { authoringSessionScope } from '@/services/session/authoringSession';
-import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
+import { readPendingCudyrEpisodes } from '@/features/cudyr/services/cudyrPendingRead';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 
 const CACHE_FRESH_MS = 120_000;

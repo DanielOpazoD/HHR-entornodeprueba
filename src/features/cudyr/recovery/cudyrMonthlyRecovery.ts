@@ -3,9 +3,15 @@ import {
   CudyrExtensionTimeout,
   cudyrMonthlyReportPorts,
 } from '@/services/cudyr/cudyrMonthlyReportCapture';
-import { cudyrReportCache, cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
+import {
+  cudyrReportCache,
+  cudyrReportReadIncomplete,
+} from '@/features/cudyr/services/cudyrReportCache';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
-import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
+import {
+  loadCudyrReport,
+  type CudyrReportSources,
+} from '@/features/cudyr/services/cudyrReportLoader';
 import { LOCAL_PENDING_SAVE_ISSUE } from '@/services/cudyr/cudyrMonthProjectionMerge';
 import { monthlySourceIsFinal } from '@/services/cudyr/cudyrMonthlyProjection';
 import { verifyCudyrMonthlySources } from './cudyrMonthlyVerification';

@@ -5,7 +5,7 @@ import {
   LIGHTBOX_MAX_SCALE,
   LIGHTBOX_MIN_SCALE,
   useImageLightboxZoom,
-} from '@/hooks/useImageLightboxZoom';
+} from '@/features/wound-care/hooks/useImageLightboxZoom';
 
 describe('useImageLightboxZoom', () => {
   it('clamps scale within bounds and tracks zoomed state', () => {

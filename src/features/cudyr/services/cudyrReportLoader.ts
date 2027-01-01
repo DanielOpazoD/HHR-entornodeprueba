@@ -1,19 +1,19 @@
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { addCalendarDays, diffCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
-import { projectCudyrPeriod } from './cudyrProjectionEngine';
-import { loadPersistedCudyrRange } from './cudyrPersistedRangeLoader';
-import { sliceCudyrReportDataset } from './cudyrMonthProjectionService';
+import { projectCudyrPeriod } from '@/services/cudyr/cudyrProjectionEngine';
+import { loadPersistedCudyrRange } from '@/features/cudyr/services/cudyrPersistedRangeLoader';
+import { sliceCudyrReportDataset } from '@/services/cudyr/cudyrMonthProjectionService';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import {
   probeOfficialCudyrReport,
   decodeOfficialCudyrReport,
   saveOfficialCudyrReport,
-} from './cudyrOfficialReport';
-import { cudyrReportCache } from './cudyrReportCache';
-import { loadCudyrVerifiedContexts } from './cudyrVerifiedContextService';
-import { loadCudyrCensusSources } from './cudyrCensusSourceService';
-import { loadCudyrSupplements } from './cudyrSupplementService';
-import { readCudyrExclusions } from './cudyrExclusionService';
+} from '@/features/cudyr/services/cudyrOfficialReport';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrVerifiedContexts } from '@/features/cudyr/services/cudyrVerifiedContextService';
+import { loadCudyrCensusSources } from '@/services/cudyr/cudyrCensusSourceService';
+import { loadCudyrSupplements } from '@/services/cudyr/cudyrSupplementService';
+import { readCudyrExclusions } from '@/features/cudyr/services/cudyrExclusionService';
 import {
   getRecordFromFirestoreDetailed,
   getRecordsRangeFromFirestore,
@@ -22,11 +22,14 @@ import {
   readCudyrHistory,
   readCudyrCaptures,
   readCudyrEpisodeCaptures,
-} from './cudyrHistoryService';
-import { readCudyrDischarges, readCudyrDischargeAudit } from './cudyrDischargeService';
-import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
-import { type CudyrReportInput } from './cudyrReportModel';
-import { collectCudyrDailyFacts } from './cudyrReportFacts';
+} from '@/services/cudyr/cudyrHistoryService';
+import {
+  readCudyrDischarges,
+  readCudyrDischargeAudit,
+} from '@/features/cudyr/services/cudyrDischargeService';
+import { readPendingCudyrEpisodes } from '@/features/cudyr/services/cudyrPendingRead';
+import { type CudyrReportInput } from '@/services/cudyr/cudyrReportModel';
+import { collectCudyrDailyFacts } from '@/services/cudyr/cudyrReportFacts';
 import type { CudyrHistoryCursor } from '@/types/domain/cudyrHistory';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';
 import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';

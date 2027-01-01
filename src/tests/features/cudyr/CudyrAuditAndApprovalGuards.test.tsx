@@ -12,19 +12,22 @@ import {
   mergeCudyrMonthProjection,
   readCudyrMonthProjection,
 } from '@/services/cudyr/cudyrMonthProjectionService';
-import { cudyrReportCache, cudyrReportIsVerified } from '@/services/cudyr/cudyrReportCache';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
-import { approveCudyrReconstructedCensus } from '@/services/cudyr/cudyrVerifiedContextService';
-import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
+import {
+  cudyrReportCache,
+  cudyrReportIsVerified,
+} from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
+import { approveCudyrReconstructedCensus } from '@/features/cudyr/services/cudyrVerifiedContextService';
+import { readPendingCudyrEpisodes } from '@/features/cudyr/services/cudyrPendingRead';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 
-vi.mock('@/services/cudyr/cudyrVerifiedContextService', () => ({
+vi.mock('@/features/cudyr/services/cudyrVerifiedContextService', () => ({
   approveCudyrReconstructedCensus: vi.fn(),
   loadCudyrVerifiedContexts: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('@/services/storage/sync/cudyrPendingRead', () => ({
+vi.mock('@/features/cudyr/services/cudyrPendingRead', () => ({
   readPendingCudyrEpisodes: vi.fn().mockResolvedValue([]),
 }));
 

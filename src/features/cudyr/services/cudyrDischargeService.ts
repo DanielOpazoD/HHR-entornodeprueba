@@ -6,7 +6,7 @@ import {
 import { defaultAuthRuntime, type AuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
-import { callCudyrFunction, type CudyrFunctionEndpoint } from './cudyrFunctionsCall';
+import { callCudyrFunction, type CudyrFunctionEndpoint } from '@/services/cudyr/cudyrFunctionsCall';
 import { normalizeDailyRecordAuthorityError } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import type {
   CorrectCudyrDischargeRequest,

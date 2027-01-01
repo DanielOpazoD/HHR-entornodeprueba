@@ -4,8 +4,8 @@ import {
   invokeSantiagoCallable,
 } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { callCudyrFunction } from '@/services/cudyr/cudyrFunctionsCall';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import {
   callRayenClinicalEnrichmentBatch,

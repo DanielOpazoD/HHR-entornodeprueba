@@ -2,7 +2,7 @@ import { MONTH_NAMES } from '@/constants/export';
 import type { Workbook, Worksheet } from 'exceljs';
 import type { CudyrReportTotals } from '@/types/domain/cudyrReport';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import type { CudyrCategory } from './cudyrSummary';
+import type { CudyrCategory } from '@/services/cudyr/cudyrSummary';
 
 export type CudyrWorkbookTotals = Pick<
   CudyrReportTotals,

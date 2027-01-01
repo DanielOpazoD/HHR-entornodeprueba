@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
+import { readPendingCudyrEpisodes } from '@/features/cudyr/services/cudyrPendingRead';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';

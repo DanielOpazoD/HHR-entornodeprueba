@@ -3,8 +3,8 @@ import ExcelJS from 'exceljs';
 import {
   buildCudyrWorkbook,
   type CudyrWorkbookSummary,
-} from '@/services/cudyr/cudyrWorkbookBuilder';
-import { CATEGORIES } from '@/services/cudyr/cudyrWorkbookSections';
+} from '@/features/cudyr/services/cudyrWorkbookBuilder';
+import { CATEGORIES } from '@/features/cudyr/services/cudyrWorkbookSections';
 
 const emptyCategories = () =>
   Object.fromEntries(CATEGORIES.map(category => [category, { intermedia: 0, media: 0 }]));

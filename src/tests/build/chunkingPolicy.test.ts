@@ -10,7 +10,9 @@ describe('chunkingPolicy', () => {
     const folder = '/repo/src/services/cudyr/';
     expect(chunkForModule(folder + 'CudyrScoreUtils.ts')).toBe('cudyrSummary');
     expect(chunkForModule(folder + 'cudyrSummary.ts')).toBe('cudyrSummary');
-    expect(chunkForModule(folder + 'cudyrReportLoader.ts')).not.toBe('cudyrSummary');
+    expect(chunkForModule('/repo/src/features/cudyr/services/cudyrReportLoader.ts')).not.toBe(
+      'cudyrSummary'
+    );
   });
 
   it('never assigns app-level source modules to manual chunks', () => {
@@ -20,7 +22,7 @@ describe('chunkingPolicy', () => {
       '/repo/src/features/census/controllers/patientMovementController.ts',
       '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
       '/repo/src/application/backup-export/backupExportArchiveUseCases.ts',
-      '/repo/src/services/backup/backupStorageRuntimeSupport.ts',
+      '/repo/src/features/wound-care/services/backupStorageRuntimeSupport.ts',
     ];
     for (const p of appPaths) {
       expect(chunkForModule(p), `${p} should NOT be manually chunked`).toBeUndefined();

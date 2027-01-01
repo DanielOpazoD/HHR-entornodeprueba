@@ -12,7 +12,9 @@ import type { UserRole } from '@/types/authRoleTypes';
 import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 const mocks = vi.hoisted(() => ({ confirm: vi.fn(), reauth: vi.fn(), role: 'admin' as UserRole }));
 vi.unmock('@/context/AuthContext');
-vi.mock('@/services/auth/confirmAdminSession', () => ({ confirmAdminSession: mocks.reauth }));
+vi.mock('@/features/admin/services/confirmAdminSession', () => ({
+  confirmAdminSession: mocks.reauth,
+}));
 const render = createAuthRender(
   () =>
     createTestAuthValue({

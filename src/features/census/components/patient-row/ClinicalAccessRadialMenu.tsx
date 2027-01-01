@@ -9,7 +9,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { ClipboardList, FileText, FlaskConical, ScanLine, type LucideIcon } from 'lucide-react';
-import { useAnchoredRadialRing } from '@/components/shared/useAnchoredRadialRing';
+import { useAnchoredRadialRing } from '@/features/census/hooks/useAnchoredRadialRing';
 
 import {
   RADIAL_ARROW_SECTORS,

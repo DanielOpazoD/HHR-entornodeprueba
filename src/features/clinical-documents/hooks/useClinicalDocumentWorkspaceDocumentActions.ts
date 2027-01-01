@@ -15,7 +15,7 @@ import {
   buildClinicalDocumentActor,
   serializeClinicalDocument,
 } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
-import { executeCreateClinicalDocumentDraft } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { executeCreateClinicalDocumentDraft } from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { useAuditContext } from '@/context/AuditContext';

@@ -3,12 +3,15 @@ import * as pendingPolicy from '@/domain/cudyr/cudyrPending';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCudyrReport } from '@/features/cudyr/hooks/useCudyrReport';
-import { cudyrReportCache, cudyrReportIsVerified } from '@/services/cudyr/cudyrReportCache';
+import {
+  cudyrReportCache,
+  cudyrReportIsVerified,
+} from '@/features/cudyr/services/cudyrReportCache';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput } from '../../services/cudyr/reportFixtures';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+vi.mock('@/features/cudyr/services/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
 }));
 
@@ -833,7 +836,7 @@ describe('CUDYR cache across a page reload', () => {
     vi.resetModules();
     const session = await import('@/tests/utils/syntheticSession');
     session.admitSyntheticSession('owner-a', 'a');
-    return (await import('@/services/cudyr/cudyrReportCache')).cudyrReportCache;
+    return (await import('@/features/cudyr/services/cudyrReportCache')).cudyrReportCache;
   };
 
   it('keeps the month counters that date the census indicator', async () => {
