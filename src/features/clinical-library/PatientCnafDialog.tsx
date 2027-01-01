@@ -6,6 +6,7 @@ import type { PatientData } from '@/types/domain/patient';
 import { isClinicalFormRut } from './domain/forms/clinicalFormIdentity';
 import { formAgeAt } from './domain/forms/clinicalFormDates';
 import { isLibraryEntryVisible } from './domain/libraryVisibility';
+import { useLibraryDocuments } from './hooks/useLibraryDocuments';
 import { useLibraryVisibility } from './hooks/useLibraryVisibility';
 import { CnafExitConfirmation, CnafSheet } from './components/tools/CnafSheetTool';
 import { CNAF_TITLE } from './controllers/cnafSheetPrint';
@@ -29,7 +30,12 @@ interface PatientCnafDialogProps {
 }
 
 export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, date, onClose }) => {
-  const { snapshot, notice } = useLibraryVisibility({ enabled: true });
+  const visibility = useLibraryVisibility({ enabled: true });
+  const catalog = useLibraryDocuments(visibility, true);
+  const notice = visibility.notice ?? catalog.error;
+  const available =
+    isLibraryEntryVisible('registro-cnaf', visibility.snapshot) &&
+    !catalog.removedIds.includes('registro-cnaf');
   const [dirty, setDirty] = React.useState(false);
   const [pendingExit, setPendingExit] = React.useState(false);
   const cancelExit = () => setPendingExit(false);
@@ -47,7 +53,7 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
     <BaseModal
       isOpen
       onClose={() => (dirty ? setPendingExit(!pendingExit) : onClose())}
-      title={CNAF_TITLE + ' (CNAF)'}
+      title={catalog.titles.get('registro-cnaf') ?? CNAF_TITLE + ' (CNAF)'}
       icon={<Wind size={16} />}
       size="5xl"
     >
@@ -56,8 +62,11 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
           {notice}
         </p>
       )}
-      {isLibraryEntryVisible('registro-cnaf', snapshot) ? (
+      {available || dirty ? (
         <>
+          {!available && (
+            <p role="alert">La planilla fue retirada. Puedes terminar la edición actual.</p>
+          )}
           {pendingExit && (
             <CnafExitConfirmation dialogRef={modalRef} onCancel={cancelExit} onConfirm={onClose} />
           )}
@@ -74,7 +83,7 @@ export const PatientCnafDialog: React.FC<PatientCnafDialogProps> = ({ patient, d
           </div>
         </>
       ) : (
-        <p role="alert">La planilla CNAF está oculta por administración.</p>
+        <p role="alert">La planilla CNAF no está disponible por configuración del hospital.</p>
       )}
     </BaseModal>
   );

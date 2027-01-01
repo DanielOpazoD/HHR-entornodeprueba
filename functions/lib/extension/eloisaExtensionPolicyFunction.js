@@ -3,7 +3,6 @@
 const {
   applySantiagoCors,
   createRateLimiter,
-  createSantiagoHttpFunction,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 
@@ -139,20 +138,10 @@ const createEloisaExtensionPolicyHandler = ({
   }
 };
 
-/**
- * @param {{ getFirestore: () => { doc: (path: string) => { get: () => Promise<{ exists: boolean; data: () => unknown }> } } }} deps
- */
-const createEloisaExtensionPolicyFunction = deps =>
-  createSantiagoHttpFunction(createEloisaExtensionPolicyHandler(deps), {
-    options: { timeoutSeconds: 15, memory: '256MiB', maxInstances: 10 },
-    fallbackError: 'No se pudo consultar la política de módulos.',
-  });
-
 module.exports = {
   DEFAULT_POLICY,
   MODULE_KEYS,
   POLICY_DOC_PATH,
   sanitizePublicPolicy,
   createEloisaExtensionPolicyHandler,
-  createEloisaExtensionPolicyFunction,
 };

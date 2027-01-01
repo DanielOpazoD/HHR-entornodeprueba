@@ -7,6 +7,7 @@
  * y funcionan sin conexión.
  */
 
+import type { UploadedDocument } from './libraryDocuments';
 import type { ClinicalFormId } from './forms/clinicalFormTypes';
 
 export const LIBRARY_CATEGORY_IDS = ['forms', 'protocols', 'infographics', 'tools'] as const;
@@ -40,6 +41,7 @@ export interface LibraryDocumentEntry {
   sizeKb: number;
   keywords: string[];
   source?: string;
+  uploaded?: UploadedDocument;
   /** Keep the original print/blank-template action alongside its interactive editor. */
   editorId?:
     | ClinicalFormId

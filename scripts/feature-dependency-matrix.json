@@ -1,6 +1,6 @@
 {
   "features": {
-    "admin": ["census", "rayen-import", "reminders"],
+    "admin": ["auth", "census", "rayen-import", "reminders"],
     "analytics": [],
     "audit-documents": [],
     "auth": [],

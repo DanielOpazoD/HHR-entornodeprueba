@@ -12,6 +12,7 @@ export interface MedifEditorPatient {
 
 export interface MedifEditorProps {
   patients: ReadonlyArray<MedifEditorPatient>;
+  documentTitle?: string;
   onBack: () => void;
   onClose: () => void;
   onMinimize?: () => void;

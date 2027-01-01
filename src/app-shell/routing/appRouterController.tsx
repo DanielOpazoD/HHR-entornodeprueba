@@ -9,6 +9,7 @@ import {
   AuditView,
   CensusView,
   ConfigurationView,
+  LoginAppearanceView,
   CudyrView,
   DataView,
   HandoffView,
@@ -72,6 +73,11 @@ const SIMPLE_MODULE_ROUTE_DEFINITIONS: readonly SimpleModuleRouteDefinition[] = 
     module: 'FUNCTIONS_TELEMETRY',
     sectionName: 'Telemetría de Servicios',
     render: () => <SystemDiagnosticsView initialTabId="SERVICES" />,
+  },
+  {
+    module: 'LOGIN_APPEARANCE',
+    sectionName: 'Inicio de sesión',
+    render: () => <LoginAppearanceView />,
   },
   {
     module: 'CONFIGURATION',

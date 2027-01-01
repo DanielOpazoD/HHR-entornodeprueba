@@ -10,9 +10,11 @@ const FRAME_INTERVAL_MS = 100;
 export function LoginLandscape({
   mode,
   signingIn,
+  position,
 }: {
   mode: LoginBackgroundMode;
   signingIn: boolean;
+  position?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pulse = useRef(-Infinity);
@@ -102,6 +104,7 @@ export function LoginLandscape({
     <canvas
       key={mode}
       ref={canvas}
+      style={{ objectPosition: position }}
       width={1672}
       height={941}
       aria-hidden="true"

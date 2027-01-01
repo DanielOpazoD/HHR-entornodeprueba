@@ -406,11 +406,9 @@ const FUNCTION_GROUPS = [
   {
     exports: ['eloisaExtensionPolicySantiago'],
     load: () => {
-      const {
-        createEloisaExtensionPolicyFunction,
-      } = require('./lib/extension/eloisaExtensionPolicyFunction');
+      const { createPublicSettingsFunction } = require('./lib/publicSettings');
       return {
-        eloisaExtensionPolicySantiago: createEloisaExtensionPolicyFunction({
+        eloisaExtensionPolicySantiago: createPublicSettingsFunction({
           getFirestore: () =>
             activeTarget === 'eloisaExtensionPolicySantiago' && !process.env.FIRESTORE_EMULATOR_HOST
               ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {

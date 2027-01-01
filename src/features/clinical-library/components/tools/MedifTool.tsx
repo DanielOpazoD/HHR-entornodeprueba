@@ -37,6 +37,7 @@ export const MedifTool: React.FC<ToolComponentProps> = props => {
 
 const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = ({
   uid,
+  documentTitle,
   onBack,
   onClose,
   onMinimize,
@@ -72,6 +73,7 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
 
   return (
     <MedifEditor
+      documentTitle={documentTitle}
       patients={patients}
       onBack={onBack}
       onClose={onClose}

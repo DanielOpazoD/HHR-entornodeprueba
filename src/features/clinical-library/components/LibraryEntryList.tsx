@@ -18,7 +18,7 @@ const LibraryToolRow: React.FC<{
   isFavorite?: boolean;
   onToggleFavorite?: (entryId: string) => void;
 }> = ({ entry, flat, onOpen, isFavorite = false, onToggleFavorite }) => (
-  <li className="group flex min-h-9 items-center gap-0.5 rounded-md px-1 py-0.5 transition-colors hover:bg-medical-50/50 focus-within:bg-medical-50/40">
+  <li className="group flex min-h-9 items-center gap-0.5 rounded-md px-1 transition-colors hover:bg-medical-50/50 focus-within:bg-medical-50/40">
     <button
       type="button"
       data-testid={`library-tool-${entry.id}`}
@@ -58,7 +58,7 @@ const LibraryToolRow: React.FC<{
           'icon',
           isFavorite
             ? 'size-8 shrink-0 text-amber-500 hover:text-amber-600'
-            : 'size-8 shrink-0 text-slate-300 hover:text-amber-500'
+            : 'size-8 shrink-0 text-slate-400 hover:text-amber-500'
         )}
       >
         <Star size={14} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
@@ -73,7 +73,7 @@ const LibraryToolRow: React.FC<{
         className={buttonClassName(
           'ghost',
           'icon',
-          'size-8 shrink-0 text-slate-300 group-hover:text-medical-600 hover:text-medical-700'
+          'size-8 shrink-0 text-slate-500 group-hover:text-medical-600 hover:text-medical-700'
         )}
       >
         <ChevronRight size={15} aria-hidden="true" />
@@ -150,18 +150,18 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2">
       {visibleSections.map(section => {
         const headingId = `library-group-${section.id}`;
         return (
           <section key={section.id} aria-labelledby={headingId}>
             <h3
               id={headingId}
-              className="mb-1 border-b border-slate-200/80 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+              className="border-b border-slate-200/80 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
             >
               {section.heading}
             </h3>
-            <ul className="space-y-0.5">{section.entries.map(renderEntry)}</ul>
+            <ul className="divide-y divide-slate-100">{section.entries.map(renderEntry)}</ul>
           </section>
         );
       })}

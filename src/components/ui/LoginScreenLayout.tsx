@@ -18,6 +18,10 @@ interface LoginScreenLayoutProps {
   testId: string;
   authState?: string;
   scenery?: React.ReactNode;
+  image?: string;
+  position?: string;
+  message?: React.ReactNode;
+  preview?: boolean;
 }
 
 /** Shared, auth-free presentation: startup and the ready form keep the same geometry. */
@@ -28,8 +32,11 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
   testId,
   authState,
   scenery,
+  image = resolveLoginBackgroundImage(mode),
+  position,
+  message,
+  preview,
 }) => {
-  const image = resolveLoginBackgroundImage(mode);
   const backdropClass = mode === 'day' ? 'bg-[#10282c]' : 'bg-[#09171c]';
   const ModeIcon = mode === 'day' ? SunMedium : MoonStar;
   return (
@@ -38,44 +45,57 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
       data-auth-state={authState}
       data-background-mode={mode}
       data-background-image={image}
-      className="relative min-h-dvh overflow-x-clip bg-[#f3efe6]"
+      className={`@container relative overflow-x-clip bg-[#f3efe6] ${preview ? 'h-full' : 'min-h-dvh'}`}
     >
       <button
         type="button"
         onClick={onToggleMode}
         disabled={!onToggleMode}
-        className="absolute right-4 top-4 z-30 inline-flex h-9 items-center gap-2 rounded-full border border-white/40 bg-[#071d20]/45 px-3 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:bg-[#071d20]/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-default lg:right-6 lg:top-6"
+        className="absolute right-4 top-4 z-30 inline-flex h-9 items-center gap-2 rounded-full border border-white/40 bg-[#071d20]/45 px-3 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:bg-[#071d20]/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-default @min-[1024px]:right-6 @min-[1024px]:top-6"
         aria-label="Cambiar modo de fondo"
         title="Cambiar modo de fondo"
       >
         <ModeIcon className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden min-[400px]:inline">{mode === 'day' ? 'Día' : 'Noche'}</span>
+        <span className="hidden @min-[400px]:inline">{mode === 'day' ? 'Día' : 'Noche'}</span>
       </button>
 
-      <div className="relative z-10 grid min-h-dvh lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
+      <div
+        className={`relative z-10 grid @min-[1024px]:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] ${preview ? 'h-full' : 'min-h-dvh'}`}
+      >
         <aside
-          className={`absolute inset-x-0 top-0 h-36 overflow-hidden ${backdropClass} lg:relative lg:order-last lg:h-auto lg:min-h-dvh`}
+          className={`absolute inset-x-0 top-0 overflow-hidden ${message ? 'h-60' : 'h-36'} ${backdropClass} @min-[1024px]:relative @min-[1024px]:order-last @min-[1024px]:h-auto`}
           aria-label="Hospital Hanga Roa"
         >
           <div
             data-testid="login-background-image"
-            className="absolute inset-0 bg-cover bg-[58%_center] bg-no-repeat lg:bg-center"
-            style={{ backgroundImage: `url('${image}')` }}
+            className="absolute inset-0 bg-cover bg-[58%_center] bg-no-repeat @min-[1024px]:bg-center"
+            style={{ backgroundImage: `url('${image}')`, backgroundPosition: position }}
             aria-hidden="true"
           />
           {scenery}
           <div
-            className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,27,0.45)_0%,rgba(6,24,27,0.12)_46%,rgba(243,239,230,0.98)_100%)] lg:hidden"
+            className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,27,0.45)_0%,rgba(6,24,27,0.12)_46%,rgba(243,239,230,0.98)_100%)] @min-[1024px]:hidden"
+            style={
+              message
+                ? {
+                    background:
+                      'linear-gradient(180deg, #06181b70, #06181b55 55%, #06181b99 80%, #f3efe6 100%)',
+                  }
+                : undefined
+            }
             aria-hidden="true"
           />
           <div
-            className="absolute inset-0 hidden lg:block bg-[linear-gradient(180deg,rgba(4,20,24,0.08)_0%,rgba(4,20,24,0.12)_56%,rgba(4,20,24,0.72)_100%)]"
+            className="absolute inset-0 hidden @min-[1024px]:block bg-[linear-gradient(180deg,rgba(4,20,24,0.08)_0%,rgba(4,20,24,0.12)_56%,rgba(4,20,24,0.72)_100%)]"
             aria-hidden="true"
           />
+          {message}
         </aside>
-        <section className="relative flex min-h-dvh flex-col px-5 pb-4 pt-24 max-lg:[@media(max-height:600px)]:pt-16 sm:px-8 lg:bg-[#f3efe6] lg:px-8 lg:py-6">
-          <header className="absolute left-5 right-20 top-4 z-20 flex items-center justify-between sm:left-8 lg:static lg:right-auto lg:top-auto lg:z-auto lg:justify-start">
-            <div className="hidden items-center gap-3 lg:flex">
+        <section
+          className={`relative flex flex-col px-5 pb-4 ${message ? 'pt-52' : 'pt-24 @max-[1024px]:[@media(max-height:600px)]:pt-16'} @min-[640px]:px-8 @min-[1024px]:bg-[#f3efe6] @min-[1024px]:px-8 @min-[1024px]:py-6`}
+        >
+          <header className="absolute left-5 right-20 top-4 z-20 flex items-center justify-between @min-[640px]:left-8 @min-[1024px]:static @min-[1024px]:right-auto @min-[1024px]:top-auto @min-[1024px]:z-auto @min-[1024px]:justify-start">
+            <div className="hidden items-center gap-3 @min-[1024px]:flex">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300/80 bg-white/75 p-2 shadow-[0_8px_20px_-14px_rgba(15,23,42,0.5)]">
                 <img
                   src="/images/logos/logo_HHR.svg"
@@ -92,7 +112,7 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
                 <p className="mt-0.5 text-[11px] text-stone-600">Servicio de Hospitalizados</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 text-white drop-shadow-[0_1px_3px_rgba(4,20,24,0.8)] lg:hidden">
+            <div className="flex items-center gap-2.5 text-white drop-shadow-[0_1px_3px_rgba(4,20,24,0.8)] @min-[1024px]:hidden">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/45 bg-[#071d20]/35 p-2 backdrop-blur-md">
                 <img
                   src="/images/logos/logo_HHR.svg"
@@ -109,7 +129,7 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
             </div>
           </header>
 
-          <main className="mx-auto flex w-full max-w-[21rem] flex-1 flex-col justify-center py-3 lg:mx-0">
+          <main className="mx-auto flex w-full max-w-[21rem] flex-1 flex-col justify-center py-3 @min-[1024px]:mx-0">
             <div className="mb-6">
               <h1 className="font-display text-[1.85rem] font-semibold leading-tight tracking-[-0.025em] text-slate-950">
                 Iniciar sesión
@@ -118,7 +138,7 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
             {children}
           </main>
 
-          <footer className="login-support-footer mx-auto w-full max-w-[21rem] border-t border-stone-300/80 pt-2 text-[11px] leading-4 text-stone-600 lg:mx-0">
+          <footer className="login-support-footer mx-auto w-full max-w-[21rem] border-t border-stone-300/80 pt-2 text-[11px] leading-4 text-stone-600 @min-[1024px]:mx-0">
             <p>
               <span className="font-medium text-stone-700">
                 Hospital Hanga Roa · Rapa Nui, Chile

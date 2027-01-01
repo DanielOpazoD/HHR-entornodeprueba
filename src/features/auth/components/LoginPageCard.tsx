@@ -10,6 +10,7 @@ import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRunti
 import NursingAccessForm from './NursingAccessForm';
 
 interface LoginPageCardProps {
+  preview?: boolean;
   onIndividualLoginSuccess?: () => void;
   onIndividualBusyChange?: (busy: boolean) => void;
   onPreloadPostLoginRoute?: () => void;
@@ -44,6 +45,7 @@ const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
 );
 
 export const LoginPageCard: React.FC<LoginPageCardProps> = ({
+  preview,
   onIndividualLoginSuccess,
   onIndividualBusyChange,
   onPreloadPostLoginRoute,
@@ -88,6 +90,7 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
         <div className="space-y-4">
           {onIndividualLoginSuccess && (
             <NursingAccessForm
+              preview={preview}
               onSuccess={onIndividualLoginSuccess}
               onBusyChange={busy => {
                 if (busy) setShowInactivityNotice(false);
