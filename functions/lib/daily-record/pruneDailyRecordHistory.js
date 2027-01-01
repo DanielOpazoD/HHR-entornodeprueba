@@ -160,7 +160,10 @@ const runCudyrDayRevisionPrune = async ({
       indexData && typeof indexData.days === 'object' && indexData.days !== null
         ? /** @type {Record<string, { revision?: unknown } | undefined>} */ (indexData.days)
         : null;
-    if (!indexDays) continue;
+    const indexUpdatedMs =
+      indexData && typeof indexData.updatedAt === 'string' ? Date.parse(indexData.updatedAt) : NaN;
+    // Skip any month whose index changed within the grace window so active readers cannot lose a revision.
+    if (!indexDays || !Number.isFinite(indexUpdatedMs) || indexUpdatedMs > cutoffMs) continue;
     counts.monthsReviewed += 1;
     const daysCol = monthRef.collection('days');
     const revSnaps = await daysCol.select('date', 'revision', 'materializedAt').get();

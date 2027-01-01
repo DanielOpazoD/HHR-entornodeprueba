@@ -262,7 +262,10 @@ describe('bounded history-only pruning', () => {
                 id: '2026-10',
                 get: async () => ({
                   exists: true,
-                  data: () => ({ days: { '2026-10-01': { revision: 3 } } }),
+                  data: () => ({
+                    updatedAt: '2026-11-01T15:00:00.000Z',
+                    days: { '2026-10-01': { revision: 3 } },
+                  }),
                 }),
                 collection: () => ({
                   select: () => ({
