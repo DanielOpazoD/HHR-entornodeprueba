@@ -1,7 +1,9 @@
 import React from 'react';
 import clsx from 'clsx';
-import { resolveAdmissionDateOptions } from '@/features/census/domain/admissionDateOptions';
-import { resolveAdmissionTimePickerModel } from '@/features/census/domain/admissionTimeOptions';
+import {
+  resolveAdmissionDateOptions,
+  resolveAdmissionTimePickerModel,
+} from '@/features/census/domain/admissionDateOptions';
 import { LocalDemographicsState, Origin } from './types';
 import { DemographicsAdmissionOriginField } from './DemographicsAdmissionOriginField';
 import { DemographicsSexField } from './DemographicsSexField';

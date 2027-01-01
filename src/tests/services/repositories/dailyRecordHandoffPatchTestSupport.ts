@@ -70,12 +70,6 @@ vi.mock('@/services/repositories/repositoryConfig', () => ({
   isFirestoreEnabled: vi.fn(() => true),
   getFirestoreSyncState: vi.fn(() => ({ mode: 'enabled', reason: 'ready' })),
 }));
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
 const buildRecord = (date: string): DailyRecord => ({
   date,
   beds: {},

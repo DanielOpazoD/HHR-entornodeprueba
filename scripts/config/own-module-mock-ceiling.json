@@ -4,7 +4,7 @@
     "src/tests": 10,
     "src/tests/app-shell": 27,
     "src/tests/application": 27,
-    "src/tests/components": 141,
+    "src/tests/components": 120,
     "src/tests/context": 5,
     "src/tests/e2e": 1,
     "src/tests/emulator": 13,
@@ -16,7 +16,7 @@
     "src/tests/netlify": 2,
     "src/tests/rayen-import": 115,
     "src/tests/repro": 5,
-    "src/tests/services": 541,
+    "src/tests/services": 539,
     "src/tests/shared": 1,
     "src/tests/views": 226
   }

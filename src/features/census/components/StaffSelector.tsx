@@ -1,5 +1,15 @@
 import React from 'react';
-import { Users, Settings, Sun, Moon, ChevronDown, RefreshCw, type LucideIcon } from 'lucide-react';
+import {
+  Users,
+  Settings,
+  Sun,
+  Moon,
+  ChevronDown,
+  ChevronsDown,
+  ChevronsUp,
+  RefreshCw,
+  type LucideIcon,
+} from 'lucide-react';
 import { useStaffContext, type StaffContextType } from '@/context/StaffContext';
 import type { ShiftRoleStaffingMeta } from '@/services/staff/dailyRecordDetailedStaffing';
 import { listedStaffPerson, type NursingRole } from '@/services/staff/eloisaStaffIdentity';
@@ -12,7 +22,6 @@ import {
 } from '@/services/staff/staffSelectionPresentation';
 import { formatStaffDisplayName } from '@/features/census/services/staffDisplayName';
 import { partitionStaffOptions } from '@/services/staff/staffUsage';
-import { StaffMoreOptionsButton } from './StaffMoreOptionsButton';
 import { StaffSelectionNameHint } from './StaffSelectionNameHint';
 import {
   formatNurseCatalogNames,
@@ -209,12 +218,22 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
                   className="pointer-events-none absolute right-px xl:right-1 top-1/2 -translate-y-1/2 text-slate-500/80"
                 />
               )}
-              <StaffMoreOptionsButton
-                expanded={Boolean(showAllNames[key])}
-                count={groups.hidden.length}
-                label={label}
-                onClick={() => setShowAllNames(value => ({ ...value, [key]: !value[key] }))}
-              />
+              {groups.hidden.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllNames(value => ({ ...value, [key]: !value[key] }))}
+                  aria-expanded={Boolean(showAllNames[key])}
+                  aria-label={`${showAllNames[key] ? 'Ocultar' : 'Mostrar'} nombres menos usados de ${label}`}
+                  title={`${showAllNames[key] ? 'Ocultar' : 'Mostrar'} ${groups.hidden.length} nombres menos usados · últimos 90 censos locales`}
+                  className="absolute top-1/2 -translate-y-1/2 right-0 inline-flex size-6 items-center justify-center rounded-r-md text-slate-500/80 hover:bg-slate-100 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                >
+                  {showAllNames[key] ? (
+                    <ChevronsUp size={10} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <ChevronsDown size={10} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              )}
             </div>
           );
         })}

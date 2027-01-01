@@ -8,7 +8,7 @@ import {
   CensusMovementDateActionsCells,
   CensusMovementDateTimeCell,
 } from '@/features/census/components/CensusMovementDateActionsCells';
-import { CensusMovementPatientIdentity } from '@/features/census/components/CensusMovementPatientIdentity';
+import { CensusMovementPatientIdentity } from '@/features/census/components/CensusMovementPrimaryCells';
 import { CensusMovementPrimaryCells } from '@/features/census/components/CensusMovementPrimaryCells';
 import { CensusMovementSection } from '@/features/census/components/CensusMovementSection';
 import {

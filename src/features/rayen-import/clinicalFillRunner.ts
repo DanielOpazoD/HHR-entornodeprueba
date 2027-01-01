@@ -19,7 +19,7 @@ import { decodeClinicalReadRejection } from './domain/clinicalReadRetry';
 import { decodeClinicalReadFailure, type ClinicalReadFailure } from './contracts/clinicalReadError';
 import { readClinicalPatientSources } from './domain/clinicalPatientReaders';
 import { collectClinicalFillCandidates } from './domain/clinicalFillCandidates';
-import { createClinicalCheckpointAccumulator } from './domain/clinicalCheckpointAccumulator';
+import { createClinicalCheckpointAccumulator } from './domain/clinicalIncrementalSync';
 import { createClinicalWriteCoordinator } from './domain/clinicalWriteCoordinator';
 import type {
   ClinicalFillDeps,

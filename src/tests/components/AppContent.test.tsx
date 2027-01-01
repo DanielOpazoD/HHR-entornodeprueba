@@ -38,10 +38,6 @@ vi.mock('@/components/layout/DateStrip', () => ({
   },
 }));
 
-vi.mock('@/components/layout/StorageStatusBadge', () => ({
-  default: () => <div data-testid="storage-badge">StorageStatusBadge</div>,
-}));
-
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordRecord: () => null,
   useDailyRecordRecordReader: () => () => null,

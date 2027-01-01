@@ -14,7 +14,6 @@ import { usePatientSelection } from './usePatientSelection';
 import { usePatientSearchQuery } from './usePatientSearchQuery';
 import { PatientSearchResultItem } from '@/features/census/components/global-search/PatientSearchResultItem';
 import { PatientEpisodeTimeline } from '@/features/census/components/global-search/PatientEpisodeTimeline';
-import { SearchResultsSkeleton } from '@/features/census/components/global-search/SearchResultsSkeleton';
 import type {
   ClinicalDocSummary,
   GroupedEpisode,
@@ -47,6 +46,32 @@ interface ActiveClinicalDocumentsViewer {
   bedId: string;
   initialDocumentId?: string;
 }
+
+const SKELETON_ROW_COUNT = 4;
+
+const SearchResultsSkeleton: React.FC = () => (
+  <div className="py-1">
+    <div className="px-4 py-1.5">
+      <div className="h-2.5 bg-slate-100 rounded w-20 animate-pulse" />
+    </div>
+    {Array.from({ length: SKELETON_ROW_COUNT }, (_, i) => (
+      <div
+        key={i}
+        className="w-full px-4 py-3 flex items-center gap-3 border-l-2 border-transparent animate-pulse"
+      >
+        <div className="shrink-0 w-9 h-9 rounded-full bg-slate-200" />
+        <div className="flex-1 min-w-0 space-y-2">
+          <div className="h-3.5 bg-slate-200 rounded w-3/5" />
+          <div className="flex items-center gap-3">
+            <div className="h-2.5 bg-slate-100 rounded w-24" />
+            <div className="h-2.5 bg-slate-100 rounded w-16" />
+          </div>
+        </div>
+        <div className="shrink-0 h-4 w-8 bg-slate-100 rounded-full" />
+      </div>
+    ))}
+  </div>
+);
 
 // ---------------------------------------------------------------------------
 // Component
