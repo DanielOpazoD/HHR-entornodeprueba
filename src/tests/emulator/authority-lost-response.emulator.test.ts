@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,12 +8,11 @@ import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreR
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: null,
-}));
+});
 vi.mock('firebase/functions', () => ({ httpsCallable: () => invoke }));
 vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
   defaultFunctionsRuntime: { getRegionalFunctions: async () => ({}) },

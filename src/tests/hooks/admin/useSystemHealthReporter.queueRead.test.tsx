@@ -36,9 +36,6 @@ const renderHook = createAuthRenderHook(() =>
     }),
   })
 );
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
-}));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ isMutating: () => 0 }),
 }));

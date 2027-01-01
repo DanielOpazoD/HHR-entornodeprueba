@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as downloadBlobModule from '@/utils/downloadBlob';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { CensusMonthUnavailableError } from '@/services/storage/firestore/firestoreRecordQueries';
@@ -23,7 +24,15 @@ vi.mock('@/utils/excelValidation', () => ({
   validateExcelExport: () => ({ valid: true }),
   XLSX_MIME_TYPE: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.saveAs }));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(mocks.saveAs as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExport';
 

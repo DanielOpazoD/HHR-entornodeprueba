@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 /**
  * Synthetic-only: a day written while the old medical handoff existed keeps its fields after the
  * handoff's queue and save path were retired. Reading it, merging a census edit over another
@@ -27,11 +28,15 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 
 const download = vi.hoisted(() => ({ blob: null as Blob | null }));
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (blob: Blob) => {
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi.spyOn(downloadBlobModule, 'downloadBlob').mockImplementation(blob => {
     download.blob = blob;
-  },
-}));
+  });
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 const OWNER = 'user:synthetic-retired-fields';
 const signedA = (extra: Partial<PatientData> = {}) =>

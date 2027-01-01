@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
@@ -27,20 +28,14 @@ import { getSessionOwner } from '@/services/session/sessionStorageTransition';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: { uid: 'synthetic-tab-a', email: 'hospitalizados@hospitalhangaroa.cl' },
-  },
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn().mockResolvedValue({}),
-  getFunctionsInstance: vi.fn().mockResolvedValue({}),
-  firebaseReady: Promise.resolve(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const date = getTodayISO();

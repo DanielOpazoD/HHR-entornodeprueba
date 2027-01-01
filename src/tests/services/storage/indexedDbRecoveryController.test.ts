@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import {
   recordIndexedDbFallbackMode,
   recordIndexedDbRecoveryFailure,
@@ -6,10 +7,18 @@ import {
 } from '@/services/storage/indexeddb/indexedDbRecovery';
 
 const mockRecordOperationalTelemetry = vi.fn();
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: (...args: unknown[]) => mockRecordOperationalTelemetry(...args),
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(((...args: unknown[]) =>
+      mockRecordOperationalTelemetry(
+        ...args
+      )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry);
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 describe('indexedDbRecoveryController', () => {
   it('records blocked recovery failures by default', () => {

@@ -53,10 +53,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     ),
   };
 });
-
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  db: {},
-}));
 const authority = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async original => ({
   ...(await original<object>()),

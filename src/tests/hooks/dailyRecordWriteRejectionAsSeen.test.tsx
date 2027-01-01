@@ -93,9 +93,6 @@ vi.mock('@/context/UIContext', async importOriginal => {
     useNotification: () => channels,
   };
 });
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({ checkVersion: vi.fn(), currentVersion: 1, isOutdated: false }),
-}));
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
   executeSyncDailyRecord: vi.fn(async () => ({
     success: true,

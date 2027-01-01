@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 /**
  * Restoring a split day from a JSON backup (D10 of DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md):
  * a marked day the section does not list, and an episode id more than one holder of the day
  * carries, are reported partial and never give one patient another's data. Synthetic data only.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
@@ -21,9 +22,17 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 vi.mock('@/services/repositories/dailyRecordClinicalDerivedReadService', () => ({
   readClinicalDerivedDaySnapshot: vi.fn(),
 }));
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'admin@example.invalid',
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      (() => 'admin@example.invalid') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
 
 import { importRecordsFromBackup } from '@/features/admin/services/dataMaintenanceService';
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({

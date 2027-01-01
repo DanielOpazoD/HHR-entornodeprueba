@@ -16,7 +16,6 @@ import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecor
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 const notices = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
 vi.mock('@/context/UIContext', () => ({ useNotification: () => notices }));
-vi.mock('@/context/VersionContext', () => ({ useVersion: () => ({ checkVersion: vi.fn() }) }));
 vi.unmock('@/application/ports/dailyRecordPort');
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react';

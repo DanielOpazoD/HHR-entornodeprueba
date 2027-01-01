@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /* @flake-safe: Today's synthetic census satisfies the real rules' hospital write window. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -75,11 +76,11 @@ const { scope } = await vi.hoisted(async () => {
     scope: new AsyncLocalStorage<{ db: unknown; uid: string; role: string; tab?: string }>(),
   };
 });
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return scope.getStore()?.db;
   },
-  auth: {
+  getAuth: () => ({
     get currentUser() {
       const actor = scope.getStore();
       return actor
@@ -92,14 +93,8 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
           }
         : null;
     },
-  },
-  storage: {},
-  functions: {},
-  firebaseReady: Promise.resolve(),
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const date = getTodayISO();
 const dayPath = `hospitals/hanga_roa/dailyRecords/${date}`;

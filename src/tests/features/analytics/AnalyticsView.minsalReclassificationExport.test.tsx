@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import ExcelJS from 'exceljs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnalyticsView } from '@/features/analytics/public';
@@ -47,10 +48,17 @@ vi.mock('@/features/analytics/services/analyticsSpecialtyReclassificationService
     mockFetchReclassifications(...args),
   saveAnalyticsSpecialtyReclassification: (...args: unknown[]) => mockSaveReclassification(...args),
 }));
-
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (...args: unknown[]) => mockDownloadBlob(...args),
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(
+      (...args: unknown[]) => mockDownloadBlob(...args) as typeof downloadBlobModule.downloadBlob
+    );
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 const readBlobAsBuffer = (blob: Blob): Promise<ArrayBuffer> =>
   new Promise((resolve, reject) => {

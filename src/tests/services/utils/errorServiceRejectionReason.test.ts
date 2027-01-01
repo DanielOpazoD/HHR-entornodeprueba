@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { ErrorLog } from '@/services/logging/errorLogTypes';
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), external: vi.fn() }));
@@ -7,9 +8,17 @@ const mocks = vi.hoisted(() => ({ save: vi.fn(), external: vi.fn() }));
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
   saveErrorLog: mocks.save,
 }));
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: mocks.external,
-}));
+let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
+    .mockImplementation(
+      mocks.external as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally
+    );
+});
+afterEach(() => {
+  telemetryExternalSpy?.mockRestore();
+});
 
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 import { errorService } from '@/services/utils/errorService';

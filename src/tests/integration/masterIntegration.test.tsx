@@ -7,7 +7,6 @@ import { usePatientTransfers } from '@/features/census/hooks/usePatientTransfers
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIContext } from '@/context/UIContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import React from 'react';
 import { DataFactory } from '../factories/DataFactory';
 import { calculateStats } from '@/services/calculations/statsCalculator';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
@@ -35,20 +34,6 @@ const mockDailyRecordRepositoryPort = {
 };
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 const ui = createCensusTestUIValue({ confirm: vi.fn(), alert: vi.fn() });
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({
-    checkVersion: vi.fn(),
-    checkRuntimeContract: vi.fn(),
-    currentVersion: '1.0.0',
-    isOutdated: false,
-    appVersion: 1,
-    remoteVersion: null,
-    updateReason: 'current',
-    runtimeContract: null,
-    forceUpdate: vi.fn(),
-  }),
-  VersionProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 const createWrapper = () => {
   const { wrapper } = createQueryClientTestWrapper({

@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { setActiveHospitalId } from '@/constants/activeHospital';
@@ -18,27 +19,19 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  // The emulator accepts «owner» as an administrator token: the REST absence check that
-  // follows a missing day reaches the emulator, never a real Firebase project.
-  auth: {
+  getAuth: () => ({
     currentUser: {
       uid: 'synthetic-n5d5-reader',
       email: 'hospitalizados@hospitalhangaroa.cl',
       isAnonymous: false,
       getIdToken: async () => 'owner',
     },
-  },
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn().mockResolvedValue({}),
-  getFunctionsInstance: vi.fn().mockResolvedValue({}),
-  firebaseReady: Promise.resolve(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const date = '2026-03-19';

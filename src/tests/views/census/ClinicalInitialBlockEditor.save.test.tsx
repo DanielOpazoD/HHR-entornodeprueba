@@ -4,10 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ClinicalInitialBlockEditor } from '@/features/census/components/patient-row/ClinicalInitialBlockEditor';
 import { flushPendingCensusEdits } from '@/hooks/useCensusSyncProtection';
 import { DataFactory } from '@/tests/factories/DataFactory';
-
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ professionalsCatalog: [] }),
-}));
 const patient = DataFactory.createMockPatient('R1', {
   patientName: 'Paciente sintético',
   clinicalEpisodeId: 'synthetic-episode',

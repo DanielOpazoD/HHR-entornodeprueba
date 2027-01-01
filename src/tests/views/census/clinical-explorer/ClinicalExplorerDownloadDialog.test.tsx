@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PizZip from 'pizzip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,9 +37,18 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
     fetchMMRADPdfBlob: (...args: unknown[]) => mocks.pdf(...args),
   };
 });
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (...args: unknown[]) => mocks.download(...args),
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(
+      (...args: unknown[]) => mocks.download(...args) as typeof downloadBlobModule.downloadBlob
+    );
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
+
 import { ClinicalExplorerHeader } from '@/features/census/components/clinical-explorer/ClinicalExplorerHeader';
 import { openMMRADExamListMemory } from '@/features/radiology/controllers/radiologyExamListMemory';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';

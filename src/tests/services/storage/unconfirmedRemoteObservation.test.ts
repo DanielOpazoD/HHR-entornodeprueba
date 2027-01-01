@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
@@ -140,15 +141,22 @@ for (const path of ['S', 'P'] as const)
     });
     expect(event).not.toHaveBeenCalled();
   });
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      (() => 'synthetic@example.invalid') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
 
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'synthetic@example.invalid',
-}));
 vi.mock('@/services/exporters/clinicalDerivedBackupSection', () => ({
   buildClinicalDerivedBackupSection: vi.fn(),
   describeIncompleteClinicalDerivedBackup: vi.fn(),
 }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 
 it('MINSAL can calculate from the retained local range without admitting SDK cache', async () => {
   const { calculateMinsalStats } =
@@ -168,8 +176,10 @@ it.each(['month', 'year'])(
   async scope => {
     const { exportMonthRecordsWithOutcome, exportYearToDateRecordsWithOutcome } =
       await import('@/features/admin/services/dataMaintenanceService');
-    const { downloadBlob } = await import('@/utils/downloadBlob');
-    vi.mocked(downloadBlob).mockClear();
+    const downloadBlobModule = await import('@/utils/downloadBlob');
+    const downloadBlobSpy = vi
+      .spyOn(downloadBlobModule, 'downloadBlob')
+      .mockImplementation(() => {});
     vi.mocked(sdk.getDocs).mockResolvedValue(
       createMockQuerySnapshot([], { fromCache: true, hasPendingWrites: false })
     );
@@ -177,7 +187,7 @@ it.each(['month', 'year'])(
       ? exportMonthRecordsWithOutcome(2026, 10)
       : exportYearToDateRecordsWithOutcome(2026));
     expect(result.status).toBe('success');
-    const blob = vi.mocked(downloadBlob).mock.calls[0][0];
+    const blob = downloadBlobSpy.mock.calls[0][0];
     expect(blob).toBeInstanceOf(Blob);
     const text = await new Promise<string>(resolve => {
       const reader = new FileReader();

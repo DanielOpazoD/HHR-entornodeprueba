@@ -44,9 +44,6 @@ vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () =>
   buildConflictId: () => 'synthetic-conflict',
   saveConflictVersionSnapshots: async () => ({ saved: false }),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },
 }));

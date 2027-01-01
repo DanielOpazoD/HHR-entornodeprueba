@@ -1,7 +1,10 @@
 import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createControllableHospital } from '@/tests/support/cudyrMonthStoreHospital';
+import {
+  createControllableHospital,
+  seedObservedBedDay,
+} from '@/tests/support/cudyrMonthStoreHospital';
 
 const require = createRequire(import.meta.url);
 const { readMonthProjection } = require('../../../functions/lib/cudyr/cudyrMonthStore.js');
@@ -35,67 +38,18 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       cat: string,
       obsAt: string,
       recordedAt = `${date}T21:00:00-05:00`
-    ) => {
-      env.put(`hospitals/hanga_roa/dailyRecords/${date}`, {
-        date,
-        lastUpdated: `${date}T23:00:00.000Z`,
-        beds: {
-          R1: {
-            patientName: `Pac ${epId}`,
-            rut: '11.111.111-1',
-            clinicalEpisodeId: epId,
-            bedMode: 'Cama',
-            admissionDate: date,
-            admissionTime: '08:00',
-            pathology: 'Dx',
-            specialty: 'Medicina Interna',
-          },
-        },
-        discharges: [],
-        transfers: [],
-        cma: [],
+    ) =>
+      seedObservedBedDay(env, date, epId, cat, obsAt, {
+        recordedAt,
+        source: 'gestion_camas',
+        patientNamePrefix: 'Pac',
+        admissionDate: date,
+        includeSourceEvaluationId: true,
+        includeClinicalMetadata: true,
+        includeBedCaptureContext: false,
       });
-      const obsId = `obs-${epId}-${date}`;
-      env.put(`hospitals/hanga_roa/cudyrHistory/${obsId}`, {
-        id: obsId,
-        eventKey: `ev-${epId}-${date}`,
-        censusDate: date,
-        captureCensusDate: date,
-        firstCapturedAt: obsAt,
-        lastVerifiedAt: obsAt,
-        captureContexts: [
-          { clinicalEpisodeId: epId, rut: '11.111.111-1', patientName: `Pac ${epId}` },
-        ],
-        evaluation: {
-          clinicalEpisodeId: epId,
-          sourceEvaluationId: `s-${epId}-${date}`,
-          source: 'gestion_camas',
-          category: cat,
-          recordedAt,
-          author: 'Enf',
-          isDeleted: false,
-        },
-      });
-      env.put(`hospitals/hanga_roa/cudyrCaptures/cap-${epId}-${date}`, {
-        id: `cap-${epId}-${date}`,
-        censusDate: date,
-        receivedAt: obsAt,
-        observationIds: [obsId],
-        captureContexts: [],
-        capture: {
-          id: `run-${epId}-${date}`,
-          clinicalEpisodeId: epId,
-          status: 'observed',
-          metadataStatus: 'complete',
-          observedAt: obsAt,
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 1,
-        },
-      });
-    };
 
-    it('R13-01: Concurrent materialization of Aug 30 (new episode not yet in index while Aug 28/29', async () => {
+    it('R13-01: aborts and retries concurrent Aug 30 materialization when a Sep 2 capture adds a retroactive Aug 29 discharge', async () => {
       // R13-01: Concurrent materialization of Aug 30 (new episode not yet in index while Aug 28/29
       // are conforme) MUST abort and retry when a Sep 2 capture arrives without `sourcePlacements`
       // containing a retroactive discharge on Aug 29!
@@ -218,7 +172,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(afterRace01.days['2026-08-30'].eligible).toBe(clean01.days['2026-08-30'].eligible);
     });
 
-    it('R13-04: Two valid episodes sharing ONE captureId on the same censusDate with multi-part', async () => {
+    it('R13-04: allows two valid episodes sharing one captureId across multi-part captures without conflict', async () => {
       // R13-04: Two valid episodes sharing ONE `captureId` on the same `censusDate` with multi-part
       // captures (`totalParts: 2`, 33 and 34 evaluations) MUST NOT conflict with each other!
       const env04 = createControllableHospital();
@@ -324,7 +278,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(full04.readIncomplete).toBe(false);
     });
 
-    it('R13-05: Observations & captures stored WITHOUT internal id field MUST still return their', async () => {
+    it('R13-05: returns normalized Firestore doc IDs in detail=full when observations or captures omit internal id', async () => {
       // R13-05: Observations & captures stored WITHOUT internal `id` field MUST still return their
       // normalized Firestore doc IDs in `detail: 'full'` so multi-month merges don't collapse them!
       const env05 = createControllableHospital();
@@ -357,7 +311,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(full05Oct.evidence.captures[0].id).toBe('cap-ep-r1305b-2026-10-01');
     });
 
-    it('R13-06: Deleting cross-month boundary revision 2026-10-01_r1 mid-publish right before', async () => {
+    it('R13-06: throws data-loss when cross-month boundary revision 2026-10-01_r1 is deleted mid-publish', async () => {
       // R13-06: Deleting cross-month boundary revision `2026-10-01_r1` mid-publish right before
       // September commits MUST throw `data-loss` on Read 1!
       const env06 = createControllableHospital();
@@ -379,7 +333,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R13-10: Real Firebase Functions v2 onCall HTTP serialization of FIRST materialization MUST', async () => {
+    it('R13-10: keeps onCall HTTP serialization of first materialization identical to client contentDigest', async () => {
       // R13-10: Real Firebase Functions v2 `onCall` HTTP serialization of FIRST materialization MUST
       // match `cudyrDayClientContentDigest` on Read 1 (zero `undefined` -> `null` drift)!
       const env10 = createControllableHospital();
@@ -435,7 +389,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(wireDigest10).toBe(wireReply10.days['2026-09-01'].contentDigest);
     });
 
-    it('R13-11 & R13-12: Approver UID tamper/deletion MUST fail control, full & indicator; missing', async () => {
+    it('R13-11 & R13-12: rejects tampered approver UID across reads and self-heals missing conforme contentDigest', async () => {
       // R13-11 & R13-12: Approver UID tamper/deletion MUST fail control, full & indicator; missing
       // `contentDigest` on a `conforme` day MUST block direct approval AND self-heal cleanly on read!
       const env11 = createControllableHospital();
@@ -591,7 +545,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(indSubUid.months['2026-09'].quality).not.toBe('Oficial');
     });
 
-    it('R14-01: Two distinct capture docs sharing the SAME spoofed internal id where one', async () => {
+    it('R14-01: blocks conforme and approval when two capture docs share a spoofed internal id with a missing observation', async () => {
       // R14-01: Two distinct capture docs sharing the SAME spoofed internal `id` where one
       // references a missing observation MUST NOT overwrite each other — `conforme` & approval blocked!
       const env1401 = createControllableHospital();
@@ -623,7 +577,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(res1401.days['2026-09-01'].approvable).toBe(false);
     });
 
-    it('R14-04: Deleting contentDigest from a mutable pending day (needsEloisa: true) MUST', async () => {
+    it('R14-04: repairs deleted contentDigest on a mutable pending day on the next read', async () => {
       // R14-04: Deleting `contentDigest` from a mutable `pending` day (`needsEloisa: true`) MUST
       // schedule rematerialization on next read & repair `contentDigest` (never stuck forever)!
       const env1404 = createControllableHospital();
@@ -674,7 +628,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(repaired1404.days['2026-09-01'].contentDigest).toBe(origDigest1404);
     });
 
-    it('R15-02: Capture with id: ’’ AND observation with id: null or id: ’’ MUST block', async () => {
+    it('R15-02: blocks conforme and full verification when capture or observation has an empty or null internal id', async () => {
       // R15-02: Capture with `id: ''` AND observation with `id: null` or `id: ''` MUST block
       // `conforme` on materialization AND fail `full` verification when mutated post-materialization!
       for (const [label, targetKind, badId] of [
@@ -715,7 +669,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(full1502Post.readIncomplete).toBe(true);
     });
 
-    it('R15-03: D+1 (2026-10-01) observation with DIFFERENT episode, SAME RUT, and mismatched', async () => {
+    it('R15-03: blocks conforme and approvable when a D+1 observation has same RUT, different episode, and mismatched id', async () => {
       // R15-03: D+1 (`2026-10-01`) observation with DIFFERENT episode, SAME RUT, and mismatched
       // `id` MUST block `conforme` / `approvable` on `2026-09-30`!
       const env1503 = createControllableHospital();
@@ -749,7 +703,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(res1503.days['2026-09-30'].approvable).toBe(false);
     });
 
-    it('R15-05 (server): Deleting an observation on an approved month -> detail: ’full’ MUST', async () => {
+    it('R15-05: returns readIncomplete and strips official and per-day approvals when an approved month loses an observation', async () => {
       // R15-05 (server): Deleting an observation on an approved month -> `detail: 'full'` MUST
       // return `readIncomplete: true`, `official: undefined`, AND strip per-day approvals!
       const env1505 = createControllableHospital();
@@ -813,7 +767,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).toBe(true);
     });
 
-    it('R15-07: Extraneous out-of-month key (2026-08-31) inside September’s index MUST NOT be', async () => {
+    it('R15-07: ignores and rejects extraneous out-of-month date keys in month index and indicator', async () => {
       // R15-07: Extraneous out-of-month key (`2026-08-31`) inside September's index MUST NOT be
       // summed into September's indicator or accepted as `ready`!
       const env1507 = createControllableHospital();
@@ -860,7 +814,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R16-04: Indicator & Control MUST reject tampered internal month AND impossible arithmetic', async () => {
+    it('R16-04: rejects tampered internal month and impossible categorized > eligible arithmetic in control and indicator', async () => {
       // R16-04: Indicator & Control MUST reject tampered internal `month` AND impossible arithmetic
       // counters (`categorized: 9, eligible: 1`) — NEVER returning `ready · 0/0` or `ready · 9/1`!
       const env1604 = createControllableHospital();
@@ -912,7 +866,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R16-05: A post-cutoff capture with observedAt 5 seconds ahead of the server clock stays', async () => {
+    it('R16-05: holds future-observedAt post-cutoff capture pending until clock passes it, then re-evaluates to conforme', async () => {
       // R16-05: A post-cutoff capture with `observedAt` 5 seconds ahead of the server clock stays
       // `pending` at `t0`, does NOT recalculate prematurely at `t0 + 2s`, and automatically
       // re-evaluates ONLY that day to `conforme` / `approvable: true` at `t0 + 10s` with zero new writes!
@@ -1054,7 +1008,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(matured1605.days['2026-09-02'].revision).toBe(day2Rev1605);
     });
 
-    it('R17-05: Cross-month continuity MUST fail closed with data-loss when predecessor (2026-09)', async () => {
+    it('R17-05: fails cross-month continuity closed with data-loss when neighbor v3 index has a tampered internal month', async () => {
       // R17-05: Cross-month continuity MUST fail closed with `data-loss` when predecessor (`2026-09`)
       // or successor (`2026-10`) v3 index has a tampered internal `month`!
       const env1705 = createControllableHospital();
@@ -1079,7 +1033,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R17-06: readRecoveryPlan MUST NOT return conforme, dirty: false when a conforme day', async () => {
+    it('R17-06: refuses conforme clean status in readRecoveryPlan when a conforme day has corrupted counters', async () => {
       // R17-06: `readRecoveryPlan` MUST NOT return `conforme, dirty: false` when a `conforme` day
       // has corrupted counters (`categorized: 12, eligible: 1`)!
       const env1706 = createControllableHospital();
@@ -1101,7 +1055,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(plan1706.days['2026-09-01'].dirty).toBe(true);
     });
 
-    it('R17-07: Pending day without census whose categorized was corrupted to null MUST rewrite', async () => {
+    it('R17-07: rewrites null categorized counter on a sin_censo pending day back to 0 so indicator recovers', async () => {
       // R17-07: Pending day without census whose `categorized` was corrupted to `null` MUST rewrite
       // cleanly to integer `0` (not stay persisted as `null`) so indicator recovers to `ready`!
       const env1707 = createControllableHospital();
@@ -1130,7 +1084,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       expect(ind1707.months['2026-09'].state).toBe('ready');
     });
 
-    it('R17-08: Index with invalid negative revision (-1) MUST fail closed (NEVER publish ready', async () => {
+    it('R17-08: fails closed on an index with invalid negative revision (-1)', async () => {
       // R17-08: Index with invalid negative revision (`-1`) MUST fail closed (NEVER publish `ready`
       // with revision `-1`)!
       const env1708 = createControllableHospital();
@@ -1150,7 +1104,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R18-03: Official approval MUST fail closed with data-loss when a zero-patient day’s', async () => {
+    it('R18-03: fails official approval closed with data-loss when a zero-patient day has categorized corrupted to null', async () => {
       // R18-03: Official approval MUST fail closed with `data-loss` when a zero-patient day's
       // index counter `categorized` was corrupted to `null` (no `Number(null || 0)` coercion)!
       const env1803 = createControllableHospital();
@@ -1212,7 +1166,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R18-05: A conforme day tampered to review: 1 MUST fail closed in recovery plan,', async () => {
+    it('R18-05: fails closed across recovery plan, indicator, and control when a conforme day is tampered to review=1', async () => {
       // R18-05: A `conforme` day tampered to `review: 1` MUST fail closed in recovery plan,
       // indicator, and Control (NEVER returning `dirty: false` or `ready`)!
       const env1805 = createControllableHospital();
@@ -1243,7 +1197,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R18-06: Mutable day with corrupted revision (0, ’11’, 2.5, null) MUST fail closed', async () => {
+    it('R18-06: fails closed with data-loss when a mutable day has non-positive or non-integer revision', async () => {
       // R18-06: Mutable day with corrupted `revision` (`0`, `'11'`, `2.5`, `null`) MUST fail closed
       // with `data-loss` (NEVER publishing invalid revisions or throwing raw `ALREADY_EXISTS`)!
       for (const badRev of [0, '11', 2.5, null]) {
@@ -1270,7 +1224,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       }
     });
 
-    it('R19-01: Official approval MUST fail closed with data-loss when a day’s index metadata has', async () => {
+    it('R19-01: fails official approval closed with data-loss when day index metadata has needsEloisa=true or non-boolean approvable', async () => {
       // R19-01: Official approval MUST fail closed with `data-loss` when a day's index metadata has
       // `needsEloisa: true` OR non-boolean `approvable: 'yes'` (NEVER persisting an unreadable closure)!
       for (const badPatch of [{ needsEloisa: true }, { approvable: 'yes' }] as const) {
@@ -1334,7 +1288,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       }
     });
 
-    it('R19-05: A null persisted day entry MUST fail closed with data-loss (not ALREADY_EXISTS),', async () => {
+    it('R19-05: fails closed with data-loss on null persisted day entry or out-of-window revision=0', async () => {
       // R19-05: A `null` persisted day entry MUST fail closed with `data-loss` (not `ALREADY_EXISTS`),
       // and an out-of-window date with `revision: 0` MUST fail closed (never published as `unchanged`)!
       const env1905 = createControllableHospital();
@@ -1384,7 +1338,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R20-01: Adding an extraneous out-of-month null key (2026-10-01: null) to September’s', async () => {
+    it('R20-01: fails saveCudyrCensusApproval closed with data-loss when an extraneous out-of-month null key is present', async () => {
       // R20-01: Adding an extraneous out-of-month `null` key (`2026-10-01: null`) to September's
       // index MUST make `saveCudyrCensusApproval` fail closed with `data-loss` (NEVER `persisted: true`)!
       const env2001 = createControllableHospital();
@@ -1441,7 +1395,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R20-03: Corrupting an out-of-month key inside cudyrMonths/2026-09 BETWEEN prepare and', async () => {
+    it('R20-03: fails publish tx closed with data-loss when an out-of-month key is corrupted between prepare and commit', async () => {
       // R20-03: Corrupting an out-of-month key inside `cudyrMonths/2026-09` BETWEEN prepare and
       // publish transaction (without bumping `revision`) MUST fail closed with `data-loss` inside tx!
       const env2003 = createControllableHospital();
@@ -1468,7 +1422,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R21-04: Index-only reconcile tx (reconcileConformeDependsInIndex recovering missing', async () => {
+    it('R21-04: fails index-only reconcile tx closed with data-loss when an extraneous null key is injected concurrently', async () => {
       // R21-04: Index-only reconcile tx (`reconcileConformeDependsInIndex` recovering missing
       // `contentDigest`) MUST validate ALL persisted keys inside tx and fail closed with `data-loss`
       // BEFORE writing when an extraneous `null` key is injected concurrently!
@@ -1510,7 +1464,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       );
     });
 
-    it('R22-02: Indicator refresh of an incomplete v3 month (m === throughMonth) MUST adopt a', async () => {
+    it('R22-02: adopts a concurrently published Policy v2 official report during incomplete v3 month indicator refresh', async () => {
       // R22-02: Indicator refresh of an incomplete v3 month (`m === throughMonth`) MUST adopt a
       // concurrently published Policy v2 official report instead of falling back to the stale v3 index!
       const env2202 = createControllableHospital();
@@ -1596,7 +1550,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       });
     });
 
-    it('R22-03: Deleting a frozen conforme date key from cudyrMonths/2026-09 right BEFORE the', async () => {
+    it('R22-03: fails publish tx closed with data-loss when a frozen conforme date key is deleted mid-flight', async () => {
       // R22-03: Deleting a frozen `conforme` date key from `cudyrMonths/2026-09` right BEFORE the
       // publish transaction (without bumping `revision`) MUST fail closed with `data-loss` instead
       // of publishing a 29-day revision 2!
@@ -1651,7 +1605,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       );
     });
 
-    it('R22-04: Part A (concurrent key deletion right before index-only reconcile tx) AND Part B', async () => {
+    it('R22-04: fails closed with data-loss on both concurrent and pre-existing frozen key deletion while _r1 exists', async () => {
       // R22-04: Part A (concurrent key deletion right before index-only reconcile tx) AND Part B
       // (key already missing before read while `_r1` immutable doc still exists) MUST BOTH throw
       // `data-loss` (never publishing 29 days and never leaking raw Firestore `ALREADY_EXISTS` code 6)!
@@ -1703,7 +1657,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R23-02: Unversioned flip of a conforme day’s state -> ’pending’ right before publish', async () => {
+    it('R23-02: fails publish tx closed with data-loss on unversioned flip of a conforme day back to pending', async () => {
       // R23-02: Unversioned flip of a `conforme` day's `state` -> `'pending'` right before publish
       // tx MUST fail closed with `data-loss` (never reopening a frozen `conforme` day)!
       const env2302 = createControllableHospital();
@@ -1748,7 +1702,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       );
     });
 
-    it('R23-03: Unversioned mutation of day 1’s eligible counter right before index-only reconcile', async () => {
+    it('R23-03: fails index-only reconcile tx closed with data-loss on unversioned mutation of day 1 eligible counter', async () => {
       // R23-03: Unversioned mutation of day 1's `eligible` counter right before index-only reconcile
       // tx MUST fail closed with `data-loss` (never publishing corrupted counters to indicator)!
       const env2303 = createControllableHospital();
@@ -1792,7 +1746,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       );
     });
 
-    it('R23-04: Unversioned injection of a new date key (2026-09-04) right before publish tx MUST', async () => {
+    it('R23-04: fails publish tx closed with data-loss on unversioned injection of a new date key before commit', async () => {
       // R23-04: Unversioned injection of a new date key (`2026-09-04`) right before publish tx MUST
       // fail closed with `data-loss` (never creating `_r2` without `_r1`)!
       const env2304 = createControllableHospital();
@@ -1836,7 +1790,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       );
     });
 
-    it('R24-01: Simultaneous monthGuard_2026-09 token bump alongside an unversioned index.days', async () => {
+    it('R24-01: fails closed with data-loss even when monthGuard token bumps alongside an unversioned index.days mutation', async () => {
       // R24-01: Simultaneous `monthGuard_2026-09` token bump alongside an unversioned `index.days`
       // mutation MUST still fail closed immediately with `data-loss` (NEVER returning `{ conflict: true }`
       // and adopting the corrupted index on retry) in BOTH publish tx AND index-only reconcile tx!
@@ -1921,7 +1875,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       ).rejects.toMatchObject({ code: 'data-loss' });
     });
 
-    it('R25-02: Tampering ONLY index.days[’2026-09-01’].eligible (1 -> 9) without bumping revision', async () => {
+    it('R25-02: rejects unversioned eligible counter tampering via summaryDigest across indicator and projection reads', async () => {
       // R25-02: Tampering ONLY `index.days['2026-09-01'].eligible` (1 -> 9) without bumping revision
       // MUST be rejected by `summaryDigest` in BOTH `readIndicatorSummary` (throughMonth=Sep -> data-loss,
       // throughMonth=Oct -> Sep missing, NEVER `state: 'ready', eligible: 9`) AND `readMonthProjection`!
@@ -1979,7 +1933,7 @@ describe('cudyrMonthStore: integridad del índice mensual y de la aprobación', 
       });
     });
 
-    it('R26-01: Approving a reconstructed day (pending -> conforme, censusAccepted: false -> true)', async () => {
+    it('R26-01: recomputes summaryDigest inside approveCudyrMonthV3InTx when approving a reconstructed day', async () => {
       // R26-01: Approving a reconstructed day (`pending` -> `conforme`, `censusAccepted: false -> true`)
       // via `approveCudyrMonthV3InTx` MUST recompute `summaryDigest` inside the same transaction so
       // `readMonthProjection(control)`, `readMonthProjection(full)`, AND `readIndicatorSummary` ALL

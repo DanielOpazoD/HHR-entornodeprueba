@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi, afterEach } from 'vitest';
 import {
   defaultDailyRecordReadPort,
   defaultDailyRecordWritePort,
@@ -22,12 +23,18 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   notify: vi.fn(),
 }));
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({ logDailyRecordCreated: vi.fn() }),
-}));
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'reviewer@example.test',
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      (() => 'reviewer@example.test') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
+
 vi.mock('@/application/audit/writeAuditEventUseCaseLoader', () => ({
   loadExecuteWriteAuditEvent: async () => mocks.audit,
 }));

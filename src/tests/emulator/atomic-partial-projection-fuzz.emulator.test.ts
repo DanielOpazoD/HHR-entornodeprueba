@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RulesTestEnvironment, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -11,8 +11,6 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
-
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({ db: null, auth: null }));
 
 import { sanitizeForFirestore } from '@/services/storage/firestore/firestoreShared';
 import { prepareFirestorePartialData } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';

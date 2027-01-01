@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /* @flake-safe: The emulator read window requires today's synthetic census date. */
 import 'fake-indexeddb/auto';
@@ -11,12 +12,11 @@ import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreR
 
 const { authority } = vi.hoisted(() => ({ authority: vi.fn() }));
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: null,
-}));
+});
 vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
   saveDailyRecordWithClinicalAuthorityCallable: (...args: unknown[]) => authority(...args),
 }));

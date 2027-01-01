@@ -9,10 +9,11 @@ const loader = vi.hoisted(() => ({
   readDoc: vi.fn(),
   recordOperationalTelemetry: vi.fn(),
 }));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: loader.recordOperationalTelemetry,
-}));
 const loadReaderChunk = () => {
   loader.imports += 1;
   if (loader.failures > 0) {
@@ -71,6 +72,12 @@ describe('clinicalDerived read service · reader chunk that fails to load', () =
     vi.doMock('@/services/storage/firestore/clinicalDerivedEpisodeReader', loadReaderChunk);
     vi.clearAllMocks();
     Object.assign(loader, { failures: 0, imports: 0 });
+    const telemetryModule = await import('@/services/observability/operationalTelemetryRecorder');
+    telemetryRecorderSpy = vi
+      .spyOn(telemetryModule, 'recordOperationalTelemetry')
+      .mockImplementation(
+        loader.recordOperationalTelemetry as typeof telemetryModule.recordOperationalTelemetry
+      );
     // The reset also discards the sync switch: remote sync is turned on, through the real runtime
     // switch and not a module double, in the instance the modules under test are about to read.
     (await import('@/services/repositories/repositoryConfig')).setFirestoreEnabled(true);

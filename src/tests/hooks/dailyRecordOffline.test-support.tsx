@@ -58,9 +58,6 @@ vi.mock('@/services/repositories/repositoryConfig', () => ({
   isFirestoreEnabled: () => false,
   getFirestoreSyncState: () => ({ mode: 'disabled', reason: 'offline' }),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 export const date = '2026-11-11';
 export const patch = { 'beds.R1.pathology': 'DIAGNOSTICO SINTETICO C1' };
 export const key = pending.PENDING_DAILY_RECORD_PATCH_STORAGE_KEY;

@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  db: {},
-}));
-
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db: unknown, path: string, id: string) => ({ __path: path, __id: id })),
   getDoc: vi.fn(),

@@ -44,7 +44,7 @@ import {
   reconcileAuthorizedSessionOwner,
 } from '@/services/session/sessionScopedStorageService';
 import * as pending from '@/hooks/controllers/dailyRecordPendingPatchController';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 
 it('a: offline edit commits the row and authored task before reconnect', async () => {
   onlineManager.setOnline(false);
@@ -186,24 +186,31 @@ it('e: the same person signing in again keeps the unsent task, not the previous 
   expect(nextPersonSees()).toBe('BASE');
 });
 it('e: an edit still on its way to the outbox at logout stays with its author, off the next person’s day', async () => {
-  await holdEditAcrossSessionChange('user:C1-B');
-  expect(nextPersonSees()).toBe('BASE');
-  // B's census reads the day before A's held write lands.
-  await hospitalDB.dailyRecords.put(base);
-  write.release?.();
-  await write.inFlight;
-  const tasks = await hospitalDB.syncQueue.toArray();
-  expect(await readOwnedSyncTasks('user:C1-B')).toEqual([]);
-  expect(tasks).toMatchObject([retainedForA]);
-  expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('BASE');
-  expect(setDoc).not.toHaveBeenCalled();
-  expect(recordOperationalTelemetry).toHaveBeenCalledWith(
-    expect.objectContaining({
-      operation: 'sync_queue_write_retained_for_owner',
-      context: expect.objectContaining({ date, ownerKey: 'user:C1-A' }),
-    })
-  );
-  expect(nextPersonSees()).toBe('BASE');
+  const telemetrySpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(() => {});
+  try {
+    await holdEditAcrossSessionChange('user:C1-B');
+    expect(nextPersonSees()).toBe('BASE');
+    // B's census reads the day before A's held write lands.
+    await hospitalDB.dailyRecords.put(base);
+    write.release?.();
+    await write.inFlight;
+    const tasks = await hospitalDB.syncQueue.toArray();
+    expect(await readOwnedSyncTasks('user:C1-B')).toEqual([]);
+    expect(tasks).toMatchObject([retainedForA]);
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('BASE');
+    expect(setDoc).not.toHaveBeenCalled();
+    expect(telemetrySpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'sync_queue_write_retained_for_owner',
+        context: expect.objectContaining({ date, ownerKey: 'user:C1-A' }),
+      })
+    );
+    expect(nextPersonSees()).toBe('BASE');
+  } finally {
+    telemetrySpy.mockRestore();
+  }
 });
 it('e: an edit in flight while its author signs out and back in waits for review like their other work', async () => {
   await holdEditAcrossSessionChange('user:C1-A');

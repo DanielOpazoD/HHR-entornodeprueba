@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import {
   buildSyncQueueTelemetryFromRows,
   recordSyncQueueBudgetTelemetry,
@@ -9,10 +10,18 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { sanitizeSyncContractForOperationalSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
 
 const mockRecordOperationalTelemetry = vi.fn();
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: (...args: unknown[]) => mockRecordOperationalTelemetry(...args),
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(((...args: unknown[]) =>
+      mockRecordOperationalTelemetry(
+        ...args
+      )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry);
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 const baseTask = (overrides: Partial<SyncTask> = {}): SyncTask => ({
   opId: 'task-1',

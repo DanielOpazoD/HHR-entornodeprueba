@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /* @flake-safe: Synthetic census on the current clinical day, which the real rules let nurses write. */
 import { buildVisibleBeds } from '@/tests/support/visibleBeds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -61,11 +62,11 @@ vi.mock('firebase/functions', () => ({
     throw new Error(`unexpected callable ${name}`);
   },
 }));
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return h.db;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: {
       uid: 'synthetic-B',
       email: 'synthetic-B@example.invalid',
@@ -74,15 +75,8 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
         claims: { role: 'nurse_hospital' },
       }),
     },
-  },
-  firebaseReady: Promise.resolve(),
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn(),
-  getFunctionsInstance: vi.fn(async () => ({})),
-  getRegionalFunctionsInstance: vi.fn(async () => ({})),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 // The current clinical day (yesterday before rollover).
 const date = resolveCurrentClinicalDay();

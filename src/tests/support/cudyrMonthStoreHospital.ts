@@ -269,3 +269,101 @@ export const seedDay = (
     },
   });
 };
+
+export interface SeedObservedBedDayOptions {
+  recordedAt?: string;
+  source?: string;
+  patientNamePrefix?: string;
+  admissionDate?: string;
+  includeSourceEvaluationId?: boolean;
+  includeClinicalMetadata?: boolean;
+  includeBedCaptureContext?: boolean;
+}
+
+/**
+ * Seeds a single-bed dailyRecord plus its matching cudyrHistory observation and cudyrCaptures run
+ * keyed by `(episodeId, date)`. Shared by Round 11–26 CUDYR month-store invariant suites.
+ */
+export const seedObservedBedDay = (
+  env: ReturnType<typeof createControllableHospital>,
+  date: string,
+  episodeId: string,
+  category: string,
+  observedAt: string,
+  options: SeedObservedBedDayOptions = {}
+) => {
+  const {
+    recordedAt = `${date}T22:00:00-05:00`,
+    source = 'Eloísa · Gestión de Camas',
+    patientNamePrefix = 'Paciente',
+    admissionDate = '2026-07-01',
+    includeSourceEvaluationId = false,
+    includeClinicalMetadata = false,
+    includeBedCaptureContext = true,
+  } = options;
+  const obsId = `obs-${episodeId}-${date}`;
+  const capId = `cap-${episodeId}-${date}`;
+  const patientName = `${patientNamePrefix} ${episodeId}`;
+  env.put(`hospitals/hanga_roa/dailyRecords/${date}`, {
+    date,
+    lastUpdated: `${date}T23:00:00.000Z`,
+    beds: {
+      R1: {
+        ...(includeBedCaptureContext ? { bedId: 'R1', documentType: 'RUT' } : {}),
+        patientName,
+        rut: '11.111.111-1',
+        clinicalEpisodeId: episodeId,
+        bedMode: 'Cama',
+        admissionDate,
+        admissionTime: '08:00',
+        ...(includeClinicalMetadata ? { pathology: 'Dx', specialty: 'Medicina Interna' } : {}),
+      },
+    },
+    discharges: [],
+    transfers: [],
+    cma: [],
+  });
+  env.put(`hospitals/hanga_roa/cudyrHistory/${obsId}`, {
+    id: obsId,
+    eventKey: includeSourceEvaluationId ? `ev-${episodeId}-${date}` : `ev-${obsId}`,
+    censusDate: date,
+    captureCensusDate: date,
+    ...(includeSourceEvaluationId
+      ? { firstCapturedAt: observedAt, lastVerifiedAt: observedAt }
+      : {}),
+    captureContexts: [
+      {
+        clinicalEpisodeId: episodeId,
+        rut: '11.111.111-1',
+        patientName,
+        ...(includeBedCaptureContext ? { section: 'census', bedId: 'R1', bedName: 'R1' } : {}),
+      },
+    ],
+    evaluation: {
+      clinicalEpisodeId: episodeId,
+      ...(includeSourceEvaluationId ? { sourceEvaluationId: `s-${episodeId}-${date}` } : {}),
+      source,
+      category,
+      recordedAt,
+      author: 'Enf',
+      isDeleted: false,
+    },
+  });
+  env.put(`hospitals/hanga_roa/cudyrCaptures/${capId}`, {
+    id: capId,
+    censusDate: date,
+    receivedAt: observedAt,
+    observationIds: [obsId],
+    captureContexts: [],
+    capture: {
+      id: `run-${includeSourceEvaluationId ? `${episodeId}-${date}` : capId}`,
+      clinicalEpisodeId: episodeId,
+      status: 'observed',
+      metadataStatus: 'complete',
+      observedAt,
+      part: 0,
+      totalParts: 1,
+      totalEvaluations: 1,
+    },
+  });
+};

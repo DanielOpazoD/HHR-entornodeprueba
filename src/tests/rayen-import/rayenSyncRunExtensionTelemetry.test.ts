@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
 import { act, renderHook } from '@testing-library/react';
 import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
 /**
  * Three runs failed in about a second with `ficha_read_blocked` on 11-10 and 11-11, after the
@@ -12,12 +13,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 
 const mocks = vi.hoisted(() => ({
-  dispatch: vi.fn(async (_event: OperationalTelemetryEvent) => undefined),
+  dispatch: vi.fn(async (_event: OperationalTelemetryEvent) => true),
 }));
-
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: mocks.dispatch,
-}));
+let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
+    .mockImplementation(mocks.dispatch);
+});
+afterEach(() => {
+  telemetryExternalSpy?.mockRestore();
+});
 
 import { parseOperationalTelemetryBody } from '@/shared/observability/operationalTelemetryIngestPolicy';
 import { clearOperationalTelemetryEvents } from '@/services/observability/operationalTelemetryRecorder';
