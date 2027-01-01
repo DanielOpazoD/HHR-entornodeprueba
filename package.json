@@ -15,6 +15,7 @@
     "test:ci:unit": "vitest run --config vitest.unit-shard.config.ts",
     "test:ci:unit:shard": "vitest run --config vitest.unit-shard.config.ts --shard",
     "test:risk:platform": "vitest run src/tests/security/netlifyHeadersStatic.test.ts src/tests/security/netlifyRuntimeIsolationStatic.test.ts src/tests/functions/sendCensusEmailSantiagoFunction.test.ts src/tests/functions/clinicalAiSantiagoFunction.test.ts src/tests/functions/sendFugaNotificationSantiagoFunction.test.ts src/tests/functions/syslabProxySantiagoFunction.test.ts src/tests/functions/exalabProxySantiagoFunction.test.ts src/tests/services/auth/googleLoginLock.test.ts",
+    "test:at-date": "node scripts/test-at-date.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --config vitest.unit-shard.config.ts --coverage",
     "test:clinical-sync-simulator": "vitest run src/tests/support/clinicalSyncSimulator",

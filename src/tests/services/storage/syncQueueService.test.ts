@@ -407,12 +407,13 @@ describe('storage/sync public entrypoint', () => {
   });
 
   it('does not process tasks scheduled for a future retry window', async () => {
+    const nextHour = Date.now() + 60 * 60 * 1000;
     await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord('2025-01-07', 'v1'));
     await hospitalDB.syncQueue
       .where('status')
       .equals('PENDING')
       .modify(task => {
-        task.nextAttemptAt = 2_000_000_000_000;
+        task.nextAttemptAt = nextHour;
       });
 
     await processSyncQueue();
