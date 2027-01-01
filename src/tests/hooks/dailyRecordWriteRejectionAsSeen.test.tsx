@@ -106,11 +106,6 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
   getTodayISO: () => '2026-11-17',
 }));
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (
-    await import('@/tests/services/repositories/dailyRecordWriteResultParityServer.test-support')
-  ).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (
     await import('@/tests/services/repositories/dailyRecordWriteResultParityServer.test-support')
@@ -121,9 +116,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
     await import('@/tests/services/repositories/dailyRecordWriteResultParityServer.test-support')
   ).scriptedFirestoreRecordQueries(importOriginal)
 );
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 vi.mock('@/services/observability/operationalTelemetryExternalAdapter', async importOriginal => ({
   ...(await importOriginal<
     typeof import('@/services/observability/operationalTelemetryExternalAdapter')

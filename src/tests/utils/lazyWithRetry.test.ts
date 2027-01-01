@@ -3,10 +3,6 @@ import React, { Suspense } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 

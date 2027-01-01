@@ -13,10 +13,6 @@ import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock useScrollLock to avoid DOM side effects
-vi.mock('@/hooks/useScrollLock', () => ({
-  useScrollLock: () => {},
-  default: () => {},
-}));
 
 describe('BaseModal z-index behavior', () => {
   it('names stacked dialogs independently and closes only the active portal on Escape', () => {

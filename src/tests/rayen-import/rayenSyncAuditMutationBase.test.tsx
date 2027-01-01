@@ -32,10 +32,6 @@ import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 const transport = vi.hoisted(() => ({ enabled: true }));
-vi.mock('@/services/repositories/repositoryConfig', async original => ({
-  ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => transport.enabled,
-}));
 
 // The stored day stands in for the server. A stale attempt must reload it, even
 // when the visible record and the query cache are both behind.

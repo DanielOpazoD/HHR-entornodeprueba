@@ -17,11 +17,6 @@ import { createRayenCensusDiffApplication } from '@/features/rayen-import/workfl
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '../services/repositories/dailyRecordWriteResultParityServer.test-support';
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (
-    await import('../services/repositories/dailyRecordWriteResultParityServer.test-support')
-  ).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (
     await import('../services/repositories/dailyRecordWriteResultParityServer.test-support')

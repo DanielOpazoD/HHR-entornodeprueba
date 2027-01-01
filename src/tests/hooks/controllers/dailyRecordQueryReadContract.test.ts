@@ -4,10 +4,6 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn(), recordError: vi.fn() },
-}));
-
 describe('daily record metadata read contract', () => {
   it('builds query functions and cache keys consistently', async () => {
     const record = DataFactory.createMockDailyRecord('2025-01-08');

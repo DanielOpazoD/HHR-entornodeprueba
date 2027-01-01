@@ -67,9 +67,6 @@ vi.mock('@/services/repositories/repositoryConfig', () => ({
   isFirestoreEnabled: () => false,
   getFirestoreSyncState: () => ({ mode: 'disabled', reason: 'offline' }),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 const date = '2026-11-11';
 let base = DataFactory.createMockDailyRecord(date);
 let clients: QueryClient[] = [];

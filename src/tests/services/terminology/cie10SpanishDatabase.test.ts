@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: vi.fn(),
-}));
-
 const entries = [{ code: 'I10', description: 'Hipertensión esencial', category: 'Circulatorio' }];
 
 describe('Carga local de CIE-10', () => {

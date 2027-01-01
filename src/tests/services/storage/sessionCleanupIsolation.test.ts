@@ -22,9 +22,6 @@ import { logger } from '@/services/utils/loggerService';
 vi.mock('@/services/session/sessionSyncQueuePreservation', () => ({
   clearSessionDailyRecords: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const createSignal = () => {
   let resolve!: () => void;

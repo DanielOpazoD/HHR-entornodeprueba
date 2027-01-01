@@ -28,11 +28,6 @@ vi.mock('@/services/census/invalidClinicalEpisodeService', () => ({
   markClinicalEpisodeInvalid,
 }));
 
-vi.mock('@/hooks/useScrollLock', () => ({
-  useScrollLock: () => {},
-  default: () => {},
-}));
-
 describe('DischargesSection integration', () => {
   const undoDischarge = vi.fn().mockResolvedValue(undefined);
   const deleteDischarge = vi.fn().mockResolvedValue(undefined);

@@ -14,13 +14,6 @@ vi.unmock('@/application/ports/dailyRecordPort');
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  getFirestoreSyncState: () => ({ mode: 'enabled' }),
-}));
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordOutcome: vi.fn(), recordError: vi.fn(), recordEvent: vi.fn() },
-}));
 vi.mock('@/utils/dateCoreUtils', async importOriginal => ({
   ...(await importOriginal<typeof import('@/utils/dateCoreUtils')>()),
   getTodayISO: () => '2026-11-10',

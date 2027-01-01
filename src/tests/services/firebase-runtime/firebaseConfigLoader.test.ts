@@ -11,10 +11,6 @@ vi.mock('@/services/firebase-runtime/firebaseEnvironmentPolicy', () => ({
   readDevFirebaseApiKey: readDevFirebaseApiKeyMock,
 }));
 
-vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
-  firebaseConfigLoaderLogger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
-}));
-
 // Let safeJsonParse work normally — it is a pure utility
 // vi.mock('@/utils/jsonUtils') — intentionally NOT mocked
 

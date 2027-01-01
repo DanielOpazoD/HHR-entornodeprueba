@@ -9,10 +9,6 @@ const remote = vi.hoisted(() => ({
   record: null as DailyRecord | null,
   writePatch: vi.fn(),
 }));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => remote.enabled,
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
   updateRecordPartial: remote.writePatch,
   saveRecordToFirestore: vi.fn(),

@@ -17,9 +17,6 @@ vi.mock('@/config/queryCacheClearRegistry', () => ({ clearQueryCache: vi.fn() })
 vi.mock('@/services/session/sessionSyncQueuePreservation', () => ({
   clearSessionDailyRecords: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 describe('createHandleLogout when the cross-tab channel fails', () => {
   const ownerKey = 'user:hhrn_synthetic';

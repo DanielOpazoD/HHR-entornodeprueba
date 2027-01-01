@@ -14,9 +14,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
     },
   };
 });
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: vi.fn(),
-}));
 
 import {
   clearErrorLogs,

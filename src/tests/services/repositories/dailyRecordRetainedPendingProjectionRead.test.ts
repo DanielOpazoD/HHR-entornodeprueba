@@ -15,10 +15,6 @@ const { firestoreEnabled, loadRemote, subscriptionCallbacks } = vi.hoisted(() =>
     ) => void
   >,
 }));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => firestoreEnabled.value,
-}));
 vi.mock('@/services/repositories/dailyRecordRemoteLoader', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/repositories/dailyRecordRemoteLoader')>()),
   loadRemoteRecordWithFallback: loadRemote,

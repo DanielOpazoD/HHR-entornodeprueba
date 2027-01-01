@@ -21,7 +21,6 @@ const printMock = vi.hoisted(() => vi.fn());
 vi.mock('@/features/census/components/exam-request/examRequestPrintController', () => ({
   runExamRequestPrint: printMock,
 }));
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 vi.mock('@/context/StaffContext', () => ({
   useStaffContext: () => ({ professionalsCatalog: [] }),
 }));

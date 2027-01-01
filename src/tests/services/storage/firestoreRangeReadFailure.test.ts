@@ -29,10 +29,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordsCollection: vi.fn(() => 'records-collection'),
 }));
 
-vi.mock('@/services/storage/storageLoggers', () => ({
-  firestoreQueryLogger: { error: vi.fn() },
-}));
-
 const rangeStorage = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), download: vi.fn() }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getRecordsRange: rangeStorage.read,

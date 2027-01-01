@@ -40,10 +40,6 @@ import type { PatientFieldValue } from '@/types/valueTypes';
 import { applyPatches } from '@/utils/patchUtils';
 import { formatRut, hasNonRutLetter, isValidRut } from '@/utils/rutUtils';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 const REFERENCE = new Date('2026-11-26T15:00:00-05:00');
 const STAMP = '2026-11-26T15:00:00.000Z';
 

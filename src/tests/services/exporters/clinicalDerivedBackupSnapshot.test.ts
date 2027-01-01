@@ -36,9 +36,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: () => ({ kind: 'db' }) },
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const DATE = '2026-11-02';
 const GENERATION = 'gen_synthetic_snapshot_1';

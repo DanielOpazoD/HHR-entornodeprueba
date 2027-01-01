@@ -4,9 +4,6 @@ import { setActiveHospitalId } from '@/constants/activeHospital';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 
 const { recordOperationalTelemetry } = vi.hoisted(() => ({ recordOperationalTelemetry: vi.fn() }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
 let activeDb: unknown;
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   get db() {

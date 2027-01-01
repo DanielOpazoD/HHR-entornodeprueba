@@ -2,9 +2,6 @@
 /* Synthetic only: stopped day writes released past the nurse window, against the real local stores. */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 import { releaseClosedWindowRefusals } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import { isClosedNurseWindowRefusal } from '@/services/storage/sync/dailyRecordBaseReview';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';

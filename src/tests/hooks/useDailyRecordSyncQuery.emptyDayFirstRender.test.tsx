@@ -30,9 +30,6 @@ vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
   isFirestoreEnabled: () => true,
   getFirestoreSyncState: () => ({ mode: 'enabled' }),
 }));
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordOutcome: vi.fn(), recordError: vi.fn(), recordEvent: vi.fn() },
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
   subscribeToRecord: mocks.subscribe,

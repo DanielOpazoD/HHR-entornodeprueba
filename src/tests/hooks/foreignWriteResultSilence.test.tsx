@@ -50,13 +50,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', async original => 
   updateRecordPartial: remote.write,
   saveRecordToFirestore: remote.write,
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => remote.enabled,
-  getFirestoreSyncState: () => ({
-    mode: remote.enabled ? 'enabled' : 'disabled',
-    reason: remote.reason,
-  }),
-}));
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: vi.fn(),
 }));
