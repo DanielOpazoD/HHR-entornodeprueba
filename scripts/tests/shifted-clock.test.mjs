@@ -49,4 +49,18 @@ describe('shifted clock', () => {
     assert.notEqual(status, 0);
     assert.match(stderr, /Invalid shifted clock/);
   });
+
+  it('reaches the Vitest workers through the command', () => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        'scripts/test-at-date.mjs',
+        '2028-02-29T12:00:00Z',
+        'src/tests/scripts/shiftedClockInVitest.test.ts',
+      ],
+      { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } }
+    );
+    assert.equal(status, 0, stdout + stderr);
+    assert.match(stdout, /1 passed/);
+  });
 });
