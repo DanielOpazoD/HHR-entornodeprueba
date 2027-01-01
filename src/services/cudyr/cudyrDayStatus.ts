@@ -54,6 +54,7 @@ export interface ClassifyCudyrDayInput {
   coverage?: CudyrReportDayCoverage;
   archive: CudyrArchiveDay;
   captures?: readonly CudyrCaptureReceipt[];
+  captureCheck?: ReturnType<typeof createCudyrCaptureCheck>;
   issues?: readonly string[];
   now: Date;
   hasLocalPending?: boolean;
@@ -79,6 +80,7 @@ export const classifyCudyrDay = ({
   coverage,
   archive,
   captures,
+  captureCheck,
   issues = [],
   now,
   hasLocalPending = false,
@@ -92,8 +94,9 @@ export const classifyCudyrDay = ({
 
   let needsEloisa = false;
   if (closed && coverage?.state === 'disponible' && !issues.length && archive.state === 'pending') {
-    if (captures) {
-      const complete = createCudyrCaptureCheck(captures as CudyrCaptureReceipt[], now);
+    if (captureCheck || captures) {
+      const complete =
+        captureCheck ?? createCudyrCaptureCheck(captures as CudyrCaptureReceipt[], now);
       needsEloisa = relevantRows.some(
         row =>
           row.cudyrStatus !== 'por_revisar' &&

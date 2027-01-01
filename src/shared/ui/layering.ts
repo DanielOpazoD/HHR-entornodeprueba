@@ -1,7 +1,7 @@
 /**
  * Escala única de capas (z-index) de la aplicación, de abajo hacia arriba.
  *
- * barras de vista < cabecera del censo < barra de fecha < Moa < navegación < avisos de página
+ * barras de vista < cabecera del censo < aviso de día antiguo < barra de fecha < Moa < navegación < avisos de página
  *   < desplegables de página < paneles laterales < menú de dispositivos < modal
  *   < desplegables abiertos desde un modal < confirmación < toast < bloqueo.
  *
@@ -14,15 +14,20 @@
  */
 export const LAYER_Z_INDEX = {
   /**
-   * Barras pegajosas de una vista, bajo la barra de fecha: día antiguo, marcadores, explorador
-   * clínico. Sobre las filas del censo y la cabecera que se desplaza con ellas
+   * Barras pegajosas de una vista, bajo la barra de fecha: marcadores y explorador clínico.
+   * Sobre las filas del censo y la cabecera que se desplaza con ellas
    * (`CENSUS_TABLE_LAYER`), que pasan por debajo al bajar la página.
    */
   stickyContent: 37,
   /** Cabecera fija del censo: sobre sus filas (`CENSUS_TABLE_LAYER`) y bajo la barra de fecha y sus menús. */
   censusHeader: 38,
+  /**
+   * Aviso de día antiguo, pegado bajo la barra de fecha: dice qué día se está viendo, así que nada
+   * del censo lo tapa, tampoco la dotación con un desplegable abierto (`CENSUS_TABLE_LAYER`).
+   */
+  staleDayNotice: 41,
   /** Barra de fecha: sobre toda la escalera del censo. Sus menús viven dentro de ella. */
-  dateStrip: 41,
+  dateStrip: 42,
   /** Moa flotante: sobre la barra de fecha, bajo la navegación y los avisos de página. */
   companion: 45,
   /** Barra de navegación; sus menús viven dentro de ella y caen sobre la barra de fecha. */

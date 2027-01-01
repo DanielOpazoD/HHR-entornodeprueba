@@ -14,6 +14,7 @@ import {
   type ScannedDocumentQueueRecord,
 } from '../services/documentScannerQueueService';
 import { formatShortClinicalInstant } from '@/utils/clinicalTimeFormat';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
 const formatCreatedAt = (value: string) => formatShortClinicalInstant(value) ?? value;
 
@@ -166,7 +167,7 @@ export const DocumentScannerQueueView: React.FC = () => {
                         href={document.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"
+                        className={buttonClassName('primary', 'lg')}
                       >
                         <ExternalLink size={17} /> Abrir PDF para subir
                       </a>
@@ -179,7 +180,7 @@ export const DocumentScannerQueueView: React.FC = () => {
                       type="button"
                       onClick={() => void purgeDocument(document.id)}
                       disabled={!confirmed || purging}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+                      className={buttonClassName('danger', 'lg')}
                     >
                       {purging ? (
                         <Loader2 size={17} className="animate-spin" />

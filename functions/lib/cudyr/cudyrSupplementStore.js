@@ -125,10 +125,9 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
   });
 };
 
-const verifiedSupplementFile = async (hospital, report) => {
-  const file = await hospital.collection('cudyrSupplementFiles').doc(report.file.sha256).get();
-  if (!file.exists) invalid();
-  const bytes = Buffer.from(file.data().base64, 'base64');
+const verifySupplementAgainstFileSnap = (report, fileSnap) => {
+  if (!fileSnap?.exists) invalid();
+  const bytes = Buffer.from(fileSnap.data().base64, 'base64');
   if (digest(bytes) !== report.file.sha256) invalid();
   verifySupplementBytes(bytes, report.report);
   const normalized = parseReport(report.report);
@@ -149,6 +148,27 @@ const verifiedSupplementFile = async (hospital, report) => {
   return { ...report.file, base64: bytes.toString('base64') };
 };
 
+const verifiedSupplementFile = async (hospital, report) => {
+  const file = await hospital.collection('cudyrSupplementFiles').doc(report.file.sha256).get();
+  return verifySupplementAgainstFileSnap(report, file);
+};
+
+const fetchDocsBatched = async (hospital, refs, options, chunkSize = 100) => {
+  if (!refs.length) return [];
+  if (typeof hospital.firestore?.getAll !== 'function') {
+    return Promise.all(refs.map(ref => ref.get()));
+  }
+  const results = [];
+  for (let i = 0; i < refs.length; i += chunkSize) {
+    const chunk = refs.slice(i, i + chunkSize);
+    const snaps = options
+      ? await hospital.firestore.getAll(...chunk, options)
+      : await hospital.firestore.getAll(...chunk);
+    results.push(...snaps);
+  }
+  return results;
+};
+
 // The callable's existing clinical-access guard also protects original file downloads.
 const readCudyrSupplementFile = async (hospital, data) => {
   if (
@@ -162,15 +182,27 @@ const readCudyrSupplementFile = async (hospital, data) => {
   return verifiedSupplementFile(hospital, report.data());
 };
 
-const readCudyrSupplements = async (hospital, data) => {
+/**
+ * @param {any} hospital
+ * @param {any} data
+ * @param {{ maxLimit?: number }} [internalOptions]
+ */
+const readCudyrSupplements = async (hospital, data, internalOptions = undefined) => {
   if (
     data.hospitalId !== undefined ||
     (data.verifyBytes !== undefined && typeof data.verifyBytes !== 'boolean')
   )
     invalid();
   const month = monthValue(data.month);
+  const requestedMax = internalOptions?.maxLimit;
+  const maxPageSize =
+    typeof requestedMax === 'number' &&
+    Number.isInteger(requestedMax) &&
+    requestedMax >= MAX_SUPPLEMENTS_PAGE_SIZE
+      ? requestedMax
+      : MAX_SUPPLEMENTS_PAGE_SIZE;
   const limit = data.limit ?? MAX_SUPPLEMENTS_PAGE_SIZE;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_SUPPLEMENTS_PAGE_SIZE) invalid();
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxPageSize) invalid();
   let query = hospital
     .collection('cudyrMonthlySupplements')
     .where('month', '==', month)
@@ -209,12 +241,7 @@ const readCudyrSupplements = async (hospital, data) => {
         verificationsCol.doc(supplementVerificationDocId(reports[index].id))
       )
     : [];
-  const legacySnaps =
-    legacyRefs.length === 0
-      ? []
-      : typeof hospital.firestore?.getAll === 'function'
-        ? await hospital.firestore.getAll(...legacyRefs)
-        : await Promise.all(legacyRefs.map(ref => ref.get()));
+  const legacySnaps = await fetchDocsBatched(hospital, legacyRefs);
   const receiptByIndex = new Map(legacyIndices.map((index, pos) => [index, legacySnaps[pos]]));
 
   // Confirm archived binary files still exist with one metadata-only batch read (zero base64 transfer).
@@ -240,7 +267,7 @@ const readCudyrSupplements = async (hospital, data) => {
     const uniqueHashes = [...new Set(attestedIndices.map(index => reports[index].file.sha256))];
     const filesCol = hospital.collection('cudyrSupplementFiles');
     const fileRefs = uniqueHashes.map(hash => filesCol.doc(hash));
-    const fileMetaSnaps = await hospital.firestore.getAll(...fileRefs, { fieldMask: ['sha256'] });
+    const fileMetaSnaps = await fetchDocsBatched(hospital, fileRefs, { fieldMask: ['sha256'] });
     uniqueHashes.forEach((hash, pos) => {
       const snap = fileMetaSnaps[pos];
       attestedFilePresence.set(hash, Boolean(snap?.exists && snap.data()?.sha256 === hash));
@@ -248,27 +275,52 @@ const readCudyrSupplements = async (hospital, data) => {
   }
   const attestedIndexSet = new Set(attestedIndices);
 
+  const unattestedIndices = [];
   for (let index = 0; index < reports.length; index++) {
     const report = reports[index];
-    const attestationHash = attestationHashes[index];
     if (!data.verifyBytes && attestedIndexSet.has(index)) {
       if (attestedFilePresence.size > 0 && attestedFilePresence.get(report.file?.sha256) !== true)
         invalid();
       report.bytesVerified = true;
       continue;
     }
-    await verifiedSupplementFile(hospital, report);
-    report.bytesVerified = true;
-    const receiptRef = verificationsCol?.doc(supplementVerificationDocId(report.id));
-    if (receiptRef && typeof receiptRef.set === 'function') {
-      await receiptRef.set({
-        schemaVersion: 1,
-        kind: 'monthly_supplement',
-        docId: report.id,
-        fileHash: report.file.sha256,
-        reportHash: attestationHash,
-        verifiedAt: new Date().toISOString(),
-      });
+    unattestedIndices.push(index);
+  }
+
+  if (unattestedIndices.length > 0) {
+    const filesCol = hospital.collection('cudyrSupplementFiles');
+    const uniqueHashes = [
+      ...new Set(unattestedIndices.map(index => reports[index].file?.sha256).filter(Boolean)),
+    ];
+    const fileSnapByHash = new Map();
+    for (let i = 0; i < uniqueHashes.length; i += 16) {
+      const chunk = uniqueHashes.slice(i, i + 16);
+      const snaps = await Promise.all(chunk.map(hash => filesCol.doc(hash).get()));
+      chunk.forEach((hash, pos) => fileSnapByHash.set(hash, snaps[pos]));
+    }
+    const pendingReceipts = [];
+    for (const index of unattestedIndices) {
+      const report = reports[index];
+      const attestationHash = attestationHashes[index];
+      verifySupplementAgainstFileSnap(report, fileSnapByHash.get(report.file?.sha256));
+      report.bytesVerified = true;
+      const receiptRef = verificationsCol?.doc(supplementVerificationDocId(report.id));
+      if (receiptRef && typeof receiptRef.set === 'function') {
+        pendingReceipts.push({
+          ref: receiptRef,
+          payload: {
+            schemaVersion: 1,
+            kind: 'monthly_supplement',
+            docId: report.id,
+            fileHash: report.file.sha256,
+            reportHash: attestationHash,
+            verifiedAt: new Date().toISOString(),
+          },
+        });
+      }
+    }
+    if (pendingReceipts.length > 0) {
+      await Promise.all(pendingReceipts.map(item => item.ref.set(item.payload)));
     }
   }
   return { reports, nextCursor: snapshot.size > limit ? reports.at(-1).id : null };

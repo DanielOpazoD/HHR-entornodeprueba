@@ -17,6 +17,8 @@ const {
   daySummaryDigest,
   packDayPayload,
   unpackDayRevision,
+  createDayEvidenceCache,
+  selectDayEvidenceItems,
   hasMismatchedDayEvidenceDocs,
   collectDayEvidenceRefs,
   collectDayDependsOnDates,
@@ -376,14 +378,50 @@ const prepareCandidateDayPayloads = async ({
   engine,
 }) => {
   const allObservationsForEvidence = [...sources.observations, ...sources.nextDayObservations];
+  const evidenceCache = createDayEvidenceCache({
+    observations: allObservationsForEvidence,
+    allCaptureObsById: sources.allCaptureObsById,
+    captures: sources.captures,
+    corrections: sources.corrections,
+    dischargeAudit: sources.dischargeAudit,
+    supplements: sources.supplements,
+    censusSources: sources.censusSources,
+  });
+  const sharedCaptureCheck =
+    typeof engine.createCudyrCaptureCheck === 'function'
+      ? engine.createCudyrCaptureCheck(sources.captures, attemptNow)
+      : undefined;
+  const sharedCaptureGroupsByEpisode =
+    typeof engine.buildPrevalidatedCaptureGroupsByEpisode === 'function'
+      ? engine.buildPrevalidatedCaptureGroupsByEpisode(sources.captures)
+      : undefined;
+  const rowsByDate = new Map();
+  for (const row of dataset.rows || []) {
+    let list = rowsByDate.get(row.date);
+    if (!list) {
+      list = [];
+      rowsByDate.set(row.date, list);
+    }
+    list.push(row);
+  }
+  const coverageByDate = new Map((dataset.coverage || []).map(d => [d.date, d]));
+  const exclusionsByDate = new Map();
+  for (const excl of dataset.exclusions || []) {
+    let list = exclusionsByDate.get(excl.date);
+    if (!list) {
+      list = [];
+      exclusionsByDate.set(excl.date, list);
+    }
+    list.push(excl);
+  }
   const { corruptEpisodeIds: corruptAuditEpisodes } = verifyCorrectionAuditChain(
     sources.corrections,
     sources.dischargeAudit
   );
   const preparedByDate = new Map();
   for (const date of finalTargetDates) {
-    const dayRows = dataset.rows.filter(r => r.date === date);
-    const dayCoverage = dataset.coverage.find(d => d.date === date) || {
+    const dayRows = rowsByDate.get(date) || [];
+    const dayCoverage = coverageByDate.get(date) || {
       date,
       state: 'sin_censo',
       lastSyncedAt: '',
@@ -395,15 +433,24 @@ const prepareCandidateDayPayloads = async ({
       state: 'pending',
       reason: 'Sin cobertura calculada.',
     };
-    const dayExclusions = (dataset.exclusions || []).filter(e => e.date === date);
+    const dayExclusions = exclusionsByDate.get(date) || [];
     const dayIssues = [...(dayIssuesByDate.get(date) || [])];
     const dayEpSet = new Set(dayRows.map(r => r.clinicalEpisodeId).filter(Boolean));
+    const selectedItems = selectDayEvidenceItems({
+      date,
+      dayRows,
+      observations: allObservationsForEvidence,
+      allCaptureObsById: sources.allCaptureObsById,
+      captures: sources.captures,
+      evidenceCache,
+    });
     if (
       verifyCaptureObservationsForDate({
         date,
         dayEpSet,
         captures: sources.captures,
         obsById: sources.allCaptureObsById,
+        evidenceCache,
       }) ||
       hasMismatchedDayEvidenceDocs({
         date,
@@ -411,6 +458,8 @@ const prepareCandidateDayPayloads = async ({
         observations: allObservationsForEvidence,
         allCaptureObsById: sources.allCaptureObsById,
         captures: sources.captures,
+        evidenceCache,
+        selectedItems,
       })
     ) {
       dayIssues.push(
@@ -439,6 +488,8 @@ const prepareCandidateDayPayloads = async ({
       supplements: sources.supplements,
       censusSources: sources.censusSources,
       reviews: sources.reviews,
+      evidenceCache,
+      selectedItems,
     });
     const context = engine.serializeNeonatalContextsForDate(dayRows, neonatalContexts, date);
     const status = engine.classifyCudyrDay({
@@ -447,6 +498,7 @@ const prepareCandidateDayPayloads = async ({
       coverage: dayCoverage,
       archive: dayArchive,
       captures: sources.captures,
+      ...(sharedCaptureCheck ? { captureCheck: sharedCaptureCheck } : {}),
       issues: effectiveDayIssues,
       now: attemptNow,
     });
@@ -507,7 +559,15 @@ const prepareCandidateDayPayloads = async ({
       status.state === 'pending' &&
       dayArchive.state !== 'complete' &&
       typeof engine.nextFutureCaptureMaturationMs === 'function'
-        ? engine.nextFutureCaptureMaturationMs(date, dayRows, sources.captures, attemptNow)
+        ? engine.nextFutureCaptureMaturationMs(
+            date,
+            dayRows,
+            sources.captures,
+            attemptNow,
+            sharedCaptureCheck && sharedCaptureGroupsByEpisode
+              ? { complete: sharedCaptureCheck, groupsByEpisode: sharedCaptureGroupsByEpisode }
+              : undefined
+          )
         : null;
     preparedByDate.set(date, {
       date,

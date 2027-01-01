@@ -253,18 +253,9 @@
   }
 
   .census-table-scroll[data-horizontal-overflow='false'] > table > thead {
-    top: var(--hhr-chrome-height); /* Matches navigation and date strip, including refresh. */
+    top: var(--hhr-view-sticky-top); /* Under the date strip and the stale-day notice. */
     /* LAYER_Z_INDEX.censusHeader, set by CensusTableViewport. */
     z-index: var(--census-header-layer);
-  }
-
-  /* The stale-day banner sticks under the date strip too:
-     stack below its fixed h-7 (28px). */
-  :root:has([data-app-top-bar][data-stale-day-banner])
-    .census-table-scroll[data-horizontal-overflow='false']
-    > table
-    > thead {
-    top: calc(var(--hhr-chrome-height) + 28px);
   }
 
   .census-table-scroll[data-horizontal-overflow='false'] > table > thead > tr > th {

@@ -5,6 +5,7 @@
 import React, { useState, useCallback } from 'react';
 import type { ClinicalEvent } from '@/types/domain/patient';
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import clsx from 'clsx';
 import { formatHandoffDate } from '@/shared/handoff/handoffPresentation';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
@@ -125,14 +126,14 @@ export const ClinicalEventsPanel: React.FC<ClinicalEventsPanelProps> = ({
                   <div className="flex gap-1">
                     <button
                       onClick={() => handleConfirmDelete(event.id)}
-                      className="p-1 bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
+                      className={buttonClassName('danger', 'xs')}
                       title="Confirmar"
                     >
                       <Check size={12} />
                     </button>
                     <button
                       onClick={() => setConfirmDeleteId(null)}
-                      className="p-1 bg-slate-400 text-white rounded hover:bg-slate-500 transition-colors"
+                      className={buttonClassName('secondary', 'xs')}
                       title="Cancelar"
                     >
                       <X size={12} />

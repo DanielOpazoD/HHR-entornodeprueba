@@ -25,13 +25,13 @@ export const CENSUS_TABLE_LAYER = {
   bedColumn: 20,
   /** Cabecera cuando la tabla desborda: se desplaza con ella dentro de su marco, sin pegarse a la página. */
   scrollingHeader: 30,
-  /** Celda de acciones de la fila: sobre la columna fija de cama, bajo el aviso de día antiguo. */
+  /** Celda de acciones de la fila: sobre la columna fija de cama, bajo las barras de vista. */
   rowActions: 36,
   /** Dotación mientras muestra el nombre completo de un selector: sobre la cabecera fija del censo. */
   staffHeaderHint: 39,
   /**
    * Dotación con un desplegable propio abierto (monitor de Eloísa): sobre la cabecera fija del
-   * censo, siempre bajo la barra de fecha (`LAYER_Z_INDEX.dateStrip`).
+   * censo, siempre bajo el aviso de día antiguo (`LAYER_Z_INDEX.staleDayNotice`).
    */
   staffHeaderOverlay: 40,
 } as const;

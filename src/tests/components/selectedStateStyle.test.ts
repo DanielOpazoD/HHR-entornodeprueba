@@ -27,7 +27,7 @@ describe('selected state', () => {
 
     expect(source).toContain('hhr-selected');
     // The chosen option of a conditional class: `? 'bg-slate-800 text-white'`.
-    expect(source).not.toMatch(/\?\s*'[^']*bg-slate-(?:800|900)[^']*text-white/);
+    expect(source).not.toMatch(/\?\s*'[^']*bg-(?:slate-[89]|sky-6)00[^']*text-white/);
   });
 
   it('leaves the date strip alone: it tells today, past and future days apart by colour', () => {

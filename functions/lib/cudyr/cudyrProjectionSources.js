@@ -189,11 +189,15 @@ const readAllSupplementsForMonths = async (hospital, months) => {
       let cursor;
       const seen = new Set();
       do {
-        const page = await readCudyrSupplements(hospital, {
-          month,
-          limit: 25,
-          ...(cursor ? { cursor } : {}),
-        });
+        const page = await readCudyrSupplements(
+          hospital,
+          {
+            month,
+            limit: 100,
+            ...(cursor ? { cursor } : {}),
+          },
+          { maxLimit: 100 }
+        );
         results.push(...page.reports);
         cursor = page.nextCursor;
         if (cursor) {

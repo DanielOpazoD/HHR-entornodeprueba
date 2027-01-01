@@ -31,18 +31,21 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
   // Reset the phrase when another request replaces an open dialog
   if (useChangedOnRender([dialog.isOpen, dialog.resolve], 'updatesOnly') && dialog.isOpen)
     setInputValue('');
+  const filledButton =
+    'min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50';
   const variantStyles = {
     danger: {
       icon: 'text-red-600',
-      button: 'bg-red-600 hover:bg-red-700 text-white',
+      // The shared danger button (styles/controls.css); this layer cannot import `buttonClassName`.
+      button: 'hhr-button hhr-button--danger hhr-button--sm',
     },
     warning: {
       icon: 'text-amber-600',
-      button: 'bg-amber-700 hover:bg-amber-800 text-white',
+      button: `${filledButton} bg-amber-700 hover:bg-amber-800`,
     },
     info: {
       icon: 'text-teal-700',
-      button: 'bg-teal-700 hover:bg-teal-800 text-white',
+      button: `${filledButton} bg-teal-700 hover:bg-teal-800`,
     },
   };
 
@@ -144,7 +147,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={!isInputValid}
-            className={`min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${styles.button} ${!isInputValid ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={styles.button}
             autoFocus={shouldAutoFocusConfirm}
           >
             {dialog.confirmText}
