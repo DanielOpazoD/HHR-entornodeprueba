@@ -30,6 +30,7 @@ type Layer = keyof typeof LAYER_Z_INDEX;
 const BOTTOM_TO_TOP: Layer[] = [
   'stickyContent',
   'censusHeader',
+  'staleDayNotice',
   'dateStrip',
   'companion',
   'navbar',
@@ -104,7 +105,8 @@ const isFixed = (classes: string): boolean => hasPlainClass(classes, 'fixed');
 const isPageBar = (classes: string): boolean =>
   hasPlainClass(classes, 'hhr-navbar') ||
   hasPlainClass(classes, 'hhr-date-strip') ||
-  hasPlainClass(classes, 'top-[var(--hhr-chrome-height)]');
+  hasPlainClass(classes, 'top-[var(--hhr-chrome-height)]') ||
+  hasPlainClass(classes, 'top-[var(--hhr-view-sticky-top)]');
 
 /**
  * Elementos JSX cuyas clases cumplen `isTarget` y que fijan su capa con un valor suelto, sea una
@@ -370,13 +372,32 @@ describe('escala de capas', () => {
       readSource(file)
         .split('}')
         .filter(
-          block => /top:\s*var\(--hhr-chrome-height\)/.test(block) && /z-index:\s*\d/.test(block)
+          block =>
+            /top:\s*var\(--hhr-(?:chrome-height|view-sticky-top)\)/.test(block) &&
+            /z-index:\s*\d/.test(block)
         )
         .map(() => file)
     );
 
     expect(classOffenders).toEqual([]);
     expect(cssOffenders).toEqual([]);
+  });
+
+  it('pega marcadores y cabecera del censo debajo del aviso de día antiguo, no en su sitio', () => {
+    const notice = readSource('src/components/layout/app-content/CensusStaleDayBanner.tsx');
+    expect(notice).toContain('zIndex: LAYER_Z_INDEX.staleDayNotice');
+    expect(notice).toMatch(/sticky top-\[var\(--hhr-chrome-height\)\] flex h-7 /);
+
+    // El hueco que dejan las demás es su alto: h-7 son 28px.
+    expect(readSource('src/index.css')).toMatch(
+      /:root:has\(\[data-stale-day-banner\]\)\s*\{\s*--hhr-view-sticky-top:\s*calc\(var\(--hhr-chrome-height\) \+ 28px\);/
+    );
+    expect(readSource('src/features/bookmarks/components/BookmarkBar.tsx')).toContain(
+      'sticky top-[var(--hhr-view-sticky-top)]'
+    );
+    expect(readSource('src/features/census/components/censusLayout.css')).toContain(
+      'top: var(--hhr-view-sticky-top);'
+    );
   });
 });
 
@@ -444,9 +465,9 @@ describe('escalera interna de la tabla del censo', () => {
     // Sus filas y su dotación compiten con las barras de la página: ninguna pasa sobre la de fecha.
     // Sin empates: con el mismo valor gana la que va después en el documento, que es la del censo.
     for (const [rung, value] of Object.entries(CENSUS_TABLE_LAYER)) {
-      expect(value, rung).toBeLessThan(LAYER_Z_INDEX.dateStrip);
+      expect(value, rung).toBeLessThan(LAYER_Z_INDEX.staleDayNotice);
     }
-    // Filas y cabecera desplazable pasan bajo el aviso de día antiguo y las demás barras de vista.
+    // Filas y cabecera desplazable pasan bajo las barras de vista.
     for (const rung of BELOW_STICKY_HEADER) {
       expect(CENSUS_TABLE_LAYER[rung], rung).toBeLessThan(LAYER_Z_INDEX.stickyContent);
     }

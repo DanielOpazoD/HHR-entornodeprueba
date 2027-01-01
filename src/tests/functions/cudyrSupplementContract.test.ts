@@ -311,4 +311,21 @@ describe('documentary supplement boundary', () => {
     if (kind === 'missing name') r.report.patients[0].patientName = '';
     expect(() => parseSupplementImport(r)).toThrow();
   });
+
+  it('keeps external readCudyrSupplements limit capped at 25 while allowing internal batch reads up to maxLimit', async () => {
+    const emptyQuery = {
+      where: () => emptyQuery,
+      orderBy: () => emptyQuery,
+      startAfter: () => emptyQuery,
+      limit: () => emptyQuery,
+      get: async () => ({ size: 0, docs: [] }),
+    };
+    const hospital = {
+      collection: () => emptyQuery,
+    };
+    await expect(readCudyrSupplements(hospital, { month: '2026-10', limit: 26 })).rejects.toThrow();
+    await expect(
+      readCudyrSupplements(hospital, { month: '2026-10', limit: 100 }, { maxLimit: 100 })
+    ).resolves.toEqual({ reports: [], nextCursor: null });
+  });
 });

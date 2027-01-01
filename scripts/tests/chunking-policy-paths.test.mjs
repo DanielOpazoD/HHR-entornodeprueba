@@ -15,7 +15,9 @@
  *   new area cannot ship without that decision;
  * - the files of an offline area that `chunkingPolicy.ts` reads from the same declaration to fill
  *   that area's offline bundle must each be a shipped source of an offline area, and none may sit
- *   under a path the area declares online-only.
+ *   under a path the area declares online-only;
+ * - the shared files that the same declaration keeps out of the offline bundles must each be a
+ *   shipped source.
  *
  * Chunk names, precached public assets and the regular expressions written inline in a function
  * describe the build output or a general shape, not a source path; only a build can check them.
@@ -135,7 +137,8 @@ const readPolicyPaths = file => {
  * that need the network, `onlineOnlyPathsByOfflineFeature` the offline ones, each with the paths
  * inside it (a folder ending in `/`, or the start of a file name) that need the network, and
  * `offlineBundleFilesByOfflineFeature` the files of an offline area (whole paths, with extension)
- * that travel together in its precached offline bundle.
+ * that travel together in its precached offline bundle. `sharedFilesOutsideOfflineBundles` names
+ * files outside the areas, by their whole path from the repository root.
  */
 const areaDeclarationProblems = (matrix, ids) => {
   const areas = [...new Set(ids.map(id => /^\/src\/features\/([^/]+)\//.exec(id)?.[1]))].filter(
@@ -173,6 +176,9 @@ const areaDeclarationProblems = (matrix, ids) => {
         return problem ? [`${area}/${file}: ${problem}`] : [];
       })
     ),
+    ...matrix.sharedFilesOutsideOfflineBundles
+      .filter(file => !ids.includes(`/${file}`))
+      .map(file => `${file}: is not a shipped source`),
   ];
 };
 
@@ -209,6 +215,7 @@ describe('chunking and precache policy paths', () => {
       onlineOnlyFeatures: ['admin', 'census', 'gone'],
       onlineOnlyPathsByOfflineFeature: { census: ['components/explorer/', 'components/Dead'] },
       offlineBundleFilesByOfflineFeature: {},
+      sharedFilesOutsideOfflineBundles: ['src/App.tsx', 'src/utils/gone.ts'],
     };
     const ids = [
       '/src/App.tsx',
@@ -221,6 +228,7 @@ describe('chunking and precache policy paths', () => {
       'census: declared more than once',
       'gone: no shipped source under src/features/',
       'census/components/Dead: matches no shipped source',
+      'src/utils/gone.ts: is not a shipped source',
     ]);
   });
 
@@ -239,6 +247,7 @@ describe('chunking and precache policy paths', () => {
         admin: ['index.ts'],
         nowhere: ['index.ts'],
       },
+      sharedFilesOutsideOfflineBundles: [],
     };
     const ids = [
       '/src/features/admin/index.ts',
@@ -261,7 +270,7 @@ describe('chunking and precache policy paths', () => {
     assert.deepEqual(
       areaDeclarationProblems(JSON.parse(fs.readFileSync(FEATURE_MATRIX_FILE, 'utf8')), sourceIds),
       [],
-      'List each area once: in onlineOnlyFeatures if it needs the network, or as a key of onlineOnlyPathsByOfflineFeature with the paths inside it that do. A file in offlineBundleFilesByOfflineFeature must exist in an offline area, outside its online-only paths. Remove what no longer exists.'
+      'List each area once: in onlineOnlyFeatures if it needs the network, or as a key of onlineOnlyPathsByOfflineFeature with the paths inside it that do. A file in offlineBundleFilesByOfflineFeature must exist in an offline area, outside its online-only paths; one in sharedFilesOutsideOfflineBundles must exist under src/. Remove what no longer exists.'
     );
   });
 

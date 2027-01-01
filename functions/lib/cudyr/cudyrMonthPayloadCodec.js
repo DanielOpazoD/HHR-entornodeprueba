@@ -2,19 +2,17 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { createHash } = require('node:crypto');
 const { gzipSync, gunzipSync } = require('node:zlib');
 const { addCalendarDays, isCalendarDay } = require('../hospitalCalendarDay');
-const { dischargeKey, dischargeAuditKey } = require('./cudyrDischargeContract');
+const { dischargeKey } = require('./cudyrDischargeContract');
 const { POLICY_V3, monthRef } = require('./cudyrMonthInvalidation');
 const { buildDetailEvidence: buildDetailEvidenceCore } = require('./cudyrEvidenceIntegrity');
+const { getAllDocs, hydrateFullMonthEvidence } = require('./cudyrProjectionSources');
 const {
-  getAllDocs,
-  observationEvidenceDigest,
-  captureEvidenceDigest,
-  correctionEvidenceDigest,
-  auditEvidenceDigest,
-  supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
-  hydrateFullMonthEvidence,
-} = require('./cudyrProjectionSources');
+  normalizeDocKey,
+  createDayEvidenceCache,
+  selectDayEvidenceItems,
+  hasMismatchedDayEvidenceDocs,
+  collectDayEvidenceRefs,
+} = require('./cudyrDayEvidenceCache');
 
 const MAX_DAY_COMPRESSED_BYTES = 512 * 1024;
 const MAX_DAY_UNCOMPRESSED_BYTES = 4 * 1024 * 1024;
@@ -360,193 +358,6 @@ const unpackDayRevision = doc => {
   };
 };
 
-const normalizeDocKey = value =>
-  String(value || '')
-    .replace(/[.\s-]/g, '')
-    .toUpperCase();
-
-const selectDayEvidenceItems = ({ date, dayRows, observations, allCaptureObsById, captures }) => {
-  const dayEpisodeIds = new Set(dayRows.map(r => r.clinicalEpisodeId).filter(Boolean));
-  const dayDocKeys = new Set(dayRows.map(r => normalizeDocKey(r.rut)).filter(Boolean));
-  const rowObsIds = new Set(dayRows.map(r => r.evaluation?.observationId).filter(Boolean));
-  const nextDate = addCalendarDays(date, 1);
-
-  const matchingCaptures = captures.filter(
-    cap =>
-      cap.censusDate === date ||
-      (cap.capture?.clinicalEpisodeId && dayEpisodeIds.has(cap.capture.clinicalEpisodeId))
-  );
-  const captureObsIds = new Set();
-  for (const cap of matchingCaptures) {
-    for (const oid of Array.isArray(cap?.observationIds) ? cap.observationIds : []) {
-      if (oid) captureObsIds.add(oid);
-    }
-  }
-
-  // R4-04, R5-05, R8-03, R10-06 & R15-03: Capture ALL real observations for `date`, next-day
-  // attribution (including D+1 matched ONLY by RUT!), AND any observation referenced by
-  // `matchingCaptures[*].observationIds`. Skip synthetic `_fromDailyRecord` projections.
-  const obsMap = new Map();
-  for (const obs of observations) {
-    if (obs?.id && !obs._fromDailyRecord) obsMap.set(obs.id, obs);
-  }
-  if (allCaptureObsById) {
-    for (const oid of captureObsIds) {
-      const obs = allCaptureObsById.get(oid);
-      if (obs?.id && !obs._fromDailyRecord && !obsMap.has(obs.id)) obsMap.set(obs.id, obs);
-    }
-  }
-  const matchingObs = [...obsMap.values()].filter(
-    obs =>
-      obs.censusDate === date ||
-      rowObsIds.has(obs.id) ||
-      captureObsIds.has(obs.id) ||
-      // R11-03: Any real observation carrying a movement context (discharge/transfer/cma) for an
-      // episode on `date` — including across month boundaries (`nextMonthDay`) — is determinant evidence!
-      (obs.evaluation?.clinicalEpisodeId &&
-        dayEpisodeIds.has(obs.evaluation.clinicalEpisodeId) &&
-        (obs.captureContexts || []).some(
-          ctx =>
-            ctx?.clinicalEpisodeId === obs.evaluation.clinicalEpisodeId &&
-            ['discharges', 'transfers', 'cma'].includes(ctx.section)
-        )) ||
-      (obs.censusDate === nextDate &&
-        ((obs.evaluation?.clinicalEpisodeId &&
-          dayEpisodeIds.has(obs.evaluation.clinicalEpisodeId)) ||
-          (obs.captureContexts || []).some(
-            ctx => ctx?.rut && dayDocKeys.has(normalizeDocKey(ctx.rut))
-          )))
-  );
-  return { dayEpisodeIds, matchingCaptures, matchingObs };
-};
-
-/** R15-03: Checks `_docIdMismatch` across the EXACT same observation & capture universe bound by `collectDayEvidenceRefs`. */
-const hasMismatchedDayEvidenceDocs = params => {
-  const { matchingCaptures, matchingObs } = selectDayEvidenceItems(params);
-  return (
-    matchingCaptures.some(cap => Boolean(cap?._docIdMismatch)) ||
-    matchingObs.some(obs => Boolean(obs?._docIdMismatch))
-  );
-};
-
-const collectDayEvidenceRefs = ({
-  date,
-  dayRows,
-  dayCoverage,
-  observations,
-  allCaptureObsById,
-  captures,
-  corrections,
-  dischargeAudit,
-  supplements,
-  censusSources,
-  reviews,
-}) => {
-  const { dayEpisodeIds, matchingCaptures, matchingObs } = selectDayEvidenceItems({
-    date,
-    dayRows,
-    observations,
-    allCaptureObsById,
-    captures,
-  });
-  const captureIds = [...new Set(matchingCaptures.map(cap => cap.id).filter(Boolean))].sort();
-  const captureDigests = {};
-  for (const cap of matchingCaptures) {
-    if (cap?.id) captureDigests[cap.id] = captureEvidenceDigest(cap);
-  }
-  const dayObservations = matchingObs
-    .map(obs => ({
-      id: obs.id,
-      lastVerifiedAt: obs.lastVerifiedAt || '',
-      lastVerifiedRunId: obs.lastVerifiedRunId || '',
-      digest: observationEvidenceDigest(obs),
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
-
-  const correctionDigests = {};
-  const requiredCorrAuditIds = [];
-  for (const corr of corrections || []) {
-    if (corr?.clinicalEpisodeId && dayEpisodeIds.has(corr.clinicalEpisodeId)) {
-      correctionDigests[corr.clinicalEpisodeId] = correctionEvidenceDigest(corr);
-      if (typeof corr.revision === 'number' && corr.revision >= 1 && corr.operationId) {
-        requiredCorrAuditIds.push(dischargeAuditKey(corr.clinicalEpisodeId, corr.operationId));
-      }
-    }
-  }
-
-  const matchingAudit = dischargeAudit.filter(
-    entry => entry.clinicalEpisodeId && dayEpisodeIds.has(entry.clinicalEpisodeId)
-  );
-  const correctionAuditIds = [
-    ...new Set([...matchingAudit.map(entry => entry.id).filter(Boolean), ...requiredCorrAuditIds]),
-  ].sort();
-  const auditDigests = {};
-  for (const entry of matchingAudit) {
-    if (entry?.id) auditDigests[entry.id] = auditEvidenceDigest(entry);
-  }
-
-  const supplementById = new Map(supplements.filter(s => s?.id).map(s => [s.id, s]));
-  const supplementIds = [
-    ...new Set(
-      [
-        ...dayRows.map(r => r.monthlyEvidence?.reportId).filter(Boolean),
-        ...supplements.map(s => s.id).filter(Boolean),
-      ].filter(Boolean)
-    ),
-  ].sort();
-  const supplementDigests = {};
-  for (const sid of supplementIds) {
-    const supp = supplementById.get(sid);
-    if (supp) supplementDigests[sid] = supplementEvidenceDigest(supp);
-  }
-
-  const censusById = new Map(censusSources.filter(s => s?.id).map(s => [s.id, s]));
-  const censusSourceIds = [
-    ...new Set(
-      [
-        dayCoverage?.censusVerification?.reportId,
-        ...(dayCoverage?.censusVerification?.reportIds || []),
-        ...censusSources.filter(s => s.date === date).map(s => s.id),
-      ].filter(Boolean)
-    ),
-  ].sort();
-  const censusSourceDigests = {};
-  for (const csid of censusSourceIds) {
-    const cs = censusById.get(csid);
-    if (cs) censusSourceDigests[csid] = censusSourceEvidenceDigest(cs);
-  }
-
-  const reviewRevision = reviews[0]?.revision;
-  const contextEvidenceHashes = [
-    ...new Set(
-      [
-        ...(dayCoverage?.documentaryReconstruction?.evidenceHashes || []),
-        ...dayRows.flatMap(r => r.verifiedContext?.evidenceHashes || []),
-        ...(reviews || []).flatMap(rev => [
-          ...(rev.entries || []).filter(e => e.date === date).flatMap(e => e.evidenceHashes || []),
-          ...(rev.reconstructedDays || [])
-            .filter(d => d.date === date)
-            .flatMap(d => d.evidenceHashes || []),
-        ]),
-      ].filter(Boolean)
-    ),
-  ].sort();
-  return {
-    observations: dayObservations,
-    captureIds,
-    captureDigests,
-    ...(Object.keys(correctionDigests).length ? { correctionDigests } : {}),
-    correctionAuditIds,
-    ...(Object.keys(auditDigests).length ? { auditDigests } : {}),
-    supplementIds,
-    ...(Object.keys(supplementDigests).length ? { supplementDigests } : {}),
-    censusSourceIds,
-    ...(Object.keys(censusSourceDigests).length ? { censusSourceDigests } : {}),
-    ...(contextEvidenceHashes.length ? { contextEvidenceHashes } : {}),
-    ...(typeof reviewRevision === 'number' ? { reviewRevision } : {}),
-  };
-};
-
 /**
  * R3-03 & R4-01: Collects flanking anchor dates within the month for continuity-reconstructed,
  * `sin_censo`, `hhr_first_night_recovery`, and unlinked `eloisa_monthly_report` days so anchor
@@ -817,6 +628,8 @@ module.exports = {
   packDayPayload,
   unpackDayRevision,
   normalizeDocKey,
+  createDayEvidenceCache,
+  selectDayEvidenceItems,
   hasMismatchedDayEvidenceDocs,
   collectDayEvidenceRefs,
   collectDayDependsOnDates,
