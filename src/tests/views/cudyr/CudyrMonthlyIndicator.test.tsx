@@ -455,4 +455,74 @@ describe('Interactive census CUDYR card (1-call aggregate indicator)', () => {
     await waitFor(() => expect(screen.getByText(/Acum\. 2026/)).toHaveTextContent('No disponible'));
     expect(shared.getFullMonth('2026-10')).toBeDefined();
   });
+
+  it('hides the previous person’s summaries immediately on session change without waiting for fetch', async () => {
+    render(<CudyrMonthlyIndicator date="2026-10-10" />);
+    await screen.findByText('50/100 elegibles');
+    vi.mocked(readCudyrIndicatorSummary).mockImplementation(() => new Promise(() => {}));
+    act(() => admitSyntheticSession('owner-b', 'b'));
+    expect(screen.queryByText('50/100 elegibles')).not.toBeInTheDocument();
+  });
+
+  it('re-reads the percentage after a page reload when the month changed since it was saved', async () => {
+    const first = render(<CudyrMonthlyIndicator date="2026-10-10" />);
+    await screen.findByText('50/100 elegibles');
+    first.unmount();
+    // The report view then receives newer months while the census card is not on screen.
+    const report = (monthRevision: number) => ({
+      schemaVersion: 1 as const,
+      policyVersion: 3 as const,
+      monthRevision,
+      from: '2026-10-01',
+      to: '2026-10-31',
+      generatedAt: '2026-10-10T20:00:00Z',
+      rows: [],
+      observations: [],
+      captures: [],
+      corrections: [],
+      dischargeAudit: [],
+      coverage: [],
+      issues: [],
+    });
+    const shared = cudyrReportCache(loadCudyrReport, `owner-a:${generation}`, true);
+    shared.put(report(1));
+    shared.put(report(2));
+
+    // F5: fresh modules over the same browser-tab storage.
+    vi.resetModules();
+    const session = await import('@/tests/utils/syntheticSession');
+    session.admitSyntheticSession('owner-a', generation);
+    const service = await import('@/services/cudyr/cudyrMonthProjectionService');
+    const summary = defaultSummary('2026-10');
+    vi.mocked(service.readCudyrIndicatorSummary)
+      .mockReset()
+      .mockResolvedValue({
+        ...summary,
+        months: { ...summary.months, '2026-10': monthEntry(100, 80, '2026-10-08') },
+      });
+    const { useCudyrYearIndicatorSummary } =
+      await import('@/features/cudyr/hooks/useCudyrIndicatorRead');
+    const harness = await import('@/tests/support/censusTestHarness');
+    const testing = await import('@testing-library/react');
+    const months = ['2026-08', '2026-09', '2026-10'];
+    const now = new Date();
+    const reloaded = testing.renderHook(
+      () => useCudyrYearIndicatorSummary('2026-10', months, now),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <harness.CensusTestHarness
+            ui={harness.createCensusTestUIValue()}
+            dailyRecord={harness.createCensusTestDailyRecordValue({ record: null })}
+          >
+            {children}
+          </harness.CensusTestHarness>
+        ),
+      }
+    );
+    await testing.waitFor(() =>
+      expect(reloaded.result.current.reads['2026-10']?.summary?.categorized).toBe(80)
+    );
+    reloaded.unmount();
+    session.clearSyntheticSession();
+  });
 });
