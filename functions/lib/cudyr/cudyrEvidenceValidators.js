@@ -178,47 +178,70 @@ const hasInvalidMultiPartCaptureGroups = captures => {
   return false;
 };
 
+const isSingleCaptureInvalid = (cap, obsById) => {
+  if (cap?._docIdMismatch) return true;
+  const capEp = cap?.capture?.clinicalEpisodeId || '';
+  const obsIds = Array.isArray(cap.observationIds) ? cap.observationIds : [];
+  if (obsIds.some(oid => typeof oid !== 'string' || !oid.trim())) return true;
+  const uniqueObsIds = new Set(obsIds);
+  if (uniqueObsIds.size !== obsIds.length) return true;
+  if (
+    cap.capture?.status === 'observed' &&
+    cap.capture.totalParts === 1 &&
+    uniqueObsIds.size !== Number(cap.capture.totalEvaluations || 0)
+  ) {
+    return true;
+  }
+  return obsIds.some(oid => {
+    const obs = obsById.get(oid);
+    return (
+      !obs || obs._docIdMismatch || Boolean(capEp && obs.evaluation?.clinicalEpisodeId !== capEp)
+    );
+  });
+};
+
 /**
  * R9-06..R13-04: Materialization-time capture integrity check. Validates EVERY capture matching
  * `date` or any episode on `date`, rejecting blank/duplicate observationIds, single-part OR
  * multi-part totalEvaluations/totalParts contradictions, missing observations, or cross-episode obs.
+ * @param {{ date: string; dayEpSet: Set<string>; captures: any[]; obsById: Map<string, any>; evidenceCache?: any }} params
  */
-const verifyCaptureObservationsForDate = ({ date, dayEpSet, captures, obsById }) => {
-  const applicable = (captures || []).filter(cap => {
-    const capEp = cap?.capture?.clinicalEpisodeId || '';
-    return (
-      cap?.censusDate === date ||
-      (Boolean(capEp) && dayEpSet.has(capEp)) ||
-      (cap?.censusDate && addCalendarDays(cap.censusDate, -1) === date && !capEp)
-    );
-  });
-  for (const cap of applicable) {
-    if (cap?._docIdMismatch) return true;
-    const capEp = cap?.capture?.clinicalEpisodeId || '';
-    const obsIds = Array.isArray(cap.observationIds) ? cap.observationIds : [];
-    if (obsIds.some(oid => typeof oid !== 'string' || !oid.trim())) return true;
-    const uniqueObsIds = new Set(obsIds);
-    if (uniqueObsIds.size !== obsIds.length) return true;
-    if (
-      cap.capture?.status === 'observed' &&
-      cap.capture.totalParts === 1 &&
-      uniqueObsIds.size !== Number(cap.capture.totalEvaluations || 0)
-    ) {
-      return true;
+const verifyCaptureObservationsForDate = ({
+  date,
+  dayEpSet,
+  captures,
+  obsById,
+  evidenceCache = null,
+}) => {
+  let applicable;
+  if (evidenceCache) {
+    const capSet = new Set();
+    for (const cap of evidenceCache.capturesByDate.get(date) || []) capSet.add(cap);
+    for (const ep of dayEpSet) {
+      for (const cap of evidenceCache.capturesByEpisode.get(ep) || []) capSet.add(cap);
     }
-    if (
-      obsIds.some(oid => {
-        const obs = obsById.get(oid);
-        return (
-          !obs ||
-          obs._docIdMismatch ||
-          Boolean(capEp && obs.evaluation?.clinicalEpisodeId !== capEp)
-        );
-      })
-    ) {
-      return true;
-    }
+    for (const cap of evidenceCache.noEpisodeCapturesByPrevDate.get(date) || []) capSet.add(cap);
+    applicable = [...capSet];
+  } else {
+    applicable = (captures || []).filter(cap => {
+      const capEp = cap?.capture?.clinicalEpisodeId || '';
+      return (
+        cap?.censusDate === date ||
+        (Boolean(capEp) && dayEpSet.has(capEp)) ||
+        (cap?.censusDate && addCalendarDays(cap.censusDate, -1) === date && !capEp)
+      );
+    });
   }
+  const memo = evidenceCache?.captureInvalidMemo;
+  for (const cap of applicable) {
+    let invalid = memo ? memo.get(cap) : undefined;
+    if (invalid === undefined) {
+      invalid = isSingleCaptureInvalid(cap, obsById);
+      if (memo) memo.set(cap, invalid);
+    }
+    if (invalid) return true;
+  }
+  if (evidenceCache && !evidenceCache.hasMultiPartCaptures) return false;
   return hasInvalidMultiPartCaptureGroups(applicable);
 };
 

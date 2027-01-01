@@ -469,7 +469,8 @@ const createCudyrHistoryFunctions = ({
   const readCudyrHistorySantiago = createSantiagoCallable(readCudyrHistoryHandler, {
     memory: '1GiB',
     cpu: 1,
-    concurrency: 20,
+    concurrency: 10,
+    timeoutSeconds: 120,
   });
   return {
     archiveCudyrHistorySantiago,
