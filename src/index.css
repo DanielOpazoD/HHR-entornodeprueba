@@ -67,10 +67,17 @@
     --clinical-slate: #f6f8f9;
     /* Census teal: the one keyboard focus ring, independent of the module accent. */
     --focus-ring: #0f766e;
+    /* Where a bar of the view sticks: under the date strip and, on a past day, under its notice. */
+    --hhr-view-sticky-top: var(--hhr-chrome-height);
 
     /* Accent defaults: Census / Medical blue. */
     --accent-500: #0ea5e9;
     --accent-600: #0284c7;
+  }
+
+  /* CensusStaleDayBanner is a fixed h-7 (28px). */
+  :root:has([data-stale-day-banner]) {
+    --hhr-view-sticky-top: calc(var(--hhr-chrome-height) + 28px);
   }
 
   /* Laboratory: Emerald, like its flask in the census row; amber stays for «needs attention». */

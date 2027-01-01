@@ -40,7 +40,7 @@ export const CensusStaleDayBanner: React.FC<CensusStaleDayBannerProps> = ({
       data-stale-day-banner
       role="status"
       aria-live="polite"
-      style={{ zIndex: LAYER_Z_INDEX.stickyContent }}
+      style={{ zIndex: LAYER_Z_INDEX.staleDayNotice }}
       className="sticky top-[var(--hhr-chrome-height)] flex h-7 items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 text-slate-600 print:hidden"
     >
       <CalendarClock size={13} className="shrink-0 text-slate-500" aria-hidden="true" />
