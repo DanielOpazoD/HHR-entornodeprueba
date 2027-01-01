@@ -214,6 +214,9 @@ export const fetchPushCompareFiles = async ({
 const REUSE_BLOCKING_PATTERNS = [/^package(?:-lock)?\.json$/, /^\.npmrc$/, /^\.github\//];
 const CI_WORKFLOW_PATH = '.github/workflows/ci-cd.yml';
 
+/** Name of the ci-scope step that records what a pull request run tested (see ci-cd.yml). */
+export const testedPullRequestStepName = (number, base) => `Pull request #${number} into ${base}`;
+
 /**
  * Decides whether a push to main may inherit the test gates of the pull request it merged.
  *
@@ -222,7 +225,8 @@ const CI_WORKFLOW_PATH = '.github/workflows/ci-cd.yml';
  * - the pull request head already contained the previous main tip, so the tree GitHub tested
  *   for it was the head's own tree;
  * - that tree is identical to the tree now on main;
- * - the newest ci-cd run of that head finished successfully and its ci-summary passed.
+ * - the newest ci-cd run of that head finished successfully, names this pull request into main
+ *   as what it tested, and its ci-summary passed.
  *
  * Anything else, including a lookup error, answers `reuse: false` and main runs in full.
  */
@@ -304,7 +308,19 @@ export const findReusablePullRequestRun = async ({
   const attempt = await api(
     `/actions/runs/${latest.id}/attempts/${latest.run_attempt}/jobs?per_page=100`
   );
-  const summaries = (attempt?.jobs || []).filter(job => job?.name === 'ci-summary');
+  const jobs = attempt?.jobs || [];
+  // The run itself names the pull request and target it tested (first step of ci-scope).
+  // The same head can have a run for another target, which tested a different merge.
+  const scopes = jobs.filter(job => job?.name === 'ci-scope');
+  const testedThisPullRequest =
+    scopes.length === 1 &&
+    (scopes[0].steps || []).some(
+      step =>
+        step?.name === testedPullRequestStepName(pull.number, 'main') &&
+        step.conclusion === 'success'
+    );
+  if (!testedThisPullRequest) return no('pull-request-run-not-bound');
+  const summaries = jobs.filter(job => job?.name === 'ci-summary');
   if (summaries.length !== 1 || summaries[0].conclusion !== 'success') {
     return no('pull-request-summary-not-green');
   }

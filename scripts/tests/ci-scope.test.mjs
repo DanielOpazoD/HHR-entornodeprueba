@@ -8,6 +8,7 @@ import {
   fetchPullRequestFiles,
   fetchPushCompareFiles,
   findReusablePullRequestRun,
+  testedPullRequestStepName,
 } from '../resolve-ci-scope.mjs';
 
 test('scopes push events by changed paths and fails open when file list is truncated or empty', () => {
@@ -295,6 +296,18 @@ const MERGE = 'b'.repeat(40);
 const HEAD = 'c'.repeat(40);
 const TREE = 'd'.repeat(40);
 const CI_PATH = '.github/workflows/ci-cd.yml';
+const JOBS_ROUTE = '/actions/runs/900/attempts/2/jobs?per_page=100';
+
+const greenJobs = ({ tested = 'Pull request #42 into main', summary = 'success' } = {}) => [
+  {
+    name: 'ci-scope',
+    steps: [
+      { name: 'Set up job', conclusion: 'success' },
+      ...(tested ? [{ name: tested, conclusion: 'success' }] : []),
+    ],
+  },
+  { name: 'ci-summary', conclusion: summary },
+];
 
 /** A GitHub API double: every route a merged, up-to-date, green pull request would answer. */
 const mergedPullRequestApi = (overrides = {}) => {
@@ -324,9 +337,7 @@ const mergedPullRequestApi = (overrides = {}) => {
         },
       ],
     },
-    '/actions/runs/900/attempts/2/jobs?per_page=100': {
-      jobs: [{ name: 'ci-summary', conclusion: 'success' }],
-    },
+    '/actions/runs/900/attempts/2/jobs?per_page=100': { jobs: greenJobs() },
     ...overrides,
   };
   const requested = [];
@@ -429,16 +440,21 @@ test('main runs in full whenever the pull request run did not test this tree or 
     ],
     [
       'pull-request-summary-not-green',
-      {
-        '/actions/runs/900/attempts/2/jobs?per_page=100': {
-          jobs: [{ name: 'ci-summary', conclusion: 'failure' }],
-        },
-      },
+      { [JOBS_ROUTE]: { jobs: greenJobs({ summary: 'failure' }) } },
+    ],
+    ['pull-request-summary-not-green', { [JOBS_ROUTE]: { jobs: [greenJobs()[0]] } }],
+    // The same head had a run for another target or pull request: it tested a different merge.
+    [
+      'pull-request-run-not-bound',
+      { [JOBS_ROUTE]: { jobs: greenJobs({ tested: 'Pull request #42 into develop' }) } },
     ],
     [
-      'pull-request-summary-not-green',
-      { '/actions/runs/900/attempts/2/jobs?per_page=100': { jobs: [] } },
+      'pull-request-run-not-bound',
+      { [JOBS_ROUTE]: { jobs: greenJobs({ tested: 'Pull request #43 into main' }) } },
     ],
+    // A run from before the step existed cannot prove what it tested.
+    ['pull-request-run-not-bound', { [JOBS_ROUTE]: { jobs: greenJobs({ tested: '' }) } }],
+    ['pull-request-run-not-bound', { [JOBS_ROUTE]: { jobs: [] } }],
   ];
   for (const [reason, overrides] of cases) {
     assert.deepEqual(await decide(overrides), { reuse: false, reason }, reason);
@@ -618,4 +634,12 @@ test('the workflow skips exactly the gates ci-summary may inherit', () => {
     ['scope', 'quality-checks', ...HEAVY_JOBS, 'census-startup-performance'].sort()
   );
   assert.equal(jobs.scope.permissions.actions, 'read');
+  // The step a later main push reads to know what this run tested.
+  const tested = jobs.scope.steps[0];
+  assert.equal(
+    tested.name,
+    testedPullRequestStepName('${{ github.event.pull_request.number }}', '${{ github.base_ref }}')
+  );
+  assert.equal(tested.if, "github.event_name == 'pull_request'");
+  assert.equal(jobs.scope.name, 'ci-scope');
 });

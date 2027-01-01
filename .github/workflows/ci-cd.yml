@@ -30,6 +30,12 @@ jobs:
       reuse_pr_run: ${{ steps.classify.outputs.reuse_pr_run }}
       reused_run: ${{ steps.classify.outputs.reused_run }}
     steps:
+      # Records which pull request and target this run tested. A later push to main reads this
+      # step before inheriting the run, so a run for another target can never stand in for it.
+      - name: 'Pull request #${{ github.event.pull_request.number }} into ${{ github.base_ref }}'
+        if: github.event_name == 'pull_request'
+        run: 'true'
+
       - name: Checkout scope classifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
