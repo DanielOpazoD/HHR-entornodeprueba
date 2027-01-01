@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_EVACUATION_METHOD,
@@ -7,37 +8,19 @@ import {
   DEFAULT_TRANSFER_ESCORT,
 } from '@/constants/clinicalMovementConstants';
 import { useCensusActionsProviderModel } from '@/features/census/hooks/useCensusActionsProviderModel';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestMovementActionsValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 
-const mockedUseDailyRecordData = vi.fn();
-const mockedUseDailyRecordBedActions = vi.fn();
-const mockedUseDailyRecordMovementActions = vi.fn();
-const mockedUseConfirmDialog = vi.fn();
-const mockedUseNotification = vi.fn();
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
-  useDailyRecordRecordReader: () => () => mockedUseDailyRecordData().record,
-  useDailyRecordStability: () => mockedUseDailyRecordData().stabilityRules,
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: () => mockedUseDailyRecordBedActions(),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  useCensusMovementActions: () => mockedUseDailyRecordMovementActions(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => mockedUseConfirmDialog(),
-  useNotification: () => mockedUseNotification(),
-}));
-
-describe('useCensusActionsProviderModel', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mockedUseDailyRecordData.mockReturnValue({
+/** One set of provider values per test, so the hook sees the same identities on every render. */
+const createProviderWrapper = (
+  movementActions: Parameters<typeof createCensusTestMovementActionsValue>[0] = {}
+) => {
+  const harnessProps = {
+    dailyRecord: createCensusTestDailyRecordValue({
       record: null,
       stabilityRules: {
         isDateLocked: false,
@@ -46,41 +29,47 @@ describe('useCensusActionsProviderModel', () => {
         canEditField: () => true,
         canPerformActions: true,
       },
-    });
-
-    mockedUseConfirmDialog.mockReturnValue({
+      overrides: {
+        clearPatient: vi.fn(),
+        moveOrCopyPatient: vi.fn(),
+        copyPatientToDate: vi.fn().mockResolvedValue(undefined),
+      },
+    }),
+    movementActions: createCensusTestMovementActionsValue({
+      updateDischarge: vi.fn(),
+      updateTransfer: vi.fn(),
+      addCMA: vi.fn(),
+      ...movementActions,
+    }),
+    ui: createCensusTestUIValue({
       confirm: vi.fn().mockResolvedValue(true),
-    });
-
-    mockedUseNotification.mockReturnValue({
       error: vi.fn(),
       warning: vi.fn(),
       success: vi.fn(),
       info: vi.fn(),
-    });
+    }),
+  };
+  const Wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(CensusTestHarness, harnessProps, children);
+  Wrapper.displayName = 'CensusActionsProviderModelWrapper';
+  return Wrapper;
+};
+
+describe('useCensusActionsProviderModel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   it('uses injected clock provider for default discharge/transfer time payloads', async () => {
     const addDischarge = vi.fn();
     const addTransfer = vi.fn();
 
-    mockedUseDailyRecordBedActions.mockReturnValue({
-      clearPatient: vi.fn(),
-      moveOrCopyPatient: vi.fn(),
-      copyPatientToDate: vi.fn().mockResolvedValue(undefined),
-    });
-    mockedUseDailyRecordMovementActions.mockReturnValue({
-      addDischarge,
-      updateDischarge: vi.fn(),
-      addTransfer,
-      updateTransfer: vi.fn(),
-      addCMA: vi.fn(),
-    });
-
-    const { result } = renderHook(() =>
-      useCensusActionsProviderModel({
-        getCurrentTime: () => '07:45',
-      })
+    const { result } = renderHook(
+      () =>
+        useCensusActionsProviderModel({
+          getCurrentTime: () => '07:45',
+        }),
+      { wrapper: createProviderWrapper({ addDischarge, addTransfer }) }
     );
 
     act(() => {
@@ -121,20 +110,9 @@ describe('useCensusActionsProviderModel', () => {
   });
 
   it('keeps commandsValue referentially stable across modal state changes', () => {
-    mockedUseDailyRecordBedActions.mockReturnValue({
-      clearPatient: vi.fn(),
-      moveOrCopyPatient: vi.fn(),
-      copyPatientToDate: vi.fn().mockResolvedValue(undefined),
+    const { result } = renderHook(() => useCensusActionsProviderModel(), {
+      wrapper: createProviderWrapper(),
     });
-    mockedUseDailyRecordMovementActions.mockReturnValue({
-      addDischarge: vi.fn(),
-      updateDischarge: vi.fn(),
-      addTransfer: vi.fn(),
-      updateTransfer: vi.fn(),
-      addCMA: vi.fn(),
-    });
-
-    const { result } = renderHook(() => useCensusActionsProviderModel());
     const initialCommands = result.current.commandsValue;
 
     act(() => {

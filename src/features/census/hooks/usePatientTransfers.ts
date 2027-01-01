@@ -39,6 +39,7 @@ import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
 import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`Transfer ${action} persistence failed`, error);
@@ -126,11 +127,7 @@ export const usePatientTransfers = (
       }
       const paperworkPersistence =
         paperworkPrecondition && !isE2ELocalOnlySyncForced()
-          ? {
-              consistency: 'remote_confirmed' as const,
-              requireAtomicCas: true,
-              baseRecord: currentRecord,
-            }
+          ? dailyRecordWrite.signedRevision(currentRecord)
           : undefined;
       return executeMovementMutation(
         recordToMutate =>

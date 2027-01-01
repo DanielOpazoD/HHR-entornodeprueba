@@ -1,16 +1,8 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), current: vi.fn() }));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => ({
-    R1: {
-      patientName: 'Paciente sintético',
-      cie10Code: 'F23',
-      specialty: 'Psiquiatría',
-    },
-  }),
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordFromFirestoreDetailed: mocks.current,
 }));
@@ -20,6 +12,28 @@ vi.mock('@/features/census/services/specialtyJevClient', () => ({
   describeSpecialtySetupError: () => 'Error sintético',
 }));
 import { SpecialtyRulesWindow } from '@/features/census/components/specialty-round/SpecialtyRulesWindow';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+const ui = createCensusTestUIValue();
+const dailyRecord = createCensusTestDailyRecordValue({
+  beds: {
+    R1: DataFactory.createMockPatient('R1', {
+      patientName: 'Paciente sintético',
+      cie10Code: 'F23',
+      specialty: 'Psiquiatría',
+    }),
+  },
+});
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui} dailyRecord={dailyRecord}>
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 const setup = {
   labels: { F23: 'Diagnóstico sintético' },
   policy: {

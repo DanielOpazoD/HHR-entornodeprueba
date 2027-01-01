@@ -24,6 +24,38 @@
     "reminders": [],
     "wound-care": []
   },
+  "onlineOnlyFeatures": [
+    "admin",
+    "analytics",
+    "audit-documents",
+    "bookmarks",
+    "clinical-documents",
+    "document-scanner",
+    "laboratory",
+    "radiology",
+    "rayen-import",
+    "reminders",
+    "wound-care"
+  ],
+  "onlineOnlyPathsByOfflineFeature": {
+    "auth": [],
+    "census": [
+      "components/movements/transfer/TransferPaperwork",
+      "components/movements/transfer/TransferModalPaperworkSession",
+      "components/TransferPaperworkSettingsPanel",
+      "components/clinical-explorer/",
+      "components/patient-row/ClinicalPanel",
+      "components/patient-row/PatientDocumentManagerDialog",
+      "components/PatientHospitalizationReportsDialog"
+    ],
+    "clinical-library": [
+      "components/tools/MedifTool",
+      "components/tools/ClinicalFormTool",
+      "components/tools/pharmacy/"
+    ],
+    "cudyr": [],
+    "handoff": []
+  },
   "publicImportPatterns": [
     "@/features/{feature}",
     "@/features/{feature}/index",

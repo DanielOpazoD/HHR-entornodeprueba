@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { BEDS } from '@/constants/beds';
 import { useDailyRecord } from '@/hooks/useDailyRecord';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import type { DailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createServerDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -21,29 +23,19 @@ import { DataFactory } from '../factories/DataFactory';
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { render } from './setup';
 
-const { ports } = vi.hoisted(() => ({
-  ports: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    getAuthoritativeForDate: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    updatePartial: vi.fn(),
-    save: vi.fn(),
-    subscribeDetailed: vi.fn(),
-    delete: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: ports,
-  defaultDailyRecordWritePort: {
-    updatePartial: ports.updatePartial,
-    save: ports.save,
-    delete: ports.delete,
-  },
-  defaultDailyRecordRepositoryPort: ports,
-}));
+const ports = {
+  ...buildMockDailyRecordRepository(),
+  getForDate: vi.fn(),
+  getForDateWithMeta: vi.fn(),
+  getAuthoritativeForDate: vi.fn(),
+  getPreviousDayWithMeta: vi.fn(),
+  updatePartial: vi.fn(),
+  save: vi.fn(),
+  subscribeDetailed: vi.fn(),
+  delete: vi.fn(),
+  copyPatientToDateDetailed: vi.fn(),
+};
+const repositories = createRepositoryContainer({ dailyRecord: ports });
 vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
 const date = '2026-05-17';
@@ -180,7 +172,11 @@ const renderCensusWithNewborn = async (
     remoteLastUpdated: stored.lastUpdated,
   });
 
-  render(<Census />);
+  render(
+    <RepositoryProvider value={repositories}>
+      <Census />
+    </RepositoryProvider>
+  );
   const newbornName = await screen.findByPlaceholderText('Nombre RN / Niño');
   await waitFor(() => expect(pushServerSnapshot).not.toBeNull());
 

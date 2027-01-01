@@ -169,6 +169,7 @@ test('enables census startup performance gate when census, shell, storage, or bu
     'src/app-shell/bootstrap/AppContent.tsx',
     'src/services/storage/indexeddb/indexedDbCore.ts',
     'scripts/config/bundle-budget.json',
+    'scripts/feature-dependency-matrix.json',
     'vite.config.ts',
   ]) {
     const scope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });

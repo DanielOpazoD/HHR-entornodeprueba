@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { confirmedReportInput } from '@/tests/services/cudyr/reportFixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render as renderBare, screen, within, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { CudyrView } from '@/features/cudyr';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput, reportPatient, reportRecord } from '@/tests/services/cudyr/reportFixtures';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   ui: { setCurrentModule: vi.fn() },
@@ -20,10 +26,6 @@ vi.mock('@/features/cudyr/recovery/cudyrMonthlyRecovery', () => ({
   monthlyRecoveryWindow: () => ({ last: '2026-10-16' }),
   recoverCudyrMonthlyReports: (...args: unknown[]) => mocks.recover(...args),
 }));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => ({ date: '2026-10-02' }),
-  useDailyRecordBootstrapPhase: () => 'record_ready',
-}));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ role: 'admin', currentUser: { uid: 'synthetic' } }),
 }));
@@ -34,6 +36,14 @@ vi.mock('@/features/cudyr/components/CudyrExclusionDialog', () => ({
     return <div role="dialog">Revisando {row.patientName}</div>;
   },
 }));
+const notifications = createCensusTestUIValue();
+const dailyRecord = createCensusTestDailyRecordValue({ date: '2026-10-02' });
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={notifications} dailyRecord={dailyRecord}>
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 const fixture = () =>
   buildCudyrReport(
     confirmedReportInput({
