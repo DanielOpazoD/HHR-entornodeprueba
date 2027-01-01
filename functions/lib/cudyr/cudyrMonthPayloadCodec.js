@@ -2,6 +2,7 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { createHash } = require('node:crypto');
 const { gzipSync, gunzipSync } = require('node:zlib');
 const { addCalendarDays, isCalendarDay } = require('../hospitalCalendarDay');
+const { monthValue } = require('./cudyrSupplementContract');
 const { dischargeKey } = require('./cudyrDischargeContract');
 const { POLICY_V3, monthRef } = require('./cudyrMonthInvalidation');
 const { buildDetailEvidence: buildDetailEvidenceCore } = require('./cudyrEvidenceIntegrity');
@@ -30,6 +31,36 @@ const fail = (message, code = 'invalid-argument') => {
 
 const dayRevisionRef = (hospital, month, date, revision) =>
   monthRef(hospital, month).collection('days').doc(`${date}_r${revision}`);
+
+const MAX_PRUNED_REVISIONS_PER_DAY = 10;
+
+/**
+ * Best-effort cleanup of superseded day revision documents (`_r1.._r(revision-2)`).
+ * Always preserves the current revision and `revision - 1` so concurrent readers that
+ * observed the prior index complete cleanly; deletion errors never fail a projection read.
+ *
+ * @param {any} hospital
+ * @param {string} month
+ * @param {Array<{ date: string; revision: number }>} committedRevisions
+ */
+const pruneSupersededDayRevisions = async (hospital, month, committedRevisions) => {
+  if (!Array.isArray(committedRevisions) || committedRevisions.length === 0) return;
+  const deletions = [];
+  for (const { date, revision } of committedRevisions) {
+    if (!Number.isInteger(revision) || revision < 3) continue;
+    const maxPrune = revision - 2;
+    const minPrune = Math.max(1, maxPrune - MAX_PRUNED_REVISIONS_PER_DAY + 1);
+    for (let r = minPrune; r <= maxPrune; r += 1) {
+      const ref = dayRevisionRef(hospital, month, date, r);
+      if (typeof ref?.delete === 'function') {
+        deletions.push(ref.delete());
+      }
+    }
+  }
+  if (deletions.length > 0) {
+    await Promise.allSettled(deletions);
+  }
+};
 
 const validDayApproval = entry => {
   if (!entry || entry.dirty || !entry.approved) return undefined;
@@ -610,9 +641,30 @@ const buildDetailEvidence = (
     cudyrReportTotals
   );
 
+const parseMonthProjectionRequest = data => {
+  if (!data || data.hospitalId !== undefined) fail('Invalid month projection request.');
+  const month = monthValue(data.month);
+  const detail =
+    data.detail === 'full'
+      ? 'full'
+      : data.detail === undefined || data.detail === 'control'
+        ? 'control'
+        : fail('Invalid detail mode.');
+  const knownDays = parseKnownDays(data.knownDays);
+  const knownRevision =
+    data.knownRevision === undefined
+      ? undefined
+      : Number.isSafeInteger(data.knownRevision) && data.knownRevision >= 0
+        ? data.knownRevision
+        : fail('Invalid knownRevision.');
+  return { month, detail, knownDays, knownRevision };
+};
+
 module.exports = {
   fail,
   dayRevisionRef,
+  pruneSupersededDayRevisions,
+  parseMonthProjectionRequest,
   hasValidContentDigest,
   daySummaryDigest,
   hasValidSummaryDigest,

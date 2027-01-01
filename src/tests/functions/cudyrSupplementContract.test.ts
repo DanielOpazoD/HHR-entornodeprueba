@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { supplementRequest, supplementBytes } from '@/tests/fixtures/cudyrSupplementFixture';
 const require = createRequire(import.meta.url);
 const {
+  saveCudyrSupplement,
   readCudyrSupplements,
   readCudyrSupplementFile,
   supplementAttestationHash,
@@ -327,5 +328,89 @@ describe('documentary supplement boundary', () => {
     await expect(
       readCudyrSupplements(hospital, { month: '2026-10', limit: 100 }, { maxLimit: 100 })
     ).resolves.toEqual({ reports: [], nextCursor: null });
+  });
+
+  it('reuses an identical-content extension supplement within the same Rapa Nui cutoff window and stores a new one after the next cutoff', async () => {
+    const store = new Map<string, Record<string, unknown>>();
+    const makeDocRef = (col: string, id: string) => ({
+      path: `${col}/${id}`,
+      col,
+      id,
+    });
+    const hospital = {
+      collection: (col: string) => ({
+        doc: (id: string) => makeDocRef(col, id),
+        where: (field: string, _op: string, value: unknown) => ({
+          limit: () => ({ __query: true, col, field, value }),
+        }),
+      }),
+    };
+    const tx = {
+      get: async (target: {
+        path?: string;
+        __query?: boolean;
+        col?: string;
+        field?: string;
+        value?: unknown;
+      }) => {
+        if (target.__query) {
+          const docs = [...store.entries()]
+            .filter(
+              ([path, doc]) =>
+                path.startsWith(`${target.col}/`) && doc[target.field!] === target.value
+            )
+            .map(([, doc]) => ({ data: () => structuredClone(doc) }));
+          return { docs };
+        }
+        const doc = store.get(target.path!);
+        return { exists: Boolean(doc), data: () => (doc ? structuredClone(doc) : undefined) };
+      },
+      create: (ref: { path: string }, data: Record<string, unknown>) => {
+        if (store.has(ref.path)) throw new Error('already exists');
+        store.set(ref.path, structuredClone(data));
+      },
+      set: (ref: { path: string }, data: Record<string, unknown>) => {
+        store.set(ref.path, structuredClone(data));
+      },
+    };
+    const actor = { uid: 'u1', email: 'u1@example.com', role: 'nurse_hospital' };
+    const runTransaction = async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx);
+
+    const req1 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000101',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T19:00:00Z' },
+    };
+    const first = await saveCudyrSupplement({ hospital, data: req1, actor, runTransaction });
+    expect(first.status).toBe('recorded');
+
+    // Same clinical content, newer print timestamp, same Rapa Nui cutoff window -> reused without writing a second doc.
+    const req2 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000102',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T20:30:00Z' },
+    };
+    req2.report.generatedLabel = 'Fecha Hora Impresión: 15-10-2026 15:30';
+    req2.file.base64 = supplementBytes(req2.report);
+    const second = await saveCudyrSupplement({ hospital, data: req2, actor, runTransaction });
+    expect(second).toMatchObject({ status: 'already-recorded', id: first.id, captureStored: true });
+    expect(
+      [...store.keys()].filter(path => path.startsWith('cudyrMonthlySupplements/'))
+    ).toHaveLength(1);
+
+    // Next Rapa Nui cutoff window (next day past 12:00 local) -> must store a new document proving the newly-overdue day.
+    const req3 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000103',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-16T19:00:00Z' },
+    };
+    req3.report.generatedLabel = 'Fecha Hora Impresión: 16-10-2026 14:00';
+    req3.file.base64 = supplementBytes(req3.report);
+    const third = await saveCudyrSupplement({ hospital, data: req3, actor, runTransaction });
+    expect(third.status).toBe('recorded');
+    expect(third.id).not.toBe(first.id);
+    expect(
+      [...store.keys()].filter(path => path.startsWith('cudyrMonthlySupplements/'))
+    ).toHaveLength(2);
   });
 });

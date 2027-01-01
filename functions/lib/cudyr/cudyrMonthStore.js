@@ -1,5 +1,4 @@
 const { addCalendarDays, hospitalDateTimeParts } = require('../hospitalCalendarDay');
-const { monthValue } = require('./cudyrSupplementContract');
 const { readOfficialReport, verifyAndUnpackOfficialReport } = require('./cudyrOfficialReportStore');
 const {
   POLICY_V3,
@@ -19,6 +18,8 @@ const {
 const {
   fail,
   dayRevisionRef,
+  pruneSupersededDayRevisions,
+  parseMonthProjectionRequest,
   daySummaryDigest,
   assertBaseIndexDaysIntact,
   assertValidMonthIndexDays,
@@ -28,7 +29,6 @@ const {
   partitionDatasetIssues,
   unpackDayRevision,
   unionEpisodeKeys,
-  parseKnownDays,
   verifyDayRevisionIntegrity,
   buildDetailEvidence,
 } = require('./cudyrMonthPayloadCodec');
@@ -69,21 +69,7 @@ const getEngine = () => (cachedEngine ||= require('../generated/cudyrProjectionE
  * @param {Date | (() => Date)} [now]
  */
 const readMonthProjection = async (hospital, data, now) => {
-  if (!data || data.hospitalId !== undefined) fail('Invalid month projection request.');
-  const month = monthValue(data.month);
-  const detail =
-    data.detail === 'full'
-      ? 'full'
-      : data.detail === undefined || data.detail === 'control'
-        ? 'control'
-        : fail('Invalid detail mode.');
-  const knownDays = parseKnownDays(data.knownDays);
-  const knownRevision =
-    data.knownRevision === undefined
-      ? undefined
-      : Number.isSafeInteger(data.knownRevision) && data.knownRevision >= 0
-        ? data.knownRevision
-        : fail('Invalid knownRevision.');
+  const { month, detail, knownDays, knownRevision } = parseMonthProjectionRequest(data);
 
   const bounds = monthBounds(month);
   const prevMonth = addCalendarDays(bounds.from, -1).slice(0, 7);
@@ -841,7 +827,11 @@ const readMonthProjection = async (hospital, data, now) => {
             ...(current?.official && !clearedOfficial ? { official: current.official } : {}),
           };
           tx.set(ref, nextIndex);
-          return { conflict: false, index: nextIndex };
+          const superseded = pendingCreates.map(i => ({
+            date: i.data.date,
+            revision: i.data.revision,
+          }));
+          return { conflict: false, index: nextIndex, superseded };
         });
       } catch (txErr) {
         if (isAlreadyExistsError(txErr)) {
@@ -853,9 +843,8 @@ const readMonthProjection = async (hospital, data, now) => {
         throw txErr;
       }
 
-      if (txOutcome.conflict) {
-        continue;
-      }
+      if (txOutcome.conflict) continue;
+      await pruneSupersededDayRevisions(hospital, month, txOutcome.superseded);
 
       return buildPublishedProjectionResponse({
         hospital,

@@ -161,6 +161,61 @@
       "indexes": []
     },
     {
+      "collectionGroup": "cudyrMonthlySupplements",
+      "fieldPath": "report",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrMonths",
+      "fieldPath": "days",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "days",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrCaptures",
+      "fieldPath": "captureContexts",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrCaptures",
+      "fieldPath": "observationIds",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrHistory",
+      "fieldPath": "evaluation",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrHistory",
+      "fieldPath": "captureContexts",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrCensusSources",
+      "fieldPath": "source",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrOfficialReports",
+      "fieldPath": "report",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "versions",
+      "fieldPath": "report",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cudyrReadViews",
+      "fieldPath": "report",
+      "indexes": []
+    },
+    {
       "collectionGroup": "conflictSnapshots",
       "fieldPath": "expireAt",
       "ttl": true,
