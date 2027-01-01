@@ -111,7 +111,6 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
       '/src/services/utils/',
       '/src/services/calculations/',
       '/src/services/staff/',
-      '/src/services/terminology/',
       '/src/services/observability/',
       '/src/services/session/',
       '/src/services/handoff/',
