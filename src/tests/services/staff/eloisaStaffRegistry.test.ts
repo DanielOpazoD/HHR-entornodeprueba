@@ -3,7 +3,6 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { db } = vi.hoisted(() => ({ db: { current: null as unknown, ready: vi.fn() } }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
   get hospitalDB() {
     return db.current;
@@ -12,6 +11,10 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
 }));
 import { registerEloisaStaff, readEloisaStaff } from '@/services/staff/eloisaStaffRegistry';
 import { inferNursingShifts } from '@/features/rayen-import/domain/inferNursingShifts';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 const database = new Dexie('eloisa-staff-registry-test');
 database.version(1).stores({ catalogs: 'id' });
 db.current = database;

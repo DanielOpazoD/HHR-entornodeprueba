@@ -6,10 +6,6 @@ const remoteSnapshot = vi.hoisted(() => ({
   emit: null as null | ((record: unknown, hasPendingWrites: boolean, metadata: unknown) => void),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => false,
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
   subscribeToRecord: (
@@ -37,6 +33,10 @@ import type { DailyRecordReadResult } from '@/services/repositories/contracts/da
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync off for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(false);
 
 // Synthetic people and days only.
 const date = '2026-10-24';

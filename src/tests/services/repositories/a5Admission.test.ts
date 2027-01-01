@@ -10,8 +10,11 @@ import { updatePartialDetailed } from '@/services/repositories/dailyRecordReposi
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { initializeDayDetailed } from '@/services/repositories/dailyRecordRepositoryInitializationService';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 const wire = vi.hoisted(() => ({ fail: false, changeOwner: false }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordFromFirestore: vi.fn(async (date: string) =>
     DataFactory.createMockDailyRecord(date, {

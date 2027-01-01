@@ -26,6 +26,10 @@ import {
   importRecordsFromBackup,
 } from '@/features/admin/services/dataMaintenanceService';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getRecordsRange: mockGetRecordsRange,
@@ -45,10 +49,6 @@ vi.mock('@/services/admin/auditService', () => ({
 
 vi.mock('@/services/admin/utils/auditUtils', () => ({
   getCurrentUserEmail: () => 'admin@hanga.roa',
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => true,
 }));
 
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({

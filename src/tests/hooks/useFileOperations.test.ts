@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { useFileOperations } from '@/hooks/useFileOperations';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import * as ExportService from '@/services/exporters/exportService';
 import * as backupExportMaintenanceUseCases from '@/application/backup-export/backupExportMaintenanceUseCases';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 
-// Mock context
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => notify,
-}));
+const renderHook = createUIRenderHook(createTestUIValue(notify));
 
 // Mock export service
 vi.mock('@/services/exporters/exportService', () => ({

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { FugaNotificationModal } from '@/features/census/components/FugaNotificationModal';
 import { FugaNotificationModalHost } from '@/features/census/components/FugaNotificationModalHost';
 import { openFugaNotificationModal } from '@/features/census/components/fugaNotificationHostStore';
 import { hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
 import type { DischargeData } from '@/types/domain/movements';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const sendFugaNotificationMock = vi.fn();
 const useAuthMock = vi.fn();
@@ -20,11 +21,7 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: () => useAuthMock(),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useUI: () => ({
-    confirm: (...args: unknown[]) => confirmMock(...args),
-  }),
-}));
+const render = createUIRender(createTestUIValue({ confirm: confirmMock }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStaff: () => ({

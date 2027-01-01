@@ -11,6 +11,7 @@ import { usePersistence } from '@/hooks/usePersistence';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const mocks = vi.hoisted(() => ({
   repository: {
@@ -20,9 +21,6 @@ const mocks = vi.hoisted(() => ({
   },
   audit: vi.fn(),
   notify: vi.fn(),
-}));
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: mocks.notify, warning: mocks.notify, error: mocks.notify }),
 }));
 vi.mock('@/context/AuditContext', () => ({
   useAuditContext: () => ({ logDailyRecordCreated: vi.fn() }),
@@ -53,8 +51,13 @@ beforeEach(() => {
 const repositories = createRepositoryContainer({
   dailyRecord: { ...buildMockDailyRecordRepository(), ...mocks.repository },
 });
+const UIWrapper = createUIWrapper(
+  createTestUIValue({ success: mocks.notify, warning: mocks.notify, error: mocks.notify })
+);
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+  <UIWrapper>
+    <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+  </UIWrapper>
 );
 const setup = () =>
   renderHook(

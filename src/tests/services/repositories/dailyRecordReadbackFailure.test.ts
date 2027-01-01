@@ -5,8 +5,10 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { persistLocalAndAttemptRemoteSync } from '@/services/repositories/dailyRecordRemotePersistenceController';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const MISSING_MESSAGE = 'La autoridad remota no devolvió la versión confirmada del registro.';
 const blockingClass = (error: unknown) => {

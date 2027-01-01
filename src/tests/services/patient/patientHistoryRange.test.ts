@@ -16,8 +16,11 @@ vi.mock('@/services/storage/firestore', () => ({
   },
   getRecordsRangeFromFirestore: rangeRemote,
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 describe('bounded patient history reads', () => {
   beforeEach(() => {

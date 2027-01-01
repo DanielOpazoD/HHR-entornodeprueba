@@ -10,7 +10,6 @@ const loader = vi.hoisted(() => ({
   recordOperationalTelemetry: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: loader.recordOperationalTelemetry,
 }));
@@ -29,6 +28,10 @@ const loadReaderChunk = () => {
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const DATE = '2026-11-02';
 const GENERATION = 'gen_synthetic_a';

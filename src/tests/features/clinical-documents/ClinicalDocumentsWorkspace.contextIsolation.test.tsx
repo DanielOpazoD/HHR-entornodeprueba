@@ -9,7 +9,7 @@ vi.mock(
   })
 );
 import { listActiveClinicalDocumentTemplates } from '@/features/clinical-documents/controllers/clinicalDocumentTemplateController';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClinicalDocumentsWorkspace } from '@/features/clinical-documents/components/ClinicalDocumentsWorkspace';
 import {
@@ -19,6 +19,7 @@ import {
 import { buildClinicalDocumentEpisodeContext } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const { getLabResults, searchSyslabExams, fetchSyslabExamDetails, buildLabSummaryText } =
   vi.hoisted(() => ({
@@ -34,9 +35,7 @@ vi.mock('@/context/AuthContext', () => ({
     role: authState.role,
   }),
 }));
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
-}));
+const render = createUIRender(createTestUIValue());
 vi.mock('@/services/repositories/ClinicalDocumentRepository', () => ({
   ClinicalDocumentRepository: { subscribeByEpisodeKeys: vi.fn() },
 }));

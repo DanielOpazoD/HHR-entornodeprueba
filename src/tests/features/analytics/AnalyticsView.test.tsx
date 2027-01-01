@@ -1,19 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({
-    notify: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
-    warning: vi.fn(),
-    info: vi.fn(),
-    dismiss: vi.fn(),
-    dismissAll: vi.fn(),
-  }),
-}));
+const render = createUIRender(createTestUIValue());
 
 const auth = vi.hoisted(() => ({ role: 'admin' }));
 vi.mock('@/context/AuthContext', () => ({
@@ -171,6 +161,7 @@ import * as calculator from '@/features/analytics/services/minsalStatsCalculator
 import * as quality from '@/features/analytics/services/minsal/minsalStatsInsights';
 import * as specialties from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
 import { AnalyticsView } from '@/features/analytics/public';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 describe('AnalyticsView', () => {
   it('distinguishes occupancy of the period from current occupancy inside Resumen', () => {

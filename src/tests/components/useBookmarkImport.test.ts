@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import type { ChangeEvent } from 'react';
 
 const { mockImportBookmarksFromJson, mockSuccess, mockError } = vi.hoisted(() => ({
@@ -13,14 +13,12 @@ vi.mock('@/features/bookmarks/services/bookmarkService', () => ({
   importBookmarksFromJson: (...args: unknown[]) => mockImportBookmarksFromJson(...args),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useOptionalUI: () => ({
-    success: mockSuccess,
-    error: mockError,
-  }),
-}));
+const renderHook = createUIRenderHook(
+  createTestUIValue({ success: mockSuccess, error: mockError })
+);
 
 import { useBookmarkImport } from '@/features/bookmarks/hooks/useBookmarkImport';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 describe('useBookmarkImport', () => {
   beforeEach(() => {

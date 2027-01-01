@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, act } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusContext } from '@/context/CensusContext';
 import { useAuth } from '@/context/AuthContext';
@@ -9,6 +9,7 @@ import {
 } from '@/context/DailyRecordContext';
 import { useExportManager } from '@/hooks/useExportManager';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
+import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const mockGenerateCensusMasterExcel = vi.fn();
 const warning = vi.fn();
@@ -32,17 +33,7 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({
-    notify: vi.fn(),
-    success: vi.fn(),
-    error,
-    warning,
-    info,
-    dismiss: vi.fn(),
-    dismissAll: vi.fn(),
-  }),
-}));
+const renderHook = createUIRenderHook(createTestUIValue({ error, warning, info }));
 
 vi.mock('@/hooks/useExportManager', () => ({
   useExportManager: vi.fn(),

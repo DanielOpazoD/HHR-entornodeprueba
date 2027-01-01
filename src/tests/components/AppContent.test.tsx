@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { screen, act } from '@testing-library/react';
 import {
   createShellAuthMock,
   createShellCensusContextMock,
@@ -19,6 +19,7 @@ import { AppContent } from '@/components/layout/AppContent';
 import { useCensusContext } from '@/context/CensusContext';
 import { useAuth } from '@/context/AuthContext';
 import { useExportManager } from '@/hooks/useExportManager';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 export const mockDateStrip = vi.fn();
 export const mockNavbar = vi.fn();
@@ -65,17 +66,7 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({
-    notify: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
-    warning: vi.fn(),
-    info: vi.fn(),
-    dismiss: vi.fn(),
-    dismissAll: vi.fn(),
-  }),
-}));
+const render = createUIRender(createTestUIValue());
 
 vi.mock('@/hooks/useExportManager', () => ({
   useExportManager: vi.fn(),

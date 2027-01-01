@@ -6,6 +6,10 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { syncRecordsRange } from '@/services/records/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import * as persistence from '@/services/repositories/dailyRecordLocalCachePersistence';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const remote = vi.hoisted(() => vi.fn());
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
@@ -13,7 +17,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   UnconfirmedDailyRecordRangeError: class extends Error {},
 }));
 vi.mock('@/services/storage/firestore', () => ({ getRecordsRangeFromFirestore: remote }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 
 const day = (date: string) => DataFactory.createMockDailyRecord(date);
 beforeEach(async () => {

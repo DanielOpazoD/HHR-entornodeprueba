@@ -19,7 +19,6 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { ready: Promise.resolve(), getDb: vi.fn() },
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   visitLocalRecords: async (visit: (record: unknown) => void) =>
     Object.values(await mocks.local()).forEach(visit),
@@ -31,6 +30,10 @@ vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
 }));
 
 import { recoverCensusStaff } from '@/features/census/services/recoverCensusStaff';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const GENERATION = 'gen_synthetic_a';
 const SPLIT_DAY = '2026-11-02';

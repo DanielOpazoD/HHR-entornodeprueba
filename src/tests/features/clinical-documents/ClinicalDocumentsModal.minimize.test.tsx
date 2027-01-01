@@ -1,20 +1,17 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ClinicalDocumentsModal } from '@/features/clinical-documents/components/ClinicalDocumentsModal';
 import { ClinicalDocumentsMinimizedContext } from '@/features/clinical-documents/components/ClinicalDocumentsMinimizedContext';
 import { ClinicalDocumentRichTextEditor } from '@/features/clinical-documents/components/ClinicalDocumentRichTextEditor';
 import { getMinimizedFormCount, hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
+import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const confirmMock = vi.fn();
 const workspaceRenderSpy = vi.fn();
 
-vi.mock('@/context/UIContext', () => ({
-  useOptionalUI: () => ({
-    confirm: (...args: unknown[]) => confirmMock(...args),
-  }),
-}));
+const render = createUIRender(createTestUIValue({ confirm: confirmMock }));
 
 vi.mock('@/features/clinical-documents/components/ClinicalDocumentsWorkspace', () => ({
   ClinicalDocumentsWorkspace: (props: {

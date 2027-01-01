@@ -8,7 +8,6 @@ vi.mock(
   '@/services/storage/firestore',
   async () => import('@/services/storage/firestore/firestoreCatalogService')
 );
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: () => ({}), ready: Promise.resolve() },
 }));
@@ -24,6 +23,10 @@ import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import { useNursesQuery, useTensQuery, useProfessionalsQuery } from '@/hooks/useStaffQuery';
 import { normalizeProfessionalCatalog } from '@/services/repositories/contracts/catalogContracts';
 import { queryKeys } from '@/config/queryClient';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const listeners = new Map<
   string,

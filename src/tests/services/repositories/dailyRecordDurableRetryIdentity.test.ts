@@ -19,6 +19,10 @@ import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { saveDailyRecordWithClinicalAuthorityCallable } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+
+// Remote sync on for this file through the real runtime switch, not a module double.
+setFirestoreEnabled(true);
 
 const boundary = vi.hoisted(() => ({ read: vi.fn(), publish: vi.fn() }));
 
@@ -33,9 +37,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
 }));
 vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
   saveDailyRecordWithClinicalAuthorityCallable: boundary.publish,
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => true,
 }));
 
 const date = '2026-10-29';
