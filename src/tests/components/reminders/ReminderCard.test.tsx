@@ -143,6 +143,40 @@ describe('ReminderCard', () => {
 
     expect(screen.getAllByRole('tab')[0]).toHaveTextContent('General');
   });
+
+  it('convierte URLs directas y enlaces [texto](url) en hipervínculos seguros en aviso simple y pestañas', () => {
+    render(
+      <ReminderCard
+        reminder={buildReminder({
+          message:
+            'Descargar extensión: https://example.com/eloisa.zip y ver [Guía oficial](https://example.com/guia).',
+          tabs: [
+            {
+              id: 't-links',
+              title: 'Enlaces',
+              message:
+                'Abrir [Soporte](https://example.com/soporte) sin activar [inseguro](javascript:alert(1)).',
+            },
+          ],
+        })}
+      />
+    );
+
+    const directLink = screen.getByRole('link', { name: 'https://example.com/eloisa.zip' });
+    expect(directLink).toHaveAttribute('href', 'https://example.com/eloisa.zip');
+    expect(directLink).toHaveAttribute('target', '_blank');
+    expect(directLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const labeledLink = screen.getByRole('link', { name: 'Guía oficial' });
+    expect(labeledLink).toHaveAttribute('href', 'https://example.com/guia');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Enlaces' }));
+    expect(screen.getByRole('link', { name: 'Soporte' })).toHaveAttribute(
+      'href',
+      'https://example.com/soporte'
+    );
+    expect(screen.queryByRole('link', { name: 'inseguro' })).not.toBeInTheDocument();
+  });
 });
 
 describe('visor de imagen del aviso', () => {

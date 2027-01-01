@@ -64,15 +64,17 @@ describe('Moa: figura al azar, movible y redimensionable', () => {
     expect(character()).toHaveAttribute('data-gesture', expected);
     expect(readMoaScene()).toBe(expected);
 
-    // Ni el puntero, ni el foco, ni el fin de la animación la cambian.
+    // Ni el puntero, ni el foco, ni el fin de ciclo la cambian: queda en loop continuo.
     fireEvent.pointerEnter(character());
     fireEvent.focus(character());
+    const sequence = companion().querySelector<HTMLElement>('.moa-sequence')!;
     const frames = companion().querySelector('.moa-scene-frames')!;
+    expect(sequence.style.getPropertyValue('--scene-cycles')).toBe('infinite');
+    expect(frames).toHaveAttribute('data-loop', 'true');
     fireEvent.load(frames);
     fireEvent.animationEnd(frames);
     expect(character()).toHaveAttribute('data-gesture', expected);
-    expect(character()).toHaveAttribute('data-resting', 'true');
-    expect(frames).toHaveAttribute('data-rested', 'true');
+    expect(frames).toHaveAttribute('data-rested', 'false');
 
     // Volver a montar (cambio de día, recarga) conserva la misma figura.
     vi.mocked(Math.random).mockReturnValue(0.9);
@@ -82,7 +84,6 @@ describe('Moa: figura al azar, movible y redimensionable', () => {
 
     fireEvent.click(character());
     expect(character()).not.toHaveAttribute('data-gesture', expected);
-    expect(character()).toHaveAttribute('data-resting', 'false');
     expect(readMoaScene()).toBe(character().getAttribute('data-gesture'));
   });
 

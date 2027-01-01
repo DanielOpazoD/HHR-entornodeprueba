@@ -49,6 +49,7 @@ export const MoaSequence = ({
   onComplete,
   onFail,
   holdStill = false,
+  loop = false,
   initiallyReady = false,
 }: {
   scene: Scene;
@@ -57,6 +58,8 @@ export const MoaSequence = ({
   onFail?: () => void;
   /** After playing once, stay on the scene's own resting pose. */
   holdStill?: boolean;
+  /** Keep replaying the scene continuously until hidden or switched. */
+  loop?: boolean;
   initiallyReady?: boolean;
 }) => {
   const [ready, setReady] = useState(initiallyReady);
@@ -69,7 +72,7 @@ export const MoaSequence = ({
       style={
         {
           '--scene-time': `${seconds}s`,
-          '--scene-cycles': cycles,
+          '--scene-cycles': loop ? 'infinite' : cycles,
           '--scene-still': `${(-100 * still) / 6}%`,
         } as CSSProperties
       }
@@ -89,11 +92,13 @@ export const MoaSequence = ({
         draggable={false}
         className="moa-scene-frames"
         data-ready={ready}
+        data-loop={loop ? 'true' : undefined}
         data-rested={rested}
         onLoad={() => setReady(true)}
         onError={onFail ?? onComplete}
         onAnimationEnd={event => {
           event.stopPropagation();
+          if (loop) return;
           if (holdStill) setRested(true);
           onComplete();
         }}

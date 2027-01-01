@@ -3,6 +3,7 @@ import { BellRing } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
 import {
+  formatReminderReadAt,
   formatReminderReceiptDate,
   formatReminderShiftLabel,
 } from '@/features/reminders/domain/reminderPresentation';
@@ -67,7 +68,7 @@ export const ReminderReadStatusTable: React.FC<ReminderReadStatusTableProps> = (
                   Fecha / turno
                 </th>
                 <th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">
-                  Leido en
+                  Leído en
                 </th>
               </tr>
             </thead>
@@ -87,7 +88,12 @@ export const ReminderReadStatusTable: React.FC<ReminderReadStatusTableProps> = (
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-semibold text-slate-500">{receipt.readAt}</td>
+                  <td
+                    className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-600"
+                    title="Hora oficial de Rapa Nui"
+                  >
+                    {formatReminderReadAt(receipt.readAt)}
+                  </td>
                 </tr>
               ))}
             </tbody>
