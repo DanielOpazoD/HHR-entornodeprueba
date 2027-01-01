@@ -153,7 +153,7 @@ export default function MyAccountModal({
               }}
               className={clsx(
                 'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-                active === tab ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                active === tab ? 'hhr-selected' : 'text-slate-600 hover:bg-slate-100'
               )}
             >
               {TAB_LABELS[tab]}

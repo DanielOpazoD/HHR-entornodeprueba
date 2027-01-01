@@ -96,6 +96,11 @@
   .hhr-button--outline {
     color: var(--color-primary-text, #005f5a);
   }
+  /* The one «selected» look of a tab, filter or toggle: the choice in view, not an action. */
+  .hhr-selected {
+    background-color: var(--color-teal-50, #f0fdfa);
+    color: var(--color-primary-text, #005f5a);
+  }
   .hhr-button--danger {
     background: #b91c1c;
     border-color: transparent;
