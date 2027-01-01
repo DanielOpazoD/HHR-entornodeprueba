@@ -20,14 +20,6 @@ mockDailyRecordRepositoryPort.save.mockResolvedValue(confirmedWrite);
 mockDailyRecordRepositoryPort.updatePartial.mockResolvedValue(confirmedWrite);
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
-vi.mock('@/utils/dateCoreUtils', async () => {
-  const actual = await vi.importActual('@/utils/dateCoreUtils');
-  return {
-    ...actual,
-    getTodayISO: () => '2025-12-27',
-  };
-});
-
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({
     checkVersion: vi.fn(),
@@ -64,6 +56,14 @@ const createWrapper = () => {
   });
   return wrapper;
 };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2025-12-27T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('definitive bed clear confirmation', () => {
   const mockDate = '2025-12-27';

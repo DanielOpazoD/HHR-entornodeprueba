@@ -1,19 +1,16 @@
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createDirectFirestoreWriteReceipt } from '@/services/storage/firestore/firestoreRecordWrites';
 
-const { saveToIndexedDBMock, isFirestoreEnabledMock } = vi.hoisted(() => ({
+const { saveToIndexedDBMock } = vi.hoisted(() => ({
   saveToIndexedDBMock: vi.fn(),
-  isFirestoreEnabledMock: vi.fn(),
 }));
 
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   saveRecord: saveToIndexedDBMock,
   saveRecordStrict: saveToIndexedDBMock,
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: isFirestoreEnabledMock,
 }));
 vi.mock('@/services/repositories/dailyRecordRemoteWriteController', () => ({
   resolveRemoteWriteRecovery: vi.fn(),
@@ -35,10 +32,14 @@ const buildRecord = (): DailyRecord =>
     lastUpdated: '2026-08-07T10:00:00.000Z',
   }) as DailyRecord;
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('daily record confirmed state handoff', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    isFirestoreEnabledMock.mockReturnValue(true);
+    setFirestoreEnabled(true);
     saveToIndexedDBMock.mockResolvedValue({
       ok: true,
       operation: 'save',
@@ -241,7 +242,7 @@ describe('daily record confirmed readback guard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    isFirestoreEnabledMock.mockReturnValue(true);
+    setFirestoreEnabled(true);
     saveToIndexedDBMock.mockResolvedValue({
       ok: true,
       operation: 'save',

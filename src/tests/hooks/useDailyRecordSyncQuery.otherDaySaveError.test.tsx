@@ -33,10 +33,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 vi.mock('@/services/repositories/dailyRecordServerAbsence', () => ({
   confirmDailyRecordMissingOnServer: async () => {},
 }));
-vi.mock('@/utils/dateCoreUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/dateCoreUtils')>()),
-  getTodayISO: () => '2026-11-15',
-}));
 // A whole-record save of the previous day (a discharge, a transfer) that the server refuses.
 vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', async importOriginal => ({
   ...(await importOriginal<
@@ -59,6 +55,14 @@ const settle = async () => {
     await vi.advanceTimersByTimeAsync(50);
   });
 };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('opening a day without census after a save of another day failed', () => {
   beforeEach(() => {

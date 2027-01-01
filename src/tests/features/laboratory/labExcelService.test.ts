@@ -4,9 +4,8 @@ import type { LabPatient } from '@/types/domain/labExamTypes';
 import type { LabAnalysisData } from '@/types/domain/labAnalyticsTypes';
 import type { ExportConfig } from '@/features/laboratory/types/labViewerTypes';
 
-const { createWorkbookMock, loggerErrorMock, downloadBlobMock } = vi.hoisted(() => ({
+const { createWorkbookMock, downloadBlobMock } = vi.hoisted(() => ({
   createWorkbookMock: vi.fn(),
-  loggerErrorMock: vi.fn(),
   downloadBlobMock: vi.fn(),
 }));
 
@@ -17,11 +16,6 @@ vi.mock('@/utils/downloadBlob', () => ({
 vi.mock('@/services/exporters/excelUtils', () => ({
   createWorkbook: () => createWorkbookMock(),
 }));
-
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock({ error: loggerErrorMock });
-});
 
 import { exportComparisonToExcel } from '@/features/laboratory/services/labExcelService';
 

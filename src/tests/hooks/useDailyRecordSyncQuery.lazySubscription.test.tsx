@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
@@ -14,10 +14,6 @@ vi.unmock('@/application/ports/dailyRecordPort');
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
-vi.mock('@/utils/dateCoreUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/dateCoreUtils')>()),
-  getTodayISO: () => '2026-11-10',
-}));
 const date = '2026-11-10';
 const flush = async () => {
   await act(async () => {
@@ -26,6 +22,14 @@ const flush = async () => {
     await vi.advanceTimersByTimeAsync(100);
   });
 };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-10T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('persistent lazy subscription load failure in the recovery owner', () => {
   afterEach(() => {

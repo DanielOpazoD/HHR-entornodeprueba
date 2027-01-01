@@ -1,13 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { setActiveHospitalId } from '@/constants/activeHospital';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('firebase/firestore', () => ({
   doc: (...args: unknown[]) => ({ kind: 'doc', args }),
-}));
-
-vi.mock('@/constants/firestorePaths', () => ({
-  COLLECTIONS: { HOSPITALS: 'hospitals' },
-  HOSPITAL_COLLECTIONS: { DELETED_RECORDS: 'deletedRecords' },
-  getActiveHospitalId: vi.fn(() => 'hospital-1'),
 }));
 
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
@@ -15,6 +10,13 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
 }));
 
 import { createDeletedRecordRef } from '@/services/storage/firestore/firestoreWriteSupport';
+
+beforeEach(() => {
+  setActiveHospitalId('hospital-1');
+});
+afterEach(() => {
+  setActiveHospitalId('hanga_roa');
+});
 
 describe('firestoreWriteSupport', () => {
   it('builds the trash reference for a deleted day', () => {

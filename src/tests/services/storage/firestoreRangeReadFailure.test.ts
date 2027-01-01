@@ -18,11 +18,6 @@ vi.mock('firebase/firestore', async () => {
 
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({ db: {} }));
 
-vi.mock('@/constants/firestorePaths', () => ({
-  COLLECTIONS: { HOSPITALS: 'hospitals' },
-  getActiveHospitalId: vi.fn(() => 'hanga_roa'),
-}));
-
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   docToRecord: vi.fn((data: Record<string, unknown>, id: string) => ({ date: id, ...data })),
   getRecordDocRef: vi.fn((date: string) => ({ date })),

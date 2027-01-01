@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 import { authoredOptions } from '@/services/session/authoringSession';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
@@ -63,10 +67,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
     sanitizeForFirestore: vi.fn(value => value),
   };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => false,
-  getFirestoreSyncState: () => ({ mode: 'disabled', reason: 'offline' }),
-}));
 const date = '2026-11-11';
 let base = DataFactory.createMockDailyRecord(date);
 let clients: QueryClient[] = [];
@@ -209,6 +209,13 @@ it.each([0, 192])('full save retains A across the lock with %i B tasks', async c
   expect(await readOwnedSyncTasks('user:C1-A')).toEqual(owned);
   expect(setDoc).not.toHaveBeenCalled();
 });
+beforeEach(() => {
+  setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
+});
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 it('unchanged session queues the complete save offline', async () => {
   const h = setupHook();
   const save = renderHook(() => useSaveDailyRecordMutation(), { wrapper: h.wrapper });

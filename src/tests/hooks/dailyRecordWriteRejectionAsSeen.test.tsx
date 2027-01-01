@@ -102,10 +102,6 @@ vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
     data: { date: '2026-11-17', outcome: 'clean', record: null },
   })),
 }));
-vi.mock('@/utils/dateCoreUtils', async () => ({
-  ...(await vi.importActual('@/utils/dateCoreUtils')),
-  getTodayISO: () => '2026-11-17',
-}));
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (
     await import('@/tests/services/repositories/dailyRecordWriteResultParityServer.test-support')
@@ -190,6 +186,14 @@ afterEach(() => {
   endSessionHook.current = endSession;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-17T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('H1: the server refuses for good an edit already in the queue', () => {

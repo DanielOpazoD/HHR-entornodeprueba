@@ -16,11 +16,6 @@ import type { DailyRecordWriteResult } from '@/services/repositories/contracts/d
 const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
-vi.mock('@/utils/dateCoreUtils', async () => ({
-  ...(await vi.importActual('@/utils/dateCoreUtils')),
-  getTodayISO: () => '2025-12-27',
-}));
-
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ checkVersion: vi.fn(), currentVersion: 1, isOutdated: false }),
 }));
@@ -59,6 +54,14 @@ const createWrapper = () =>
       </RepositoryProvider>
     ),
   }).wrapper;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2025-12-27T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('remote-confirmed UPC journal', () => {
   beforeEach(() => {
