@@ -9,6 +9,7 @@ const {
   selectDailyRecordHistory,
 } = require('../../../functions/lib/daily-record/dailyRecordHistoryRetention');
 const {
+  runCudyrDayRevisionPrune,
   runDailyRecordHistoryPrune,
 } = require('../../../functions/lib/daily-record/pruneDailyRecordHistory');
 import { store, copies } from './dailyRecordHistoryPrune.test-support';
@@ -234,5 +235,76 @@ describe('bounded history-only pruning', () => {
     expect(days.get('2026-09-01')?.size).toBe(2);
     expect(days.get('2026-10-01')?.size).toBe(2);
     expect(days.get('2026-10-02')?.size).toBe(4);
+  });
+
+  it('prunes superseded CUDYR day revisions older than 1 hour while preserving active and recent revisions', async () => {
+    const revDocs = new Map<string, Record<string, unknown>>([
+      [
+        '2026-10-01_r1',
+        { date: '2026-10-01', revision: 1, materializedAt: '2026-11-01T14:00:00.000Z' },
+      ],
+      [
+        '2026-10-01_r2',
+        { date: '2026-10-01', revision: 2, materializedAt: '2026-11-01T16:40:00.000Z' }, // < 1h grace window
+      ],
+      [
+        '2026-10-01_r3',
+        { date: '2026-10-01', revision: 3, materializedAt: '2026-11-01T16:55:00.000Z' }, // active
+      ],
+    ]);
+    const deleted: string[] = [];
+    const firestore = {
+      collection: () => ({
+        doc: () => ({
+          collection: () => ({
+            listDocuments: async () => [
+              {
+                id: '2026-10',
+                get: async () => ({
+                  exists: true,
+                  data: () => ({
+                    updatedAt: '2026-11-01T15:00:00.000Z',
+                    days: { '2026-10-01': { revision: 3 } },
+                  }),
+                }),
+                collection: () => ({
+                  select: () => ({
+                    get: async () => ({
+                      docs: [...revDocs.entries()].map(([id, data]) => ({
+                        id,
+                        get: (field: string) => data[field],
+                      })),
+                    }),
+                  }),
+                  doc: (id: string) => ({ id }),
+                }),
+              },
+            ],
+          }),
+        }),
+      }),
+      batch: () => {
+        const queued: string[] = [];
+        return {
+          delete: (ref: { id: string }) => queued.push(ref.id),
+          commit: async () => {
+            for (const id of queued) {
+              revDocs.delete(id);
+              deleted.push(id);
+            }
+          },
+        };
+      },
+    };
+
+    const result = await runCudyrDayRevisionPrune({ firestore, now, apply: true });
+    expect(result).toMatchObject({
+      monthsReviewed: 1,
+      revisionsToDelete: 1,
+      revisionsDeleted: 1,
+      revisionsKept: 2,
+    });
+    expect(deleted).toEqual(['2026-10-01_r1']);
+    expect([...revDocs.keys()]).toEqual(['2026-10-01_r2', '2026-10-01_r3']);
   });
 });

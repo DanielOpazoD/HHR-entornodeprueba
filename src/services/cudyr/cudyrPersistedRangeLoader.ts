@@ -123,7 +123,9 @@ export const loadPersistedCudyrRange = async ({
 
   const loadOneMonth = async (month: string): Promise<CudyrReportDataset | null> => {
     const startedEpoch = scope ? cache.epochFor(month) : undefined;
-    const cachedFull = scope ? cache.getFullMonth(month) : undefined;
+    const needsFullAudit = Boolean(scope) && cache.needsFullAudit(month);
+    const detail = needsFullAudit ? 'full' : 'control';
+    const cachedFull = scope && !needsFullAudit ? cache.getFullMonth(month) : undefined;
     const reusable = cachedFull && !cachedFull.cacheVerificationRequired ? cachedFull : undefined;
     const knownDays = buildKnownDays(reusable);
 
@@ -132,7 +134,7 @@ export const loadPersistedCudyrRange = async ({
       reply = await readCudyrMonthProjection(
         {
           month,
-          detail: 'control',
+          detail,
           ...(reusable?.policyVersion === 3 && typeof reusable.monthRevision === 'number'
             ? { knownRevision: reusable.monthRevision }
             : {}),
@@ -146,7 +148,7 @@ export const loadPersistedCudyrRange = async ({
       );
     } catch (error) {
       if (isDataLossError(error) && scope && authoringSessionScope() === scope) {
-        cache.invalidateMonth(month);
+        cache.requireFullAudit(month);
       }
       check();
       if (isLegacyCompatError(error)) return null;
@@ -170,7 +172,7 @@ export const loadPersistedCudyrRange = async ({
         const authoritative =
           reply.official.state === 'ready'
             ? reply
-            : await readCudyrMonthProjection({ month, detail: 'control' }, guard);
+            : await readCudyrMonthProjection({ month, detail }, guard);
         check();
         if (authoritative.policyVersion !== 2 || authoritative.official.state !== 'ready') {
           cache.invalidateMonth(month);
@@ -179,7 +181,7 @@ export const loadPersistedCudyrRange = async ({
         decoded = await decodeOfficialCudyrReport(authoritative.official);
       }
       check();
-      if (scope && !cache.put(decoded, startedEpoch)) {
+      if (scope && !cache.put(decoded, startedEpoch, { audited: needsFullAudit })) {
         return markSuperseded(decoded);
       }
       return decoded;
@@ -188,7 +190,7 @@ export const loadPersistedCudyrRange = async ({
     // Policy v3 (`ready`, `unchanged`, or `partial`).
     let merged: CudyrReportDataset;
     if (reply.state === 'unchanged' && !reusable) {
-      const fresh = await readCudyrMonthProjection({ month, detail: 'control' }, guard, {
+      const fresh = await readCudyrMonthProjection({ month, detail }, guard, {
         onResponse: raw => invalidateOnIncomplete(month, raw),
       });
       check();
@@ -203,7 +205,7 @@ export const loadPersistedCudyrRange = async ({
 
     if (cudyrReportReadIncomplete(merged)) {
       cache.invalidateMonth(month);
-    } else if (scope && !cache.put(merged, startedEpoch)) {
+    } else if (scope && !cache.put(merged, startedEpoch, { audited: needsFullAudit })) {
       return markSuperseded(merged);
     }
     return merged;

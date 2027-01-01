@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { supplementRequest, supplementBytes } from '@/tests/fixtures/cudyrSupplementFixture';
 const require = createRequire(import.meta.url);
 const {
+  saveCudyrSupplement,
   readCudyrSupplements,
   readCudyrSupplementFile,
   supplementAttestationHash,
@@ -327,5 +328,138 @@ describe('documentary supplement boundary', () => {
     await expect(
       readCudyrSupplements(hospital, { month: '2026-10', limit: 100 }, { maxLimit: 100 })
     ).resolves.toEqual({ reports: [], nextCursor: null });
+  });
+
+  it('reuses an identical-content latest extension supplement within the same cutoff window, persists A->B->A reversals, and persists after the next cutoff', async () => {
+    const store = new Map<string, Record<string, unknown>>();
+    const makeDocRef = (col: string, id: string) => ({ path: `${col}/${id}`, col, id });
+    const hospital = {
+      collection: (col: string) => ({
+        doc: (id: string) => makeDocRef(col, id),
+      }),
+    };
+    const tx = {
+      get: async (target: { path: string }) => {
+        const doc = store.get(target.path);
+        return { exists: Boolean(doc), data: () => (doc ? structuredClone(doc) : undefined) };
+      },
+      create: (ref: { path: string }, data: Record<string, unknown>) => {
+        if (store.has(ref.path)) throw new Error('already exists');
+        store.set(ref.path, structuredClone(data));
+      },
+      set: (ref: { path: string }, data: Record<string, unknown>) => {
+        store.set(ref.path, structuredClone(data));
+      },
+    };
+    const actor = { uid: 'u1', email: 'u1@example.com', role: 'nurse_hospital' };
+    const runTransaction = async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx);
+    const supplementCount = () =>
+      [...store.keys()].filter(path => path.startsWith('cudyrMonthlySupplements/')).length;
+
+    const reqA1 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000101',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T19:00:00Z' },
+    };
+    const first = await saveCudyrSupplement({ hospital, data: reqA1, actor, runTransaction });
+    expect(first.status).toBe('recorded');
+
+    // A -> A (same cutoff window, newer print timestamp) -> reused without storing a duplicate.
+    const reqA2 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000102',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T19:30:00Z' },
+    };
+    reqA2.report.generatedLabel = 'Fecha Hora Impresión: 15-10-2026 14:30';
+    reqA2.file.base64 = supplementBytes(reqA2.report);
+    const second = await saveCudyrSupplement({ hospital, data: reqA2, actor, runTransaction });
+    expect(second).toMatchObject({ status: 'already-recorded', id: first.id, captureStored: true });
+    expect(supplementCount()).toBe(1);
+
+    // A -> B -> A within the same cutoff window -> returning to A MUST be recorded (never masked by old A).
+    const reqB = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000103',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T20:00:00Z' },
+    };
+    reqB.report.patients[0].days[0].category = 'B1';
+    reqB.report.patients[0].days[0].originalValue = 'B1';
+    reqB.file.base64 = supplementBytes(reqB.report);
+    const mid = await saveCudyrSupplement({ hospital, data: reqB, actor, runTransaction });
+    expect(mid.status).toBe('recorded');
+    expect(supplementCount()).toBe(2);
+
+    const reqA3 = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000104',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-15T20:30:00Z' },
+    };
+    reqA3.report.generatedLabel = 'Fecha Hora Impresión: 15-10-2026 15:30';
+    reqA3.file.base64 = supplementBytes(reqA3.report);
+    const reverted = await saveCudyrSupplement({ hospital, data: reqA3, actor, runTransaction });
+    expect(reverted.status).toBe('recorded');
+    expect(reverted.id).not.toBe(first.id);
+    expect(supplementCount()).toBe(3);
+
+    // Next Rapa Nui cutoff window (next day past 12:00 local) -> must store a new document.
+    const reqNextCutoff = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000105',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-16T19:00:00Z' },
+    };
+    reqNextCutoff.report.generatedLabel = 'Fecha Hora Impresión: 16-10-2026 14:00';
+    reqNextCutoff.file.base64 = supplementBytes(reqNextCutoff.report);
+    const nextDay = await saveCudyrSupplement({
+      hospital,
+      data: reqNextCutoff,
+      actor,
+      runTransaction,
+    });
+    expect(nextDay.status).toBe('recorded');
+    expect(supplementCount()).toBe(4);
+
+    // Same semantic contentId with swapped patient sourceRow/ordinal MUST NOT reuse the older
+    // report ID so downstream evidence row numbers always match the archived workbook.
+    const twoPatientReq = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000106',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-16T19:15:00Z' },
+    };
+    const secondPatient = structuredClone(twoPatientReq.report.patients[0]);
+    secondPatient.sourceRow = 6;
+    secondPatient.ordinal = 2;
+    secondPatient.patientName = 'Paciente Sintético Dos';
+    secondPatient.document = 'ID-TEST-2';
+    twoPatientReq.report.patients.push(secondPatient);
+    twoPatientReq.file.base64 = supplementBytes(twoPatientReq.report);
+    const twoPatientFirst = await saveCudyrSupplement({
+      hospital,
+      data: twoPatientReq,
+      actor,
+      runTransaction,
+    });
+    expect(twoPatientFirst.status).toBe('recorded');
+
+    const swappedReq = structuredClone(twoPatientReq);
+    swappedReq.operationId = '00000000-0000-4000-8000-000000000107';
+    swappedReq.capture = {
+      source: 'extension_monthly_report',
+      observedAt: '2026-10-16T19:30:00Z',
+    };
+    swappedReq.report.patients = [
+      { ...structuredClone(twoPatientReq.report.patients[1]), sourceRow: 5, ordinal: 1 },
+      { ...structuredClone(twoPatientReq.report.patients[0]), sourceRow: 6, ordinal: 2 },
+    ];
+    swappedReq.file.base64 = supplementBytes(swappedReq.report);
+    const swapped = await saveCudyrSupplement({
+      hospital,
+      data: swappedReq,
+      actor,
+      runTransaction,
+    });
+    expect(swapped.contentId).toBe(twoPatientFirst.contentId);
+    expect(swapped.status).toBe('recorded');
+    expect(swapped.id).not.toBe(twoPatientFirst.id);
+    expect(supplementCount()).toBe(6);
   });
 });

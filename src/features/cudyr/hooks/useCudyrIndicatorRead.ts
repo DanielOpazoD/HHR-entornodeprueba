@@ -286,11 +286,12 @@ export const useCudyrYearIndicatorSummary = (
       message: 'La sesión cambió.',
     });
 
-    const invalidateShared = (month: string) => {
+    const invalidateShared = (month: string, dataLoss = false) => {
       if (authoringSessionScope() !== scope) return;
       selfInvalidatingRef.current = true;
       try {
-        cache.invalidateMonth(month);
+        if (dataLoss) cache.requireFullAudit(month);
+        else cache.invalidateMonth(month);
       } finally {
         selfInvalidatingRef.current = false;
       }
@@ -434,7 +435,7 @@ export const useCudyrYearIndicatorSummary = (
               }
             } catch (matErr) {
               if (isDataLossError(matErr)) {
-                invalidateShared(missingMonth);
+                invalidateShared(missingMonth, true);
                 handledPriorDataLoss = true;
               }
               throw matErr;
@@ -451,7 +452,7 @@ export const useCudyrYearIndicatorSummary = (
           applyReply(reply, false, secondEpochs);
         }
       } catch (caught) {
-        if (!handledPriorDataLoss && isDataLossError(caught)) invalidateShared(selectedMonth);
+        if (!handledPriorDataLoss && isDataLossError(caught)) invalidateShared(selectedMonth, true);
         if (controller.signal.aborted || authoringSessionScope() !== scope) return;
         const message = caught instanceof Error ? caught.message : 'No se pudo leer CUDYR';
         setState(prev => {

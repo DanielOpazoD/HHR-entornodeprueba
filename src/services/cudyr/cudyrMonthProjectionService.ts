@@ -25,7 +25,8 @@ export {
 export const readCudyrMonthProjection = (
   params: {
     month: string;
-    detail?: 'control';
+    /** `full` also audits the stored evidence; required after a `data-loss` rejection. */
+    detail?: 'control' | 'full';
     knownRevision?: number;
     knownDays?: Record<string, number>;
     knownOfficialVersion?: string;
@@ -38,7 +39,7 @@ export const readCudyrMonthProjection = (
     {
       kind: 'month-projection',
       month: params.month,
-      detail: 'control',
+      detail: params.detail ?? 'control',
       ...(params.knownRevision !== undefined ? { knownRevision: params.knownRevision } : {}),
       ...(params.knownDays && Object.keys(params.knownDays).length > 0
         ? { knownDays: params.knownDays }

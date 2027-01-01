@@ -13,6 +13,8 @@ const DELETE_BATCH_SIZE = 20;
 // Scheduled nightly runs scan a bounded rolling window older than cutoffDay (O(1) per night
 // instead of re-reading every year of already-pruned history). Manual backfills pass null.
 const NIGHTLY_PRUNE_LOOKBACK_DAYS = 60;
+// Grace window before deleting superseded CUDYR day revision docs (>> 120 s max callable timeout).
+const CUDYR_REVISION_GRACE_MS = 60 * 60_000;
 
 /**
  * @typedef {FirestoreLike | import('firebase-admin/firestore').Firestore} PruneFirestoreLike
@@ -108,6 +110,101 @@ const runDailyRecordHistoryPrune = async ({
 };
 
 /**
+ * Deletes superseded `cudyrMonths/{month}/days/{date}_r{k}` revision documents whose revision is
+ * strictly below the active index revision and older than `CUDYR_REVISION_GRACE_MS`, using
+ * metadata-only `select()` reads so gzip payloads are never transferred.
+ *
+ * @param {{
+ *   firestore: PruneFirestoreLike,
+ *   apply?: boolean,
+ *   now?: Date,
+ *   elapsedMs?: () => number,
+ *   maxDurationMs?: number,
+ * }} params
+ */
+const runCudyrDayRevisionPrune = async ({
+  firestore,
+  apply = false,
+  now = new Date(),
+  elapsedMs = (() => {
+    const started = performance.now();
+    return () => performance.now() - started;
+  })(),
+  maxDurationMs = 480_000,
+}) => {
+  const db = /** @type {FirestoreLike} */ (/** @type {unknown} */ (firestore));
+  const counts = {
+    monthsReviewed: 0,
+    revisionsDeleted: 0,
+    revisionsKept: 0,
+    revisionsToDelete: 0,
+    stoppedForTime: false,
+  };
+  const outOfTime = () => {
+    if (elapsedMs() < maxDurationMs) return false;
+    counts.stoppedForTime = true;
+    return true;
+  };
+  const cutoffMs = now.getTime() - CUDYR_REVISION_GRACE_MS;
+  const cudyrMonths = /** @type {ListableFirestoreCollectionRefLike} */ (
+    getHospitalRef(db).collection('cudyrMonths')
+  );
+  if (typeof cudyrMonths.listDocuments !== 'function' || outOfTime()) return counts;
+  const monthRefs = await cudyrMonths.listDocuments();
+  for (const monthRef of monthRefs) {
+    if (outOfTime()) break;
+    const monthSnap = await monthRef.get();
+    if (!monthSnap.exists) continue;
+    const indexData = monthSnap.data();
+    const indexDays =
+      indexData && typeof indexData.days === 'object' && indexData.days !== null
+        ? /** @type {Record<string, { revision?: unknown } | undefined>} */ (indexData.days)
+        : null;
+    const indexUpdatedMs =
+      indexData && typeof indexData.updatedAt === 'string' ? Date.parse(indexData.updatedAt) : NaN;
+    // Skip any month whose index changed within the grace window so active readers cannot lose a revision.
+    if (!indexDays || !Number.isFinite(indexUpdatedMs) || indexUpdatedMs > cutoffMs) continue;
+    counts.monthsReviewed += 1;
+    const daysCol = monthRef.collection('days');
+    const revSnaps = await daysCol.select('date', 'revision', 'materializedAt').get();
+    /** @type {string[]} */
+    const deleteIds = [];
+    for (const snap of revSnaps.docs) {
+      const date = snap.get?.('date');
+      const revision = snap.get?.('revision');
+      const materializedAt = snap.get?.('materializedAt');
+      const activeRevision = typeof date === 'string' ? indexDays[date]?.revision : undefined;
+      const materializedMs = typeof materializedAt === 'string' ? Date.parse(materializedAt) : NaN;
+      if (
+        typeof date === 'string' &&
+        typeof revision === 'number' &&
+        Number.isInteger(revision) &&
+        typeof activeRevision === 'number' &&
+        Number.isInteger(activeRevision) &&
+        revision < activeRevision &&
+        Number.isFinite(materializedMs) &&
+        materializedMs <= cutoffMs
+      ) {
+        deleteIds.push(snap.id);
+      }
+    }
+    counts.revisionsToDelete += deleteIds.length;
+    counts.revisionsKept += revSnaps.docs.length;
+    if (outOfTime() || !apply) continue;
+    for (let offset = 0; offset < deleteIds.length; offset += DELETE_BATCH_SIZE) {
+      if (outOfTime()) break;
+      const ids = deleteIds.slice(offset, offset + DELETE_BATCH_SIZE);
+      const batch = db.batch();
+      for (const id of ids) batch.delete(daysCol.doc(id));
+      await batch.commit();
+      counts.revisionsDeleted += ids.length;
+      counts.revisionsKept -= ids.length;
+    }
+  }
+  return counts;
+};
+
+/**
  * @param {{ firestore: PruneFirestoreLike }} params
  */
 const createDailyRecordHistoryFunctions = ({ firestore }) => ({
@@ -124,13 +221,35 @@ const createDailyRecordHistoryFunctions = ({ firestore }) => ({
       maxInstances: 1,
     },
     async () => {
+      const started = performance.now();
+      const elapsedMs = () => performance.now() - started;
       try {
         const counts = await runDailyRecordHistoryPrune({
           firestore,
           apply: true,
           lookbackDays: NIGHTLY_PRUNE_LOOKBACK_DAYS,
+          elapsedMs,
         });
         logger.info('daily_record_history_prune', counts);
+        if (!counts.stoppedForTime) {
+          try {
+            const cudyrCounts = await runCudyrDayRevisionPrune({
+              firestore,
+              apply: true,
+              elapsedMs,
+            });
+            logger.info('cudyr_day_revision_prune', cudyrCounts);
+          } catch (cudyrError) {
+            const cudyrCode =
+              typeof cudyrError === 'object' && cudyrError !== null && 'code' in cudyrError
+                ? cudyrError.code
+                : null;
+            logger.warn('cudyr_day_revision_prune_failed', {
+              failed: true,
+              code: Number.isInteger(cudyrCode) ? cudyrCode : null,
+            });
+          }
+        }
       } catch (error) {
         const errorCode =
           typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
@@ -146,7 +265,9 @@ const createDailyRecordHistoryFunctions = ({ firestore }) => ({
 });
 
 module.exports = {
+  CUDYR_REVISION_GRACE_MS,
   NIGHTLY_PRUNE_LOOKBACK_DAYS,
   createDailyRecordHistoryFunctions,
+  runCudyrDayRevisionPrune,
   runDailyRecordHistoryPrune,
 };

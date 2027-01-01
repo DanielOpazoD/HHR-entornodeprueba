@@ -139,15 +139,3 @@ export const drawScaledImageToCanvas = (
   context.drawImage(image.source, 0, 0, width, height);
   return { canvas, width, height };
 };
-
-export const blobToBase64 = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || '');
-      const commaIndex = result.indexOf(',');
-      resolve(commaIndex === -1 ? result : result.slice(commaIndex + 1));
-    };
-    reader.onerror = () => reject(new Error('No se pudo leer el blob comprimido.'));
-    reader.readAsDataURL(blob);
-  });
