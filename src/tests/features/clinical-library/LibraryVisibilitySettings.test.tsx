@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import type { AuthContextType } from '@/context/AuthContext';
 import * as documentsService from '@/features/clinical-library/services/libraryDocumentsService';
 import { PatientCnafDialog } from '@/features/clinical-library/PatientCnafDialog';
@@ -230,6 +231,80 @@ describe('Admin visibility settings UI and personal favorites', () => {
     click('Volver al listado');
     click('Cuidados');
     expect(screen.getByRole('button', { name: 'Imprimir Planilla nueva' })).toBeInTheDocument();
+  });
+
+  it('protects a selected file and title when Escape is pressed in the editor', () => {
+    renderWithRole(<ClinicalLibraryDrawer onClose={vi.fn()} />, 'admin');
+    act(() => serviceMocks.emit({ revision: 1, hiddenEntryIds: [], hiddenScoreIds: [] }));
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo documento' }));
+    const file = new File(['test'], 'planilla.pdf');
+    fireEvent.change(screen.getByLabelText(/Plantilla sin datos/), { target: { files: [file] } });
+    const title = screen.getByLabelText('Título para todo el hospital');
+    const confirm = vi
+      .spyOn(defaultBrowserWindowRuntime, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(title).toHaveValue('planilla');
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Nuevo documento' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Título para todo el hospital')).not.toBeInTheDocument();
+  });
+
+  it('opens a PDF viewer before the asynchronous read when inline printing is unavailable', async () => {
+    const viewer = {
+      opener: window,
+      document: { title: '' },
+      location: { replace: vi.fn() },
+      close: vi.fn(),
+    };
+    const open = vi
+      .spyOn(defaultBrowserWindowRuntime, 'open')
+      .mockReturnValue(viewer as unknown as Window);
+    const read = vi.spyOn(documentsService, 'readUploadedDocument').mockResolvedValue(new Blob());
+    const original = Object.getOwnPropertyDescriptor(navigator, 'pdfViewerEnabled');
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: false, configurable: true });
+    const originalCreate = URL.createObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:test');
+    try {
+      renderWithRole(<ClinicalLibraryDrawer onClose={vi.fn()} />, 'nurse_hospital');
+      act(() =>
+        publishDocuments(
+          {
+            revision: 1,
+            items: [
+              {
+                id: 'upload-' + 'a'.repeat(32),
+                title: 'Planilla',
+                group: 'exams',
+                format: 'pdf',
+                size: 500,
+                hidden: false,
+              },
+            ],
+          },
+          true
+        )
+      );
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Imprimir Planilla' }))
+      );
+      expect(open).toHaveBeenCalledBefore(read);
+      expect(viewer.opener).toBeNull();
+      expect(viewer.location.replace).toHaveBeenCalledWith('blob:test');
+      open.mockReturnValueOnce(null);
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Imprimir Planilla' }))
+      );
+      expect(screen.getByText(/Permite las ventanas emergentes/)).toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) Object.defineProperty(navigator, 'pdfViewerEnabled', original);
+      else Reflect.deleteProperty(navigator, 'pdfViewerEnabled');
+      URL.createObjectURL = originalCreate;
+    }
   });
 
   it('applies a shared upload and later hiding to a reader with personal favorites', () => {

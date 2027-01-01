@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/base/panelStyles';
 import type { LibraryDocumentEntry } from '../domain/libraryCatalogTypes';
 import type { LibraryDocumentCatalog } from '../hooks/useLibraryDocuments';
-import { LibraryDocumentEditor } from './LibraryDocumentEditor';
+import { LibraryDocumentEditor, type DismissEditor } from './LibraryDocumentEditor';
 import { CLINICAL_LIBRARY_ENTRIES, isIcuEntry } from '../domain/libraryCatalog';
 import {
   CLINICAL_SCORE_IDS,
@@ -31,6 +31,7 @@ import {
 import { ClinicalLibraryVisibilityConflictError } from '../services/libraryVisibilityService';
 
 interface LibraryVisibilitySettingsProps {
+  editorRef: React.Ref<DismissEditor>;
   catalog?: LibraryDocumentCatalog;
   snapshot: ClinicalLibraryVisibilitySnapshot;
   isOnline: boolean;
@@ -126,6 +127,7 @@ const VisibilityCheckboxSection: React.FC<CheckboxSectionProps> = ({
 
 export const LibraryVisibilitySettings: React.FC<LibraryVisibilitySettingsProps> = ({
   snapshot,
+  editorRef,
   catalog,
   isOnline,
   isMalformed,
@@ -276,6 +278,7 @@ export const LibraryVisibilitySettings: React.FC<LibraryVisibilitySettingsProps>
       {editing && catalog ? (
         <div className="mt-2">
           <LibraryDocumentEditor
+            ref={editorRef}
             catalog={catalog}
             entry={editing === 'new' ? undefined : editing}
             onDone={() => setEditing(undefined)}

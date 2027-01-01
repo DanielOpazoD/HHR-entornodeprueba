@@ -14,7 +14,8 @@ import {
   type DocumentChange,
 } from '../services/libraryDocumentsService';
 import { canReadClinicalLibraryVisibility } from '../services/libraryVisibilityService';
-import { printLibraryDocument } from '../services/libraryDocumentActions';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { canPrintInline, printLibraryDocument } from '../services/libraryDocumentActions';
 import type { UseLibraryVisibilityResult } from './useLibraryVisibility';
 
 interface CatalogState {
@@ -86,12 +87,22 @@ export const useLibraryDocuments = (
 
   const open = async (item: UploadedDocument) => {
     const session = guardAuthoringSession();
+    let viewer: Window | null = null;
     try {
+      if (item.format === 'pdf' && !canPrintInline(navigator)) {
+        // Safari requires an active user gesture before the asynchronous file read.
+        viewer = defaultBrowserWindowRuntime.open('about:blank', '_blank');
+        if (!viewer) throw new Error('popup');
+        viewer.opener = null;
+        viewer.document.title = 'Preparando PDF…';
+      }
       const file = await readUploadedDocument(hospitalId, actor, item);
       session.check();
       const url = URL.createObjectURL(file);
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      if (item.format === 'pdf') {
+      if (viewer) {
+        if (!viewer.closed) viewer.location.replace(url);
+      } else if (item.format === 'pdf') {
         printLibraryDocument(url);
       } else {
         const link = document.createElement('a');
@@ -99,13 +110,17 @@ export const useLibraryDocuments = (
         link.download = item.title + '.docx';
         link.click();
       }
-    } catch {
+    } catch (cause) {
+      viewer?.close();
       if (session.isCurrent()) {
         setState(previous =>
           previous?.scope === scopeKey
             ? {
                 ...previous,
-                error: 'No se pudo abrir el archivo. Verifica tu conexión y vuelve a intentarlo.',
+                error:
+                  cause instanceof Error && cause.message === 'popup'
+                    ? 'Permite las ventanas emergentes para abrir el PDF y vuelve a intentarlo.'
+                    : 'No se pudo abrir el archivo. Verifica tu conexión y vuelve a intentarlo.',
               }
             : previous
         );

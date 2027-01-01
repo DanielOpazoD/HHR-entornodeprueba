@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import type { LibraryDocumentEntry } from '../domain/libraryCatalogTypes';
 import { MAX_TITLE_LENGTH, validTitle } from '../domain/libraryDocuments';
@@ -6,13 +7,16 @@ import { LIBRARY_DOCUMENT_GROUPS, type LibraryDocumentGroupId } from '../domain/
 import type { LibraryDocumentCatalog } from '../hooks/useLibraryDocuments';
 import type { DocumentChange } from '../services/libraryDocumentsService';
 
+export type DismissEditor = (exit?: () => void) => void;
+
 interface Props {
+  ref: Ref<DismissEditor>;
   catalog: LibraryDocumentCatalog;
   entry?: LibraryDocumentEntry;
   onDone: () => void;
 }
 
-export const LibraryDocumentEditor = ({ catalog, entry, onDone }: Props) => {
+export const LibraryDocumentEditor = ({ catalog, entry, onDone, ref }: Props) => {
   const [revision] = useState(catalog.revision);
   const [title, setTitle] = useState(entry?.title ?? '');
   const [file, setFile] = useState<File>();
@@ -23,6 +27,23 @@ export const LibraryDocumentEditor = ({ catalog, entry, onDone }: Props) => {
   const [error, setError] = useState('');
   const stale = revision !== catalog.revision;
   const disabled = !catalog.ready || stale || saving;
+
+  const cancel: DismissEditor = (exit = onDone) => {
+    if (saving) return;
+    if (deleting) {
+      setDeleting(false);
+      return;
+    }
+    const changed =
+      file ||
+      title !== (entry?.title ?? '') ||
+      hidden !== (entry?.uploaded?.hidden ?? false) ||
+      group !== 'exams';
+    if (!changed || defaultBrowserWindowRuntime.confirm('¿Descartar los cambios del documento?')) {
+      exit();
+    }
+  };
+  useImperativeHandle(ref, () => cancel);
 
   const submit = async (change: DocumentChange) => {
     if (disabled) return;
@@ -136,7 +157,7 @@ export const LibraryDocumentEditor = ({ catalog, entry, onDone }: Props) => {
           type="button"
           disabled={saving}
           className={buttonClassName('outline', 'sm')}
-          onClick={() => (deleting ? setDeleting(false) : onDone())}
+          onClick={() => cancel()}
         >
           Cancelar
         </button>

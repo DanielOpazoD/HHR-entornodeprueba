@@ -36,6 +36,7 @@ import { useLibraryFavorites } from '../hooks/useLibraryFavorites';
 import { useLibraryVisibility } from '../hooks/useLibraryVisibility';
 import { printLibraryDocument } from '../services/libraryDocumentActions';
 import { LibraryEntryList } from './LibraryEntryList';
+import type { DismissEditor } from './LibraryDocumentEditor';
 import { LibraryVisibilitySettings } from './LibraryVisibilitySettings';
 import {
   loadCnafSheetTool,
@@ -113,6 +114,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const openerFocusRef = useRef<HTMLElement | null>(null);
   const onMinimizedChangeRef = useRef(onMinimizedChange);
   const [documentFilter, setDocumentFilter] = useState<LibraryDocumentFilterId>('all');
+  const editorRef = useRef<DismissEditor>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeToolId, setActiveToolId] = useState<LibraryToolId | null>(initialToolId);
   const [activeFormId, setActiveFormId] = useState<ClinicalFormId | null>(null);
@@ -245,7 +247,8 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const requestExit = useCallback(
     (target: 'back' | 'close') => {
       if (isShowingSettings) {
-        if (target === 'back') setSettingsOpen(false);
+        if (editorRef.current) editorRef.current(target === 'close' ? onClose : undefined);
+        else if (target === 'back') setSettingsOpen(false);
         else onClose();
         return;
       }
@@ -636,13 +639,14 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 libraryVisibility.scopeKey +
                 (libraryVisibility.status === 'loading' ? ':loading' : '')
               }
+              editorRef={editorRef}
               catalog={isIcuMode ? undefined : catalog}
               snapshot={libraryVisibility.snapshot}
               isOnline={libraryVisibility.isOnline}
               isMalformed={libraryVisibility.isMalformed}
               isLoading={libraryVisibility.status === 'loading'}
-              onBack={() => setSettingsOpen(false)}
-              onClose={onClose}
+              onBack={() => requestExit('back')}
+              onClose={() => requestExit('close')}
               onSave={libraryVisibility.save}
             />
           ) : effectiveActiveFormId ? (
