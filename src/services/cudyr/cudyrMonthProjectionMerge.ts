@@ -302,6 +302,10 @@ export const mergeCudyrMonthProjection = (
   };
 };
 
+/** Blocks approval and export, but says nothing about how complete the Firebase read was. */
+export const LOCAL_PENDING_SAVE_ISSUE =
+  'Guardado pendiente en este dispositivo; sincronice antes de aprobar o exportar.';
+
 /**
  * Ephemeral author-local overlay: marks rows as `guardado_pendiente` when the current browser
  * still has unsynced offline CUDYR writes, without mutating the shared clean cache.
@@ -314,8 +318,6 @@ export const applyLocalPendingCudyrOverlay = (
   const unknownToday = getClinicalCalendarDateISO(
     dataset.generatedAt ? new Date(dataset.generatedAt) : new Date()
   );
-  const UNMATCHED_PENDING_ISSUE =
-    'Guardado pendiente en este dispositivo; sincronice antes de aprobar o exportar.';
   let matchedAny = false;
   let unmatchedInRange = false;
   const unmatchedDates = new Set<string>();
@@ -396,17 +398,17 @@ export const applyLocalPendingCudyrOverlay = (
           ...Object.fromEntries(
             [...unmatchedDates].map(date => [
               date,
-              [...new Set([...(dataset.dayIssues?.[date] || []), UNMATCHED_PENDING_ISSUE])],
+              [...new Set([...(dataset.dayIssues?.[date] || []), LOCAL_PENDING_SAVE_ISSUE])],
             ])
           ),
         }
       : dataset.dayIssues;
   const nextMonthIssues =
     unmatchedInRange && unmatchedMonthWide
-      ? [...new Set([...(dataset.monthIssues || []), UNMATCHED_PENDING_ISSUE])]
+      ? [...new Set([...(dataset.monthIssues || []), LOCAL_PENDING_SAVE_ISSUE])]
       : dataset.monthIssues;
   const nextIssues = unmatchedInRange
-    ? [...new Set([...dataset.issues, UNMATCHED_PENDING_ISSUE])]
+    ? [...new Set([...dataset.issues, LOCAL_PENDING_SAVE_ISSUE])]
     : dataset.issues;
   return {
     ...dataset,

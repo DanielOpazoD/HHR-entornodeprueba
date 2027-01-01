@@ -474,6 +474,46 @@ describe('CUDYR months with saves still pending on this device', () => {
     expect(result.remainingDays).toEqual(['2026-09-10']);
   });
 
+  it('reports both kinds of pending day when Eloísa also has to be consulted', async () => {
+    const data = await makeDataset('2026-09');
+    Object.assign(data.dayStatuses!['2026-09-12']!, {
+      state: 'pending',
+      archiveState: 'pending',
+      needsEloisa: true,
+      approvable: false,
+    });
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(replyFrom(data));
+    vi.mocked(readPendingCudyrEpisodes).mockResolvedValue([
+      { clinicalEpisodeId: 'ep-new', dates: ['2026-09-10'] },
+    ]);
+    const recoverWithEloisa = () =>
+      recoverCudyrMonthlyReports(
+        '2026-09',
+        new AbortController().signal,
+        vi.fn(),
+        {
+          fetchReport: vi.fn().mockRejectedValue(new Error('Eloísa no disponible')),
+          readFile: vi.fn(),
+          save: vi.fn(),
+          load: vi.fn().mockResolvedValue([]),
+          readCensus: loadCudyrReport,
+        },
+        now
+      );
+    const result = await recoverWithEloisa();
+    expect(result.failures).toEqual(['2026-09']);
+    expect(result.verificationError).toBeUndefined();
+    expect(result.remainingDays).toEqual(['2026-09-10', '2026-09-12']);
+
+    // A problem reported by the server still means the count cannot be trusted.
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(
+      replyFrom(data, { monthIssues: ['Respaldo en conflicto'] })
+    );
+    const conflicted = await recoverWithEloisa();
+    expect(conflicted.verificationError).toContain('Puede reintentar');
+    expect(conflicted.remainingDays).toBeUndefined();
+  });
+
   it('still asks to retry when the month is invalidated during the recovery read', async () => {
     const data = await makeDataset('2026-09', { rows: [pendingRow] });
     vi.mocked(readCudyrMonthProjection).mockResolvedValue(replyFrom(data));

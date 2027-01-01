@@ -6,6 +6,7 @@ import {
 import { cudyrReportCache, cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
+import { LOCAL_PENDING_SAVE_ISSUE } from '@/services/cudyr/cudyrMonthProjectionMerge';
 import { monthlySourceIsFinal } from '@/services/cudyr/cudyrMonthlyProjection';
 import { verifyCudyrMonthlySources } from './cudyrMonthlyVerification';
 import type {
@@ -312,7 +313,7 @@ export const recoverCudyrMonthlyReports = async (
     // A partial read can complete on retry; only a complete one shows what is truly left.
     if (
       cudyrReportReadIncomplete(census) ||
-      census.issues.length > 0 ||
+      census.issues.some(issue => issue !== LOCAL_PENDING_SAVE_ISSUE) ||
       !remember(census, final.startedEpoch)
     ) {
       result.verificationError = FINAL_READ_INCOMPLETE;
