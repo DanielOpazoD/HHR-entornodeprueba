@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { WoundCareStorageImage } from './WoundCareStorageImage';
 
@@ -110,7 +111,7 @@ export const PhotoDeleteConfirm: React.FC<PhotoDeleteConfirmProps> = ({
             type="button"
             onClick={onCancel}
             disabled={isDeleting}
-            className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
+            className={buttonClassName('ghost')}
           >
             Cancelar
           </button>
@@ -118,7 +119,7 @@ export const PhotoDeleteConfirm: React.FC<PhotoDeleteConfirmProps> = ({
             type="button"
             onClick={handleConfirm}
             disabled={isDeleting}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-slate-300 rounded-lg transition-colors"
+            className={buttonClassName('danger')}
           >
             <Trash2 className="w-4 h-4" />
             {isDeleting ? 'Eliminando...' : 'Eliminar'}

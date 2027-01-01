@@ -1,6 +1,7 @@
 import React from 'react';
 import { Trash2, ShieldAlert } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
 interface DeleteRoleModalProps {
   email: string | null;
@@ -45,14 +46,14 @@ export const DeleteRoleModal: React.FC<DeleteRoleModalProps> = ({
           <button
             onClick={onClose}
             disabled={processing}
-            className="p-5 bg-slate-100 hover:bg-slate-200 text-slate-500 font-black uppercase tracking-widest text-[11px] rounded-2xl transition-all active:scale-95"
+            className={buttonClassName('secondary', 'lg')}
           >
             Cancelar
           </button>
           <button
             onClick={onConfirm}
             disabled={processing}
-            className="p-5 bg-rose-600 hover:bg-rose-700 text-white font-black uppercase tracking-widest text-[11px] rounded-2xl transition-all shadow-xl shadow-rose-100 active:scale-95 flex items-center justify-center gap-2"
+            className={buttonClassName('danger', 'lg')}
           >
             {processing ? (
               <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>

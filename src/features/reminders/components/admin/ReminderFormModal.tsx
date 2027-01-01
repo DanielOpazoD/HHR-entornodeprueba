@@ -264,7 +264,7 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
                 onClick={() => toggleRole(option.value)}
                 className={`rounded-full border px-3 py-2 text-xs font-black transition ${
                   draft.targetRoles.includes(option.value)
-                    ? 'border-sky-600 bg-sky-600 text-white'
+                    ? 'hhr-selected border-teal-500'
                     : 'border-slate-200 bg-white text-slate-600'
                 }`}
               >

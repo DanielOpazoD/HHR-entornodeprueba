@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FileText, Printer, Trash2 } from 'lucide-react';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ClinicalDocumentRichTextEditor } from '@/features/clinical-documents/components/ClinicalDocumentRichTextEditor';
 import type { ClinicalDocumentRichTextEditorActivationApi } from '@/features/clinical-documents/hooks/clinicalDocumentRichTextEditorTypes';
 import { formatDateForDisplay } from '@/utils/dateDisplayUtils';
@@ -83,14 +84,14 @@ export const ClinicalDocumentAnnexPage: React.FC<ClinicalDocumentAnnexPageProps>
               <span>¿Eliminar este anexo y su contenido?</span>
               <button
                 type="button"
-                className="rounded border border-slate-200 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                className={buttonClassName('ghost', 'xs')}
                 onClick={() => setConfirmDelete(false)}
               >
                 Cancelar
               </button>
               <button
                 type="button"
-                className="rounded bg-red-700 px-2 py-1 font-semibold text-white hover:bg-red-800"
+                className={buttonClassName('danger', 'xs')}
                 onClick={() => {
                   setConfirmDelete(false);
                   onClear();
