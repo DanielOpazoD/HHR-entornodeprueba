@@ -30,7 +30,8 @@ import {
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import { RayenPlanningStop } from '../domain/rayenPlanningStop';
 import { raceWithTimeout } from '../domain/raceWithTimeout';
-import { buildSyncIncidentsFromDiff, rememberPreviewSyncIncidents } from '../domain/syncIncident';
+import { buildSyncIncidentsFromDiff } from '../domain/syncIncident';
+import { rememberPreviewSyncIncidents } from './syncIncidentMemoryStore';
 import { recordSyncIncidents } from '@/services/admin/syncIncidentService';
 
 interface RayenSnapshotExecutionIdentity {

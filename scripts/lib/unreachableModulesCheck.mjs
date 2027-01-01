@@ -6,6 +6,9 @@ import { listProductionSources, readModuleReferences, resolveSpecifier } from '.
 const CONFIG_PATH = 'scripts/config/unreachable-modules.json';
 const HTML_ENTRY = 'index.html';
 const FUNCTIONS_DIR = 'netlify/functions';
+const CLOUD_FUNCTIONS_ENTRY = 'functions/index.js';
+const CLOUD_FUNCTIONS_LIB_DIR = 'functions/lib';
+const CLOUD_FUNCTIONS_SCRIPTS_DIR = 'functions/scripts';
 const HTML_MODULE_SOURCE = /<script\b[^>]*\bsrc=["']\/(src\/[^"']+)["']/g;
 const URL_REFERENCE = /new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g;
 
@@ -19,7 +22,16 @@ export const checkUnreachableModules = (root = process.cwd()) => {
 
   const appModules = listProductionSources(root, 'src');
   const functionModules = listProductionSources(root, FUNCTIONS_DIR);
-  const modules = new Set([...appModules, ...functionModules]);
+  const cloudFunctionEntry = exists(CLOUD_FUNCTIONS_ENTRY) ? [CLOUD_FUNCTIONS_ENTRY] : [];
+  const cloudFunctionLibModules = listProductionSources(root, CLOUD_FUNCTIONS_LIB_DIR);
+  const cloudFunctionScriptModules = listProductionSources(root, CLOUD_FUNCTIONS_SCRIPTS_DIR);
+  const modules = new Set([
+    ...appModules,
+    ...functionModules,
+    ...cloudFunctionEntry,
+    ...cloudFunctionLibModules,
+    ...cloudFunctionScriptModules,
+  ]);
 
   const importsOf = file => {
     const source = read(file);
@@ -33,7 +45,13 @@ export const checkUnreachableModules = (root = process.cwd()) => {
   const htmlEntries = exists(HTML_ENTRY)
     ? [...read(HTML_ENTRY).matchAll(HTML_MODULE_SOURCE)].map(match => match[1])
     : [];
-  const entries = [...htmlEntries, ...functionModules, ...declaredEntries];
+  const entries = [
+    ...htmlEntries,
+    ...functionModules,
+    ...cloudFunctionEntry,
+    ...cloudFunctionScriptModules,
+    ...declaredEntries,
+  ];
 
   const reached = new Set();
   const pending = entries.filter(entry => modules.has(entry));
@@ -45,8 +63,9 @@ export const checkUnreachableModules = (root = process.cwd()) => {
   }
 
   const retainedSet = new Set(retained);
+  const checkedModules = [...appModules, ...cloudFunctionLibModules];
   const missingEntries = declaredEntries.filter(entry => !modules.has(entry));
-  const unreachable = appModules
+  const unreachable = checkedModules
     .filter(file => !reached.has(file) && !retainedSet.has(file))
     .sort();
   const staleRetained = retained.filter(file => !modules.has(file) || reached.has(file)).sort();
@@ -54,7 +73,7 @@ export const checkUnreachableModules = (root = process.cwd()) => {
   if (missingEntries.length + unreachable.length + staleRetained.length === 0) {
     return {
       status: 0,
-      stdout: `Unreachable module check passed (${appModules.length} modules, ${entries.length} entry points, ${retained.length} retained on purpose).\n`,
+      stdout: `Unreachable module check passed (${checkedModules.length} modules, ${entries.length} entry points, ${retained.length} retained on purpose).\n`,
       stderr: '',
     };
   }

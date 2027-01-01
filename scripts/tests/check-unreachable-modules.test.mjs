@@ -103,6 +103,26 @@ describe('check-unreachable-modules', () => {
     assert.ok(!stale.output.includes('- src/kept.ts'));
   });
 
+  it('checks reachability in functions/lib from functions/index.js and functions/scripts', () => {
+    const { status, output } = runGuard({
+      'index.html': INDEX_HTML,
+      'src/index.tsx': 'export {};\n',
+      'functions/index.js': "const { handler } = require('./lib/used');\nexports.fn = handler;\n",
+      'functions/scripts/verify.js': "require('../lib/scriptHelper');\n",
+      'functions/lib/used.js':
+        "const { nested } = require('./nested');\nmodule.exports = { handler: nested };\n",
+      'functions/lib/nested/index.js': 'module.exports = { nested: () => 1 };\n',
+      'functions/lib/scriptHelper.js': 'module.exports = { ok: true };\n',
+      'functions/lib/orphan.js': 'module.exports = { dead: true };\n',
+    });
+
+    assert.equal(status, 1);
+    assert.ok(output.includes('- functions/lib/orphan.js'));
+    assert.ok(!output.includes('- functions/lib/used.js'));
+    assert.ok(!output.includes('- functions/lib/nested/index.js'));
+    assert.ok(!output.includes('- functions/lib/scriptHelper.js'));
+  });
+
   it('fails when a declared entry point does not exist', () => {
     const { status, output } = runGuard({
       'index.html': INDEX_HTML,
