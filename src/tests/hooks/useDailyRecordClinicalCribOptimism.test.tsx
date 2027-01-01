@@ -432,10 +432,10 @@ describe('exact commands start from the census on screen', () => {
   /** After the first paint the server stops answering until `release` is called. */
   const renderWithSilentServer = async (record: DailyRecord) => {
     const server = createDeferred<void>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, record, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(async () => {
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(async () => {
       await server.promise;
       throw new Error('remote unavailable');
     });
@@ -445,13 +445,11 @@ describe('exact commands start from the census on screen', () => {
     await waitFor(() => {
       expect(hook.result.current.record?.beds.R1.patientName).toBe('Paciente Sintetico Prueba');
     });
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(
-      async (_date, remote) => {
-        if (remote) await server.promise;
-        return createDailyRecordReadResult(mockDate, record, 'indexeddb');
-      }
-    );
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(async (_date, remote) => {
+      if (remote) await server.promise;
+      return createDailyRecordReadResult(mockDate, record, 'indexeddb');
+    });
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockClear();
     // The tab comes back after a long pause: ordinary edits must confirm the census first.
     markDailyRecordTabHidden(Date.now() - DAILY_RECORD_RESUME_STALE_THRESHOLD_MS - 1);
     act(() => {
@@ -547,13 +545,10 @@ describe('exact commands start from the census on screen', () => {
     });
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(
-        mockDate,
-        true
-      );
+      expect(mockDailyRecordRepositoryPort.getForDateWithMeta).toHaveBeenCalledWith(mockDate, true);
     });
     expect(result.current.record?.beds.R1.pathology).toBe('Diagnóstico sintético');
-    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
     release();
     await write.catch(() => {});
   });
