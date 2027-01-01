@@ -16,10 +16,11 @@ const {
 const { saveCudyrExclusion } = require('../../../functions/lib/cudyr/cudyrExclusionStore.js');
 const { sourceVersion } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
 const {
+  acquireColdMaterializationSlot,
   createDayEvidenceCache,
   collectDayEvidenceRefs,
   hasMismatchedDayEvidenceDocs,
-} = require('../../../functions/lib/cudyr/cudyrMonthPayloadCodec.js');
+} = require('../../../functions/lib/cudyr/cudyrDayEvidenceCache.js');
 const {
   verifyCaptureObservationsForDate,
 } = require('../../../functions/lib/cudyr/cudyrEvidenceValidators.js');
@@ -1149,5 +1150,30 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
         evidenceCache: cache,
       })
     ).toBe(false);
+  });
+
+  it('coalesces concurrent cold materialization slots and always releases on failure', async () => {
+    const key = 'hospitals/hanga_roa:2026-12-slot-test';
+    const owner = await acquireColdMaterializationSlot(key, false);
+    expect(owner.waited).toBe(false);
+    expect(typeof owner.release).toBe('function');
+
+    let waiterResolved = false;
+    const waiterPromise = acquireColdMaterializationSlot(key, false).then(slot => {
+      waiterResolved = true;
+      return slot;
+    });
+    await Promise.resolve();
+    expect(waiterResolved).toBe(false);
+
+    // Releasing (as in finally after commit or throw) unblocks the waiter and frees the key.
+    owner.release();
+    const waiterSlot = await waiterPromise;
+    expect(waiterSlot).toEqual({ waited: true, release: null });
+
+    // After release, a subsequent cold caller can claim the slot cleanly without blocking.
+    const nextOwner = await acquireColdMaterializationSlot(key, false);
+    expect(nextOwner.waited).toBe(false);
+    nextOwner.release();
   });
 });
