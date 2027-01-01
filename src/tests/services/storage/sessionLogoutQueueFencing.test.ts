@@ -7,9 +7,6 @@ const { actor } = vi.hoisted(() => ({ actor: { uid: 'synthetic-original' } }));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: actor.uid }) },
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 import { listQuarantinedOperations } from '@/features/rayen-import/components/localSyncPresentation';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import {

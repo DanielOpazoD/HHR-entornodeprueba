@@ -10,11 +10,6 @@ import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig'
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import * as sessionScopedStorageService from '@/services/session/sessionScopedStorageService';
 
-vi.mock('@/services/auth/authSession', () => ({
-  onAuthSessionStateChange: vi.fn(),
-  signOut: vi.fn(),
-}));
-
 vi.mock('@/services/auth/authFallback', () => ({
   hasActiveFirebaseSession: vi.fn(),
 }));

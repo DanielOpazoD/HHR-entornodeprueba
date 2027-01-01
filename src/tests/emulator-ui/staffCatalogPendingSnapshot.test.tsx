@@ -10,9 +10,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   db.version(1).stores({ catalogs: 'id' });
   return { hospitalDB: db, ensureDbReady: () => db.open() };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
 vi.mock(
   '@/services/storage/firestore',
   () => import('@/services/storage/firestore/firestoreCatalogService')
@@ -28,7 +25,7 @@ const eloisa = vi.hoisted(() => ({
 vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => eloisa.staff }));
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import * as remote from '@/services/storage/firestore';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { StaffManagerModal } from '@/features/census/components/staff-catalog/StaffManagerModal';
@@ -128,7 +125,7 @@ for (const entry of cases) {
   it(
     entry.key + ': pending SDK snapshot never enters UI or Dexie; accepted change delivered once',
     async () => {
-      vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+      setFirestoreEnabled(true);
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
       await hospitalDB.open();
       await catalogs.clear();
@@ -203,6 +200,10 @@ for (const entry of serviceCases) {
     }
   );
 }
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 it('professionals: pending writes do not publish or cache; ACK publishes once', async () => {
   await hospitalDB.open();
   await catalogs.clear();

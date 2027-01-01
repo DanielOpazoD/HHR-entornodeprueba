@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as runner from '@/features/rayen-import/clinicalFillRunner';
 import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
-import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
+import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
 import type {
   ClinicalRetryToken,
   ClinicalStageResult,

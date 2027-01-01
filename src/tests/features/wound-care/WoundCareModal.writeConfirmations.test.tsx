@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setActiveHospitalId } from '@/constants/activeHospital';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { UIProvider } from '@/context/UIContext';
@@ -34,10 +35,6 @@ const auth = createTestAuthValue({
 });
 const render = createAuthRender(auth, UIProvider);
 const renderHook = createAuthRenderHook(auth);
-
-vi.mock('@/constants/firestorePaths', () => ({
-  getActiveHospitalId: () => 'hanga-roa',
-}));
 
 vi.mock('@/features/wound-care/use-cases/woundCareUseCaseHelpers', async importOriginal => ({
   ...(await importOriginal<
@@ -122,6 +119,13 @@ const signedConsent: WoundCareConsent = {
   uploadedAt: '2026-04-01T09:05:00Z',
   uploadedBy: sampleActor,
 };
+
+beforeEach(() => {
+  setActiveHospitalId('hanga-roa');
+});
+afterEach(() => {
+  setActiveHospitalId('hanga_roa');
+});
 
 describe('WoundCareModal write confirmations & concurrency resilience', () => {
   let createObjectUrlSpy: ReturnType<typeof vi.spyOn>;

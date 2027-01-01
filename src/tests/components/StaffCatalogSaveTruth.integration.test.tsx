@@ -11,9 +11,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   db.version(1).stores({ catalogs: 'id' });
   return { hospitalDB: db, ensureDbReady: () => db.open() };
 });
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
 vi.mock('@/services/storage/firestore', () => ({
   getNurseCatalogFromFirestore: vi.fn(async () => []),
   getTensCatalogFromFirestore: vi.fn(async () => []),
@@ -33,7 +30,7 @@ const eloisa = vi.hoisted(() => ({
 vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => eloisa.staff }));
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import * as remote from '@/services/storage/firestore';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { StaffManagerModal } from '@/features/census/components/staff-catalog/StaffManagerModal';
@@ -71,10 +68,14 @@ function Manager({ entry }: { entry: (typeof cases)[number] }) {
 import { TreatingPhysiciansSettings } from '@/features/admin/components/TreatingPhysiciansSettings';
 import { onlineManager } from '@tanstack/react-query';
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('confirmed catalog saves', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     onlineManager.setOnline(true);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     await hospitalDB.open();
@@ -307,7 +308,7 @@ describe('confirmed catalog saves', () => {
     );
   });
   it('disabled remote runtime cannot claim a shared save', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     await catalogs.put({ id: 'nurses', list: ['Synthetic Base'], lastUpdated: 'synthetic' });
     const { wrapper } = createQueryClientTestWrapper();
     render(<Manager entry={cases[0]} />, { wrapper });

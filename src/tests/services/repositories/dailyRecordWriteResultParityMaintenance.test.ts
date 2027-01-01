@@ -12,9 +12,6 @@ import {
 import { firestoreError, resetParityWorld } from './dailyRecordWriteResultParity.test-support';
 import { server, type ServerAnswer } from './dailyRecordWriteResultParityServer.test-support';
 
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedFirestoreRecordWrites(
     importOriginal
@@ -38,12 +35,8 @@ vi.mock('@/services/repositories/dailyRecordClinicalDerivedReadService', async i
       : { status: 'missing' };
   },
 }));
-vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/services/admin/utils/auditUtils', () => ({
   getCurrentUserEmail: () => 'admin@example.invalid',
-}));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
 }));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },

@@ -15,11 +15,6 @@ vi.mock('@/features/census/services/patientHistoryService', () => ({
   getPatientMovementHistoryDetailed: vi.fn(),
 }));
 
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock();
-});
-
 const resolvedHistory: PatientHistoryResult = {
   patientName: 'Paciente Test',
   rut: '11.111.111-1',

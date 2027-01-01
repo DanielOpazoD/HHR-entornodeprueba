@@ -15,13 +15,6 @@ import {
   registerPendingDailyRecordPatch,
 } from '@/hooks/controllers/dailyRecordPendingPatchController';
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: {
-    recordEvent: vi.fn(),
-    recordError: vi.fn(),
-  },
-}));
-
 describe('daily record pending status episode hydration', () => {
   afterEach(() => {
     clearPendingDailyRecordPatchesForTests();

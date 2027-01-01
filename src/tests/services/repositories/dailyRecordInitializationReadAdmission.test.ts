@@ -8,7 +8,7 @@ import { initializeDayDetailed } from '@/services/repositories/dailyRecordReposi
 import { getForDate } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { loadRemoteRecordWithFallback } from '@/services/repositories/dailyRecordRemoteLoader';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { save } from '@/services/repositories/dailyRecordRepositoryWriteService';
 
 vi.mock('@/services/repositories/dailyRecordRepositoryReadService', () => ({
@@ -21,9 +21,6 @@ vi.mock('@/services/repositories/dailyRecordRemoteLoader', () => ({
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   save: vi.fn(),
   updatePartial: vi.fn(),
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
 }));
 
 const date = '2026-10-29';
@@ -38,10 +35,14 @@ const deferred = <T>() => {
   return { promise, resolve };
 };
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('initialization return value after a superseded remote read', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
   });
@@ -155,7 +156,7 @@ describe('initialization return value after a superseded remote read', () => {
   });
 
   it('does not create a day requiring confirmed absence when Firestore is disabled', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
     vi.mocked(getForDate).mockResolvedValue(null);
 
     await expect(

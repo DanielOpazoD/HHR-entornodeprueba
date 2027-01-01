@@ -141,7 +141,6 @@ for (const path of ['S', 'P'] as const)
     expect(event).not.toHaveBeenCalled();
   });
 
-vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/services/admin/utils/auditUtils', () => ({
   getCurrentUserEmail: () => 'synthetic@example.invalid',
 }));

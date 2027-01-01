@@ -6,10 +6,12 @@ import {
   exportMedifPreferences,
   filterMedifExportValues,
   importMedifPreferences,
-  loadMedifPreferences,
-  saveMedifPreferences,
   setMedifFieldHidden,
 } from '@/features/clinical-library/domain/medifPreferences';
+import {
+  loadMedifPreferences,
+  saveMedifPreferences,
+} from '@/features/clinical-library/services/medifPreferencesStorage';
 import {
   emptyMedifValues,
   exportMedifDraft,

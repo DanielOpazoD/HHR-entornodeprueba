@@ -36,7 +36,6 @@ const ports = {
   copyPatientToDateDetailed: vi.fn(),
 };
 const repositories = createRepositoryContainer({ dailyRecord: ports });
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
 const date = '2026-05-17';
 const bed = BEDS.find(candidate => candidate.id === 'R1')!;

@@ -13,12 +13,10 @@ import {
   firestoreError,
   resetParityWorld,
 } from './dailyRecordWriteResultParity.test-support';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { SERVER_CONFIRMED_AT, server } from './dailyRecordWriteResultParityServer.test-support';
 import { observePatchCase, type ParityCase } from './dailyRecordWriteResultParityView.test-support';
 
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedFirestoreRecordWrites(
     importOriginal
@@ -260,7 +258,7 @@ export const GUARDED_CASES: Record<string, ParityCase> = {
   },
   'especialidad elegida a mano sin servidor disponible': {
     from: 'dailyRecordRepositoryWriteService.ts:318-320 (lanza)',
-    arrange: () => (server.enabled = false),
+    arrange: () => setFirestoreEnabled(false),
     patch: specialtyPatch,
     options: specialty(),
     read: readSpecialty,
@@ -352,6 +350,7 @@ describe('write-result parity: server-first edits, blocks and the hook result', 
     await resetParityWorld();
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     cleanup();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();

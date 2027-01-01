@@ -6,7 +6,7 @@ import {
   mergeClinicalRetrySummary,
   resolveClinicalStageResult,
 } from '@/features/rayen-import/domain/clinicalStageResolution';
-import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
+import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 

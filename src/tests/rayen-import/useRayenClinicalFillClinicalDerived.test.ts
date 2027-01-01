@@ -1,24 +1,21 @@
 // @vitest-environment jsdom
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/workflow/applyHistoricalCudyr';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { ClinicalDerivedEpisodeDoc } from '@/types/domain/clinicalDerived';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 
 const mocks = vi.hoisted(() => ({
-  isFirestoreEnabled: vi.fn(() => true),
   readDocs: vi.fn(),
   readDoc: vi.fn(),
   runClinicalFill: vi.fn(),
   applyFillBatch: vi.fn(),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: mocks.isFirestoreEnabled,
-}));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDocs: mocks.readDocs,
   readClinicalDerivedEpisodeDoc: mocks.readDoc,
@@ -39,7 +36,7 @@ vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
   registerRayenFillAbort: vi.fn(),
 }));
 
-import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
+import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/workflow/rayenClinicalFillQueue';
 import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
@@ -152,11 +149,15 @@ const batchInput = async () => {
   return mocks.applyFillBatch.mock.calls[0][0];
 };
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('Rayen clinical fill on a split day (D10)', () => {
   beforeEach(() => {
     resetRayenClinicalFillQueueForTests();
     vi.clearAllMocks();
-    mocks.isFirestoreEnabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
     mocks.runClinicalFill.mockResolvedValue({ total: 2, patched: 0, errors: [] });
     mocks.applyFillBatch.mockResolvedValue({ patientWrites: 0, historySnapshots: 0 });
   });

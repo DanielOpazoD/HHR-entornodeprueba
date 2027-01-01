@@ -8,11 +8,13 @@ import {
 } from '@/features/clinical-library/domain/forms/clinicalFormDraft';
 import {
   emptyClinicalFormPreferences,
-  loadClinicalFormPreferences,
   parseClinicalFormPreferences,
-  saveClinicalFormPreferences,
   serializeClinicalFormPreferences,
 } from '@/features/clinical-library/domain/forms/clinicalFormPreferences';
+import {
+  loadClinicalFormPreferences,
+  saveClinicalFormPreferences,
+} from '@/features/clinical-library/services/clinicalFormPreferencesStorage';
 
 const consent = getClinicalForm('consentimiento-informado');
 describe('clinical form drafts and preferences', () => {

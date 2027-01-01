@@ -17,7 +17,6 @@ export const endSessionHook = { current: (): unknown => undefined };
 
 /** What the scripted server does; reset before each case. */
 export const server = {
-  enabled: true,
   answer: { kind: 'accepts' } as ServerAnswer,
   /** What a server read of the day returns (auto-merge, readbacks, specialty checks). */
   remoteDay: null as DailyRecord | null,
@@ -44,12 +43,6 @@ export const scriptedServerWrite = async (record: Pick<DailyRecord, 'date'>): Pr
 };
 
 type ImportOriginal = <T>() => Promise<T>;
-
-/** `vi.mock('@/services/repositories/repositoryConfig', …)`. */
-export const scriptedRepositoryConfig = () => ({
-  isFirestoreEnabled: () => server.enabled,
-  getFirestoreSyncState: () => ({ mode: server.enabled ? 'enabled' : 'disabled' }),
-});
 
 /** `vi.mock('@/services/storage/firestore/firestoreRecordWrites', …)`: only the network hop. */
 export const scriptedFirestoreRecordWrites = async (importOriginal: ImportOriginal) => ({
