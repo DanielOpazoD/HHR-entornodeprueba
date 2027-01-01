@@ -1,6 +1,6 @@
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
-import { sliceCudyrReportDataset } from './cudyrMonthProjectionMerge';
+import { sliceCudyrReportDataset } from '@/services/cudyr/cudyrMonthProjectionMerge';
 
 const STORAGE_KEY = 'hhr_cudyr_report_cache_v11';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

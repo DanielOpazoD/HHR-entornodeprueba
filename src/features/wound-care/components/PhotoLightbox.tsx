@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { formatFileSize, formatCompressionRatio } from '../controllers/photoUploadController';
-import { useImageLightboxZoom } from '@/hooks/useImageLightboxZoom';
+import { useImageLightboxZoom } from '@/features/wound-care/hooks/useImageLightboxZoom';
 import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCarePhotoTime';
 import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';

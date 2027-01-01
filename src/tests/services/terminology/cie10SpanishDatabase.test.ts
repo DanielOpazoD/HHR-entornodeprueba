@@ -17,7 +17,7 @@ describe('Carga local de CIE-10', () => {
 
   it('comparte una petición entre lecturas simultáneas y reutiliza el catálogo completo', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(entries));
-    const { loadCIE10Database } = await import('@/services/terminology/cie10SpanishDatabase');
+    const { loadCIE10Database } = await import('@/features/census/services/cie10SpanishDatabase');
     const [first, second] = await Promise.all([loadCIE10Database(), loadCIE10Database()]);
     expect(first).toEqual(entries);
     expect(second).toBe(first);
@@ -38,7 +38,7 @@ describe('Carga local de CIE-10', () => {
           failure === 'HTTP' ? new Response(null, { status: 503 }) : Response.json({})
         );
       fetchSpy.mockResolvedValueOnce(Response.json(entries));
-      const { loadCIE10Database } = await import('@/services/terminology/cie10SpanishDatabase');
+      const { loadCIE10Database } = await import('@/features/census/services/cie10SpanishDatabase');
       await expect(loadCIE10Database()).rejects.toThrow();
       await expect(loadCIE10Database()).resolves.toEqual(entries);
       expect(fetchSpy).toHaveBeenCalledTimes(2);

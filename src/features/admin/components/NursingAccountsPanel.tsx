@@ -1,5 +1,5 @@
 import NewAccountForm, { type NewAccountData } from './NewAccountForm';
-import { confirmAdminSession } from '@/services/auth/confirmAdminSession';
+import { confirmAdminSession } from '@/features/admin/services/confirmAdminSession';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import NursingAccountAudit from './NursingAccountAudit';

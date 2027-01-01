@@ -8,7 +8,7 @@ import type {
 } from '@/domain/clinical-documents/entities';
 import { listActiveClinicalDocumentTemplates } from '@/features/clinical-documents/controllers/clinicalDocumentTemplateController';
 import { buildClinicalDocumentEpisodeContext } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
-import { subscribeClinicalDocumentsByEpisodeKeys } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { subscribeClinicalDocumentsByEpisodeKeys } from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import {
   resolveNextSelectedClinicalDocumentId,
   resolveSelectedClinicalTemplateId,

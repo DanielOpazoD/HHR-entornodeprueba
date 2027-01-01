@@ -5,7 +5,7 @@ import { cudyrControlStatus } from '../report/cudyrDailyControl';
 import {
   CUDYR_ELIGIBILITY_LABELS,
   CUDYR_MODALITY_LABELS,
-} from '@/services/cudyr/cudyrReportPresentation';
+} from '@/features/cudyr/services/cudyrReportPresentation';
 
 /** Below the unchanged daily grid; strings stay literal, never executable Excel formulas. */
 export const addCudyrEssentialDetail = (sheet: Worksheet, rows: CudyrReportRow[]) => {

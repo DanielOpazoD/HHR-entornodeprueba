@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { prepareCudyrCensusApproval } from '@/services/cudyr/cudyrCensusApproval';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
-import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
+import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
+import { loadCudyrReport } from '@/features/cudyr/services/cudyrReportLoader';
+import { readPendingCudyrEpisodes } from '@/features/cudyr/services/cudyrPendingRead';
 import {
   approveCudyrReconstructedCensus,
   loadCudyrVerifiedContexts,
-} from '@/services/cudyr/cudyrVerifiedContextService';
+} from '@/features/cudyr/services/cudyrVerifiedContextService';
 
 export const CudyrCensusApprovalButton = ({
   data,

@@ -4,7 +4,7 @@ import {
   serializeClinicalDocument,
 } from '../controllers/clinicalDocumentWorkspaceController';
 import type { ClinicalDocumentDraftBaseState } from '../hooks/clinicalDocumentDraftReducer';
-import { executePersistClinicalDocumentDraft } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { executePersistClinicalDocumentDraft } from '@/features/clinical-documents/services/clinicalDocumentUseCases';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
 export type ClinicalDocumentDraftLoadResolution =

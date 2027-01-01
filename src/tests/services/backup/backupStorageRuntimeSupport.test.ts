@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createBackupMutationResultFromError,
   resolveDeleteMutationStatus,
-} from '@/services/backup/backupStorageRuntimeSupport';
+} from '@/features/wound-care/services/backupStorageRuntimeSupport';
 
 describe('backupStorageRuntimeSupport', () => {
   it('maps invalid-date and storage categories to stable mutation results', () => {

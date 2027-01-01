@@ -9,7 +9,9 @@ import type { SaveCudyrExclusionRequest } from '@/types/domain/cudyrExclusion';
 import { reportInput, reportPatient, reportRecord } from '../../services/cudyr/reportFixtures';
 
 const api = vi.hoisted(() => ({ save: vi.fn() }));
-vi.mock('@/services/cudyr/cudyrExclusionService', () => ({ saveCudyrExclusion: api.save }));
+vi.mock('@/features/cudyr/services/cudyrExclusionService', () => ({
+  saveCudyrExclusion: api.save,
+}));
 
 const DAY = '2026-10-02';
 const DISCHARGE_ID = `rayen-egreso:P123456785:${DAY}`;

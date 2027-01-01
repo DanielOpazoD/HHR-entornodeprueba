@@ -4,7 +4,7 @@ import { getExportPasswordsPath } from '@/constants/firestorePaths';
 import {
   getStoredPasswords,
   type ExportPasswordRecord,
-} from '@/services/security/exportPasswordService';
+} from '@/features/admin/services/exportPasswordService';
 
 const firestoreMocks = vi.hoisted(() => ({
   collection: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: firestoreMocks.getDb },
 }));
 
-vi.mock('@/services/security/securityLoggers', () => ({
+vi.mock('@/features/admin/services/securityLoggers', () => ({
   exportPasswordLogger: loggerMocks,
 }));
 
