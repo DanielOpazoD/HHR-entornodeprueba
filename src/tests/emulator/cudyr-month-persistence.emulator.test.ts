@@ -447,7 +447,7 @@ describe('Policy v3 daily CUDYR persistence, immutability, surgical invalidation
       data: { kind: 'month-projection', month: targetMonth, detail: 'control' },
       ...context,
     });
-    const warm0 = mergeCudyrMonthProjection(targetMonth, initial);
+    const warm0 = mergeCudyrMonthProjection(initial);
     const approveDays = Array.from({ length: 31 }, (_, i) => {
       const date = `${targetMonth}-${String(i + 1).padStart(2, '0')}`;
       return {
@@ -476,14 +476,12 @@ describe('Policy v3 daily CUDYR persistence, immutability, surgical invalidation
 
     // Clean read vs warm incremental read both show per-day reconstructionApproval on day 1 & day 2.
     const cleanApproved = mergeCudyrMonthProjection(
-      targetMonth,
       await fns.readCudyrHistorySantiago.run({
         data: { kind: 'month-projection', month: targetMonth, detail: 'control' },
         ...context,
       })
     );
     const warmApproved = mergeCudyrMonthProjection(
-      targetMonth,
       await fns.readCudyrHistorySantiago.run({
         data: {
           kind: 'month-projection',
@@ -520,14 +518,12 @@ describe('Policy v3 daily CUDYR persistence, immutability, surgical invalidation
       ...context,
     });
     const cleanAfterDay2 = mergeCudyrMonthProjection(
-      targetMonth,
       await fns.readCudyrHistorySantiago.run({
         data: { kind: 'month-projection', month: targetMonth, detail: 'control' },
         ...context,
       })
     );
     const warmAfterDay2 = mergeCudyrMonthProjection(
-      targetMonth,
       await fns.readCudyrHistorySantiago.run({
         data: {
           kind: 'month-projection',
@@ -583,12 +579,8 @@ describe('Policy v3 daily CUDYR persistence, immutability, surgical invalidation
       },
       ...context,
     });
-    const cleanAfterWithdraw = mergeCudyrMonthProjection(targetMonth, cleanWithdrawReply);
-    const warmAfterWithdraw = mergeCudyrMonthProjection(
-      targetMonth,
-      warmWithdrawReply,
-      warmAfterDay2
-    );
+    const cleanAfterWithdraw = mergeCudyrMonthProjection(cleanWithdrawReply);
+    const warmAfterWithdraw = mergeCudyrMonthProjection(warmWithdrawReply, warmAfterDay2);
     expect(cleanAfterWithdraw.officialSnapshot).toBeUndefined();
     expect(warmAfterWithdraw.officialSnapshot).toBeUndefined();
     expect(cleanAfterWithdraw.coverage.every(day => day.reconstructionApproval === undefined)).toBe(
@@ -632,14 +624,12 @@ describe('Policy v3 daily CUDYR persistence, immutability, surgical invalidation
       ...context,
     });
     const cleanReapproved = mergeCudyrMonthProjection(
-      targetMonth,
       await fns.readCudyrHistorySantiago.run({
         data: { kind: 'month-projection', month: targetMonth, detail: 'control' },
         ...context,
       })
     );
     const warmReapproved = mergeCudyrMonthProjection(
-      targetMonth,
       await fns.readCudyrHistorySantiago.run({
         data: {
           kind: 'month-projection',

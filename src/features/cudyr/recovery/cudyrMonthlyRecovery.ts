@@ -3,7 +3,7 @@ import {
   CudyrExtensionTimeout,
   cudyrMonthlyReportPorts,
 } from '@/services/cudyr/cudyrMonthlyReportCapture';
-import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
+import { cudyrReportCache, cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
 import { monthlySourceIsFinal } from '@/services/cudyr/cudyrMonthlyProjection';
@@ -98,7 +98,7 @@ export const recoverCudyrMonthlyReports = async (
   const { check } = guard;
   const scope = authoringSessionScope(guard.session);
   check();
-  const remember = (data: CudyrReportDataset, readStartedAtSeq?: number) => {
+  const remember = (data: CudyrReportDataset, expectedEpoch?: number): boolean => {
     check();
     if (ports.readCensus === loadCudyrReport && scope) {
       return cudyrReportCache(loadCudyrReport, scope, true).put(
@@ -106,20 +106,20 @@ export const recoverCudyrMonthlyReports = async (
           ...data,
           loadedAt: new Date().toISOString(),
           readStartedAt: new Date(startedAt).toISOString(),
-        },
-        readStartedAtSeq !== undefined ? { startedAtSeq: readStartedAtSeq } : undefined
+        } as CudyrReportDataset,
+        expectedEpoch
       );
     }
-    return { accepted: true };
+    return true;
   };
   // Re-read authoritative HHR state before deciding what is still missing.
   // Omit `onSources` on routine Policy v3 reads so the 1-call server projection path is used
   // and completely conforme months finish in 1 index check with 0 supplement/Eloísa calls.
   const passOnSources = Boolean(ports.census) || ports.readCensus !== loadCudyrReport;
   const readPeriod = async () => {
-    const readStartedAtSeq =
+    const startedEpoch =
       ports.readCensus === loadCudyrReport && scope
-        ? cudyrReportCache(loadCudyrReport, scope, true).currentSeq()
+        ? cudyrReportCache(loadCudyrReport, scope, true).epochFor(month)
         : undefined;
     let sources: CudyrReportSources | undefined;
     const data = passOnSources
@@ -128,7 +128,7 @@ export const recoverCudyrMonthlyReports = async (
         })
       : await ports.readCensus(period.from, period.last, signal);
     check();
-    return { data, sources, startedAtSeq: readStartedAtSeq };
+    return { data, sources, startedEpoch };
   };
   const initial = await readPeriod();
   const baseline = initial.data;
@@ -144,20 +144,8 @@ export const recoverCudyrMonthlyReports = async (
     expectedReports: plan.reportMonths.length,
   };
   if (!plan.dates.length) {
-    const putOutcome = remember(baseline, initial.startedAtSeq);
-    if (
-      putOutcome.invalidatedIncomplete ||
-      putOutcome.needsFullRevalidation ||
-      putOutcome.supersededByWatermark ||
-      putOutcome.evictedV2
-    ) {
+    if (cudyrReportReadIncomplete(baseline) || !remember(baseline, initial.startedEpoch)) {
       result.verificationError = FINAL_READ_INCOMPLETE;
-    } else if (!putOutcome.accepted && 'newerCached' in putOutcome && putOutcome.newerCached) {
-      if (putOutcome.newerCached.officialSnapshot) {
-        result.remainingDays = [];
-      } else {
-        result.verificationError = FINAL_READ_INCOMPLETE;
-      }
     } else {
       result.remainingDays = unresolvedClosedDays(baseline, period, now);
     }
@@ -253,7 +241,7 @@ export const recoverCudyrMonthlyReports = async (
   }
   check();
   if (result.extensionTimeout && !sourcesMayHaveChanged) {
-    remember(baseline, initial.startedAtSeq);
+    remember(baseline, initial.startedEpoch);
     return result;
   }
   try {
@@ -316,27 +304,13 @@ export const recoverCudyrMonthlyReports = async (
       censusIncomplete: fullDaysAvailable < fullExpectedDays,
     };
     // A partial read can complete on retry; only a complete one shows what is truly left.
-    const putOutcome = remember(census, final.startedAtSeq);
     if (
-      census.readIncomplete === true ||
+      cudyrReportReadIncomplete(census) ||
       census.issues.length > 0 ||
-      census.coverage.some(day => day.state === 'error') ||
-      putOutcome.invalidatedIncomplete ||
-      putOutcome.needsFullRevalidation ||
-      putOutcome.supersededByWatermark ||
-      putOutcome.evictedV2
+      !remember(census, final.startedEpoch)
     ) {
       result.verificationError = FINAL_READ_INCOMPLETE;
       delete result.remainingDays;
-    } else if (!putOutcome.accepted && 'newerCached' in putOutcome && putOutcome.newerCached) {
-      // R19-04: Never report stale pending days from an obsolete revision when a concurrent
-      // higher revision already superseded it (or made the month official)!
-      if (putOutcome.newerCached.officialSnapshot) {
-        result.remainingDays = [];
-      } else {
-        result.verificationError = FINAL_READ_INCOMPLETE;
-        delete result.remainingDays;
-      }
     } else {
       result.remainingDays = unresolvedClosedDays(census, period, completedAt);
     }

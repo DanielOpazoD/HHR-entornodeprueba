@@ -4,7 +4,7 @@ import {
   invokeSantiagoCallable,
 } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { callCudyrFunction } from '@/services/cudyr/cudyrFunctionsCall';
-import { loadCudyrFullReport, loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
 import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 import {
@@ -388,11 +388,27 @@ describe('santiagoCallableRouter', () => {
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
   });
 
-  it('R18-01: propagates readIncomplete over real invokeSantiagoCallable BEFORE unmount AbortError throws', async () => {
+  it('propagates readIncomplete over real invokeSantiagoCallable BEFORE unmount AbortError throws', async () => {
     admitSyntheticSession('owner-r1801', 'gen-r1801');
     try {
       const cache = cudyrReportCache(loadCudyrReport, 'owner-r1801:gen-r1801', true);
       cache.clear();
+      cache.put({
+        schemaVersion: 1,
+        policyVersion: 3,
+        monthRevision: 3,
+        from: '2026-09-01',
+        to: '2026-09-30',
+        generatedAt: '2026-10-05T17:00:00Z',
+        rows: [],
+        observations: [],
+        captures: [],
+        corrections: [],
+        dischargeAudit: [],
+        coverage: [],
+        issues: [],
+      });
+      expect(cache.getFullMonth('2026-09')).toBeDefined();
       let resolveInvoke!: (value: unknown) => void;
       mocks.invoke.mockImplementationOnce(
         () =>
@@ -401,7 +417,7 @@ describe('santiagoCallableRouter', () => {
           })
       );
       const controller = new AbortController();
-      const pending = loadCudyrFullReport('2026-09-01', '2026-09-30', controller.signal);
+      const pending = loadCudyrReport('2026-09-01', '2026-09-30', controller.signal);
       await vi.waitFor(() => expect(resolveInvoke).toBeTypeOf('function'));
       // Unmount aborts the signal while the real callable is on the wire.
       controller.abort();
@@ -420,8 +436,7 @@ describe('santiagoCallableRouter', () => {
         },
       });
       await expect(pending).rejects.toThrow();
-      expect(cache.needsFullRevalidation('2026-09')).toBe(true);
-      expect(cache.incompleteInvalidatedSince('2026-09', 0)).toBe(true);
+      expect(cache.getFullMonth('2026-09')).toBeUndefined();
     } finally {
       clearSyntheticSession();
     }
