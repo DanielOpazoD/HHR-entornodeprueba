@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
 
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { PatientClinicalAccessProps } from '@/features/census/components/patient-row/patientRowContracts';
@@ -85,7 +87,29 @@ const access = async (topic: string, name = 'Paciente de prueba') => {
 };
 
 describe('PatientClinicalAccess', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetActiveFeaturesPolicyStoreForTests({
+      ...DEFAULT_ACTIVE_FEATURES_POLICY,
+      features: { ...DEFAULT_ACTIVE_FEATURES_POLICY.features, clinicalExplorer: 'active' },
+    });
+  });
+
+  afterEach(() => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+  });
+
+  it('omits the clinical explorer entry when the active-feature policy keeps it hidden', () => {
+    resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+    renderAccess();
+    fireEvent.click(accessButton());
+    const menu = screen.getByRole('menu', { name: 'Accesos de Paciente de prueba' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.getAttribute('aria-label'))
+    ).not.toContain('Explorador clínico de Paciente de prueba');
+  });
 
   it('shows one access button per patient and opens the ring with its four topics around the explorer', async () => {
     renderAccess();

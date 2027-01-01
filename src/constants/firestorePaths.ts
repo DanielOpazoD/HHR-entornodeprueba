@@ -91,6 +91,8 @@ export const SETTINGS_DOCS = {
   CLINICAL_LIBRARY_VISIBILITY: 'clinicalLibraryVisibility',
   /** Admin-managed role-differentiated module flags for the Eloísa Chrome extension (0-PHI) */
   ELOISA_EXTENSION_POLICY: 'eloisaExtensionPolicy',
+  /** Admin-managed active/pilot/hidden promotion stages for optional HHR modules (0-PHI) */
+  ACTIVE_FEATURES: 'activeFeatures',
 } as const;
 
 /**

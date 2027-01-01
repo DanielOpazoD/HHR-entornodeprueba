@@ -12,6 +12,7 @@ import { buildClinicalPanelKey } from '@/features/census/controllers/clinicalPan
 import { resolvePatientClinicalTopics } from '@/features/census/controllers/patientClinicalTopicsController';
 import type { PatientClinicalAccessProps } from './patientRowContracts';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
 import {
   ClinicalAccessRadialMenu,
   type ClinicalAccessRadialItem,
@@ -82,9 +83,10 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
       badge: clinicalDocumentCount,
     },
   ];
+  const clinicalExplorerEnabled = useActiveFeature('clinicalExplorer');
   // The explorer lists main rows only, like the ficha's own entry to it.
   const explore =
-    !isSubRow && censusDate && topics.clinicalExplorer
+    clinicalExplorerEnabled && !isSubRow && censusDate && topics.clinicalExplorer
       ? () => openClinicalExplorer({ censusDate, bedId: patient.bedId })
       : undefined;
 
@@ -108,7 +110,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
           aria-haspopup="menu"
           aria-expanded={anchor !== null}
           aria-label={`Accesos de ${patientName}`}
-          title={`Ficha clínica, laboratorio, imágenes, documentos y explorador clínico${documentSummary}`}
+          title={`${clinicalExplorerEnabled ? 'Ficha clínica, laboratorio, imágenes, documentos y explorador clínico' : 'Ficha clínica, laboratorio, imágenes y documentos'}${documentSummary}`}
           onClick={event => {
             event.stopPropagation();
             const button = event.currentTarget;
@@ -163,6 +165,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
           patientName={patientName}
           triggerKey={triggerKey}
           items={items}
+          showExplore={clinicalExplorerEnabled}
           onExplore={explore}
           onClose={close}
         />

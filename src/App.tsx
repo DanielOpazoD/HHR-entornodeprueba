@@ -39,6 +39,9 @@ import { useAppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
+import { useActiveFeaturesPolicy } from '@/hooks/useActiveFeature';
+import { isActiveFeatureEnabledForRole } from '@/shared/access/activeFeaturesPolicy';
+import { useActiveFeaturesSync } from '@/app-shell/runtime/useActiveFeaturesSync';
 
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider deferInitialCheck>
@@ -108,6 +111,9 @@ function App({ openingDay }: { openingDay: string }) {
       (bootstrapState.status === 'authenticated' || loadingScreenMode === 'bootstrap-route-chrome')
   );
 
+  const activeFeaturesPolicy = useActiveFeaturesPolicy();
+  useActiveFeaturesSync(bootstrapState.auth);
+
   useDeferredAppCheckActivation({
     enabled: isPublicStandaloneRoute || isAuthenticatedStandaloneRoute,
     ready: true,
@@ -167,11 +173,34 @@ function App({ openingDay }: { openingDay: string }) {
   }
 
   if (isDocumentScannerQueueRoute) {
+    const scannerEnabled = isActiveFeatureEnabledForRole(
+      activeFeaturesPolicy,
+      'documentScanner',
+      bootstrapState.auth.role
+    );
     return (
       <VersionedAppShell>
-        <React.Suspense fallback={<ViewLoader />}>
-          <DocumentScannerQueueView />
-        </React.Suspense>
+        {scannerEnabled ? (
+          <React.Suspense fallback={<ViewLoader />}>
+            <DocumentScannerQueueView />
+          </React.Suspense>
+        ) : (
+          <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+            <div className="max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+              <h1 className="text-sm font-semibold text-slate-900">Escáner de documentos oculto</h1>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Esta función permanece desactivada. Un administrador puede habilitarla en
+                Administración → Censo y clínica → Funciones activas.
+              </p>
+              <a
+                href="/census"
+                className="mt-4 inline-flex items-center justify-center rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+              >
+                Volver al censo
+              </a>
+            </div>
+          </div>
+        )}
       </VersionedAppShell>
     );
   }
