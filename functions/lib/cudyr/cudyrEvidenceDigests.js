@@ -74,17 +74,6 @@ const supplementEvidenceDigest = supp =>
     report: supp?.report ?? null,
   });
 
-const censusSourceEvidenceDigest = cs =>
-  canonicalDigest({
-    id: cs?.id || '',
-    date: cs?.date || '',
-    observedAt: cs?.observedAt || '',
-    importedAt: cs?.importedAt || '',
-    importedBy: cs?.importedBy ?? null,
-    fileHash: cs?.fileHash || '',
-    source: cs?.source ?? null,
-  });
-
 const txGetAllDocs = async (tx, refs) => {
   if (!refs.length) return [];
   if (typeof tx.getAll === 'function') {
@@ -121,7 +110,6 @@ module.exports = {
   correctionEvidenceDigest,
   auditEvidenceDigest,
   supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
   txGetAllDocs,
   verifyBinaryHashSnap,
 };

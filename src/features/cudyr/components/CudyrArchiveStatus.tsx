@@ -169,11 +169,8 @@ export const CudyrArchiveStatus = ({
                           <Info size={13} aria-hidden="true" />
                         </summary>
                         <p className="mt-1 max-w-md">{day.reason}</p>
-                        {day.state !== 'open' && (
-                          <p className="mt-1 max-w-md">
-                            {coverage?.censusVerification?.reason ||
-                              'Sin cotejo automático con el informe censal de Eloísa.'}
-                          </p>
+                        {day.state !== 'open' && coverage?.censusVerification?.reason && (
+                          <p className="mt-1 max-w-md">{coverage.censusVerification.reason}</p>
                         )}
                       </details>
                     </td>

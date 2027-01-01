@@ -8,10 +8,8 @@ import type {
 } from '@/types/domain/cudyrReport';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import type { CudyrVerifiedContext } from './cudyrVerifiedContext';
-import type { loadCudyrCensusSources } from './cudyrCensusSourceService';
 import { applyCudyrCensusApprovals } from './cudyrCensusApproval';
 import { applyCudyrCensusContinuity } from './cudyrCensusContinuity';
-import { applyCudyrCensusEvidence } from './cudyrCensusSource';
 import { applyCudyrFirstNightRecovery } from './cudyrFirstNightRecovery';
 import { applyCudyrMonthlyAbsenceLinks } from './cudyrMonthlyAbsenceLinks';
 import {
@@ -78,7 +76,6 @@ export interface ProjectCudyrPeriodParams {
   input: CudyrReportInput;
   supplements: ArchivedCudyrSupplement[];
   reviews: CudyrVerifiedContext[];
-  censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>>;
   nextDayObservations?: CudyrReportInput['observations'];
   /**
    * Optional cross-day movements from live D+1 neighbor dailyRecords (including across month
@@ -175,7 +172,6 @@ export const projectCudyrPeriod = async ({
   input,
   supplements,
   reviews,
-  censusSources,
   nextDayObservations = [],
   nextDayMovements = [],
   liveNeighborMovementDates,
@@ -305,8 +301,7 @@ export const projectCudyrPeriod = async ({
     nextDayObservations
   );
   const withAbsences = applyCudyrMonthlyAbsenceLinks(withVerified, supplements, neonatalContexts);
-  const withCensus = applyCudyrCensusEvidence(withAbsences, censusSources);
-  let finalDataset = await applyCudyrCensusApprovals(withCensus, reviews);
+  let finalDataset = await applyCudyrCensusApprovals(withAbsences, reviews);
 
   // Compute archival coverage for mutable dates before restoring frozen day archive statuses.
   const computedArchive = cudyrArchiveCoverage(finalDataset, new Date(finalDataset.generatedAt));

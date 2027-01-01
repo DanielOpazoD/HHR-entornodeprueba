@@ -4,7 +4,6 @@ import {
   projectCudyrPeriod,
   serializeNeonatalContextsForDate,
 } from '@/services/cudyr/cudyrProjectionEngine';
-import { applyCudyrCensusEvidence } from '@/services/cudyr/cudyrCensusSource';
 import {
   classifyCudyrDay,
   cudyrDayClientContentDigest,
@@ -163,13 +162,11 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       input,
       supplements: [supplement],
       reviews: [],
-      censusSources: [],
     });
     const cjsResult = await cjsEngine.projectCudyrPeriod({
       input,
       supplements: [supplement],
       reviews: [],
-      censusSources: [],
     });
 
     expect(cjsResult.dataset.rows).toEqual(tsResult.dataset.rows);
@@ -247,7 +244,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       input: fullInput,
       supplements: [],
       reviews: [],
-      censusSources: [],
     });
     const frozenDay2Rows = initial.dataset.rows.filter(r => r.date === '2026-10-02');
     const frozenDay2Cov = initial.dataset.coverage.find(d => d.date === '2026-10-02')!;
@@ -288,7 +284,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       input: partialInput,
       supplements: [contradictoryXls],
       reviews: [],
-      censusSources: [],
       frozenDays: [
         {
           date: '2026-10-02',
@@ -317,7 +312,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       input: confirmedReportInput(),
       supplements: [],
       reviews: [],
-      censusSources: [],
     });
     const row = res.dataset.rows[0]!;
     const cov = { date: '2026-04-04', state: 'disponible' as const, lastSyncedAt: '', runId: '' };
@@ -534,7 +528,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
               input: confirmedReportInput(),
               supplements: [],
               reviews: [],
-              censusSources: [],
             })
           ).dataset.rows[0]!,
           date: '2026-10-01',
@@ -602,7 +595,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       input: fullInput,
       supplements: [],
       reviews: [],
-      censusSources: [],
     });
     const fullD1 = full.dataset.rows.find(
       r => r.date === '2026-10-02' && r.clinicalEpisodeId === 'ep-0030'
@@ -624,7 +616,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       },
       supplements: [],
       reviews: [],
-      censusSources: [],
       frozenDays: [
         {
           date: '2026-10-03',
@@ -721,7 +712,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
           ],
         },
       ],
-      censusSources: [],
     });
     const docRow = docResult.dataset.rows.find(r => r.clinicalEpisodeId === '999001')!;
     expect(docRow.correction?.actualDischarge?.date).toBe('2026-10-02');
@@ -808,7 +798,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
           }),
           supplements: [],
           reviews: [],
-          censusSources: [],
         })
       ).dataset;
       const cleanRows = [
@@ -951,7 +940,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
             }),
             supplements: [],
             reviews: [],
-            censusSources: [],
           })
         ).dataset,
         policyVersion: 3 as const,
@@ -1076,7 +1064,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
         }),
         supplements: [],
         reviews: [],
-        censusSources: [],
       })
     ).dataset;
 
@@ -1197,7 +1184,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       }),
       supplements: [octSupplement],
       reviews: [],
-      censusSources: [],
     });
     const contSep = continuous.dataset.rows.filter(r => r.date === '2026-09-30' && r.evaluation);
     const contOct = continuous.dataset.rows.filter(r => r.date === '2026-10-01' && r.evaluation);
@@ -1217,7 +1203,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       }),
       supplements: [octSupplement],
       reviews: [],
-      censusSources: [],
       nextDayObservations: [oct01EveningObs],
     });
     const octOnly = await projectCudyrPeriod({
@@ -1231,88 +1216,11 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       }),
       supplements: [octSupplement],
       reviews: [],
-      censusSources: [],
     });
     expect(sepOnly.dataset.rows).toHaveLength(1);
     expect(sepOnly.dataset.rows.filter(r => r.evaluation)).toHaveLength(0);
     expect(octOnly.dataset.rows).toHaveLength(1);
     expect(octOnly.dataset.rows.filter(r => r.evaluation)).toHaveLength(1);
-  });
-
-  it('scopes localized census issues by date in applyCudyrCensusEvidence so D30 issues never invalidate D01 (extra P1-H)', async () => {
-    const base = (
-      await projectCudyrPeriod({
-        input: confirmedReportInput({
-          from: '2026-09-01',
-          to: '2026-09-30',
-          generatedAt: '2026-10-05T19:00:00Z',
-          records: [
-            reportRecord('2026-09-01', {
-              R1: reportPatient({
-                bedId: 'R1',
-                patientName: 'Paciente Uno',
-                rut: '11.111.111-1',
-                clinicalEpisodeId: 'ep-d1',
-                admissionDate: '2026-08-30',
-                admissionTime: '08:00',
-              }),
-            }),
-            reportRecord('2026-09-30', {
-              R1: reportPatient({
-                bedId: 'R1',
-                patientName: 'Paciente Treinta',
-                rut: '22.222.222-2',
-                clinicalEpisodeId: 'ep-d30',
-                admissionDate: '2026-09-28',
-                admissionTime: '08:00',
-              }),
-            }),
-          ],
-          coverage: [
-            { date: '2026-09-01', state: 'disponible', lastSyncedAt: '', runId: '' },
-            { date: '2026-09-30', state: 'disponible', lastSyncedAt: '', runId: '' },
-          ],
-          issues: ['2026-09-30: respaldo documental faltante para revisión del día.'],
-        }),
-        supplements: [],
-        reviews: [],
-        censusSources: [],
-      })
-    ).dataset;
-
-    const withCensus = applyCudyrCensusEvidence(base, [
-      {
-        id: 'cs-d1',
-        date: '2026-09-01',
-        observedAt: '2026-09-02T18:00:00Z',
-        importedAt: '2026-09-02T18:00:00Z',
-        source: {
-          date: '2026-09-01',
-          patients: [
-            { name: 'Paciente Uno', discharged: false, transferred: false, deceased: false },
-          ],
-        },
-      },
-      {
-        id: 'cs-d30',
-        date: '2026-09-30',
-        observedAt: '2026-10-01T18:00:00Z',
-        importedAt: '2026-10-01T18:00:00Z',
-        source: {
-          date: '2026-09-30',
-          patients: [
-            { name: 'Paciente Treinta', discharged: false, transferred: false, deceased: false },
-          ],
-        },
-      },
-    ]);
-
-    expect(withCensus.coverage.find(d => d.date === '2026-09-01')?.censusVerification?.state).toBe(
-      'verified'
-    );
-    expect(withCensus.coverage.find(d => d.date === '2026-09-30')?.censusVerification?.state).toBe(
-      'mismatch'
-    );
   });
 
   it('does not let an unrelated annulled eventKey suppress a live Oct 01 20:15 evening observation (R4-02 Half A)', async () => {
@@ -1404,7 +1312,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       }),
       supplements: [octSupplement],
       reviews: [],
-      censusSources: [],
       nextDayObservations: [liveOct01Eve, unrelatedAnnulledOct02Morning],
     });
     const octOnly = await projectCudyrPeriod({
@@ -1418,7 +1325,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
       }),
       supplements: [octSupplement],
       reviews: [],
-      censusSources: [],
     });
     expect(sepOnly.dataset.rows.filter(r => r.evaluation)).toHaveLength(0);
     expect(octOnly.dataset.rows.filter(r => r.evaluation)).toHaveLength(1);
@@ -1441,7 +1347,6 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
         }),
         supplements: [],
         reviews: [],
-        censusSources: [],
       })
     ).dataset;
 

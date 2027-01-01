@@ -2,7 +2,6 @@ const { FieldPath } = require('firebase-admin/firestore');
 const { addCalendarDays } = require('../hospitalCalendarDay');
 const { dischargeKey, dischargeAuditKey } = require('./cudyrDischargeContract');
 const { readCudyrSupplements } = require('./cudyrSupplementStore');
-const { readCudyrCensusSources } = require('./cudyrCensusSourceStore');
 const {
   hasMismatchedDocId,
   observationEvidenceDigest,
@@ -10,7 +9,6 @@ const {
   correctionEvidenceDigest,
   auditEvidenceDigest,
   supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
   txGetAllDocs,
   hydrateAndVerifyDayPayloadsEvidence,
 } = require('./cudyrEvidenceIntegrity');
@@ -211,47 +209,6 @@ const readAllSupplementsForMonths = async (hospital, months) => {
   return results;
 };
 
-const readAllLegacyCensusSources = async (hospital, months, from, nextDay) => {
-  const results = [];
-  const uniqueMonths = [...new Set(months)];
-  await Promise.all(
-    uniqueMonths.map(async month => {
-      let cursor;
-      const seen = new Set();
-      do {
-        const page = await readCudyrCensusSources(hospital, {
-          month,
-          ...(cursor ? { cursor } : {}),
-        });
-        for (const report of page.reports || []) {
-          if (report.date >= from && report.date <= nextDay) {
-            results.push(report);
-          }
-        }
-        cursor = page.nextCursor;
-        if (cursor) {
-          if (seen.has(cursor) || seen.size > 200)
-            throw new Error('Legacy census source pagination could not complete.');
-          seen.add(cursor);
-        }
-      } while (cursor);
-    })
-  );
-  return results.sort(
-    (a, b) => (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || '')
-  );
-};
-
-const hasAnyLegacyCensusSources = async (hospital, from, nextDay) => {
-  const snap = await hospital
-    .collection('cudyrCensusSources')
-    .where('date', '>=', from)
-    .where('date', '<=', nextDay)
-    .limit(1)
-    .get();
-  return !snap.empty;
-};
-
 const readAllExclusionsForMonth = async (hospital, month) => {
   const snap = await hospital
     .collection('cudyrDailyExclusions')
@@ -378,8 +335,6 @@ const readEpisodeCapturesAndCorrections = async (hospital, episodeIds) => {
  *   liveNeighborDates?: string[];
  *   extraStampDates?: string[];
  *   frozenDays: any[];
- *   legacyCensusDates?: string[];
- *   probeLegacyCensus: boolean;
  *   normalizeFirestoreDailyRecordDoc: any;
  *   collectCudyrDailyFacts: any;
  *   isOfficialTimedDailyCudyrScore?: any;
@@ -395,8 +350,6 @@ const loadMonthProjectionSources = async ({
   liveNeighborDates = [],
   extraStampDates = [],
   frozenDays,
-  legacyCensusDates,
-  probeLegacyCensus,
   normalizeFirestoreDailyRecordDoc,
   collectCudyrDailyFacts,
   isOfficialTimedDailyCudyrScore,
@@ -416,7 +369,6 @@ const loadMonthProjectionSources = async ({
     exclusions,
     reviews,
     supplements,
-    legacyExists,
   ] = await Promise.all([
     readFullDailyRecords(
       hospital,
@@ -434,11 +386,6 @@ const loadMonthProjectionSources = async ({
     readAllExclusionsForMonth(hospital, month),
     readVerifiedContextForMonth(hospital, month),
     readAllSupplementsForMonths(hospital, supplementMonths),
-    legacyCensusDates && legacyCensusDates.length > 0
-      ? Promise.resolve(true)
-      : probeLegacyCensus
-        ? hasAnyLegacyCensusSources(hospital, from, nextDay)
-        : Promise.resolve(false),
   ]);
 
   const updateStamps = new Map(dailyResult.updateStamps);
@@ -453,13 +400,6 @@ const loadMonthProjectionSources = async ({
       .map(fact => fact.movement)
       .filter(Boolean)
   );
-
-  const censusSources = legacyExists
-    ? await readAllLegacyCensusSources(hospital, supplementMonths, from, nextDay)
-    : [];
-  const resolvedLegacyDates = [
-    ...new Set(censusSources.map(item => item.date).filter(Boolean)),
-  ].sort();
 
   const observations = rawObservations.filter(
     item => item.censusDate >= from && item.censusDate <= to
@@ -547,8 +487,6 @@ const loadMonthProjectionSources = async ({
     exclusions,
     reviews,
     supplements,
-    censusSources,
-    legacyCensusDates: resolvedLegacyDates,
   };
 };
 
@@ -799,7 +737,6 @@ module.exports = {
   correctionEvidenceDigest,
   auditEvidenceDigest,
   supplementEvidenceDigest,
-  censusSourceEvidenceDigest,
   hydrateFullMonthEvidence,
   verifyDayPayloadsEvidenceInTx,
 };

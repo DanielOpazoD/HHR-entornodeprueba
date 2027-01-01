@@ -1071,7 +1071,6 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
       },
     ];
     const dischargeAudit = [{ id: 'aud-1', clinicalEpisodeId: 'ep-1', revision: 1 }];
-    const censusSources = [{ id: 'cs-1', date: '2026-08-01', fileHash: 'h1' }];
     const dayRows = [
       {
         date: '2026-08-01',
@@ -1091,7 +1090,6 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
       corrections,
       dischargeAudit,
       supplements,
-      censusSources,
     });
 
     const uncachedRefs = collectDayEvidenceRefs({
@@ -1104,7 +1102,6 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
       corrections,
       dischargeAudit,
       supplements,
-      censusSources,
       reviews,
     });
     const cachedRefs = collectDayEvidenceRefs({
@@ -1117,7 +1114,6 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
       corrections,
       dischargeAudit,
       supplements,
-      censusSources,
       reviews,
       evidenceCache: cache,
     });

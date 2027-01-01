@@ -41,12 +41,10 @@ describe('persisted-only report loader', () => {
     const { recoverCudyrMonthlyReports } =
       await import('@/features/cudyr/recovery/cudyrMonthlyRecovery');
     const readSupplements = vi.fn().mockResolvedValue([]);
-    const readCensusSources = vi.fn().mockResolvedValue([]);
     const reads = {
       ...ports(),
       readRecord: vi.fn().mockResolvedValue({ status: 'missing', record: null }),
       readSupplements,
-      readCensusSources,
     };
     const readCensus: typeof loadCudyrReport = (from, to, signal, _ports, share) =>
       loadCudyrReport(from, to, signal, reads, share);
@@ -68,7 +66,6 @@ describe('persisted-only report loader', () => {
     );
     expect(result.recovered).toBe(1);
     expect(readSupplements).toHaveBeenCalledTimes(2);
-    expect(readCensusSources).toHaveBeenCalledTimes(2);
     expect(result.remainingDays).toEqual(['2026-10-01']);
   });
 
@@ -266,7 +263,6 @@ it('starts independent persisted reads together while waiting for all evidence b
     ...ports(),
     readExclusions: vi.fn().mockResolvedValue([]),
     readSupplements: vi.fn().mockResolvedValue([]),
-    readCensusSources: vi.fn().mockResolvedValue([]),
     readVerifiedContexts: vi.fn().mockResolvedValue([]),
   };
   let release!: () => void;
@@ -283,7 +279,6 @@ it('starts independent persisted reads together while waiting for all evidence b
   expect(p.readPending).toHaveBeenCalledTimes(1);
   expect(p.readExclusions).toHaveBeenCalledTimes(1);
   expect(p.readSupplements).toHaveBeenCalledTimes(1);
-  expect(p.readCensusSources).toHaveBeenCalledTimes(1);
   expect(p.readVerifiedContexts).toHaveBeenCalledTimes(1);
   expect(p.readEpisodeCaptures).not.toHaveBeenCalled();
   release();

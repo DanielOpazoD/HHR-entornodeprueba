@@ -23,13 +23,28 @@ export const cudyrCensusAccepted = (day?: CudyrReportDayCoverage): boolean => {
   return day.state === 'disponible' && !day.documentaryReconstruction;
 };
 
+// Legacy pending placeholder written by the retired daily-census comparison when no file existed.
+// Accepted read-only when verifying pre-existing Policy 2 approvals so unchanged months stay approved.
+const LEGACY_PENDING_CENSUS_VERIFICATION: NonNullable<
+  CudyrReportDayCoverage['censusVerification']
+> = {
+  state: 'pending',
+  missing: 0,
+  extra: 0,
+  reason: 'Falta contrastar los pacientes con el censo histórico de Eloísa.',
+};
+
 // Bind the human approval to the reconstructed clinical contents, not volatile read timestamps.
-export const cudyrDayFingerprint = async (data: CudyrReportDataset, date: string) => {
+export const cudyrDayFingerprint = async (
+  data: CudyrReportDataset,
+  date: string,
+  censusVerificationOverride?: CudyrReportDayCoverage['censusVerification']
+) => {
   const coverage = data.coverage.find(d => d.date === date);
   const day = {
     date,
     state: coverage?.state,
-    censusVerification: coverage?.censusVerification,
+    censusVerification: censusVerificationOverride ?? coverage?.censusVerification,
     documentaryReconstruction: coverage?.documentaryReconstruction,
   };
   const rows = data.rows
@@ -193,14 +208,19 @@ export const applyCudyrCensusApprovals = async (
         day.state !== 'disponible' ||
         !approval ||
         ![1, 2].includes(approval?.policyVersion || 0) ||
-        !expected ||
-        expected.fingerprint !==
-          (await (approval?.policyVersion === 1 ? legacyDayFingerprint : cudyrDayFingerprint)(
-            data,
-            day.date
-          ))
+        !expected
       )
         return base;
+      const actualFingerprint = await (approval.policyVersion === 1
+        ? legacyDayFingerprint(data, day.date)
+        : cudyrDayFingerprint(data, day.date));
+      const fingerprintMatches =
+        expected.fingerprint === actualFingerprint ||
+        (approval.policyVersion === 2 &&
+          !day.censusVerification &&
+          expected.fingerprint ===
+            (await cudyrDayFingerprint(data, day.date, LEGACY_PENDING_CENSUS_VERIFICATION)));
+      if (!fingerprintMatches) return base;
       return {
         ...base,
         reconstructionApproval: {

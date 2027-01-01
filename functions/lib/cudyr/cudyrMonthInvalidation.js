@@ -92,7 +92,6 @@ const readMonthIndicesForDatesInTx = async (tx, hospital, dates, extraMonths = [
  *   operationId?: string;
  *   onlyMutable?: boolean;
  *   now?: string;
- *   addLegacyCensusDate?: string;
  *   withdrawAllApprovals?: boolean;
  *   reviewRevision?: number;
  *   forceGuardBump?: boolean;
@@ -108,7 +107,6 @@ const applyDirtyMarksToMonthsInTx = (
     operationId = '',
     onlyMutable = false,
     now = new Date().toISOString(),
-    addLegacyCensusDate = '',
     withdrawAllApprovals = false,
     reviewRevision = undefined,
     forceGuardBump = false,
@@ -148,15 +146,6 @@ const applyDirtyMarksToMonthsInTx = (
     let guardNeedsBump = Boolean(forceGuardBump || explicitMonths.has(month));
     let invalidatesOfficial = false;
     const nextDays = { ...index.days };
-    const nextLegacyCensusDates = Array.isArray(index.legacyCensusDates)
-      ? [...index.legacyCensusDates]
-      : [];
-
-    if (addLegacyCensusDate && !nextLegacyCensusDates.includes(addLegacyCensusDate)) {
-      nextLegacyCensusDates.push(addLegacyCensusDate);
-      nextLegacyCensusDates.sort();
-      changed = true;
-    }
 
     if (typeof reviewRevision === 'number' && index.reviewRevision !== reviewRevision) {
       changed = true;
@@ -264,7 +253,6 @@ const applyDirtyMarksToMonthsInTx = (
       updatedAt: now,
       ...(typeof reviewRevision === 'number' ? { reviewRevision } : {}),
       days: nextDays,
-      legacyCensusDates: nextLegacyCensusDates,
     };
     if (invalidatesOfficial) delete nextIndex.official;
     tx.set(record.ref, nextIndex);
