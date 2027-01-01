@@ -7,12 +7,44 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { walkFiles } from './sourceModules.mjs';
 
 export const CEILING_PATH = 'scripts/config/own-module-mock-ceiling.json';
 export const LOWER_FLAG = '--lower-mock-ceiling';
 
-const OWN_MODULE_MOCK = /\bvi\.(?:mock|doMock)\(\s*(?:import\(\s*)?['"`](?:@\/|\.{1,2}\/)/g;
+// Cheap text filter; the count itself reads call expressions, so a `vi.mock('@/…')` written in
+// a comment or inside a string is not a mock.
+const MAY_MOCK = /\bvi\.(?:mock|doMock)\(/;
+const OWN_MODULE = /^(?:@\/|\.{1,2}\/)/;
+
+const countInSource = (file, text) => {
+  if (!MAY_MOCK.test(text)) return 0;
+  let count = 0;
+  const visit = node => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'vi' &&
+      (node.expression.name.text === 'mock' || node.expression.name.text === 'doMock')
+    ) {
+      let target = node.arguments[0];
+      // vi.mock(import('@/…')) names the module through a dynamic import.
+      if (
+        target &&
+        ts.isCallExpression(target) &&
+        target.expression.kind === ts.SyntaxKind.ImportKeyword
+      ) {
+        target = target.arguments[0];
+      }
+      if (target && ts.isStringLiteralLike(target) && OWN_MODULE.test(target.text)) count += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false));
+  return count;
+};
 const TEST_AREA = /^src\/tests\/[^/]+(?=\/)/;
 const byName = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
@@ -26,8 +58,8 @@ export const countOwnModuleMocks = root => {
     accept: file => /\.[cm]?[jt]sx?$/.test(file),
   });
   for (const file of files) {
-    const found = fs.readFileSync(path.join(root, file), 'utf8').match(OWN_MODULE_MOCK);
-    if (found) counts[areaOf(file)] = (counts[areaOf(file)] ?? 0) + found.length;
+    const found = countInSource(file, fs.readFileSync(path.join(root, file), 'utf8'));
+    if (found > 0) counts[areaOf(file)] = (counts[areaOf(file)] ?? 0) + found;
   }
   return Object.fromEntries(Object.entries(counts).sort(([left], [right]) => byName(left, right)));
 };

@@ -46,6 +46,11 @@ describe('own-module mock ceiling', () => {
         "vi.mock('react', () => ({}));",
         "vi.unmock('@/services/a');",
         "vi.importActual('@/services/a');",
+        // Written about, not called: neither a comment nor a string is a mock.
+        "// vi.mock('@/services/commented') is intentionally absent here",
+        "/** `vi.mock('@/services/documented', …)`. */",
+        'const example = "vi.mock(\'@/services/quoted\')";',
+        "other.mock('@/services/not-vitest');",
       ].join('\n'),
       'src/tests/hooks/deep/nested/b.test.tsx': OWN,
       'src/tests/setup.ts': OWN,
