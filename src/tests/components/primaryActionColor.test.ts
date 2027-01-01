@@ -24,4 +24,24 @@ describe('primary action colour', () => {
     );
     expect(rule('\\.hhr-button--primary')).not.toContain('--accent');
   });
+
+  it('paints outline buttons with the same colour as text, not the module accent', () => {
+    expect(indexCss).toMatch(/--color-primary-text:\s*var\(--color-teal-800\);/);
+    const outline = controlsCss.match(/\.hhr-button--outline\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(outline).toContain('color: var(--color-primary-text,');
+    expect(controlsCss).not.toMatch(/--accent-/);
+    // The accent keeps only the tones the module identity uses.
+    expect(indexCss).not.toMatch(/--accent-800/);
+  });
+
+  it('gives the hand-made dark action buttons the primary contract', () => {
+    const restore = fs.readFileSync(
+      'src/features/admin/components/DailyRecordRestorePanel.tsx',
+      'utf8'
+    );
+    const sync = fs.readFileSync('src/components/layout/SyncStatusIndicator.tsx', 'utf8');
+    expect(restore).toMatch(/buttonClassName\('primary'\)\}[^>]*>\s*Consultar comparación/);
+    expect(sync).toMatch(/buttonClassName\('primary', 'xs'\)[\s\S]{0,120}Recargar/);
+    for (const source of [restore, sync]) expect(source).not.toMatch(/bg-slate-[78]00[^/]/);
+  });
 });

@@ -11,6 +11,7 @@ import {
   type DailyRestoreSummary,
 } from '@/features/admin/services/dailyRecordRestoreService';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
 type State =
   | { kind: 'idle' }
@@ -190,10 +191,7 @@ export const DailyRecordRestorePanel = () => {
             }}
           />
         </label>
-        <button
-          className="rounded bg-slate-800 px-4 py-2 text-white disabled:opacity-50"
-          disabled={busy}
-        >
+        <button className={buttonClassName('primary')} disabled={busy}>
           Consultar comparación
         </button>
       </form>
