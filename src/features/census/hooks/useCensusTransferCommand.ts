@@ -61,7 +61,7 @@ export const useCensusTransferCommand = ({
   getCurrentTime,
   notifyError,
 }: UseCensusTransferCommandParams) => {
-  const { currentUser } = useAuth();
+  const { currentUser, role } = useAuth();
   const dailyRecord = useRepositories()?.dailyRecord;
   const createdByEmail = currentUser?.email ?? 'census-auto@local';
 
@@ -89,7 +89,7 @@ export const useCensusTransferCommand = ({
       transferState.receivingCenterOther
     );
     const pack =
-      !transferState.recordId && isTransferPaperworkEnabled()
+      !transferState.recordId && isTransferPaperworkEnabled(undefined, role)
         ? resolveTransferPaperworkPackSummary(destinationHospital)
         : undefined;
     let transferData = data;

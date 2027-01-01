@@ -2,7 +2,7 @@
  * Firestore persistence and live subscription for hospital active-feature promotion stages
  * (`hospitals/{hospitalId}/settings/activeFeatures`).
  */
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { SETTINGS_DOCS, getSettingsDocPath } from '@/constants/firestorePaths';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
@@ -19,34 +19,58 @@ import {
   getActiveFeaturesPolicySnapshot,
 } from './activeFeaturesStore';
 
+export class ActiveFeaturesConflictError extends Error {
+  override name = 'ActiveFeaturesConflictError';
+
+  constructor() {
+    super(
+      'La configuración de funciones activas cambió en otra sesión. Revisa los cambios antes de guardar.'
+    );
+  }
+}
+
 const getPolicyDocRef = (runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime) =>
   doc(runtime.getDb(), getSettingsDocPath(SETTINGS_DOCS.ACTIVE_FEATURES));
 
 export const createActiveFeaturesPolicyService = (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
 ) => ({
-  async save(features: ActiveFeatureStages, adminUid: string): Promise<ActiveFeaturesPolicy> {
+  async save(
+    features: ActiveFeatureStages,
+    adminUid: string,
+    expectedRevision: number
+  ): Promise<ActiveFeaturesPolicy> {
     if (!adminUid) {
       throw new Error('Se requiere una sesión de administrador verificada.');
     }
+    const db = runtime.getDb();
     const ref = getPolicyDocRef(runtime);
-    const existing = await getDoc(ref);
-    const currentRevision =
-      existing.exists() && Number.isInteger(existing.data()?.revision)
-        ? Number(existing.data()?.revision)
-        : 0;
-    const nextRevision = currentRevision + 1;
-    const normalized = normalizeActiveFeaturesPolicy({
-      schemaVersion: ACTIVE_FEATURES_POLICY_SCHEMA_VERSION,
-      revision: nextRevision,
-      features,
-    });
-    await setDoc(ref, {
-      schemaVersion: ACTIVE_FEATURES_POLICY_SCHEMA_VERSION,
-      revision: nextRevision,
-      features: normalized.features,
-      updatedAt: serverTimestamp(),
-      updatedByUid: adminUid,
+    const normalized = await runTransaction(db, async tx => {
+      const existing = await tx.get(ref);
+      const currentRevision =
+        existing.exists() && Number.isInteger(existing.data()?.revision)
+          ? Number(existing.data()?.revision)
+          : 0;
+      if (currentRevision !== expectedRevision) {
+        if (existing.exists()) {
+          applyActiveFeaturesPolicySnapshot(normalizeActiveFeaturesPolicy(existing.data()));
+        }
+        throw new ActiveFeaturesConflictError();
+      }
+      const nextRevision = expectedRevision + 1;
+      const nextPolicy = normalizeActiveFeaturesPolicy({
+        schemaVersion: ACTIVE_FEATURES_POLICY_SCHEMA_VERSION,
+        revision: nextRevision,
+        features,
+      });
+      tx.set(ref, {
+        schemaVersion: ACTIVE_FEATURES_POLICY_SCHEMA_VERSION,
+        revision: nextRevision,
+        features: nextPolicy.features,
+        updatedAt: serverTimestamp(),
+        updatedByUid: adminUid,
+      });
+      return nextPolicy;
     });
     return applyActiveFeaturesPolicySnapshot({
       ...normalized,
@@ -77,8 +101,9 @@ const defaultService = createActiveFeaturesPolicyService();
 
 export const saveActiveFeaturesPolicy = (
   features: ActiveFeatureStages,
-  adminUid: string
-): Promise<ActiveFeaturesPolicy> => defaultService.save(features, adminUid);
+  adminUid: string,
+  expectedRevision: number
+): Promise<ActiveFeaturesPolicy> => defaultService.save(features, adminUid, expectedRevision);
 
 export const subscribeToActiveFeaturesPolicy = (
   callback?: (policy: ActiveFeaturesPolicy) => void

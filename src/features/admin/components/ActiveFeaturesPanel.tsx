@@ -16,6 +16,7 @@ import {
 } from '@/shared/access/activeFeaturesPolicy';
 import { getActiveFeaturesPolicySnapshot } from '@/services/storage/activeFeaturesStore';
 import {
+  ActiveFeaturesConflictError,
   saveActiveFeaturesPolicy,
   subscribeToActiveFeaturesPolicy,
 } from '@/services/storage/activeFeaturesPolicyService';
@@ -88,7 +89,7 @@ export const ActiveFeaturesPanel: React.FC = () => {
     if (!adminUid || saving) return;
     setSaving(true);
     try {
-      const persisted = await saveActiveFeaturesPolicy(draft, adminUid);
+      const persisted = await saveActiveFeaturesPolicy(draft, adminUid, savedPolicy.revision);
       setSavedPolicy(persisted);
       setDraft({ ...persisted.features });
       notify({
@@ -96,12 +97,23 @@ export const ActiveFeaturesPanel: React.FC = () => {
         title: 'Funciones activas actualizadas',
         message: `Revisión v${persisted.revision} publicada para el hospital.`,
       });
-    } catch {
-      notify({
-        type: 'error',
-        title: 'No se pudo guardar la configuración',
-        message: 'Verifica tu sesión de administrador y conexión antes de reintentar.',
-      });
+    } catch (error) {
+      if (error instanceof ActiveFeaturesConflictError) {
+        const latest = getActiveFeaturesPolicySnapshot();
+        setSavedPolicy(latest);
+        setDraft({ ...latest.features });
+        notify({
+          type: 'warning',
+          title: 'Configuración modificada en otra sesión',
+          message: 'Se cargó la última revisión publicada. Vuelve a revisar antes de guardar.',
+        });
+      } else {
+        notify({
+          type: 'error',
+          title: 'No se pudo guardar la configuración',
+          message: 'Verifica tu sesión de administrador y conexión antes de reintentar.',
+        });
+      }
     } finally {
       setSaving(false);
     }
@@ -206,9 +218,10 @@ export const ActiveFeaturesPanel: React.FC = () => {
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        disabled={saving}
                         onClick={() => setStage(feature.key, option.value)}
                         className={clsx(
-                          'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                          'rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                           selected ? option.activeClass : 'text-slate-600 hover:text-slate-900'
                         )}
                       >

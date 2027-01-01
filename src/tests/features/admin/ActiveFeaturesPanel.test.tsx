@@ -79,7 +79,8 @@ describe('ActiveFeaturesPanel', () => {
           documentScanner: 'admin',
           transferPaperwork: 'active',
         },
-        'admin-uid-1'
+        'admin-uid-1',
+        0
       )
     );
     expect(await screen.findByText('v1')).toBeInTheDocument();
@@ -88,5 +89,34 @@ describe('ActiveFeaturesPanel', () => {
       '/documentos/pendientes'
     );
     expect(await screen.findByText('Funciones activas actualizadas')).toBeInTheDocument();
+  });
+
+  it('disables stage toggles while saving and surfaces optimistic revision conflicts cleanly', async () => {
+    vi.spyOn(activeFeaturesPolicyService, 'subscribeToActiveFeaturesPolicy').mockImplementation(
+      cb => {
+        cb?.(DEFAULT_ACTIVE_FEATURES_POLICY);
+        return () => {};
+      }
+    );
+    let rejectSave!: (reason?: unknown) => void;
+    vi.spyOn(activeFeaturesPolicyService, 'saveActiveFeaturesPolicy').mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectSave = reject;
+        })
+    );
+
+    renderPanel('admin');
+    const explorerGroup = screen.getByRole('radiogroup', {
+      name: 'Estado de Explorador clínico',
+    });
+    const radios = explorerGroup.querySelectorAll('[role="radio"]');
+    fireEvent.click(radios[2]);
+    fireEvent.click(screen.getByRole('button', { name: /Publicar cambios/i }));
+
+    radios.forEach(radio => expect(radio).toBeDisabled());
+
+    rejectSave(new activeFeaturesPolicyService.ActiveFeaturesConflictError());
+    expect(await screen.findByText('Configuración modificada en otra sesión')).toBeInTheDocument();
   });
 });

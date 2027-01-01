@@ -130,7 +130,9 @@ export const ConfigurationView: React.FC = () => {
           icon: Stethoscope,
           content: <TreatingPhysiciansSettings />,
         },
-        ...(isAdminAppRole(role) && transferPaperworkFeatureEnabled && isTransferPaperworkEnabled()
+        ...(isAdminAppRole(role) &&
+        transferPaperworkFeatureEnabled &&
+        isTransferPaperworkEnabled(undefined, role)
           ? [
               {
                 id: 'TRANSFER_PAPERWORK',

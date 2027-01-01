@@ -1,3 +1,4 @@
+import { isActiveFeatureEnabledForRole } from '@/shared/access/activeFeaturesPolicy';
 import { getActiveFeaturesPolicySnapshot } from '@/services/storage/activeFeaturesStore';
 
 const pilotHosts = new Set([
@@ -9,7 +10,10 @@ const pilotHosts = new Set([
   '[::1]',
 ]);
 
-export const isTransferPaperworkEnabled = (hostname = globalThis.location?.hostname) =>
+export const isTransferPaperworkEnabled = (
+  hostname = globalThis.location?.hostname,
+  role?: string
+) =>
   import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true' &&
   pilotHosts.has(hostname) &&
-  getActiveFeaturesPolicySnapshot().features.transferPaperwork !== 'hidden';
+  isActiveFeatureEnabledForRole(getActiveFeaturesPolicySnapshot(), 'transferPaperwork', role);
