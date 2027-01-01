@@ -2,6 +2,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
+import { resolveDailyRecordWriteIntent } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import type { ClinicalCribCreateRequest } from '@/types/domain/intentionalBedClear';
 import { assertAuthoringSessionCurrent } from '@/services/session/authoringSession';
 import type { DailyRecordPartialWriteOptions } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
@@ -259,9 +260,8 @@ export const buildGuardedDailyRecordPatchPolicy = ({
     baseRecord,
     options.clinicalCribCreate
   );
-  const guardedCommand = Boolean(
-    options.intentionalBedClear || manualClinicalCribCreation || options.specialtyIntent
-  );
+  const writeIntent = resolveDailyRecordWriteIntent(options);
+  const guardedCommand = writeIntent.exactCommand;
   const resolveAlreadyAppliedRemoteRecord = guardedCommand
     ? async (
         error: unknown,
@@ -321,11 +321,6 @@ export const buildGuardedDailyRecordPatchPolicy = ({
     requireConfirmedRecord: options.requireConfirmedRecord || guardedCommand,
     requireAtomicCas: Boolean(manualClinicalCribCreation || options.specialtyIntent),
     clinicalCribCreate: manualClinicalCribCreation?.request,
-    remoteAuthorityFirst: Boolean(
-      options.requireRemoteAuthorityFirst ||
-      options.intentionalBedClear ||
-      options.specialtyIntent ||
-      manualClinicalCribCreation
-    ),
+    remoteAuthorityFirst: writeIntent.remoteAuthorityFirst,
   };
 };

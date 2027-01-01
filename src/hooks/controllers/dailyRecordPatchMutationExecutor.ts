@@ -8,6 +8,7 @@ import {
 } from '@/services/session/authoringSession';
 import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
+import { resolveDailyRecordWriteIntent } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import {
   canApplyClinicalCribCreate,
@@ -74,12 +75,7 @@ export const capturePatchMutationInput = (
 
 /** Server decisions wait for the network; plain local-first edits may enter the outbox offline. */
 export const requiresRemoteAuthority = ({ options }: PatchMutationInput): boolean =>
-  Boolean(
-    options.requireRemoteAuthorityFirst ||
-    options.intentionalBedClear ||
-    options.clinicalCribCreate ||
-    options.specialtyIntent
-  );
+  resolveDailyRecordWriteIntent(options).remoteAuthorityFirst;
 
 const mutationTails = new Map<string, Promise<void>>();
 
