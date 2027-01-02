@@ -1,6 +1,6 @@
 /** «Balance»: intakes and outputs of the period by stretch, read from Eloísa when it opens. */
 import React, { useEffect, useId, useState } from 'react';
-import { Copy, Moon, Plus, Printer, RefreshCw, SlidersHorizontal, Sun } from 'lucide-react';
+import { Moon, Plus, Printer, RefreshCw, SlidersHorizontal, Sun } from 'lucide-react';
 import {
   balanceCloseOf,
   buildFluidWindows,
@@ -18,11 +18,22 @@ import {
   type FluidGrouping,
   type FluidStretch,
 } from '@/features/census/controllers/fluidBalanceWindows';
+import {
+  describeManualShare,
+  FLUID_CONTENT_NAME,
+  fluidSummaryText,
+  fluidTotals,
+  joinFluidTotals,
+} from '@/features/census/controllers/fluidBalanceSummary';
 import type {
+  VITALS_PERIODS,
   VitalsDateRange,
   VitalsPeriod,
 } from '@/features/census/controllers/vitalsHistoryPeriod';
-import { describeVitalsAge } from '@/features/census/controllers/vitalsHistoryPeriod';
+import {
+  describeVitalsAge,
+  nameVitalsHours,
+} from '@/features/census/controllers/vitalsHistoryPeriod';
 import {
   joinManualDiuresis,
   newDiuresisDraft,
@@ -35,24 +46,17 @@ import type { FluidBalanceRecord, PatientFluidBalance } from '@/types/domain/pat
 import { FluidBalanceDetail } from '../patient-row/FluidBalanceDetail';
 import { FluidBalanceChart } from './FluidBalanceChart';
 import { DayHoursControl, WeightControl } from './FluidBalanceSettings';
+import { CopyMenu } from './CopyMenu';
 import { AddDiuresisForm, ManualMark } from './ManualDiuresis';
 import { usePatientWeight, type FluidBalanceState } from './useFluidBalance';
 import { useManualDiuresis } from './useManualDiuresis';
 import { buildFluidBalancePrintHtml } from './vitalsPrint';
-import { ChoiceButton, CopyButton, FeedbackButton, IconAction, TextAction } from './vitalsUi';
+import { ChoiceButton, FeedbackButton, IconAction, TextAction } from './vitalsUi';
 
 const STATE_TEXT = { partial: 'parcial', ongoing: 'en curso', unread: 'solo HHR' } as const;
 /** An empty stretch: nothing was recorded, or nobody read it. */
 const emptyText = (stretch: FluidStretch): string =>
   stretch.state === 'unread' ? 'sin leer en Eloísa' : 'sin registros';
-const CONTENT_NAME: Record<FluidContent, string> = {
-  balance: 'Balance hídrico',
-  urine: 'Diuresis',
-  output: 'Egresos',
-  intake: 'Ingresos',
-  empty: 'Balance hídrico',
-};
-
 const Choices = <T extends string | number>({
   label,
   options,
@@ -253,6 +257,8 @@ interface FluidBalanceViewProps {
   censusDate: string;
   admissionDate?: string;
   period: VitalsPeriod;
+  /** The ones that fit in the stay, to copy any of them. */
+  periods: typeof VITALS_PERIODS;
   /** How the window names the period, for the printed sheet and the copied text. */
   periodName: string;
   dates: VitalsDateRange;
@@ -266,19 +272,13 @@ interface FluidBalanceViewProps {
   profile: VitalSignsProfile;
 }
 
-interface FluidTotal {
-  label: string;
-  value: string;
-  unit: string;
-  note?: string;
-}
-
 export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
   patient,
   encounterId,
   censusDate,
   admissionDate,
   period,
+  periods,
   periodName,
   dates,
   dayHours,
@@ -389,63 +389,45 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
           readUntil: undefined,
         };
 
-  const build = (records: FluidBalanceRecord[]) =>
+  const build = (wanted: VitalsPeriod, records: FluidBalanceRecord[]) =>
     buildFluidWindows({
       records,
       windowStart: read.windowStart,
       readUntil: read.readUntil,
-      period,
+      period: wanted,
       dates,
       censusDate,
       admissionDate,
       grouping,
       dayHours,
     });
-  const whole = build(joined.records);
-  const canIsolateUrine = whole.urine !== null && whole.content !== 'urine';
-  const windows =
-    onlyUrine && canIsolateUrine ? build(joined.records.filter(record => record.isUrine)) : whole;
+  /** What was recorded in a period, or its diuresis alone when that is what the person chose. */
+  const buildAsShown = (wanted: VitalsPeriod) => {
+    const whole = build(wanted, joined.records);
+    const canIsolateUrine = whole.urine !== null && whole.content !== 'urine';
+    return {
+      canIsolateUrine,
+      windows:
+        onlyUrine && canIsolateUrine
+          ? build(
+              wanted,
+              joined.records.filter(record => record.isUrine)
+            )
+          : whole,
+    };
+  };
+  const { windows, canIsolateUrine } = buildAsShown(period);
   const { content, records, stretches } = windows;
-  const name = CONTENT_NAME[content];
+  const name = FLUID_CONTENT_NAME[content];
   const showAccumulated = accumulated && content === 'balance';
-  const rate = describeUrineRate(windows, weightKg);
-  const hours = Math.round(windows.urineHours ?? 0);
-  const perKg = weightKg ? ` · ${rate.perKg} ml/kg/h` : '';
-  const urineTotal = { label: 'Diuresis', value: showMl(windows.urine), unit: 'ml' };
-  const totals: FluidTotal[] = [
-    ...(windows.intake === null
-      ? []
-      : [{ label: 'Ingresos', value: showMl(windows.intake), unit: 'ml' }]),
-    ...(content === 'balance' || content === 'output'
-      ? [{ label: 'Egresos', value: showMl(windows.output), unit: 'ml' }]
-      : []),
-    ...(content === 'urine'
-      ? [
-          urineTotal,
-          {
-            label: 'Por hora',
-            value: rate.perHour,
-            unit: 'ml/h',
-            note: hours ? `en ${hours} h con registro` : undefined,
-          },
-          ...(weightKg ? [{ label: 'Por peso', value: rate.perKg, unit: 'ml/kg/h' }] : []),
-        ]
-      : windows.urine === null
-        ? []
-        : [{ ...urineTotal, note: `${rate.perHour} ml/h${perKg}` }]),
-    ...(content === 'balance'
-      ? [{ label: 'Balance', value: showSignedMl(windows.net), unit: 'ml' }]
-      : []),
-  ];
+  const totals = fluidTotals(windows, weightKg);
   const byName = (['in', 'out'] as const)
     .map(kind => ({
       title: kind === 'in' ? 'Ingresos' : 'Egresos',
       items: sumFluidsByName(records, kind).map(item => `${item.name} ${showMl(item.ml)}`),
     }))
     .filter(group => group.items.length > 0 && content !== 'urine');
-  const summary = totals
-    .map(item => `${item.label} ${item.value} ${item.unit}${item.note ? ` (${item.note})` : ''}`)
-    .join(', ');
+  const summary = joinFluidTotals(totals);
   const columns = columnsFor(content, windows.grouping, weightKg, windows.urine !== null);
   const perKgReference = urineReferenceFor(profile);
   const { lastUrineAt } = windows;
@@ -453,11 +435,37 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
   const lastUrine =
     lastUrineAt !== null &&
     `Última diuresis ${age || `el ${fluidDay(lastUrineAt)} a las ${fluidHour(lastUrineAt)}`}`;
+  // The whole stay may need a longer read than the period on screen.
+  const stayLookback = resolveFluidLookback({ period: 'all', dates, censusDate, admissionDate });
+  const isStayRead = state.phase === 'error' || state.lookbackDays >= stayLookback;
+  const isStayReady = isStayRead && !(state.phase === 'ready' && state.reading);
+  const copyOptions = periods
+    .filter(({ value }) =>
+      value === 'dates' ? period === 'dates' : value === 'all' || value >= 24
+    )
+    .map(({ value }) => {
+      const label =
+        value === 'all'
+          ? 'Todo el período'
+          : value === 'dates'
+            ? periodName
+            : nameVitalsHours(value);
+      return {
+        label,
+        text:
+          value === 'all' && !isStayReady
+            ? null
+            : fluidSummaryText(buildAsShown(value).windows, {
+                periodName: value === 'all' ? 'Toda la estadía' : label,
+                weightKg,
+                windowStart: read.windowStart,
+                readUntil: read.readUntil,
+              }),
+      };
+    });
   // Newest first, like the rest of the window.
   const lines = foldEmptyStretches(stretches).reverse();
-  const manualMl = records.reduce((sum, item) => sum + (item.manualId ? item.ml : 0), 0);
-  const manualText =
-    records.some(record => record.manualId) && `incluye ${showMl(manualMl)} ml agregados en HHR`;
+  const manualText = describeManualShare(windows);
   const notes = [
     read.unread > 0 &&
       `${read.unread === 1 ? 'Un registro' : `${read.unread} registros`} de Eloísa sin hora, tipo o volumen legible no ${read.unread === 1 ? 'está sumado' : 'están sumados'}.`,
@@ -677,10 +685,12 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
         )}
         {records.length > 0 && (
           <>
-            <CopyButton
+            <CopyMenu
               label="Copiar resumen"
-              icon={Copy}
-              text={`${name}, ${periodName}: ${summary}${manualText ? ` · ${manualText}` : ''}.`}
+              onOpen={() => {
+                if (!isStayRead) load(stayLookback);
+              }}
+              options={copyOptions}
             />
             <FeedbackButton
               label="Imprimir"

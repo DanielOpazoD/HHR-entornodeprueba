@@ -378,6 +378,57 @@ describe('fluid balance read from Eloísa', () => {
     }
   );
 
+  it('asks which period to copy and reads the whole stay before offering it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), { clipboard: { writeText } })
+    );
+    const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-02-20' });
+    const answer = bridge.getMockImplementation()!;
+    show(RECORDS, { ...STAY, encounterId: '142070' });
+    openTab('Balance');
+    await screen.findByRole('button', { name: 'Actualizar' });
+    const waiting: unknown[][] = [];
+    bridge.mockImplementation(((...call: unknown[]) => void waiting.push(call)) as never);
+    press('Copiar resumen');
+    const item = (name: string | RegExp) => screen.getByRole('menuitem', { name });
+    expect(screen.getAllByRole('menuitem').map(option => option.textContent)).toEqual([
+      'Últimas 24 horas',
+      'Últimas 48 horas',
+      'Últimas 72 horas',
+      'Últimos 7 días',
+      'Todo el períodoLeyendo…',
+    ]);
+    expect(item('Últimas 24 horas')).toHaveFocus();
+    fireEvent.click(item(/^Todo el período/));
+    expect(writeText).not.toHaveBeenCalled();
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+    bridge.mockImplementation(answer);
+    await act(async () => waiting.forEach(call => answer(...(call as Parameters<typeof answer>))));
+    await waitFor(() => expect(item('Todo el período')).toHaveAttribute('aria-disabled', 'false'));
+    fireEvent.click(item('Todo el período'));
+    await waitFor(() => expect(screen.getByText('Copiado')).toBeInTheDocument());
+    expect(writeText).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Balance hídrico, Toda la estadía: Ingresos /)
+    );
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    press('Copiar resumen');
+    fireEvent.keyDown(item('Últimas 24 horas'), { key: 'ArrowDown' });
+    expect(item('Últimas 48 horas')).toHaveFocus();
+    fireEvent.keyDown(item('Últimas 48 horas'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Balance' })).toBeVisible();
+    press('Copiar resumen');
+    fireEvent.click(item('Últimas 48 horas'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^Balance hídrico, Últimas 48 horas: /)
+      )
+    );
+  });
+
   it('cancels and reads again only when asked', async () => {
     const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
     const answer = bridge.getMockImplementation()!;

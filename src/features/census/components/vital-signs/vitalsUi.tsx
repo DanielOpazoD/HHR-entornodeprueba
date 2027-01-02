@@ -113,8 +113,7 @@ export const CopyButton: React.FC<{
   text: string;
   className?: string;
   title?: string;
-  icon?: LucideIcon;
-}> = ({ label, text, className, title, icon }) => (
+}> = ({ label, text, className, title }) => (
   <FeedbackButton
     label={label}
     done="Copiado"
@@ -122,7 +121,6 @@ export const CopyButton: React.FC<{
     action={() => writePrivateClipboardText(text)}
     className={className}
     title={title}
-    icon={icon}
   />
 );
 

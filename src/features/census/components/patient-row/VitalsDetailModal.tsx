@@ -20,6 +20,7 @@ import {
   DEFAULT_VITALS_PERIOD,
   filterVitalsPeriod,
   resolveVitalsReference,
+  nameVitalsHours,
   vitalsPeriodsFor,
   type VitalsDateRange,
   type VitalsPeriod,
@@ -241,7 +242,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       ? `Del ${formatDateDDMMYYYY(dates.from)} al ${formatDateDDMMYYYY(dates.to)}`
       : period === 'all'
         ? undefined
-        : `Últim${period === 168 ? 'os 7 días' : `as ${period} horas`}`;
+        : nameVitalsHours(period);
   const print = async (): Promise<void> => {
     printing.current?.abort();
     const controller = new AbortController();
@@ -358,6 +359,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
                   censusDate={day}
                   admissionDate={admissionDate}
                   period={period}
+                  periods={periods}
                   periodName={measuredPeriod ?? 'Toda la estadía'}
                   dates={dates}
                   saved={fluidBalance}

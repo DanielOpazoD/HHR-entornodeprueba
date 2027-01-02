@@ -34,6 +34,10 @@ export const vitalsPeriodsFor = (
   );
 };
 
+/** "Últimas 24 horas": how a counted period is called at the start of a line. */
+export const nameVitalsHours = (hours: number): string =>
+  `Últim${hours === 168 ? 'os 7 días' : `as ${hours} horas`}`;
+
 /** Inclusive calendar days, `YYYY-MM-DD`; an empty bound leaves that side open. */
 export interface VitalsDateRange {
   from: string;
