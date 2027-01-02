@@ -517,20 +517,32 @@ const inspectAuthorizedPatch = ({
         `Daily record patch target bed is blocked: ${bedId}`
       );
     }
-    if (parsedPath.target === 'clinicalCrib' && !isPlainObject(patient.clinicalCrib)) {
+    // An admission or crib creation writes identity and clinical fields in one patch: its
+    // identity counts both for crib presence and for active episode identity.
+    const holder =
+      parsedPath.target === 'clinicalCrib' ? `beds.${bedId}.clinicalCrib` : `beds.${bedId}`;
+    const stored = parsedPath.target === 'clinicalCrib' ? patient.clinicalCrib : patient;
+    const hasPatchedIdentity = ['clinicalEpisodeId', 'rut', 'patientName', 'admissionDate'].some(
+      field => {
+        const patched = patch[`${holder}.${field}`];
+        return typeof patched === 'string' && Boolean(patched.trim());
+      }
+    );
+    if (
+      parsedPath.target === 'clinicalCrib' &&
+      !isPlainObject(patient.clinicalCrib) &&
+      !hasPatchedIdentity
+    ) {
       throw new HttpsError(
         'failed-precondition',
         `Daily record patch target clinical crib is not present: ${bedId}`
       );
     }
-    // An admission writes identity and clinical fields in one patch: its identity counts too.
-    const holder =
-      parsedPath.target === 'clinicalCrib' ? `beds.${bedId}.clinicalCrib` : `beds.${bedId}`;
-    const stored = parsedPath.target === 'clinicalCrib' ? patient.clinicalCrib : patient;
-    const hasIdentity = ['clinicalEpisodeId', 'rut', 'patientName', 'admissionDate'].some(field => {
-      const patched = patch[`${holder}.${field}`];
-      return typeof patched === 'string' ? Boolean(patched.trim()) : Boolean(stored?.[field]);
-    });
+    const hasIdentity =
+      hasPatchedIdentity ||
+      ['clinicalEpisodeId', 'rut', 'patientName', 'admissionDate'].some(field =>
+        Boolean(stored?.[field])
+      );
     if (!hasIdentity) {
       throw new HttpsError(
         'failed-precondition',

@@ -182,7 +182,9 @@ export const replayPlainDayFields = async (
   // Without a projectable receipt, confirm the committed day directly from Firestore server
   // (never from local cache or an empty fallback object).
   if (receipt?.recordState?.record) {
-    return { authoritativeRecord: receipt.recordState.record };
+    return {
+      authoritativeRecord: docToRecord({ ...receipt.recordState.record }, record.date),
+    };
   }
   const serverSnap = await withTimeout(
     getDocFromServer(getRecordDocRef(record.date, runtime)),

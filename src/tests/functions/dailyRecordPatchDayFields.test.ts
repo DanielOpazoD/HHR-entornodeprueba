@@ -639,4 +639,33 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
       })
     ).rejects.toMatchObject({ code: 'aborted' });
   });
+
+  it('allows atomic clinicalCrib creation with identity and clinical fields while rejecting orphan crib writes', async () => {
+    const { patch } = setup();
+    await expect(
+      patch({
+        patch: { 'beds.R1.clinicalCrib.isUPC': true },
+      })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringContaining('target clinical crib is not present'),
+    });
+
+    const created = await patch({
+      patch: {
+        'beds.R1.clinicalCrib.bedId': 'R1',
+        'beds.R1.clinicalCrib.bedMode': 'Cuna',
+        'beds.R1.clinicalCrib.patientName': 'RN de Paciente Uno',
+        'beds.R1.clinicalCrib.clinicalEpisodeId': 'ep_rn_new',
+        'beds.R1.clinicalCrib.isUPC': false,
+        'beds.R1.hasCompanionCrib': false,
+      },
+    });
+    expect(created.success).toBe(true);
+    expect(created.recordState?.record?.beds?.R1?.clinicalCrib).toMatchObject({
+      patientName: 'RN de Paciente Uno',
+      clinicalEpisodeId: 'ep_rn_new',
+      isUPC: false,
+    });
+  });
 });
