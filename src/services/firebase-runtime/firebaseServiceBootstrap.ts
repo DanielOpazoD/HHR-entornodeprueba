@@ -8,6 +8,7 @@ import {
 import { firebaseBootstrapLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 import { hasRecentManualLogout } from '@/services/auth/authLogoutState';
 import { clearPersistedFirebaseAuthState } from '@/services/auth/authStorageHints';
+import { firebaseGateway } from './firebaseGateway';
 
 export interface FirebaseBootstrapResult {
   app: FirebaseApp;
@@ -174,12 +175,17 @@ export const initializeFirestoreService = async (
 ): Promise<Pick<FirebaseBootstrapResult, 'db'>> => {
   firebaseBootstrapLogger.info('Initializing Firestore runtime');
   const firestoreRuntime = await import('firebase/firestore');
+  const gateway = firebaseGateway(app.options?.projectId, 'firestore');
+  const transport = gateway
+    ? { host: gateway.slice('https://'.length), ssl: true, experimentalForceLongPolling: true }
+    : {};
 
   let db: Firestore;
   try {
     const cacheMode = resolveFirestoreLocalCacheMode();
     if (cacheMode === 'memory') {
       db = firestoreRuntime.initializeFirestore(app, {
+        ...transport,
         ignoreUndefinedProperties: true,
         ...(typeof firestoreRuntime.memoryLocalCache === 'function'
           ? { localCache: firestoreRuntime.memoryLocalCache() }
@@ -192,6 +198,7 @@ export const initializeFirestoreService = async (
     } else {
       const useSingleTabCache = cacheMode === 'persistent-single-tab';
       db = firestoreRuntime.initializeFirestore(app, {
+        ...transport,
         ignoreUndefinedProperties: true,
         localCache: firestoreRuntime.persistentLocalCache({
           tabManager: useSingleTabCache
@@ -210,6 +217,7 @@ export const initializeFirestoreService = async (
       fsErr
     );
     db = firestoreRuntime.initializeFirestore(app, {
+      ...transport,
       ignoreUndefinedProperties: true,
     });
   }

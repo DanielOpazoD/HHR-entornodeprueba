@@ -1,23 +1,4 @@
-const POLICY = 'config/individualAccounts';
-
-// One active login per UID. The grant is checked on each request, including
-// requests with a still-valid Firebase token after a device is revoked.
-/**
- * @param {Record<string, any>} policy
- * @param {import('firebase-admin/auth').DecodedIdToken} token
- * @param {number} now
- */
-function hasDeviceSession(policy, token, now) {
-  const grant = policy.deviceSessions?.[token.uid];
-  return (
-    policy.deviceMode === 'enforce' &&
-    Number.isSafeInteger(token.auth_time) &&
-    token.auth_time > 0 &&
-    grant?.authTime === token.auth_time &&
-    Number.isSafeInteger(grant.expiresAt) &&
-    grant.expiresAt > now
-  );
-}
+const { POLICY, hasDeviceSession, checkFunctionProof, readPolicy } = require('./networkPolicy');
 
 // These endpoints issue or recover credentials, or return public login settings.
 // Authentication alone never creates a grant.
@@ -37,8 +18,15 @@ const bootstrap = new Set([
  */
 function guardEndpoint(name, handler, services) {
   const endpoint = handler.__endpoint;
-  if (bootstrap.has(name) || !(endpoint?.httpsTrigger || endpoint?.callableTrigger)) {
+  if (name === 'deviceAccessSantiago' || !(endpoint?.httpsTrigger || endpoint?.callableTrigger)) {
     return handler;
+  }
+  const secrets = endpoint.secretEnvironmentVariables ?? [];
+  if (
+    process.env.HHR_GATEWAY_READY === 'true' &&
+    !secrets.some((/** @type {{key: string}} */ item) => item.key === 'HHR_DEVICE_BRIDGE_SECRET')
+  ) {
+    endpoint.secretEnvironmentVariables = [...secrets, { key: 'HHR_DEVICE_BRIDGE_SECRET' }];
   }
 
   // Preserve Firebase discovery, trigger settings and the callable test interface.
@@ -49,13 +37,22 @@ function guardEndpoint(name, handler, services) {
       let allowed = false;
       try {
         const policy = (await services.firestore.doc(POLICY).get()).data() ?? {};
-        if (policy.deviceMode === undefined || policy.deviceMode === 'off') {
+        const { flags } = readPolicy(policy);
+        if (
+          flags.functions &&
+          !checkFunctionProof(request, name, process.env.HHR_DEVICE_BRIDGE_SECRET ?? '')
+        ) {
+          allowed = false;
+        } else if (bootstrap.has(name) || !flags.device) {
           allowed = true;
         } else {
           const bearer = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
           if (bearer?.[1]) {
             const token = await services.auth.verifyIdToken(bearer[1], true);
-            allowed = hasDeviceSession(policy, token, Date.now());
+            allowed =
+              hasDeviceSession(policy, token, Date.now()) &&
+              (!flags.functions ||
+                policy.deviceSessions[token.uid].ip === request.headers['x-hhr-ip']);
           }
         }
       } catch {

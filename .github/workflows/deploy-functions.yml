@@ -123,7 +123,9 @@ jobs:
       - name: Configure hhr-pruebas rollout switches
         env:
           HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
+          HHR_GATEWAY_READY: ${{ vars.HHR_GATEWAY_READY }}
           HHR_DEVICE_ORIGIN: ${{ vars.HHR_DEVICE_ORIGIN }}
+          HHR_GATEWAY_FIREBASE_API_KEY: ${{ vars.HHR_GATEWAY_FIREBASE_API_KEY }}
         run: |
           # These are non-secret rollout switches; the provider credential stays
           # in Firebase Secret Manager and is never written by this workflow.
@@ -146,6 +148,14 @@ jobs:
               exit 1
             fi
             printf 'HHR_DEVICE_ORIGIN=%s\n' "$HHR_DEVICE_ORIGIN" >> functions/.env.hhr-pruebas
+          fi
+          if [[ "$HHR_GATEWAY_READY" == true ]]; then
+            if [[ -z "$HHR_DEVICE_ORIGIN" || ! "$HHR_GATEWAY_FIREBASE_API_KEY" =~ ^[a-zA-Z0-9_-]{10,100}$ ]]; then
+              echo "::error::Falta configurar la pasarela de pruebas."
+              exit 1
+            fi
+            printf 'HHR_GATEWAY_READY=true\nHHR_GATEWAY_FIREBASE_API_KEY=%s\n' "$HHR_GATEWAY_FIREBASE_API_KEY" \
+              >> functions/.env.hhr-pruebas
           fi
 
       - name: Write service account credentials to disk
@@ -233,6 +243,7 @@ jobs:
           # The local target inventory needs the origin before Firebase reads the dotenv file.
           HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
           HHR_DEVICE_ORIGIN: ${{ vars.HHR_DEVICE_ORIGIN }}
+          HHR_GATEWAY_READY: ${{ vars.HHR_GATEWAY_READY }}
         run: |
           FUNCTION_TARGETS="$(node scripts/list-firebase-function-targets.mjs)"
           echo "Deploying Firebase function targets: ${FUNCTION_TARGETS}"
@@ -247,6 +258,7 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase/service-account.json
           HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
           HHR_DEVICE_ORIGIN: ${{ vars.HHR_DEVICE_ORIGIN }}
+          HHR_GATEWAY_READY: ${{ vars.HHR_GATEWAY_READY }}
         run: |
           node scripts/capture-firebase-functions-list.mjs \
             --project hhr-pruebas \

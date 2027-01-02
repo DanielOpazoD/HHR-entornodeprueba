@@ -1,4 +1,5 @@
 import React from 'react';
+import { useStorageImage } from '@/hooks/useStorageImage';
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ReminderLinkComposer } from '@/features/reminders/components/admin/ReminderLinkComposer';
@@ -58,7 +59,10 @@ const ReminderTabEditorRow: React.FC<ReminderTabEditorRowProps> = ({
   const imageRemoved = Boolean(imageChange.removeImage);
   const savedImageUrl = tab.imageUrl ?? '';
   const filePreviewUrl = useImageFilePreviewUrl(imageFile);
-  const previewUrl = imageFile ? filePreviewUrl : imageRemoved ? '' : savedImageUrl;
+  const preview = useStorageImage(
+    imageFile ? filePreviewUrl : imageRemoved ? '' : savedImageUrl,
+    'reminders'
+  );
   const hasImage = Boolean(imageFile) || (Boolean(savedImageUrl) && !imageRemoved);
   const messageTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -169,9 +173,14 @@ const ReminderTabEditorRow: React.FC<ReminderTabEditorRowProps> = ({
         )}
       </div>
 
-      {previewUrl && (
+      {preview.failed && (
+        <button type="button" onClick={preview.retry}>
+          Reintentar vista previa
+        </button>
+      )}
+      {preview.url && (
         <img
-          src={previewUrl}
+          src={preview.url}
           alt={`Vista previa de la pestaña ${position}`}
           className="max-h-44 w-full rounded-lg border border-slate-100 bg-slate-50 object-contain"
         />

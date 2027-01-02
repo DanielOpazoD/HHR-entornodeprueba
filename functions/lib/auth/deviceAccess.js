@@ -8,6 +8,7 @@ const {
 } = require('node:crypto');
 const { POLICY } = require('./deviceSession');
 const { GENERAL_LOGIN_ROLES } = require('./authConfig');
+const { readPolicy, administer, gatewayCredential } = require('./networkPolicy');
 
 const hash = (/** @type {string | Buffer} */ value) => createHash('sha256').update(value).digest();
 const reject = () => {
@@ -69,7 +70,7 @@ function verifyAssertion(assertion, key, challenge, origin) {
 }
 
 /**
- * @param {{auth: import('firebase-admin/auth').Auth, firestore: import('firebase-admin/firestore').Firestore, resolveRole: ResolveRoleForEmailFn}} services
+ * @param {{auth: import('firebase-admin/auth').Auth, firestore: import('firebase-admin/firestore').Firestore, resolveRole: ResolveRoleForEmailFn, gatewayReady?: boolean}} services
  * @param {any} envelope
  * @param {string} origin
  */
@@ -83,6 +84,9 @@ async function authorizeDevice(services, envelope, origin) {
   const { uid, auth_time: authTime } = token;
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !Number.isSafeInteger(authTime) || authTime <= 0)
     reject();
+  if (payload.action === 'settings' || payload.action === 'update') {
+    return administer(services, token, ip, payload);
+  }
   const role = await services.resolveRole(
     token.email ?? '',
     { auth: { uid, token } },
@@ -229,11 +233,34 @@ function createDeviceAccess(services) {
           process.env.HHR_DEVICE_BRIDGE_SECRET ?? '',
           Date.now()
         );
-        const result = await authorizeDevice(
-          services,
-          envelope,
-          process.env.HHR_DEVICE_ORIGIN ?? ''
-        );
+        let result;
+        if (envelope.scope === 'gateway') {
+          const policy = (await services.firestore.doc(POLICY).get()).data() ?? {};
+          const { flags } = readPolicy(policy);
+          if (envelope.payload.action === 'status') {
+            result = flags;
+          } else {
+            const { service } = envelope.payload;
+            if (service !== 'firestore' && service !== 'storage') return reject();
+            if (service === 'firestore' ? !flags.firestore : !flags.storage) return reject();
+            const bearer = /^Bearer (\S+)$/.exec(envelope.authorization ?? '');
+            if (!bearer?.[1]) return reject();
+            const token = await services.auth.verifyIdToken(bearer[1], true);
+            result = await gatewayCredential(services, token, envelope.ip, policy);
+          }
+        } else {
+          result = await authorizeDevice(
+            {
+              ...services,
+              gatewayReady:
+                process.env.HHR_GATEWAY_READY === 'true' &&
+                envelope.managed === true &&
+                Boolean(process.env.HHR_GATEWAY_FIREBASE_API_KEY),
+            },
+            envelope,
+            process.env.HHR_DEVICE_ORIGIN ?? ''
+          );
+        }
         response.json(result);
       } catch {
         response.status(403).json({ error: 'Acceso denegado' });

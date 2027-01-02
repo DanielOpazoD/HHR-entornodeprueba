@@ -96,6 +96,96 @@ describe('Storage Security Rules - clinical attachments', () => {
     }
   });
 
+  it('bloquea el acceso directo con Storage protegido y conserva la autorización de la cuenta', async () => {
+    const uid = 'storage-gateway';
+    const email = 'gateway@example.test';
+    const authTime = Math.floor(Date.now() / 1000);
+    const token = { email, auth_time: authTime };
+    const direct = testEnv.authenticatedContext(uid, token).storage();
+    const proxy = testEnv
+      .authenticatedContext(uid, {
+        ...token,
+        firebase: { sign_in_provider: 'custom' },
+        hhrGateway: true,
+        hhrGatewayProvider: 'google.com',
+        hhrGatewayLogin: authTime,
+      })
+      .storage();
+    const path = storagePath.replace('att_1', 'att_gateway');
+    try {
+      await testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'config/roles'), { [email]: 'admin' });
+        await setDoc(doc(admin.firestore(), 'config/individualAccounts'), {
+          networkControls: { storage: true },
+          deviceMode: 'enforce',
+          deviceSessions: { [uid]: { authTime, expiresAt: Date.now() + 600000 } },
+        });
+      });
+      await assertFails(
+        uploadClinicalAttachment(direct, path, new Uint8Array(32), 'application/pdf')
+      );
+      await assertSucceeds(
+        uploadClinicalAttachment(proxy, path, new Uint8Array(32), 'application/pdf')
+      );
+      await assertFails(getBytes(ref(direct, path)));
+      await assertSucceeds(getBytes(ref(proxy, path)));
+    } finally {
+      await testEnv.clearFirestore();
+    }
+  });
+
+  it('conserva propietario, lector y administrador durante OFF → ON → OFF de imágenes', async () => {
+    const bucketUser = (uid: string, delegated = false) =>
+      testEnv
+        .authenticatedContext(uid, {
+          email: uid + '@example.test',
+          firebase: { sign_in_provider: delegated ? 'custom' : 'google.com' },
+          ...(delegated
+            ? { hhrGateway: true, hhrGatewayProvider: 'google.com', hhrGatewayLogin: 123 }
+            : {}),
+        })
+        .storage();
+    const setStorage = (storage: boolean) =>
+      testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'config/roles'), {
+          'owner@example.test': 'admin',
+          'reader@example.test': 'viewer',
+        });
+        await setDoc(doc(admin.firestore(), 'config/individualAccounts'), {
+          networkControls: { storage, firestore: false },
+        });
+      });
+    const avatar = 'user-avatars/owner/avatar';
+    const banner = 'reminders/hhr/test/tab-t1-imagen.png';
+    const direct = bucketUser('owner');
+    const owner = bucketUser('owner', true);
+    const viewer = bucketUser('reader', true);
+    const upload = (storage: typeof direct, path: string) =>
+      uploadBytes(ref(storage, path), new Uint8Array(24), { contentType: 'image/png' });
+    try {
+      await setStorage(false);
+      for (const path of [avatar, banner]) await assertSucceeds(upload(direct, path));
+      await setStorage(true);
+      for (const path of [avatar, banner]) {
+        await assertFails(getBytes(ref(direct, path)));
+        await assertFails(upload(direct, path));
+        await assertFails(deleteObject(ref(direct, path)));
+        await assertSucceeds(getBytes(ref(owner, path)));
+        await assertSucceeds(upload(owner, path));
+        await assertFails(upload(viewer, path));
+        await assertFails(deleteObject(ref(viewer, path)));
+      }
+      await assertFails(getBytes(ref(viewer, avatar)));
+      await assertSucceeds(getBytes(ref(viewer, banner)));
+      await assertSucceeds(deleteObject(ref(owner, banner)));
+      await setStorage(false);
+      await assertSucceeds(getBytes(ref(direct, avatar)));
+      await assertSucceeds(deleteObject(ref(direct, avatar)));
+    } finally {
+      await testEnv.clearFirestore();
+    }
+  });
+
   it('evalúa el permiso de equipo y la cuenta individual dentro de dos lecturas', async () => {
     const authTime = Math.floor(Date.now() / 1000);
     const uid = 'hhrn_storage_account';

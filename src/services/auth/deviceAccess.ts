@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { usesFirebaseGateway } from '@/services/firebase-runtime/firebaseGateway';
 import { createAuthError } from './authShared';
 
 type StartResult =
@@ -12,7 +13,7 @@ function encode(buffer: ArrayBuffer): string {
     .replace(/=+$/, '');
 }
 
-async function exchange<T>(user: User, payload: object): Promise<T> {
+export async function exchange<T>(user: User, payload: object): Promise<T> {
   const result = await fetch('/.netlify/functions/device-access', {
     method: 'POST',
     cache: 'no-store',
@@ -79,16 +80,36 @@ async function verifyDevice(user: User): Promise<number> {
 // The popup and Firebase observer can resolve the same login concurrently.
 const checks = new WeakMap<User, Promise<number>>();
 
-export const deviceAccessEnabled = import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true';
+const managed = usesFirebaseGateway();
+export const deviceAccessEnabled = managed || import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true';
 
-export async function requireDeviceAccess(user: User): Promise<void> {
-  if (!deviceAccessEnabled) return;
+async function admission(user: User, force: boolean): Promise<number> {
+  if (managed && !force) {
+    const status = await fetch('/api/hhr-firebase/status', {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!status.ok) throw new Error();
+    const flags = await status.json();
+    if (flags.device === false) return 0;
+    if (flags.device !== true) throw new Error();
+  }
+  return verifyDevice(user);
+}
+
+export async function requireDeviceAccess(user: User, force = false): Promise<void> {
+  if (!deviceAccessEnabled && !force) return;
   const existing = checks.get(user);
-  if (existing && (await existing) > Date.now()) return;
-  const pending = checks.get(user) === existing ? verifyDevice(user) : checks.get(user)!;
+  if (existing && !force) {
+    const expires = await existing;
+    if (expires === 0 || expires > Date.now()) return;
+  }
+  const pending = checks.get(user) === existing ? admission(user, force) : checks.get(user)!;
   checks.set(user, pending);
   try {
-    if ((await pending) <= Date.now()) throw new Error();
+    const expires = await pending;
+    if (expires !== 0 && expires <= Date.now()) throw new Error();
   } catch (error) {
     if (checks.get(user) === pending) checks.delete(user);
     if ((error as { code?: string }).code === 'auth/device-pending') throw error;

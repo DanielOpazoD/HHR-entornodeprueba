@@ -1,5 +1,6 @@
 import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import { parseEmulatorHost } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
+import { firebaseGateway } from './firebaseGateway';
 
 const FIREBASE_PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const DEFAULT_FIREBASE_PROJECT_ID = 'hhr-pruebas';
@@ -37,5 +38,8 @@ export const resolveSantiagoHttpEndpoint = (
       return `http://${emulator.host}:${emulator.port}/${projectId}/southamerica-west1/${functionName}${pathSuffix}`;
     }
   }
-  return `https://southamerica-west1-${projectId}.cloudfunctions.net/${functionName}${pathSuffix}`;
+  const endpoint =
+    firebaseGateway(projectId, 'functions') ??
+    `https://southamerica-west1-${projectId}.cloudfunctions.net`;
+  return `${endpoint}/${functionName}${pathSuffix}`;
 };
