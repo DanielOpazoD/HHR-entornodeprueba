@@ -1,9 +1,5 @@
 import { buildVisibleBeds } from '@/tests/support/visibleBeds';
 import {
-  firstBottomMenuIndex,
-  injectPendingClinicalCribCreateRows,
-} from '@/features/census/controllers/censusTableBodyController';
-import {
   getCensusHeaderColumns,
   hasCustomCensusWidths,
   resolveCensusTableProjection,
@@ -11,6 +7,8 @@ import {
 import { DEFAULT_COLUMN_WIDTHS } from '@/services/storage/tableConfigDefaults';
 import {
   buildCensusBedRows,
+  firstBottomMenuIndex,
+  injectPendingClinicalCribCreateRows,
   resolveVisibleBedTypes,
 } from '@/features/census/controllers/censusTableViewController';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';

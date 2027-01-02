@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveClinicalInitialBlockEditorPosition } from '@/features/census/controllers/clinicalInitialBlockEditorPosition';
+import { resolveClinicalInitialBlockEditorPosition } from '@/features/census/controllers/clinicalInitialBlockEditorController';
 
 const makeRect = (top: number, left: number, width: number, height: number) => ({
   top,

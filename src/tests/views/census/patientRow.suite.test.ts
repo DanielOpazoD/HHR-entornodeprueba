@@ -1,11 +1,11 @@
-import type { PatientRowRuntime } from '@/features/census/components/patient-row/patientRowRuntimeContracts';
+import type { PatientRowRuntime } from '@/features/census/components/patient-row/patientRowContracts';
 import {
   executeToggleBedModeController,
   executeToggleClinicalCribController,
   executeToggleCompanionCribController,
-} from '@/features/census/controllers/patientRowBedConfigController';
+} from '@/features/census/controllers/patientBedConfigCardController';
 import { buildPatientRowBindings } from '@/features/census/controllers/patientRowBindingsController';
-import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
+import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowMainViewController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { BedType } from '@/types/domain/beds';
 import { describe, expect, it, vi } from 'vitest';

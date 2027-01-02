@@ -12,6 +12,7 @@ import { ClipboardList, FileText, FlaskConical, ScanLine, type LucideIcon } from
 import { useAnchoredRadialRing } from '@/features/census/hooks/useAnchoredRadialRing';
 
 import {
+  CLINICAL_ACCESS_ICON_SRC,
   RADIAL_ARROW_SECTORS,
   RADIAL_BADGE_RADIUS,
   RADIAL_CORE_RADIUS,
@@ -27,7 +28,6 @@ import {
   resolveRadialCenter,
   type ClinicalAccessSector,
 } from './clinicalAccessRadialGeometry';
-import { CLINICAL_ACCESS_ICON_SRC } from './patientClinicalAccessIcons';
 import './clinicalAccessRadial.css';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 

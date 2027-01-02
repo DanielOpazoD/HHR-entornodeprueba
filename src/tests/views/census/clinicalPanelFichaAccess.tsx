@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { openClinicalPanel } from '@/features/census/components/patient-row/useActiveClinicalPanel';
+import { openClinicalPanel } from '@/features/census/components/patient-row/ClinicalPanelTrigger';
 
 /**
  * Places a panel where the census does: in the «Accesos» cell, beside the

@@ -65,8 +65,10 @@ vi.mock('@/features/census/components/PatientHospitalizationReportsDialog', () =
   },
 }));
 
-import { ClinicalPanelTrigger } from '@/features/census/components/patient-row/ClinicalPanelTrigger';
-import { openClinicalPanel } from '@/features/census/components/patient-row/useActiveClinicalPanel';
+import {
+  ClinicalPanelTrigger,
+  openClinicalPanel,
+} from '@/features/census/components/patient-row/ClinicalPanelTrigger';
 import { FichaAccess } from '@/tests/views/census/clinicalPanelFichaAccess';
 
 /** The «Ficha clínica» access opens a panel by its bed and episode. */

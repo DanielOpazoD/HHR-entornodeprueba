@@ -12,7 +12,7 @@ import {
   resolveRadialCenter,
 } from '@/features/census/components/patient-row/clinicalAccessRadialGeometry';
 import { collectDuplicateActiveEpisodeIds } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
-import { applyTransferStateUpdate } from '@/features/census/controllers/censusTransferStateController';
+import { applyTransferStateUpdate } from '@/features/census/controllers/censusModalStateController';
 import {
   buildTransferRowActions,
   getTransferCenterLabel,
@@ -24,12 +24,12 @@ import {
   buildRegisterContentProps,
   resolveCensusDayView,
   resolveCensusViewBranch,
-} from '@/features/census/controllers/censusViewController';
+} from '@/features/census/controllers/censusOperationalStateController';
 import {
   buildBedEpisodeBindings,
   mapClinicalDocumentCountsToBeds,
-} from '@/features/census/controllers/clinicalDocumentPresenceController';
-import type { BedEpisodeBinding } from '@/features/census/controllers/clinicalDocumentPresenceController';
+  type BedEpisodeBinding,
+} from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';

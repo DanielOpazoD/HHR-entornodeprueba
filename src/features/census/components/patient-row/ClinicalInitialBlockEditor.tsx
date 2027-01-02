@@ -17,16 +17,15 @@ import { TreatingPhysicianSelect } from './TreatingPhysicianSelect';
 import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { useClinicalDraftRecovery } from './useClinicalDraftRecovery';
-import { useClinicalDraftGuard } from './useClinicalDraftGuard';
+import { useClinicalDraftGuard, useClinicalDraftRecovery } from './useClinicalDraftRecovery';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import type { PatientRowSaveResult } from '@/features/census/components/patient-row/inputCellTypes';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
-import { resolveClinicalInitialBlockEditorPosition } from '@/features/census/controllers/clinicalInitialBlockEditorPosition';
 import {
   buildClinicalInitialBlockDraft,
   buildClinicalInitialBlockPatch,
   isKnownSpecialtyOption,
+  resolveClinicalInitialBlockEditorPosition,
   type ClinicalInitialBlockDraft,
 } from '@/features/census/controllers/clinicalInitialBlockEditorController';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';

@@ -4,7 +4,6 @@ import type { TableColumnConfig } from '@/context/TableConfigContext';
 import { CensusMovementSectionLayout } from '@/features/census/components/CensusMovementSectionLayout';
 import { CensusResetDayMenuEntry } from '@/features/census/components/CensusTableHeader';
 import { EmptyBedRow } from '@/features/census/components/EmptyBedRow';
-import { ClinicalActionButton } from '@/features/census/components/patient-row/ClinicalActionButton';
 import { ClinicalAlertsViewCell } from '@/features/census/components/patient-row/ClinicalAlertsViewCell';
 import { DeviceHistoryModal } from '@/features/census/components/patient-row/DeviceHistoryModal';
 import { FluidBalanceDetail } from '@/features/census/components/patient-row/FluidBalanceDetail';
@@ -12,7 +11,10 @@ import {
   IsolationBadge,
   resolveIsolationDescription,
 } from '@/features/census/components/patient-row/IsolationBadge';
-import { PatientDocumentManagerButton } from '@/features/census/components/patient-row/PatientDocumentManagerButton';
+import {
+  ClinicalActionButton,
+  PatientDocumentManagerButton,
+} from '@/features/census/components/patient-row/PatientDocumentManagerButton';
 import { ScoresCell } from '@/features/census/components/patient-row/ScoresCell';
 import { VitalsCell } from '@/features/census/components/patient-row/VitalsCell';
 import { resolveResetDayMenuEntryState } from '@/features/census/controllers/censusResetDayController';

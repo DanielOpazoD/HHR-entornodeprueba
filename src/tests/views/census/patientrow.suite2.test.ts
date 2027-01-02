@@ -3,7 +3,6 @@ import {
   hasPendingSpecialty,
   isCurrentSpecialtyCandidate,
 } from '@/features/census/components/specialty-round/specialtyRoundModel';
-import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
 import {
   buildOccupiedPatientRowIndicators,
   EMPTY_PATIENT_ROW_INDICATORS,
@@ -19,12 +18,11 @@ import {
   derivePatientRowState,
   resolvePatientMainRowActionsAvailability,
   resolvePatientMainRowClassName,
-  shouldShowBedTypeToggle,
-} from '@/features/census/controllers/patientRowMainViewController';
-import {
+  resolvePatientRowCapabilities,
   resolvePatientRowDemographicsBinding,
   resolvePatientRowModalMountState,
-} from '@/features/census/controllers/patientRowModalRenderController';
+  shouldShowBedTypeToggle,
+} from '@/features/census/controllers/patientRowMainViewController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { PatientData } from '@/types/domain/patient';
 import { describe, expect, it, vi } from 'vitest';

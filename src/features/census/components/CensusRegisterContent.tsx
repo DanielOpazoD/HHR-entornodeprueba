@@ -41,7 +41,7 @@ import {
 } from './clinical-explorer/clinicalExplorerStore';
 import { ClinicalExplorerLaunchContext } from './clinical-explorer/clinicalExplorerLaunch';
 import { useActiveFeature } from '@/hooks/useActiveFeature';
-import { listCensusExamRequestCandidates } from '@/features/census/controllers/censusExamRequestController';
+import { listCensusExamRequestCandidates } from '@/features/census/components/exam-request/examRequestPatientIdentity';
 import {
   CensusExamOrderDateContext,
   CensusExamRequestCandidatesContext,

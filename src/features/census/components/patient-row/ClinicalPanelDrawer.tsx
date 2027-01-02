@@ -19,11 +19,21 @@ import { useNotification } from '@/context/UIContext';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import { EvolutionCard, IndicationDayCard } from './ClinicalPanelSections';
-import { isPrintableMedicalEvolution } from './clinicalEvolutionPrint';
-import { useMedicalEvolutionPrint } from './useMedicalEvolutionPrint';
-import { ClinicalPanelHistoryPrintButton } from './ClinicalPanelHistoryPrintButton';
-import { ClinicalPanelHeading } from './ClinicalPanelHeading';
-import { RayenEncounterButton } from './RayenEncounterButton';
+import { isPrintableMedicalEvolution, useMedicalEvolutionPrint } from './clinicalEvolutionPrint';
+import {
+  ClinicalPanelHistoryPrintButton,
+  ClinicalPanelPrescriptionButton,
+  ClinicalPanelProfessionTabs,
+  RayenEncounterButton,
+  type EvolutionFilter,
+} from './ClinicalPanelDrawerControls';
+import {
+  ClinicalPanelHeading,
+  clinicalPanelDrawerClass,
+  clinicalPanelHeaderClass,
+  readClinicalPanelWidePreference,
+  writeClinicalPanelWidePreference,
+} from './ClinicalPanelHeading';
 import { PatientDocumentManagerButton } from './PatientDocumentManagerButton';
 import { useClinicalPanelSnapshot } from './useClinicalPanelSnapshot';
 import {
@@ -31,14 +41,6 @@ import {
   requestRayenExtensionHealth,
 } from '@/features/rayen-import/clinical-panel';
 import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
-import { ClinicalPanelPrescriptionButton } from './ClinicalPanelPrescriptionButton';
-import { ClinicalPanelProfessionTabs, type EvolutionFilter } from './ClinicalPanelProfessionTabs';
-import {
-  clinicalPanelDrawerClass,
-  clinicalPanelHeaderClass,
-  readClinicalPanelWidePreference,
-  writeClinicalPanelWidePreference,
-} from './clinicalPanelWidthPreference';
 
 /** Static placeholders occupy the same reading area as the first clinical notes. */
 const ClinicalPanelLoadingContent: React.FC = () => (

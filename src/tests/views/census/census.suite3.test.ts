@@ -30,8 +30,10 @@ import {
   resolveMovementDisplayDate,
   resolveMovementDisplayDateLabel,
 } from '@/features/census/controllers/censusMovementDatePresentationController';
-import { buildMovementRowActions } from '@/features/census/controllers/censusMovementRowActionsController';
-import { resolveMovementSectionState } from '@/features/census/controllers/censusMovementTableHeaders';
+import {
+  buildMovementRowActions,
+  resolveMovementSectionState,
+} from '@/features/census/controllers/censusMovementTableHeaders';
 import {
   resolveRecipientEdit,
   resolveBulkRecipients,

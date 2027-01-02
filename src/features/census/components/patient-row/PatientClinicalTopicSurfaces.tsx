@@ -10,7 +10,7 @@ import React from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
 import { ClinicalPanelTrigger } from './ClinicalPanelTrigger';
-import { resolveNameInputState } from './nameInputController';
+import { resolveNameInputState } from '@/features/census/controllers/patientRowInputController';
 
 const LabResultsViewerModal = lazyWithRetry(() =>
   import('@/features/laboratory').then(module => ({

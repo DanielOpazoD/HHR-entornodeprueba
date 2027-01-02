@@ -1,7 +1,9 @@
 import type { TransferData } from '@/types/domain/movements';
-import { buildCensusMovementTableHeaders } from './censusMovementTableHeaders';
+import {
+  buildCensusMovementTableHeaders,
+  buildMovementRowActions,
+} from './censusMovementTableHeaders';
 import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
-import { buildMovementRowActions } from '@/features/census/controllers/censusMovementRowActionsController';
 import {
   resolveAccreditedClinicalEpisodeId,
   type AccreditedEpisodeId,

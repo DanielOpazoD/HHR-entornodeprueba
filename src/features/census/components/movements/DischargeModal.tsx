@@ -15,8 +15,8 @@ import type { DischargeTarget } from '@/types/movements';
 import {
   shouldShowBabyStatus,
   shouldShowMotherStatus,
-} from '@/features/census/controllers/dischargeModalController';
-import { useDischargeModalForm } from '@/features/census/components/movements/useDischargeModalForm';
+  useDischargeModalForm,
+} from '@/features/census/components/movements/useDischargeModalForm';
 import type { DischargeModalProps } from '@/features/census/types/censusActionModalContracts';
 
 export const DischargeModal: React.FC<DischargeModalProps> = ({

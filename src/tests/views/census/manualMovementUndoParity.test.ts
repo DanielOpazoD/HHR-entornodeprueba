@@ -6,18 +6,20 @@ import {
   prepareDailyRecordForPersistence,
   preparePatchedRecordPersistence,
 } from '@/services/repositories/dailyRecordPersistencePreparation';
-import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/censusCmaController';
-import { buildUndoCmaPatch } from '@/features/census/controllers/cmaUndoPatchUseCase';
+import {
+  buildCmaEpisodeMovementFields,
+  buildUndoCmaPatch,
+} from '@/features/census/controllers/censusCmaController';
 import { buildDischarge } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import {
   resolveAddDischargeMovement,
   resolveAddTransferMovement,
 } from '@/features/census/controllers/patientMovementCreationController';
-import { resolveUndoPatientMovement } from '@/features/census/controllers/patientMovementUndoController';
 import {
   resolveApplyUndoDischargeRecord,
   resolveApplyUndoTransferRecord,
-} from '@/features/census/controllers/patientMovementUndoMutationController';
+  resolveUndoPatientMovement,
+} from '@/features/census/controllers/patientMovementUndoController';
 import { getActiveMovements } from '@/domain/movements/movementTombstonePolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData, TransferData } from '@/types/domain/movements';

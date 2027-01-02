@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { resolvePatientRowModalMountState } from '@/features/census/controllers/patientRowModalRenderController';
+import { resolvePatientRowModalMountState } from '@/features/census/controllers/patientRowMainViewController';
 
 import { buildOccupiedPatientRowIndicators } from '../controllers/patientRowIndicatorsController';
 import { PatientSubRowView } from './patient-row/PatientSubRowView';

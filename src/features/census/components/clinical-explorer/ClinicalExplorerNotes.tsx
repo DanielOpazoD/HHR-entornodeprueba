@@ -9,8 +9,10 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 // Same order as the clinical drawer: their shared chunk takes its name from the module that runs
 // last, and the precache leaves out the online-only `useClinicalPanelSnapshot` chunk by that name.
 import { EvolutionCard } from '../patient-row/ClinicalPanelSections';
-import { isPrintableMedicalEvolution } from '../patient-row/clinicalEvolutionPrint';
-import { useMedicalEvolutionPrint } from '../patient-row/useMedicalEvolutionPrint';
+import {
+  isPrintableMedicalEvolution,
+  useMedicalEvolutionPrint,
+} from '../patient-row/clinicalEvolutionPrint';
 import { useClinicalPanelSnapshot, type PanelState } from '../patient-row/useClinicalPanelSnapshot';
 import {
   AreaCard,

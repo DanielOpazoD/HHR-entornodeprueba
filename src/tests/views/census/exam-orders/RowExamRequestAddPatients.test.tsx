@@ -13,8 +13,8 @@ import {
   CensusExamRequestCandidatesContext,
 } from '@/features/census/components/exam-orders/examOrderContext';
 import { closeExamOrderRequest } from '@/features/census/components/exam-orders/examOrderSelectionStore';
-import { listCensusExamRequestCandidates } from '@/features/census/controllers/censusExamRequestController';
-import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
+import { listCensusExamRequestCandidates } from '@/features/census/components/exam-request/examRequestPatientIdentity';
+import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowMainViewController';
 
 vi.mock('@/features/census/components/exam-request/examRequestPrintController', () => ({
   runExamRequestPrint: vi.fn(),

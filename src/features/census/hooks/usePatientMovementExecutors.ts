@@ -21,13 +21,11 @@ import type {
 } from '@/features/census/controllers/patientMovementCreationController';
 import type { PatientMovementRuntime } from '@/features/census/controllers/patientMovementRuntimeController';
 import {
+  getUndoMovementErrorMessage,
   resolveUndoPatientMovement,
+  type UndoMovementKind,
   type UndoPatientMovementErrorCode,
 } from '@/features/census/controllers/patientMovementUndoController';
-import {
-  getUndoMovementErrorMessage,
-  type UndoMovementKind,
-} from '@/features/census/controllers/patientMovementUndoErrorPresentation';
 import type { UndoMovementDescriptor } from '@/features/census/controllers/patientMovementSelectionController';
 
 export type MovementKind = 'discharge' | 'transfer';

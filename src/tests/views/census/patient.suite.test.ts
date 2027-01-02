@@ -5,11 +5,11 @@ import {
 } from '@/features/census/controllers/patientActionMenuController';
 import {
   buildPatientBedConfigCardState,
+  buildPatientBedConfigSections,
   calculateBedOperationalDays,
   resolvePatientBedIndicators,
 } from '@/features/census/controllers/patientBedConfigCardController';
-import { buildPatientBedConfigSections } from '@/features/census/controllers/patientBedConfigSectionsController';
-import { resolvePatientClinicalTopics } from '@/features/census/controllers/patientClinicalTopicsController';
+import { resolvePatientClinicalTopics } from '@/features/census/controllers/clinicalExplorerController';
 import {
   buildPatientActionSectionBinding,
   buildPatientClinicalAccessBinding,

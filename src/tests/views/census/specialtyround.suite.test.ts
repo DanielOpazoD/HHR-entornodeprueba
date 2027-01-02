@@ -20,7 +20,7 @@ import {
 import {
   buildTransferValidationErrors,
   resolveTransferMethodChangeEffects,
-} from '@/features/census/controllers/transferModalController';
+} from '@/features/census/components/movements/useTransferModalForm';
 import {
   applyTransferPaperworkAction,
   buildTransferPaperworkDraft,

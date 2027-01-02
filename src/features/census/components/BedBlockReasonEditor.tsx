@@ -1,9 +1,27 @@
 import React, { useId, useState } from 'react';
 import clsx from 'clsx';
+import { BedBlockSchema } from '@/features/census/domain/inputSchemas';
 import {
-  BED_BLOCK_QUICK_REASONS,
-  validateBedManagerReason,
-} from '@/features/census/controllers/bedManagerModalController';
+  failWithCode,
+  ok,
+  type ControllerResult,
+} from '@/features/census/controllers/controllerResult';
+
+export type BedManagerReasonValidationErrorCode = 'INVALID_REASON';
+
+export const BED_BLOCK_QUICK_REASONS = ['Aislamiento', 'Mantención', 'Aseo terminal'] as const;
+
+export const validateBedManagerReason = (
+  reason: string
+): ControllerResult<string, BedManagerReasonValidationErrorCode> => {
+  const trimmed = reason.trim();
+  const parsed = BedBlockSchema.safeParse({ reason: trimmed });
+  if (!parsed.success) {
+    return failWithCode('INVALID_REASON', parsed.error.issues[0]?.message || 'Motivo inválido');
+  }
+
+  return ok(trimmed);
+};
 
 interface BedBlockReasonEditorProps {
   /** Reason already on the bed; empty when blocking a free bed. */

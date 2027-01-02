@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { REGULAR_BEDS, BEDS } from '@/constants/beds';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import { buildNursingWorkSheet } from '@/features/census/controllers/nursingWorkSheetPrint';
+import { buildNursingWorkSheet } from '@/features/census/components/NursingWorkSheetDialog';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 
 const guide = { date: '2026-12-31', shift: 'night' as const, nurses: 'Uno & Dos' };

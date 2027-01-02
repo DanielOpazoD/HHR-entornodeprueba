@@ -1,29 +1,170 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { PatientData } from '@/types/domain/patient';
 import type { PatientFieldValue } from '@/types/valueTypes';
+import type { ConfirmedBedOccupantIdentity } from '@/types/domain/intentionalBedClear';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useConfirmDialog } from '@/context/UIContext';
+import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
+import {
+  executeToggleBedModeController,
+  executeToggleClinicalCribController,
+  executeToggleCompanionCribController,
+} from '@/features/census/controllers/patientBedConfigCardController';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 import { derivePatientRowState } from '../../controllers/patientRowMainViewController';
 import { buildPatientRowBindings } from '../../controllers/patientRowBindingsController';
 import type { PatientRowSaveResult } from './inputCellTypes';
 import type {
-  PatientRowProps,
   PatientActionMenuIndicators,
-  PatientRowPatientField,
-  PatientRowPatientPatch,
-} from './patientRowContracts';
-import type {
+  PatientRowBedConfigActions,
   PatientRowBindings,
   PatientRowInputHandlers,
   PatientRowModalSavers,
+  PatientRowPatientField,
+  PatientRowPatientPatch,
+  PatientRowProps,
   PatientRowRuntime,
-} from './patientRowRuntimeContracts';
-import { usePatientRowBedConfigActions } from './usePatientRowBedConfigActions';
+  PatientRowUiState,
+} from './patientRowContracts';
 import {
   usePatientRowCribInputHandlers,
   usePatientRowMainInputHandlers,
 } from './usePatientRowInputHandlers';
-import { usePatientRowUiState } from './usePatientRowUiState';
+
+type PatientRowModalKind =
+  'demographics' | 'clinicalDocuments' | 'examRequest' | 'imagingRequest' | 'history' | null;
+
+type PatientRowModalName = Exclude<PatientRowModalKind, null>;
+
+export const usePatientRowUiState = (): PatientRowUiState => {
+  const [activeModal, setActiveModal] = useState<PatientRowModalKind>(null);
+
+  const openModal = useCallback((modal: PatientRowModalName) => {
+    setActiveModal(modal);
+  }, []);
+
+  const closeModal = useCallback((modal: PatientRowModalName) => {
+    setActiveModal(current => (current === modal ? null : current));
+  }, []);
+
+  return useMemo(
+    () => ({
+      showDemographics: activeModal === 'demographics',
+      showClinicalDocuments: activeModal === 'clinicalDocuments',
+      showExamRequest: activeModal === 'examRequest',
+      showImagingRequest: activeModal === 'imagingRequest',
+      showHistory: activeModal === 'history',
+      openDemographics: () => openModal('demographics'),
+      closeDemographics: () => closeModal('demographics'),
+      openClinicalDocuments: () => openModal('clinicalDocuments'),
+      closeClinicalDocuments: () => closeModal('clinicalDocuments'),
+      openExamRequest: () => openModal('examRequest'),
+      closeExamRequest: () => closeModal('examRequest'),
+      openImagingRequest: () => openModal('imagingRequest'),
+      closeImagingRequest: () => closeModal('imagingRequest'),
+      openHistory: () => openModal('history'),
+      closeHistory: () => closeModal('history'),
+    }),
+    [activeModal, closeModal, openModal]
+  );
+};
+
+interface UsePatientRowBedConfigActionsParams {
+  bedId: string;
+  isCunaMode: boolean;
+  hasCompanion: boolean;
+  hasClinicalCrib: boolean;
+  clinicalCrib?: PatientData;
+  getRecordLastUpdated?: () => string | undefined;
+  updatePatient: (
+    bedId: string,
+    field: 'bedMode' | 'hasCompanionCrib',
+    value: 'Cama' | 'Cuna' | boolean
+  ) => void;
+  updateClinicalCrib: (
+    bedId: string,
+    field: 'create' | 'remove',
+    value?: undefined,
+    confirmedLastUpdated?: string,
+    confirmedOccupant?: ConfirmedBedOccupantIdentity
+  ) => void | Promise<boolean>;
+  confirm: (options: ControllerConfirmDescriptor) => Promise<boolean>;
+  alert: (message: string, title?: string) => Promise<void>;
+}
+
+export const usePatientRowBedConfigActions = ({
+  bedId,
+  isCunaMode,
+  hasCompanion,
+  hasClinicalCrib,
+  clinicalCrib,
+  getRecordLastUpdated,
+  updatePatient,
+  updateClinicalCrib,
+  confirm,
+  alert: showAlert,
+}: UsePatientRowBedConfigActionsParams): PatientRowBedConfigActions => {
+  const toggleBedMode = useCallback(async () => {
+    await executeToggleBedModeController({
+      bedId,
+      isCunaMode,
+      hasCompanion,
+      updatePatient,
+      confirm,
+    });
+  }, [bedId, confirm, hasCompanion, isCunaMode, updatePatient]);
+
+  const toggleCompanionCrib = useCallback(async () => {
+    await executeToggleCompanionCribController({
+      bedId,
+      isCunaMode,
+      hasCompanion,
+      updatePatient,
+      alert: showAlert,
+    });
+  }, [bedId, hasCompanion, isCunaMode, showAlert, updatePatient]);
+
+  const toggleClinicalCrib = useCallback(() => {
+    executeToggleClinicalCribController({
+      bedId,
+      hasClinicalCrib,
+      updateClinicalCrib,
+    });
+  }, [bedId, hasClinicalCrib, updateClinicalCrib]);
+
+  const removeClinicalCrib = useCallback(async () => {
+    // Keep this revision through confirmation so intervening writes still conflict.
+    const confirmedLastUpdated = getRecordLastUpdated?.();
+    if (!clinicalCrib || !confirmedLastUpdated) {
+      await showAlert(
+        'No fue posible confirmar la versión vigente de la cuna. Recarga el censo antes de volver a intentar.',
+        'Acción bloqueada'
+      );
+      return;
+    }
+    const confirmedOccupant = buildConfirmedBedOccupantIdentity(clinicalCrib);
+    const confirmed = await confirm({
+      title: 'Limpiar cuna',
+      message: '¿Está seguro de limpiar los datos de esta cuna?',
+      confirmText: 'Sí, limpiar',
+      cancelText: 'Cancelar',
+      variant: 'warning',
+    });
+    if (confirmed) {
+      await updateClinicalCrib(bedId, 'remove', undefined, confirmedLastUpdated, confirmedOccupant);
+    }
+  }, [bedId, clinicalCrib, confirm, getRecordLastUpdated, showAlert, updateClinicalCrib]);
+
+  return useMemo(
+    () => ({
+      toggleBedMode,
+      toggleCompanionCrib,
+      toggleClinicalCrib,
+      removeClinicalCrib,
+    }),
+    [removeClinicalCrib, toggleBedMode, toggleClinicalCrib, toggleCompanionCrib]
+  );
+};
 
 export interface UsePatientRowEditingHandlersParams {
   bedId: string;

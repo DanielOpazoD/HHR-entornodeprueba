@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { createRepositoryContainer, RepositoryProvider } from '@/context/RepositoryContext';
-import { ScoresDetailModal } from '@/features/census/components/patient-row/ScoresDetailModal';
-import { ScoresHistoryTable } from '@/features/census/components/patient-row/ScoresHistoryTable';
+import {
+  ScoresDetailModal,
+  ScoresHistoryTable,
+} from '@/features/census/components/patient-row/ScoresDetailModal';
 import { StatusSelect } from '@/features/census/components/patient-row/StatusSelect';
 import { UpcChecklistCell } from '@/features/census/components/patient-row/UpcChecklistCell';
 import type { EventTextHandler } from '@/features/census/components/patient-row/inputCellTypes';

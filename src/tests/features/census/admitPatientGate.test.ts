@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEmptyBedSaveAction } from '@/features/census/controllers/admitPatientGate';
+import { resolveEmptyBedSaveAction } from '@/features/census/controllers/admitPatientController';
 import type { PatientData } from '@/types/domain/patient';
 
 describe('resolveEmptyBedSaveAction', () => {

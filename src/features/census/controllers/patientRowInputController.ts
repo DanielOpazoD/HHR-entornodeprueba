@@ -1,10 +1,17 @@
 import type { CesareanLabor, DeliveryRoute, PatientData } from '@/types/domain/patient';
 
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { PatientInputSchema } from '@/features/census/domain/inputSchemas';
+import {
+  formatCensusPatientName,
+  formatPatientDisplayName,
+} from '@/features/census/domain/patientNameDisplayUtils';
 import type {
   PatientRowDeliveryPatch,
   PatientRowPatientDocumentType,
 } from '@/features/census/components/patient-row/patientRowContracts';
+import { isE2EEditableRecordOverrideEnabled } from '@/shared/runtime/e2eRuntime';
+import { normalizeNameSpacing } from '@/utils/legacyNameParts';
 
 export const resolveNextDocumentType = (
   currentType: PatientRowPatientDocumentType | undefined
@@ -67,3 +74,91 @@ export const buildPatientRowSaveScopeKey = (
  */
 export const buildClinicalCribScopeOwner = (mother: PatientData): string | undefined =>
   resolveAccreditedClinicalEpisodeId(mother);
+
+interface ResolvePatientInputCellsLockParams {
+  readOnly: boolean;
+  canEditField: ((field: keyof PatientData) => boolean) | null | undefined;
+}
+
+interface ResolvePatientRutErrorParams {
+  documentType: PatientData['documentType'];
+  rut: PatientData['rut'];
+}
+
+export const resolvePatientInputCellsLock = ({
+  readOnly,
+  canEditField,
+}: ResolvePatientInputCellsLockParams): boolean => {
+  if (isE2EEditableRecordOverrideEnabled()) {
+    return false;
+  }
+
+  if (readOnly) {
+    return true;
+  }
+
+  if (!canEditField) {
+    return true;
+  }
+
+  return !canEditField('patientName');
+};
+
+export const resolvePatientRutValidationError = ({
+  documentType,
+  rut,
+}: ResolvePatientRutErrorParams): boolean => {
+  if (rut === '-') {
+    return false;
+  }
+
+  if (documentType !== 'RUT' || !rut) {
+    return false;
+  }
+
+  return !PatientInputSchema.shape.rut.safeParse(rut).success;
+};
+
+export interface ResolveNameInputStateParams {
+  data: PatientData;
+  isSubRow?: boolean;
+  isEmpty?: boolean;
+  readOnly?: boolean;
+}
+
+export interface NameInputState {
+  fullName: string;
+  /** Visible label: an editable provisional name stays whole so typing never truncates it. */
+  displayName: string;
+  canEditInlineName: boolean;
+}
+
+export const resolveNameInputState = ({
+  data,
+  isSubRow = false,
+  isEmpty = false,
+  readOnly = false,
+}: ResolveNameInputStateParams): NameInputState => {
+  const stored = normalizeNameSpacing(data.patientName || '');
+  const parts = normalizeNameSpacing(
+    [data.firstName, data.lastName, data.secondLastName].join(' ')
+  );
+  const rut = data.rut?.trim();
+  const official = data.identityStatus
+    ? data.identityStatus === 'official'
+    : Boolean(parts && rut && rut !== '-');
+  const isProvisionalClinicalCrib = isSubRow && !official;
+  // Un nombre provisional se edita completo. Si el desglose quedó desactualizado,
+  // prevalece el nombre guardado.
+  const useParts =
+    !isProvisionalClinicalCrib && (!stored || parts.toLowerCase() === stored.toLowerCase());
+  const fullName = formatCensusPatientName(useParts ? parts : stored);
+
+  return {
+    fullName,
+    displayName: isProvisionalClinicalCrib
+      ? fullName
+      : formatCensusPatientName(formatPatientDisplayName(data)),
+    canEditInlineName: isProvisionalClinicalCrib && !readOnly && !isEmpty,
+  };
+};

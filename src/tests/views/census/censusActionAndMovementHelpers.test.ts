@@ -11,7 +11,7 @@ import {
 import {
   removeDeviceHistoryRecord,
   updateDeviceHistoryRecord,
-} from '@/features/census/components/patient-row/useDeviceHistoryEditor';
+} from '@/features/census/controllers/deviceHistoryController';
 import { resolveDischargeRowViewModel } from '@/features/census/components/DischargeRow';
 import { resolveTransferRowViewModel } from '@/features/census/components/TransferRow';
 import { DataFactory } from '@/tests/factories/DataFactory';
