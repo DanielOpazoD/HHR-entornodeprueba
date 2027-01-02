@@ -1,7 +1,7 @@
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historicalCensusSync';
+import { resolveCensusSyncTarget } from '@/shared/census/censusSyncTarget';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
 import { hasSkippedPreviousDayCorrections } from '@/features/rayen-import/workflow/confirmRayenImport';
 import {

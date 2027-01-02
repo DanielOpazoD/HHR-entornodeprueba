@@ -279,7 +279,6 @@ describe('absent D-1 patient with diagnosis-expanded discharge report', () => {
             sourceSkewMs: 0,
             egresoRows: [row, { ...row, diagnostico: 'Diagnóstico B' }],
           },
-          isHistoricalDay: false,
           invalidEpisodeIds: new Set<string>(),
           reportDate: current.date,
           dailyRecord: repository,
@@ -287,7 +286,6 @@ describe('absent D-1 patient with diagnosis-expanded discharge report', () => {
           counters: { requests: 0, cacheHits: 0, timeouts: 0 },
           measureEvidence: operation => operation(),
           evidenceClient: {
-            lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
             lookupEgresos,
             fetchStatisticalDischarge,
             fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),

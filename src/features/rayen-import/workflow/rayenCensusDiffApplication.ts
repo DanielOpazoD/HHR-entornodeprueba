@@ -1,4 +1,5 @@
 import { applyCensusImportDiff, type ApplyResult } from '../domain/applyCensusImportDiff';
+import { isWithinCrossDayLookback } from '../domain/planPreviousDayEdits';
 import { buildRayenStructuralPersistenceBase } from './rayenStructuralPersistenceBase';
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -65,7 +66,7 @@ const deferHistoricalDependentOperations = (
 ): { immediateDiff: CensusImportDiff; deferredDependentsCount: number } => {
   const historicalDischarges = diff.discharges.filter(
     entry =>
-      Boolean(entry.correctedDay && entry.correctedDay < persistenceBase.date) &&
+      isWithinCrossDayLookback(entry.correctedDay, persistenceBase.date) &&
       Boolean(persistenceBase.beds[entry.bedId]?.patientName)
   );
   if (historicalDischarges.length === 0) {
@@ -217,8 +218,7 @@ export const createRayenCensusDiffApplication =
         // through auto-merge and prevents clinical enrichment for every other patient.
         const deferredHistoricalDischarges = immediateDiff.discharges.filter(
           entry =>
-            entry.correctedDay &&
-            entry.correctedDay < record.date &&
+            isWithinCrossDayLookback(entry.correctedDay, record.date) &&
             persistenceBase.beds[entry.bedId]?.patientName &&
             (!result.record.beds[entry.bedId]?.patientName ||
               (Boolean(entry.promotedClinicalCrib) &&

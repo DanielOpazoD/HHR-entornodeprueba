@@ -1,8 +1,11 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { raceWithTimeout } from './raceWithTimeout';
-import type { CensusSyncTarget } from '../domain/historicalCensusSync';
-import { resolveCensusSyncTarget } from '../domain/historicalCensusSync';
-import { resolveSyncReportRequest, toIsoReportDate } from './reportDateHelpers';
+import { resolveCensusSyncTarget, type CensusSyncTarget } from '@/shared/census/censusSyncTarget';
+import {
+  HISTORICAL_SYNC_UNSUPPORTED_MESSAGE,
+  resolveSyncReportRequest,
+  toIsoReportDate,
+} from './reportDateHelpers';
 import type { RayenImportPolicy } from '../settings/rayenImportSettings';
 import { RAYEN_SYNC_TIME_ZONE, type RayenSyncExecutionContext } from './rayenSyncExecutionState';
 
@@ -54,6 +57,7 @@ export const prepareRayenSyncTemporalContext = async ({
   loadTimeoutMs = RAYEN_SYNC_CONTEXT_LOAD_TIMEOUT_MS,
 }: PrepareRayenSyncTemporalContextInput): Promise<PreparedRayenSyncContext> => {
   const selectedDate = toIsoReportDate(displayedRecord);
+  resolveSyncReportRequest(displayedRecord, now());
   const record = await raceWithTimeout(
     loadFreshRecord(selectedDate),
     loadTimeoutMs,
@@ -81,8 +85,11 @@ export const createRayenSyncExecutionContext = (
   requestId: string,
   policy: RayenImportPolicy
 ): RayenSyncExecutionContext => {
-  if (prepared.target.kind === 'unsupported' || prepared.target.lookbackDays === null) {
-    throw new Error('Selecciona una fecha de censo válida, actual o pasada.');
+  if (prepared.target.kind === 'historical') {
+    throw new Error(HISTORICAL_SYNC_UNSUPPORTED_MESSAGE);
+  }
+  if (prepared.target.kind !== 'current' || prepared.target.lookbackDays === null) {
+    throw new Error('Selecciona una fecha de censo válida para el día actual.');
   }
   return {
     runId: prepared.runId,
@@ -90,7 +97,7 @@ export const createRayenSyncExecutionContext = (
     selectedDate: prepared.selectedDate,
     clinicalDay: prepared.target.clinicalDay,
     timeZone: RAYEN_SYNC_TIME_ZONE,
-    target: prepared.target.kind,
+    target: 'current',
     lookbackDays: prepared.target.lookbackDays,
     baseRevision: prepared.record.lastUpdated,
     policy: Object.freeze({ ...policy }),
@@ -109,11 +116,14 @@ export const validatePreparedRayenSyncContextAtCompletion = (
   now: Date = new Date()
 ): RayenSyncTemporalValidation => {
   const completedTarget = resolveCensusSyncTarget(toIsoReportDate(context.record), now);
-  if (context.target.kind === 'unsupported' || completedTarget.kind === 'unsupported') {
+  if (context.target.kind !== 'current' || completedTarget.kind === 'unsupported') {
     return { valid: false, reason: 'unsupported', completedTarget };
   }
   if (completedTarget.clinicalDay !== context.target.clinicalDay) {
     return { valid: false, reason: 'clinical_day_changed', completedTarget };
+  }
+  if (completedTarget.kind !== 'current') {
+    return { valid: false, reason: 'unsupported', completedTarget };
   }
   return { valid: true, completedTarget };
 };

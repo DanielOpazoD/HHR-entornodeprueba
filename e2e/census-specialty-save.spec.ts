@@ -6,8 +6,11 @@ import {
 } from './fixtures/auth';
 import { installDailyRecordAuthorityRoute } from './fixtures/dailyRecordAuthorityRoute';
 import { createSpecialtyAuthority } from './fixtures/specialtyAuthority';
+import { resolveCurrentClinicalDay } from '../src/utils/clinicalDayAdmissionUtils';
 
-const E2E_DATE = process.env.E2E_FIXED_DATE ?? '2026-02-20';
+// Uses the live clinical day because specialtyAuthority executes the real server write policy
+// (including the 60-day historical write freeze) against the real wall clock.
+const E2E_DATE = resolveCurrentClinicalDay();
 const SAVE_ERROR = 'No se pudo confirmar el cambio. Revisa el dato e inténtalo de nuevo.';
 let server: Awaited<ReturnType<typeof createSpecialtyAuthority>>;
 

@@ -20,7 +20,6 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import { applyPatches } from '@/utils/patchUtils';
 import { DataFactory } from '../factories/DataFactory';
-import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { render } from './setup';
 
 const ports = {
@@ -72,22 +71,20 @@ const provisionalNewborn = (episode: string, patientName: string) =>
     admissionDate: date,
   });
 
-/** A provisional newborn saved without an episode: the read path derives its `legacy_ep_` id. */
+/** A pre-existing provisional newborn stored in Firestore with a shared derived `legacy_ep_` id. */
 const legacyNewborn = () =>
-  ensurePatientClinicalEpisodeId(
-    DataFactory.createMockPatient(bed.id, {
-      patientName: 'RN PROVISIONAL SINTETICO',
-      firstName: '',
-      lastName: '',
-      secondLastName: '',
-      rut: '',
-      identityStatus: 'provisional',
-      clinicalEpisodeId: undefined,
-      admissionDate: date,
-      firstSeenDate: date,
-      admissionTime: '07:20',
-    })
-  );
+  DataFactory.createMockPatient(bed.id, {
+    patientName: 'RN PROVISIONAL SINTETICO',
+    firstName: '',
+    lastName: '',
+    secondLastName: '',
+    rut: '',
+    identityStatus: 'provisional',
+    clinicalEpisodeId: 'legacy_ep_provisional_rn',
+    admissionDate: date,
+    firstSeenDate: date,
+    admissionTime: '07:20',
+  });
 
 const columns = {
   actions: 42,

@@ -34,11 +34,6 @@ const MAIN_COPIES: Record<string, (value: string) => boolean> = {
     const parsed = new Date(`${date}T00:00:00Z`);
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
   },
-  'rayen-import/domain/historicalReportEpisodeRecovery': value =>
-    !!value &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
-    new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value,
   'cudyr/export/cudyrSourceMovements': date =>
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     Number.isFinite(Date.parse(date)) &&

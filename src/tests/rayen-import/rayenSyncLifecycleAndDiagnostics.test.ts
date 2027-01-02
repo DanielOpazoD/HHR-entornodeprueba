@@ -40,6 +40,7 @@ import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordIn
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS, type RayenSyncEvent } from '@/types/domain/rayenSync';
+import { HISTORICAL_SYNC_UNSUPPORTED_MESSAGE } from '@/features/rayen-import/workflow/reportDateHelpers';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('rayenSyncDiagnosticReport', () => {
@@ -1023,82 +1024,87 @@ describe('rayenSyncTemporalContext', () => {
     }) as DailyRecord;
 
   describe('prepareRayenSyncTemporalContext', () => {
-    it('freezes D-1 against the freshest persisted version before requesting Rayen', async () => {
-      const displayed = recordFor('2026-08-07', '2026-08-08T10:00:00.000Z');
-      const fresh = recordFor('2026-08-07', '2026-08-08T12:00:00.000Z');
+    it('freezes the current clinical day against the freshest persisted version before requesting Rayen', async () => {
+      const displayed = recordFor('2026-08-08', '2026-08-08T10:00:00.000Z');
+      const fresh = recordFor('2026-08-08', '2026-08-08T12:00:00.000Z');
       const loadFreshRecord = vi.fn().mockResolvedValue(fresh);
 
       const context = await prepareRayenSyncTemporalContext({
         displayedRecord: displayed,
-        runId: 'run-d-1',
+        runId: 'run-current',
         loadFreshRecord,
         now: () => new Date('2026-08-08T18:00:00.000Z'),
       });
 
       expect(loadFreshRecord).toHaveBeenCalledOnce();
-      expect(loadFreshRecord).toHaveBeenCalledWith('2026-08-07');
+      expect(loadFreshRecord).toHaveBeenCalledWith('2026-08-08');
       expect(context).toMatchObject({
-        runId: 'run-d-1',
-        selectedDate: '2026-08-07',
+        runId: 'run-current',
+        selectedDate: '2026-08-08',
         record: fresh,
-        target: { kind: 'historical', clinicalDay: '2026-08-08', lookbackDays: 1 },
-        range: { dateStart: '2026-08-07', dateEnd: '2026-08-09' },
+        target: { kind: 'current', clinicalDay: '2026-08-08', lookbackDays: 0 },
+        range: { dateStart: '2026-08-08', dateEnd: '2026-08-09' },
         preparedAt: '2026-08-08T18:00:00.000Z',
       });
     });
 
+    it('creates an immutable execution context for the current clinical day', async () => {
+      const fresh = recordFor('2026-08-08', 'revision-7');
+      const prepared = await prepareRayenSyncTemporalContext({
+        displayedRecord: fresh,
+        runId: 'run-0',
+        loadFreshRecord: vi.fn().mockResolvedValue(fresh),
+        now: () => new Date('2026-08-08T18:00:00.000Z'),
+      });
+      const policy = { mode: 'preview', clinicalBatchMode: 'enforced', revision: 12 } as const;
+
+      const context = createRayenSyncExecutionContext(prepared, 'request-0', policy);
+
+      expect(context).toMatchObject({
+        runId: 'run-0',
+        requestId: 'request-0',
+        selectedDate: '2026-08-08',
+        clinicalDay: '2026-08-08',
+        timeZone: 'Pacific/Easter',
+        target: 'current',
+        lookbackDays: 0,
+        baseRevision: 'revision-7',
+        policyRevision: 12,
+      });
+      expect(context.policy).toEqual(policy);
+      expect(Object.isFrozen(context.policy)).toBe(true);
+      expect(Object.isFrozen(context.queryRange)).toBe(true);
+    });
+
     it.each([
-      ['2026-08-08', 'current', 0],
-      ['2026-08-07', 'historical', 1],
-      ['2026-08-06', 'historical', 2],
-      ['2026-08-05', 'historical', 3],
-      ['2026-08-04', 'historical', 4],
-      ['2026-08-03', 'historical', 5],
-      ['2026-08-02', 'historical', 6],
-      ['2026-08-01', 'historical', 7],
-    ] as const)(
-      'creates an immutable execution context for %s',
-      async (selectedDate, target, lookbackDays) => {
-        const fresh = recordFor(selectedDate, 'revision-7');
-        const prepared = await prepareRayenSyncTemporalContext({
-          displayedRecord: fresh,
-          runId: `run-${lookbackDays}`,
-          loadFreshRecord: vi.fn().mockResolvedValue(fresh),
+      '2026-08-07',
+      '2026-08-06',
+      '2026-08-05',
+      '2026-08-04',
+      '2026-08-03',
+      '2026-08-02',
+      '2026-08-01',
+    ] as const)('rejects historical census %s before reading the sources', async selectedDate => {
+      const loadFreshRecord = vi.fn();
+      await expect(
+        prepareRayenSyncTemporalContext({
+          displayedRecord: recordFor(selectedDate, 'revision-7'),
+          runId: `run-${selectedDate}`,
+          loadFreshRecord,
           now: () => new Date('2026-08-08T18:00:00.000Z'),
-        });
-        const policy = { mode: 'preview', clinicalBatchMode: 'enforced', revision: 12 } as const;
-
-        const context = createRayenSyncExecutionContext(
-          prepared,
-          `request-${lookbackDays}`,
-          policy
-        );
-
-        expect(context).toMatchObject({
-          runId: `run-${lookbackDays}`,
-          requestId: `request-${lookbackDays}`,
-          selectedDate,
-          clinicalDay: '2026-08-08',
-          timeZone: 'Pacific/Easter',
-          target,
-          lookbackDays,
-          baseRevision: 'revision-7',
-          policyRevision: 12,
-        });
-        expect(context.policy).toEqual(policy);
-        expect(Object.isFrozen(context.policy)).toBe(true);
-        expect(Object.isFrozen(context.queryRange)).toBe(true);
-      }
-    );
+        })
+      ).rejects.toThrow(HISTORICAL_SYNC_UNSUPPORTED_MESSAGE);
+      expect(loadFreshRecord).not.toHaveBeenCalled();
+    });
 
     it('rejects a loader result from a different census day', async () => {
       await expect(
         prepareRayenSyncTemporalContext({
-          displayedRecord: recordFor('2026-08-07', '2026-08-08T10:00:00.000Z'),
+          displayedRecord: recordFor('2026-08-08', '2026-08-08T10:00:00.000Z'),
           runId: 'run-wrong-day',
           loadFreshRecord: vi
             .fn()
-            .mockResolvedValue(recordFor('2026-08-08', '2026-08-08T12:00:00.000Z')),
+            .mockResolvedValue(recordFor('2026-08-07', '2026-08-08T12:00:00.000Z')),
           now: () => new Date('2026-08-08T18:00:00.000Z'),
         })
       ).rejects.toThrow('día de censo seleccionado');
@@ -1108,22 +1114,22 @@ describe('rayenSyncTemporalContext', () => {
       await expect(
         prepareRayenSyncTemporalContext({
           displayedRecord: recordFor('2026-08-09', '2026-08-08T10:00:00.000Z'),
-          runId: 'run-too-old',
+          runId: 'run-future',
           loadFreshRecord: vi
             .fn()
             .mockResolvedValue(recordFor('2026-08-09', '2026-08-08T12:00:00.000Z')),
           now: () => new Date('2026-08-08T18:00:00.000Z'),
         })
-      ).rejects.toThrow('Selecciona una fecha de censo válida, actual o pasada.');
+      ).rejects.toThrow('Selecciona una fecha de censo válida para el día actual.');
     });
 
     it('keeps a prepared context valid while the same clinical shift remains active', async () => {
       const context = await prepareRayenSyncTemporalContext({
-        displayedRecord: recordFor('2026-08-07', '2026-08-08T10:00:00.000Z'),
+        displayedRecord: recordFor('2026-08-08', '2026-08-08T10:00:00.000Z'),
         runId: 'run-same-shift',
         loadFreshRecord: vi
           .fn()
-          .mockResolvedValue(recordFor('2026-08-07', '2026-08-08T12:00:00.000Z')),
+          .mockResolvedValue(recordFor('2026-08-08', '2026-08-08T12:00:00.000Z')),
         now: () => new Date('2026-08-08T18:00:00.000Z'),
       });
 
@@ -1134,11 +1140,11 @@ describe('rayenSyncTemporalContext', () => {
 
     it('rejects a capture that crosses the nursing handoff into another clinical day', async () => {
       const context = await prepareRayenSyncTemporalContext({
-        displayedRecord: recordFor('2026-08-07', '2026-08-08T10:00:00.000Z'),
+        displayedRecord: recordFor('2026-08-08', '2026-08-08T10:00:00.000Z'),
         runId: 'run-crossed-handoff',
         loadFreshRecord: vi
           .fn()
-          .mockResolvedValue(recordFor('2026-08-07', '2026-08-08T12:00:00.000Z')),
+          .mockResolvedValue(recordFor('2026-08-08', '2026-08-08T12:00:00.000Z')),
         now: () => new Date('2026-08-08T18:00:00.000Z'),
       });
 
@@ -1171,9 +1177,10 @@ describe('rayenSyncTemporalContext', () => {
   describe('prepareRayenSyncTemporalContext · techo de lectura', () => {
     it('falla con mensaje claro si la lectura fresca nunca resuelve', async () => {
       vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-08-08T18:00:00.000Z'));
       try {
         const pending = prepareRayenSyncTemporalContext({
-          displayedRecord: recordFor('2026-08-07', '2026-08-07T10:00:00.000Z'),
+          displayedRecord: recordFor('2026-08-08', '2026-08-08T10:00:00.000Z'),
           runId: 'run-timeout',
           loadFreshRecord: () => new Promise<never>(() => {}),
           loadTimeoutMs: 5_000,

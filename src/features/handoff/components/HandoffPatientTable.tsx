@@ -6,7 +6,6 @@ import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContract
 
 import type { ClinicalEvent } from '@/types/domain/patient';
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
-import { buildLegacyClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { WoundCarePhotoCountProvider } from '@/features/wound-care/public';
@@ -20,7 +19,8 @@ const handoffPatientKey = (patient: PatientData): string =>
     patient.documentType ?? 'RUT',
     patient.rut?.trim() ?? '',
     patient.patientName?.trim() ?? '',
-    patient.clinicalEpisodeId?.trim() || buildLegacyClinicalEpisodeId(patient) || '',
+    patient.clinicalEpisodeId?.trim() ||
+      `${patient.rut || ''}:${patient.patientName || ''}:${patient.admissionDate || ''}`,
   ]);
 
 const EMPTY_HANDOFF_PATIENT: PatientData = Object.freeze(createEmptyPatient(''));

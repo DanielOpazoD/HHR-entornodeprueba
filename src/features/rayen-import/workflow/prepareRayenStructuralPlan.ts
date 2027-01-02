@@ -34,7 +34,6 @@ interface PrepareRayenStructuralPlanInput {
   baseRecord: DailyRecord;
   planningSnapshot: RayenCensusSnapshot;
   bundle: RayenSyncBundle;
-  isHistoricalDay: boolean;
   reportDate: string;
   dailyRecord: DailyRecordRepositoryPort;
   isAdmin: boolean;
@@ -55,7 +54,6 @@ export const prepareRayenStructuralPlan = async ({
   baseRecord,
   planningSnapshot: capturedSnapshot,
   bundle,
-  isHistoricalDay,
   reportDate,
   dailyRecord,
   isAdmin,
@@ -67,29 +65,22 @@ export const prepareRayenStructuralPlan = async ({
   extractStatisticalText,
 }: PrepareRayenStructuralPlanInput) => {
   const previousDate = getPreviousDay(reportDate);
-  const previous = isHistoricalDay
-    ? null
-    : previousCensus === undefined
+  const previous =
+    previousCensus === undefined
       ? await measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate))
       : previousCensus;
   assertPreviousCensusDate(previousDate, previous);
   const planningSnapshot = excludeInvalidEpisodesFromSnapshot(capturedSnapshot, invalidEpisodeIds);
   const reportRows = excludeInvalidEpisodeRows(bundle.egresoRows, invalidEpisodeIds);
-  const {
-    fetchPatientFlowReport,
-    fetchStatisticalDischarge,
-    lookupEgresos,
-    lookupHospitalizations,
-  } =
-    evidenceClient ??
-    createRayenSnapshotEvidenceClient(isHistoricalDay, counters, bundle.completedAt);
+  const { fetchPatientFlowReport, fetchStatisticalDischarge, lookupEgresos } =
+    evidenceClient ?? createRayenSnapshotEvidenceClient(counters, bundle.completedAt);
   const { occupied, occupiedCribs } = indexReportOccupancy(baseRecord);
   const previousCensusCandidates = excludeInvalidEpisodeRows(
     [
       ...new Map(
         [
           ...previousCensusEgresoCandidates(previous, reportRows, reportDate),
-          ...previousCensusEgresoCandidates(baseRecord, reportRows, reportDate, isHistoricalDay),
+          ...previousCensusEgresoCandidates(baseRecord, reportRows, reportDate),
         ].map(candidate => [
           [candidate.encounterId, candidate.dischargeDay, candidate.patientName].join('|'),
           candidate,
@@ -103,16 +94,12 @@ export const prepareRayenStructuralPlan = async ({
       fetchStatisticalDischarge,
       lookupEgresos,
       previousCensusCandidates,
-      allReportDays: isHistoricalDay,
-      lookupHospitalizations,
       extractText: extractStatisticalText,
       alreadyApplied: (row, exactCandidate) => {
-        // Reconstruction still needs the exact episode even when its movement is already filed.
-        if (isHistoricalDay) return false;
         const run = normalizeRut(row.run);
         const episode = row.encounterId || exactCandidate?.encounterId;
         // A recorded RUN alone cannot identify the bulk row's hospitalization. Complete its
-        // episode from Eloísa before reconstruction, including when HHR already has an alta.
+        // episode from Eloísa before reconciliation, including when HHR already has an alta.
         if (!run || !episode || !hasRecordedMovement(baseRecord, run, episode)) return false;
         return (
           !findOccupiedBed(occupied, row.run, episode ?? '') &&
@@ -155,7 +142,6 @@ export const prepareRayenStructuralPlan = async ({
     sourceSnapshot: planningSnapshot,
     egresoRows,
     reportDate,
-    isHistoricalDay,
     invalidEpisodeIds,
   };
   const dependencies = {
@@ -166,7 +152,7 @@ export const prepareRayenStructuralPlan = async ({
     lookupEgresos,
     measureEvidence,
   };
-  const initial = isHistoricalDay ? undefined : { previous, diff: initialDiff };
+  const initial = { previous, diff: initialDiff };
   return {
     diff: await replanRayenStructure(baseRecord, capturedEvidence, dependencies, initial),
     replanDiff: (record: DailyRecord) =>

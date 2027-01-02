@@ -62,6 +62,7 @@ afterEach(() => {
  */
 describe('write-result parity: restoring a split day from a monthly backup', () => {
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T15:00:00.000Z') });
     vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
       uid: 'synthetic-parity-A',
     } as unknown as User);
@@ -70,6 +71,7 @@ describe('write-result parity: restoring a split day from a monthly backup', () 
     server.remoteDay = null;
   });
   afterEach(() => {
+    vi.useRealTimers();
     setFirestoreEnabled(true);
     vi.unstubAllEnvs();
     vi.restoreAllMocks();

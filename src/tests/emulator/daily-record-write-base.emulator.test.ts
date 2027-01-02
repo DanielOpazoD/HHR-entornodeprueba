@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import {
@@ -30,6 +30,7 @@ describe('verifiable daily-record authority base', () => {
     if (app) await deleteApp(app);
   });
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-13T16:00:00.000Z') });
     await db.recursiveDelete(db.doc('hospitals/hanga_roa'));
     await db.doc(dayPath).set({
       ...makeRecord(),
@@ -37,6 +38,7 @@ describe('verifiable daily-record authority base', () => {
       meta: { revision: 2, lastMutationId: 'synthetic-prior' },
     });
   });
+  afterEach(() => vi.useRealTimers());
   const invoke = (operation: 'save' | 'patch', extra: Record<string, unknown> = {}) => {
     const change =
       operation === 'save'

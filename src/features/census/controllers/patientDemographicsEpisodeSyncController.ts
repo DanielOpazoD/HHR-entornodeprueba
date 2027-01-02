@@ -12,6 +12,8 @@ import {
 import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
 import { createScopedLogger, type ScopedLogger } from '@/services/utils/loggerScope';
 import { parseCalendarDateUtcNoon } from '@/utils/clinicalDateUtils';
+import { getTodayISO } from '@/utils/dateCoreUtils';
+import { isHistoricalWriteFrozenDate } from '@/shared/access/censusDayWriteAccessPolicy';
 import { editsPatientDocumentIdentity } from '@/utils/patientDocumentIdentity';
 import { editsEloisaNameParts } from '@/utils/patientNamePartsSource';
 import { isValidRut, normalizeRut } from '@/utils/rutUtils';
@@ -222,11 +224,13 @@ export const harmonizeEpisodeDemographicsHistory = async ({
   const demographicUpdates = Object.fromEntries(fields.map(field => [field, updatedFields[field]]));
 
   const author = guardAuthoringSession();
-  const episodeDates =
+  const todayISO = getTodayISO();
+  const episodeDates = (
     listEpisodeCalendarDays(sourceFirstSeenDate, currentDate) ??
     (await dailyRecordReadRepository.getAvailableDates())
       .filter(date => date >= sourceFirstSeenDate && date < currentDate)
-      .sort();
+      .sort()
+  ).filter(date => !isHistoricalWriteFrozenDate(date, todayISO));
 
   for (const date of episodeDates) {
     author.check();

@@ -1,4 +1,8 @@
 import { toIsoDay } from './censusDayPolicy';
+import {
+  isWithinCrossDayLookback,
+  MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS,
+} from './planPreviousDayEdits';
 import { feasiblePrincipalMoveSourceBedIds, matchesBedMoveSource } from './principalBedMovePlan';
 import {
   isOccupiedCensusPatient as isOccupied,
@@ -17,7 +21,7 @@ import type { DischargeData, TransferData, CMAData } from '@/types/domain/moveme
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
 import { officialCalendarDay, parseStatisticalEgresoStamp } from '../mapping/reportEgresoDateTime';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
-import { normalizeRut, isSameDocumentBeforeLetterRule } from '@/utils/rutUtils';
+import { normalizeRut, isSameDocument } from '@/utils/rutUtils';
 import { applyRayenDischargeVerification } from './applyRayenDischargeVerification';
 import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import { matchesDischargeSubject } from './dischargeSubjectIdentity';
@@ -219,7 +223,7 @@ const matchesUpdateEpisodeOwnership = (
     (!existingParentEp || !expectedParentEp) &&
     existing.rut?.trim() &&
     expectedParentRut &&
-    !isSameDocumentBeforeLetterRule(existing.rut, expectedParentRut)
+    !isSameDocument(existing.rut, expectedParentRut)
   ) {
     return 'El ocupante de la cama cambió de identidad.';
   }
@@ -241,7 +245,7 @@ const matchesUpdateEpisodeOwnership = (
         (!expectedCribEp || !existingCribEp) &&
         expectedCribRut &&
         existingCrib.rut?.trim() &&
-        !isSameDocumentBeforeLetterRule(existingCrib.rut, expectedCribRut)
+        !isSameDocument(existingCrib.rut, expectedCribRut)
       ) {
         return 'La cuna clínica de la cama corresponde a otro paciente.';
       }
@@ -308,6 +312,18 @@ export const applyCensusImportDiff = (
     }
     if (subject.clinicalEpisodeId !== undefined && retained.has(subject.clinicalEpisodeId))
       continue;
+    if (
+      entry.correctedDay &&
+      entry.correctedDay < recordDay &&
+      !isWithinCrossDayLookback(entry.correctedDay, recordDay)
+    ) {
+      skipped.push({
+        kind: 'discharge',
+        bedId: entry.bedId,
+        reason: `El egreso corresponde al ${entry.correctedDay} (más de ${MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS} días atrás); revisa y egresa la cama manualmente.`,
+      });
+      continue;
+    }
     const promotedCrib = entry.promotedClinicalCrib;
     if (
       promotedCrib &&

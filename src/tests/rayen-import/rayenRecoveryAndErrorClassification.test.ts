@@ -122,7 +122,6 @@ describe('rayenPreviousCensusContinuity', () => {
             },
             egresoRows: [],
             reportDate: TODAY,
-            isHistoricalDay: false,
             invalidEpisodeIds: new Set<string>(),
           },
           dependencies

@@ -65,7 +65,6 @@ vi.mock(
     prepareRayenSnapshotEvidence: () =>
       mocks.validateEvidence() ?? {
         valid: true,
-        isHistoricalDay: false,
         reportDate: '2026-08-25',
       },
   })
@@ -397,25 +396,6 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
     expect(mocks.prepareRayenStructuralPlan).not.toHaveBeenCalled();
     expect(mocks.applyConfirmedRayenImport).not.toHaveBeenCalled();
     expect(harness.runClinicalStage).not.toHaveBeenCalled();
-  });
-
-  it('skips the initial previous-day lookup during historical reconstruction', async () => {
-    mocks.validateEvidence.mockReturnValueOnce({
-      valid: true,
-      reportDate: record.date,
-      isHistoricalDay: true,
-    });
-    const dailyRecord = createMockDailyRecordRepositoryPort();
-    const harness = renderPreview({ dailyRecord });
-    mocks.prepareRayenStructuralPlan.mockResolvedValue({
-      diff: admissionDiff,
-      replanDiff: vi.fn(),
-    });
-    await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
-    expect(dailyRecord.getAuthoritativeForDate).not.toHaveBeenCalled();
-    expect(mocks.prepareRayenStructuralPlan).toHaveBeenCalledWith(
-      expect.objectContaining({ isHistoricalDay: true, previousCensus: null })
-    );
   });
 
   it('plans against the patients marked as not valid, read from the server', async () => {

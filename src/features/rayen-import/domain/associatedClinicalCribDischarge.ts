@@ -5,7 +5,7 @@ import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImport
 import { hasRecordedMovement } from './egresoReportPolicy';
 import type { OccupiedClinicalCrib } from './egresoReportPolicy';
 import type { PromotionCandidate } from './egresoReportEligibility';
-import { isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import type { DischargeData } from '@/types/domain/movements';
 import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
 
@@ -79,7 +79,7 @@ const samePrincipal = (
   const entryEpisode = episodeIdOf(entry.encounterId ?? entry.source?.encounterId);
   const patientEpisode = episodeIdOf(patient.clinicalEpisodeId);
   if (entryEpisode && patientEpisode) return entryEpisode === patientEpisode;
-  return Boolean(normalizeRut(entry.rut)) && isSameDocumentBeforeLetterRule(entry.rut, patient.rut);
+  return Boolean(normalizeRut(entry.rut)) && isSameDocument(entry.rut, patient.rut);
 };
 
 const parentBedCandidates = (
@@ -129,9 +129,7 @@ export const buildClinicalCribPromotionCandidates = (
     )
       continue;
     const parentMove = diff.moves.find(
-      entry =>
-        entry.fromBedId === crib.parentBedId &&
-        isSameDocumentBeforeLetterRule(entry.rut, crib.parent.rut)
+      entry => entry.fromBedId === crib.parentBedId && isSameDocument(entry.rut, crib.parent.rut)
     );
     const parentBedId = parentMove?.toBedId ?? crib.parentBedId;
     if (!candidates.has(parentBedId)) {

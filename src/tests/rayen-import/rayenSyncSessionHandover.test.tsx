@@ -43,7 +43,6 @@ vi.mock('@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation', asyn
   >()),
   prepareRayenSnapshotEvidence: () => ({
     valid: true,
-    isHistoricalDay: false,
     reportDate: '2026-08-15',
   }),
 }));

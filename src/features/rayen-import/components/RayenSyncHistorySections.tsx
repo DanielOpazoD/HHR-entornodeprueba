@@ -6,7 +6,6 @@ import {
   isNewbornBedHistoryIssue,
   presentRayenCoverage,
   presentRayenCoverageIssue,
-  presentRayenLegacyCoverageGap,
 } from './rayenSyncPresentation';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
@@ -109,43 +108,36 @@ export const RayenSyncClinicalSection: React.FC<{
       )}
       {children}
       <RayenSyncStructuralReviewDetail review={event.structuralReview} censusDate={censusDate} />
-      {event.coverage &&
-        (event.coverage.errors > 0 ||
-          event.coverage.sourceErrors > 0 ||
-          Boolean(event.coverage.issues?.length)) && (
-          <details
-            className={`w-full rounded-md border px-2.5 py-1.5 text-xs leading-relaxed ${SYNC_TONE.review.surface}`}
-          >
-            <summary className="cursor-pointer font-semibold">
-              Qué quedó pendiente en la información clínica
-            </summary>
-            {event.coverage.issues?.length ? (
-              <ul className="mt-1 space-y-1">
-                {event.coverage.issues.map(issue => {
-                  const target = rayenClinicalIssueTarget(issue, censusDate);
-                  return (
-                    <li
-                      key={rayenSyncCoverageIssueKey(issue, issue.diagnostic?.clinicalEpisodeId)}
-                      className="py-1"
-                    >
-                      <RayenSyncCaseDetail diagnostic={issue.diagnostic} bedId={issue.bedId} />
-                      <p>{presentRayenCoverageIssue(issue)}</p>
-                      {!isNewbornBedHistoryIssue(issue) && (
-                        <RayenSyncIssueActions
-                          code={rayenSyncTechnicalCode(issue.source, issue.reason)}
-                          date={target?.date}
-                          bedId={target?.bedId}
-                        />
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="mt-1">{presentRayenLegacyCoverageGap(event.coverage)}</p>
-            )}
-          </details>
-        )}
+      {Boolean(event.coverage?.issues?.length) && (
+        <details
+          className={`w-full rounded-md border px-2.5 py-1.5 text-xs leading-relaxed ${SYNC_TONE.review.surface}`}
+        >
+          <summary className="cursor-pointer font-semibold">
+            Qué quedó pendiente en la información clínica
+          </summary>
+          <ul className="mt-1 space-y-1">
+            {event.coverage!.issues!.map(issue => {
+              const target = rayenClinicalIssueTarget(issue, censusDate);
+              return (
+                <li
+                  key={rayenSyncCoverageIssueKey(issue, issue.diagnostic?.clinicalEpisodeId)}
+                  className="py-1"
+                >
+                  <RayenSyncCaseDetail diagnostic={issue.diagnostic} bedId={issue.bedId} />
+                  <p>{presentRayenCoverageIssue(issue)}</p>
+                  {!isNewbornBedHistoryIssue(issue) && (
+                    <RayenSyncIssueActions
+                      code={rayenSyncTechnicalCode(issue.source, issue.reason)}
+                      date={target?.date}
+                      bedId={target?.bedId}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
 
       <details
         data-testid="rayen-sync-technical-report"

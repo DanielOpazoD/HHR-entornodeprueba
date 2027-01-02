@@ -10,7 +10,6 @@
     "src/domain/census/censusEmailDiagnosisPrivacy.ts",
     "src/domain/clinical-derived/clinicalDerivedWriteHygiene.ts",
     "src/domain/clinical-episode/clinicalEpisode.ts",
-    "src/domain/clinical-episode/clinicalEpisodeIdPolicy.ts",
     "src/domain/handoff/sharedChecklist.ts",
     "src/domain/movements/movementExportDatePolicy.ts",
     "src/domain/movements/movementTombstonePolicy.ts",

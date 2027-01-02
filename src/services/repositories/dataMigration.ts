@@ -9,7 +9,7 @@
 
 import { CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION } from '@/constants/version';
 import { DailyRecord } from '@/types/domain/dailyRecord';
-import { hasPassportShapeBeforeLetterRule, isValidRut } from '@/utils/rutUtils';
+import { hasNonRutLetter, isValidRut } from '@/utils/rutUtils';
 import { parseDailyRecordWithDefaultsReport } from '@/schemas/zodSchemas';
 import { normalizeDailyRecordInvariants } from '@/utils/recordInvariants';
 import { recoverImportedMovementCalendarDate } from '@/utils/movementCalendarDate';
@@ -235,7 +235,7 @@ const reconcileLegacyPatientIdentity = (
     isNeonatal &&
     Boolean(patient.rut?.trim()) &&
     patient.documentType !== 'Pasaporte' &&
-    !hasPassportShapeBeforeLetterRule(patient.rut) &&
+    !hasNonRutLetter(patient.rut) &&
     !isValidRut(patient.rut);
   if (!patient.rut || hasUnusableNeonatalDoc) {
     patient.identityStatus = 'provisional';

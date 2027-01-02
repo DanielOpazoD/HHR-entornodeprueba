@@ -2,7 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { EgresoReportRow } from '../contracts/egresoReport';
-import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import { reportRowStamp, isLaterEgresoRow } from './egresoReportStamps';
 import {
   hasRecordedDifferentEpisode,
@@ -46,7 +46,7 @@ export const resolveActiveEpisode = (
   storedEpisode?: string
 ): string => {
   if (!normalizeRut(document)) return String(storedEpisode ?? '').trim();
-  const sameDocument = (rut?: string) => isSameDocumentBeforeLetterRule(rut, document);
+  const sameDocument = (rut?: string) => isSameDocument(rut, document);
   const admission = diff.admissions.find(entry => sameDocument(entry.patient.rut));
   const move = diff.moves.find(entry => sameDocument(entry.rut));
   const update = diff.updates.find(entry => sameDocument(entry.rut));
@@ -72,7 +72,7 @@ export const createReportEpisodeMatcher = (rows: ReadonlyMap<string, EgresoRepor
   // Only a row without an episode can match by document alone.
   return (rut?: string, episodeId?: string): boolean =>
     episodes.has(String(episodeId ?? '').trim()) ||
-    documents.some(document => isSameDocumentBeforeLetterRule(document, rut));
+    documents.some(document => isSameDocument(document, rut));
 };
 
 export const selectReportRowsByEpisode = (
@@ -126,7 +126,7 @@ export const selectReportRowsByEpisode = (
     if (
       !episode &&
       normalizeRut(row.run) &&
-      exactActiveDocuments.some(document => isSameDocumentBeforeLetterRule(document, row.run))
+      exactActiveDocuments.some(document => isSameDocument(document, row.run))
     )
       byIdentity.delete(key);
   }
@@ -140,8 +140,7 @@ export const hasPlannedPatientIdentity = (
 ): boolean => {
   const hasRun = Boolean(normalizeRut(run));
   const matches = (rut?: string, episode?: string) =>
-    (Boolean(episodeId) && episode === episodeId) ||
-    (hasRun && isSameDocumentBeforeLetterRule(rut, run));
+    (Boolean(episodeId) && episode === episodeId) || (hasRun && isSameDocument(rut, run));
   return (
     diff.admissions.some(entry => matches(entry.patient.rut, entry.source?.encounterId)) ||
     diff.updates.some(entry => matches(entry.rut, entry.source?.encounterId)) ||
@@ -188,7 +187,7 @@ export const episodeLessReportConflict = (
 ): CensusImportDiff['conflicts'][number] | null => {
   if (row.encounterId) return null;
   const activeCrib = diff.activeClinicalCribs?.find(crib =>
-    isSameDocumentBeforeLetterRule(crib.patient.rut, row.run)
+    isSameDocument(crib.patient.rut, row.run)
   );
   const storedEpisode = String(
     current?.clinicalEpisodeId ??

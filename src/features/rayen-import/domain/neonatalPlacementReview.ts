@@ -1,7 +1,10 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { EMPTY_PATIENT } from '@/constants/patient';
-import { isMaternalCandidatePatient } from './clinicalCribMaternalAssociation';
+import {
+  isMaternalCandidatePatient,
+  sharesConfirmedMaternalDocument,
+} from './clinicalCribMaternalAssociation';
 import {
   formatRnOfMotherName,
   isNeonatalPlaceholderName,
@@ -80,21 +83,20 @@ function maternalIdentity(
       )
     : [];
   const unique = new Set(matches.map(p => p.clinicalEpisodeId)).size === 1;
-  const selected = mother
-    ? patients.find(
-        p =>
-          p.clinicalEpisodeId === mother.episodeId &&
-          isMaternalCandidatePatient(p) &&
-          isValidRut(p.rut)
-      )?.rut
+  const selectedMother = mother
+    ? patients.find(p => p.clinicalEpisodeId === mother.episodeId && isMaternalCandidatePatient(p))
     : undefined;
+  const selected =
+    selectedMother && isValidRut(selectedMother.rut) ? selectedMother.rut : undefined;
   const maternalRut = mother ? selected : unique ? matches[0]?.rut : previous?.maternalRut;
-  // A remembered maternal document alone does not prove the incoming RUN is maternal.
+  // A remembered maternal document alone does not prove the incoming RUN/passport is maternal.
   const proven =
     unique ||
-    Boolean(selected && isSameRut(selected, run)) ||
-    Boolean(previous?.sourceRunIsMaternal && isSameRut(previous.sourceRun ?? '', run));
-  const same = isSameRut(review.patient.rut, run);
+    Boolean(selectedMother && sharesConfirmedMaternalDocument(run, selectedMother.rut)) ||
+    Boolean(
+      previous?.sourceRunIsMaternal && sharesConfirmedMaternalDocument(run, previous.sourceRun)
+    );
+  const same = sharesConfirmedMaternalDocument(review.patient.rut, run);
   return {
     maternalRut,
     sourceRunIsMaternal: proven || (matches.length > 0 && !same),
@@ -415,7 +417,9 @@ export const resolveNeonatalPlacements = (
       neonatalMaternalRut: mother
         ? decision.maternalRut
         : (decision.maternalRut ?? review.patient.neonatalMaternalRut),
-      ...(carriesMaternalRun ? { rut: '', identityStatus: 'provisional' as const } : {}),
+      ...(carriesMaternalRun
+        ? { rut: '', documentType: 'RUT' as const, identityStatus: 'provisional' as const }
+        : {}),
       bedId,
       bedMode: kind === 'mother' ? 'Cuna' : 'Cama',
       clinicalCrib: undefined,

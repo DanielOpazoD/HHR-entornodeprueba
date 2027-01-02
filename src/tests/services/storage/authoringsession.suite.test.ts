@@ -338,17 +338,17 @@ describe('clinicalDerivedWriteHygiene', () => {
       expect(bed(cleared, 'R1')).toEqual({ patientName: '', rut: '' });
     });
 
-    it('keeps the only copy of an id-less stored patient when the save backfilled a legacy id', () => {
+    it('keeps the only copy of an id-less stored patient when the save backfilled an accredited episode id', () => {
       const identity = { rut: '22.222.222-2', admissionDate: '2026-11-01' };
       const stored = day(
         { R1: patient(undefined, 'stored-y', identity) },
         { clinicalDerivedLayout: marker }
       );
-      // Every client save backfills a legacy id from the identity (dailyRecordPersistencePreparation).
+      // Every client save backfills an accredited ep_ id (dailyRecordPersistencePreparation).
       const local = ensureDailyRecordClinicalEpisodeIds(
         day({ R1: patient(undefined, 'local-y', identity) }) as never
       ) as Day;
-      expect(bed(local, 'R1').clinicalEpisodeId).toMatch(/^legacy_ep_/);
+      expect(bed(local, 'R1').clinicalEpisodeId).toMatch(/^ep_/);
 
       const written = adoptStoredClinicalDerivedState(local, stored);
       expect(bed(written, 'R1').vitalSignsHistory).toEqual(moved('stored-y').vitalSignsHistory);

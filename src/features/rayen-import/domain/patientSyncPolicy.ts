@@ -4,18 +4,12 @@ import { isNeonatalPatient, newbornOwnRut } from './clinicalCribMaternalAssociat
 import { hasRegisteredNeonatalDocument } from './neonatalIdentityPolicy';
 import type { FieldChange, MoveEntry } from '../contracts/censusImportDiff';
 
-import {
-  hasNonRutLetter,
-  hasPassportShapeBeforeLetterRule,
-  isSameDocument,
-  isValidRut,
-  normalizeRut,
-} from '@/utils/rutUtils';
+import { isSameDocument, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import { isDismissedTreatingPhysician } from '@/shared/census/treatingPhysicianDismissal';
 import { hasNewerSourceDiagnosisThanOverrideBase } from '@/shared/census/diagnosisManualOverridePolicy';
 import { normalizePatientUpcForBed } from '@/shared/census/upcBedPolicy';
 import { rayenToPatientData } from '../mapping/rayenToPatientData';
-import { matchesCensusEpisodeIdentity, normalizePatientRut } from './censusPatientIdentityIndex';
+import { matchesCensusEpisodeIdentity } from './censusPatientIdentityIndex';
 
 /** Relocation preserves notes and classification while replacing the former source location. */
 export const patientAfterBedMove = (
@@ -102,27 +96,7 @@ export const diffSyncablePatientFields = (
         incoming.documentType !== 'Pasaporte' &&
         !validSourceRut &&
         isValidRut(current.rut)));
-  // The legacy bridge does not send a document type. Its inferred RUT is not evidence
-  // against an already-identified numeric passport for the same patient and episode.
-  const storedRut = normalizeRut(current.rut);
-  const preservePassport =
-    current.documentType === 'Pasaporte' &&
-    Boolean(current.rut) &&
-    normalizePatientRut(current.rut) === normalizePatientRut(incoming.rut) &&
-    matchesCensusEpisodeIdentity(current, incoming);
-  // Letters make a source document a passport from new cases on (owner, 2026-11-12). A value the
-  // mapper read as a RUT until then (no leading letter, no two letters in a row) leaves the
-  // document stored for this episode as it is, also when it kept an inner K. Passport formats keep
-  // their earlier repair.
-  const preserveStoredRut =
-    Boolean(storedRut) &&
-    (!hasNonRutLetter(current.rut ?? '') || current.documentType !== 'Pasaporte') &&
-    hasNonRutLetter(incoming.rut ?? '') &&
-    !hasPassportShapeBeforeLetterRule(incoming.rut ?? '') &&
-    storedRut === normalizeRut(incoming.rut) &&
-    matchesCensusEpisodeIdentity(current, incoming);
-  const preserveDocument =
-    incompleteDocument || preserveManualDocument || preservePassport || preserveStoredRut;
+  const preserveDocument = incompleteDocument || preserveManualDocument;
   // A missing name cannot erase a manual selection or a name verified for the same physician.
   const preservePhysicianName =
     !incoming.treatingPhysicianName &&

@@ -12,7 +12,7 @@ import { mapRayenBed } from '../mapping/bedMapping';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
 import { missingHistoricalDiagnosis } from './historicalAdmissionPatch';
-import { isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 export type HistoricalAdmissionSubject = {
   day: string;
   kind: 'principal' | 'clinical-crib';
@@ -70,9 +70,7 @@ const samePatient = (candidate: PatientData | undefined, expected: PatientData):
   if (episodeId && candidate.clinicalEpisodeId) {
     return candidate.clinicalEpisodeId === episodeId;
   }
-  return (
-    !!normalizeRut(expected.rut) && isSameDocumentBeforeLetterRule(candidate.rut, expected.rut)
-  );
+  return !!normalizeRut(expected.rut) && isSameDocument(candidate.rut, expected.rut);
 };
 
 const findSubject = (

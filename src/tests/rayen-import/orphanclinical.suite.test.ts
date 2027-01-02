@@ -277,7 +277,6 @@ describe('ownEpisodePassportDischarge', () => {
         sourceSkewMs: 0,
         egresoRows: [reportRow(doc, rowDay, '15:00')],
       },
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
       reportDate: D,
       dailyRecord: repository,
@@ -285,7 +284,6 @@ describe('ownEpisodePassportDischarge', () => {
       counters: { requests: 0, cacheHits: 0, timeouts: 0 },
       measureEvidence: (operation: () => unknown) => operation(),
       evidenceClient: {
-        lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
         lookupEgresos,
         fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: 'cGRm' }),
         fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
@@ -317,10 +315,7 @@ describe('ownEpisodePassportDischarge', () => {
     it.each(cases)('%s', async (_label, doc, rowDay, scenario) => {
       const out = await runScenario(doc, rowDay, scenario);
       expect(out).toEqual({
-        targets:
-          (doc.startsWith('P') || doc.startsWith('AB')) && scenario !== 'readmitted'
-            ? []
-            : [`${doc}#1001`],
+        targets: [`${doc}#1001`],
         discharges: scenario === 'readmitted' ? [] : [`H5C1|${doc}`],
         conflicts: [],
         bedAfter: scenario === 'readmitted' ? 'Amalia Inventada ep=1003' : '(vacía)',

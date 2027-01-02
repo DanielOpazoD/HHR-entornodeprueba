@@ -36,12 +36,8 @@ import {
 } from './egresoReportPolicy';
 import { mergeSyncablePatient } from './patientSyncPolicy';
 import { resolveReleasedBedPlacements } from './resolveReleasedBedPlacements';
-import {
-  appendReportConflict,
-  markReportChecked,
-  pushUniqueConflict,
-} from './egresoReportConflicts';
-import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { markReportChecked, pushUniqueConflict } from './egresoReportConflicts';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import { selectEligibleEgresoRows, type PromotionCandidate } from './egresoReportEligibility';
 import { dropRedundantUnverifiedReportConflicts } from './redundantReportRowConflicts';
 import {
@@ -52,9 +48,17 @@ import { hasIndependentClinicalCribOutcome } from './censusDischargeHistory';
 import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
 import { isUnavailableForAdmission } from './censusReconciliationPredicates';
-import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
+import {
+  isWithinCrossDayLookback,
+  MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS,
+} from './planPreviousDayEdits';
 export { markEgresoReportUnavailable } from './egresoReportConflicts';
+
+const isBeyondCrossDayLookback = (correctedDay: string | undefined, censusDay: string): boolean =>
+  Boolean(
+    correctedDay && correctedDay < censusDay && !isWithinCrossDayLookback(correctedDay, censusDay)
+  );
 export const applyEgresoReport = (
   initial: CensusImportDiff,
   reportRows: EgresoReportRow[],
@@ -70,7 +74,7 @@ export const applyEgresoReport = (
     occupied,
     occupiedCribs,
   } = selectEligibleEgresoRows(diff, eligibleLocationRows, record);
-  let reviewed = eligibilityDiff;
+  const reviewed = eligibilityDiff;
   const byRun = selectReportRowsByEpisode(
     rows,
     key =>
@@ -84,40 +88,6 @@ export const applyEgresoReport = (
           ),
     sourceDocuments
   );
-  // Check only rows selected for application, retaining the source document that eligibility
-  // may have replaced with the matched occupant's document. The report routes still read a
-  // document stored before the letter rule by its digits; such a match is reviewed, not applied.
-  const blockedDocuments: string[] = [];
-  // Only rows without an episode need this list, shared for the whole report.
-  let plannedDocuments: (string | undefined)[] | undefined;
-  for (const [key, row] of byRun) {
-    if (row.encounterId?.trim()) continue;
-    const document = sourceDocuments.get(row) ?? row.run;
-    if (!normalizeRut(document)) continue;
-    const current = resolveReportedOccupant(occupied, occupiedCribs, row.run, row.encounterId);
-    const currentCrib = current ? undefined : findOccupiedClinicalCrib(occupiedCribs, row.run);
-    const ambiguous = (candidate?: string) =>
-      isSameDocumentBeforeLetterRule(candidate, document) && !isSameDocument(candidate, document);
-    plannedDocuments ??= [
-      ...diff.admissions.flatMap(entry => [entry.patient.rut, entry.patient.clinicalCrib?.rut]),
-      ...diff.moves.map(entry => entry.rut),
-      ...diff.updates
-        .filter(entry => entry.changes.some(change => change.field === 'clinicalCrib'))
-        .map(entry => entry.rut),
-      ...diff.pendingAdministrativeDischarges.map(entry => entry.rut),
-      ...diff.discharges.map(entry => entry.rut),
-    ];
-    if (!ambiguous(current?.rut ?? currentCrib?.patient.rut) && !plannedDocuments.some(ambiguous))
-      continue;
-    byRun.delete(key);
-    blockedDocuments.push(document);
-    reviewed = appendReportConflict(reviewed, {
-      bedId: resolveReportBedId(row.bedLabel) || null,
-      rut: document,
-      patientName: row.patientName,
-      reason: `El documento ${document} del informe de egresos coincide solo en sus dígitos con otro documento; se requiere revisión antes de aplicar el egreso.`,
-    });
-  }
   if (byRun.size === 0) return reviewed;
   const reportConfirmsEpisode = createReportEpisodeMatcher(byRun);
   const activeCribsByParent = buildClinicalCribPromotionCandidates(diff, occupiedCribs);
@@ -129,6 +99,7 @@ export const applyEgresoReport = (
   const confirmsPatient = ({ patient, source }: PromotionCandidate) =>
     reportConfirmsEpisode(patient.rut, source?.encounterId ?? patient.clinicalEpisodeId);
   for (const reportRow of byRun.values()) {
+    if (isBeyondCrossDayLookback(reportRowStamp(reportRow).correctedDay, record.date)) continue;
     const document = reportRow.run;
     const reportedEpisode = String(reportRow.encounterId ?? '').trim();
     const exactPrincipal = findOccupiedBed(occupied, document, reportRow.encounterId);
@@ -141,7 +112,7 @@ export const applyEgresoReport = (
       exactPrincipal?.clinicalEpisodeId === reportedEpisode ||
       exactPlannedBed === parentBedId ||
       (normalizeRut(document)
-        ? isSameDocumentBeforeLetterRule(crib.principalRut, document)
+        ? isSameDocument(crib.principalRut, document)
         : exactPrincipal?.bedId === parentBedId);
     if (
       !identifiesParent ||
@@ -169,7 +140,7 @@ export const applyEgresoReport = (
     ...reviewedMaternalParents.values(),
   ].map(crib => crib.patient.rut);
   const isPromotedCrib = (rut?: string): boolean =>
-    promotedCribDocuments.some(document => isSameDocumentBeforeLetterRule(document, rut));
+    promotedCribDocuments.some(document => isSameDocument(document, rut));
   const unchangedCribEpisodes = unchangedClinicalCribEpisodes(diff, occupiedCribs);
   const admissions = diff.admissions
     .filter(entry => !confirmsPatient(entry))
@@ -244,7 +215,6 @@ export const applyEgresoReport = (
     !reportConfirmsEpisode(entry.rut, entry.encounterId ?? entry.source?.encounterId);
   const pendingAdministrativeDischarges = diff.pendingAdministrativeDischarges.filter(notReported);
   const conflicts = reviewed.conflicts.filter(entry => {
-    if (blockedDocuments.some(document => isSameDocument(document, entry.rut))) return true;
     if (reportConfirmsEpisode(entry.rut, entry.source?.encounterId)) {
       const occupant = entry.bedId ? record.beds[entry.bedId] : undefined;
       const conflictedPatient = entry.scope === 'clinical-crib' ? occupant?.clinicalCrib : occupant;
@@ -283,8 +253,7 @@ export const applyEgresoReport = (
       return;
     }
     const run = normalizeRut(row.run);
-    const sameDocument = (rut?: string) =>
-      Boolean(run) && isSameDocumentBeforeLetterRule(rut, row.run);
+    const sameDocument = (rut?: string) => Boolean(run) && isSameDocument(rut, row.run);
     const activeSnapshotCrib =
       currentCrib &&
       diff.activeClinicalCribs?.find(
@@ -345,6 +314,15 @@ export const applyEgresoReport = (
         verification: CONFIRMED_HOSPITAL_DISCHARGE,
         ...reportRowStamp(row),
       };
+      if (isBeyondCrossDayLookback(maternalDischargeEntry.correctedDay, record.date)) {
+        pushUniqueConflict(conflicts, {
+          bedId: current.bedId,
+          rut: maternalDischargeEntry.rut,
+          patientName: current.patientName,
+          reason: `El egreso oficial de ${current.patientName} (${maternalDischargeEntry.correctedDay}) supera la ventana automática de ${MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS} días; la cama se conserva para revisión manual.`,
+        });
+        return;
+      }
       if (
         reviewedCrib &&
         dischargeResolution.kind === 'alta' &&
@@ -461,6 +439,17 @@ export const applyEgresoReport = (
     }
     if (currentCrib) {
       const { parent, patient, parentBedId } = currentCrib;
+      const cribStamp = reportRowStamp(row);
+      if (isBeyondCrossDayLookback(cribStamp.correctedDay, record.date)) {
+        pushUniqueConflict(conflicts, {
+          bedId: parentBedId,
+          scope: 'clinical-crib',
+          rut: patient.rut || row.run,
+          patientName: patient.patientName,
+          reason: `El egreso oficial de la cuna (${cribStamp.correctedDay}) supera la ventana automática de ${MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS} días; la cuna se conserva para revisión manual.`,
+        });
+        return;
+      }
       const parentEpisode = parent.clinicalEpisodeId?.trim();
       // Sin update si la madre ya sale en este plan (por una llamada anterior): un
       // update sobre una cama que la corrida desocupa se «salta» al aplicar y dejaba
@@ -514,7 +503,7 @@ export const applyEgresoReport = (
     const movedCribEpisode = record.beds[move.fromBedId]?.clinicalCrib?.clinicalEpisodeId;
     const samePatient = pendingEpisode
       ? move.source.encounterId === pendingEpisode || movedCribEpisode === pendingEpisode
-      : isSameDocumentBeforeLetterRule(move.rut, entry.rut);
+      : isSameDocument(move.rut, entry.rut);
     return samePatient ? { ...entry, bedId: move.toBedId } : entry;
   });
   const relocatedUpdates = [
@@ -524,7 +513,7 @@ export const applyEgresoReport = (
       const parentEpisode = entry.patient?.clinicalEpisodeId?.trim();
       const sameParent = parentEpisode
         ? move.source.encounterId === parentEpisode
-        : isSameDocumentBeforeLetterRule(move.rut, entry.patient?.rut ?? entry.rut);
+        : isSameDocument(move.rut, entry.patient?.rut ?? entry.rut);
       return sameParent
         ? { ...entry, bedId: move.toBedId, patient: { ...entry.patient, bedId: move.toBedId } }
         : entry;

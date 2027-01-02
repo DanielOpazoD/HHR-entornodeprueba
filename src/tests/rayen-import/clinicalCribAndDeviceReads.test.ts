@@ -18,7 +18,7 @@ import {
   planClinicalCribDischargeRepairs,
 } from '@/features/rayen-import/domain/clinicalCribDischargeRepairs';
 import { resolveClinicalEnrichmentBatchPolicyForRun } from '@/features/rayen-import/domain/clinicalEnrichmentBatchMode';
-import { clinicalCensusDayInRapaNui } from '@/features/rayen-import/domain/historicalCensusSync';
+import { clinicalCensusDayInRapaNui } from '@/shared/census/censusSyncTarget';
 import { mergeClinicalDeviceRead } from '@/features/rayen-import/domain/mergeClinicalDeviceRead';
 import { hasApplicableCensusChanges } from '@/features/rayen-import/domain/rayenPreviewClosePolicy';
 import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';

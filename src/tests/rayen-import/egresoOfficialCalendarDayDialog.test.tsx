@@ -82,13 +82,7 @@ const port = {
   }),
 } as unknown as DailyRecordRepositoryPort;
 
-async function runDialogScenario({
-  egresoRows,
-  historical,
-}: {
-  egresoRows: EgresoReportRow[];
-  historical: boolean;
-}) {
+async function runDialogScenario({ egresoRows }: { egresoRows: EgresoReportRow[] }) {
   const current = record();
   const requests: string[][] = [];
   const replan = (base: DailyRecord) =>
@@ -103,7 +97,6 @@ async function runDialogScenario({
         },
         egresoRows,
         reportDate: census,
-        isHistoricalDay: historical,
         invalidEpisodeIds: new Set(),
       },
       {
@@ -160,7 +153,6 @@ async function runDialogScenario({
   if (enabled) fireEvent.click(button);
   const saved = committed ? await committed : current;
   return {
-    historical,
     requests,
     enabled,
     conflicts: diff.conflicts.map(c => c.reason),
@@ -170,44 +162,36 @@ async function runDialogScenario({
   };
 }
 
-it.each([false, true])(
-  'día civil inválido con consulta exacta posterior se confirma como en main, histórico=%s',
-  async historical => {
-    const invalid = row('07-11-2026 01:00', {
-      correctedCalendarDay: '2026-11-31',
-      correctedTime: '01:00',
-      correctedDay: census,
-      exactEpisodeVerification: 'verified',
-    });
-    const valid = row('06-11-2026 23:00');
-    const facts = await runDialogScenario({ egresoRows: [invalid, valid], historical });
-    // The invalid calendar day is ignored, so the plan is main's: the readable Friday 23:00 egreso.
-    expect(facts).toMatchObject({
-      enabled: true,
-      conflicts: [],
-      saved: [['91001', '2026-11-06', '23:00']],
-      occupied: false,
-    });
-  }
-);
+it('día civil inválido con consulta exacta posterior se confirma como en main', async () => {
+  const invalid = row('07-11-2026 01:00', {
+    correctedCalendarDay: '2026-11-31',
+    correctedTime: '01:00',
+    correctedDay: census,
+    exactEpisodeVerification: 'verified',
+  });
+  const valid = row('06-11-2026 23:00');
+  const facts = await runDialogScenario({ egresoRows: [invalid, valid] });
+  // The invalid calendar day is ignored, so the plan is main's: the readable Friday 23:00 egreso.
+  expect(facts).toMatchObject({
+    enabled: true,
+    conflicts: [],
+    saved: [['91001', '2026-11-06', '23:00']],
+    occupied: false,
+  });
+});
 
-it.each([false, true])(
-  'confirmación con consulta exacta posterior, histórico=%s',
-  async historical => {
-    const invalid = row('07-11-2026 01:00', {
-      encounterId: '',
-      correctedCalendarDay: '2026-11-31',
-      correctedTime: '01:00',
-      correctedDay: census,
-      exactEpisodeVerification: 'unverified',
-    });
-    const facts = await runDialogScenario({ egresoRows: [invalid], historical });
-    if (!historical) {
-      expect(facts.requests.flat()).toContain(episode.encounterId);
-      expect(facts).toMatchObject({
-        saved: [[episode.encounterId, census, '23:00']],
-        occupied: false,
-      });
-    }
-  }
-);
+it('confirmación con consulta exacta posterior', async () => {
+  const invalid = row('07-11-2026 01:00', {
+    encounterId: '',
+    correctedCalendarDay: '2026-11-31',
+    correctedTime: '01:00',
+    correctedDay: census,
+    exactEpisodeVerification: 'unverified',
+  });
+  const facts = await runDialogScenario({ egresoRows: [invalid] });
+  expect(facts.requests.flat()).toContain(episode.encounterId);
+  expect(facts).toMatchObject({
+    saved: [[episode.encounterId, census, '23:00']],
+    occupied: false,
+  });
+});

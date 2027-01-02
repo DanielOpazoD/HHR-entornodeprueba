@@ -1,5 +1,5 @@
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   executeAnalyzePatients,
   executeMigratePatients,
@@ -8,6 +8,10 @@ import {
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
 describe('patientAnalysisUseCase', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T15:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
   const analyze = async (beds: unknown[]) => {
     const dates = beds.map((_, i) => '2026-03-0' + (i + 1));
     const repository = {
@@ -495,5 +499,47 @@ describe('patientAnalysisUseCase', () => {
 
     expect(outcome.status).toBe(status);
     expect(outcome.data).toEqual({ successes, errors });
+  });
+
+  it('skips frozen historical dates (< cutoff) during conflict harmonization', async () => {
+    vi.setSystemTime(new Date('2027-01-02T17:00:00.000Z'));
+    const read = vi.fn().mockImplementation(async (date: string) => historicalDay(date));
+    const updatePartial = vi.fn(confirmed);
+    const writeEvent = vi.fn().mockResolvedValue(undefined);
+
+    const outcome = await executeResolvePatientConflict({
+      analysis: {
+        totalRecords: 2,
+        uniquePatients: 1,
+        validPatients: [],
+        conflicts: [
+          {
+            rut: '11.111.111-1',
+            description: 'Nombre',
+            options: ['Wrong Name', 'Correct Name'],
+            records: [
+              { date: '2026-11-14', bedId: 'R1', name: 'Wrong Name' },
+              { date: '2026-11-15', bedId: 'R1', name: 'Wrong Name' },
+            ],
+          },
+        ],
+      },
+      rut: '11.111.111-1',
+      correctName: 'Correct Name',
+      harmonizeHistory: true,
+      dailyRecordRepository: {
+        getAvailableDates: vi.fn(),
+        getForDate: vi.fn(),
+        getAuthoritativeForDate: read,
+        updatePartial,
+      },
+      auditPort: { writeEvent },
+      currentUserEmail: 'admin@example.invalid',
+    });
+
+    expect(outcome.status).toBe('success');
+    expect(read.mock.calls.map(([date]) => date)).toEqual(['2026-11-15']);
+    expect(updatePartial.mock.calls.map(([date]) => date)).toEqual(['2026-11-15']);
+    expect(writeEvent).toHaveBeenCalledTimes(1);
   });
 });

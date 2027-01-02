@@ -2,7 +2,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { ReportEgreso } from '../contracts/egresoReport';
 import { normalizedName } from './previousCensusEgresoCandidates';
-import { isSameDocumentBeforeLetterRule, isValidRut, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, isValidRut, normalizeRut } from '@/utils/rutUtils';
 
 type ConflictEntry = CensusImportDiff['conflicts'][number];
 type DischargeEntry = CensusImportDiff['discharges'][number];
@@ -89,8 +89,8 @@ export const dropRedundantUnverifiedReportConflicts = (
     const discharge = discharges.find(
       entry =>
         entry.bedId === conflict.bedId &&
-        (isSameDocumentBeforeLetterRule(entry.rut, conflict.rut) ||
-          isSameDocumentBeforeLetterRule(entry.associatedClinicalCrib?.rut, conflict.rut))
+        (isSameDocument(entry.rut, conflict.rut) ||
+          isSameDocument(entry.associatedClinicalCrib?.rut, conflict.rut))
     );
     if (!discharge) return true;
     const crib = record.beds[conflict.bedId]?.clinicalCrib;

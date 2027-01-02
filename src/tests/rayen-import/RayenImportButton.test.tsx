@@ -506,10 +506,8 @@ describe('RayenImportButton', () => {
     expect(screen.getByText('Por completar')).toBeInTheDocument();
     expect(screen.getAllByText(/1 paciente por completar/).length).toBeGreaterThan(0);
     expect(
-      screen.getByText(
-        /Esta ejecución anterior registró 1 paciente con información clínica incompleta y 1 lectura de fuente pendiente/i
-      )
-    ).toBeInTheDocument();
+      screen.queryByText(/Qué quedó pendiente en la información clínica/i)
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('rayen-sync-recovery-notice')).not.toBeInTheDocument();
   });
 });

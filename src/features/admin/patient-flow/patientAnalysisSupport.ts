@@ -17,6 +17,8 @@ import {
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
+import { isHistoricalWriteFrozenDate } from '@/shared/access/censusDayWriteAccessPolicy';
+import { getTodayISO } from '@/utils/dateCoreUtils';
 
 export interface AnalysisResult {
   totalRecords: number;
@@ -95,8 +97,12 @@ export const harmonizePatientConflictHistory = async ({
   correctName,
 }: HarmonizeConflictHistoryInput): Promise<void> => {
   const author = guardAuthoringSession();
+  const todayISO = getTodayISO();
   for (const { date, bedId, crib, name, episode } of conflict.records) {
     author.check();
+    if (isHistoricalWriteFrozenDate(date, todayISO)) {
+      continue;
+    }
     const record = await dailyRecordRepository.getAuthoritativeForDate(date);
     author.check();
     const bed = record?.beds[bedId];

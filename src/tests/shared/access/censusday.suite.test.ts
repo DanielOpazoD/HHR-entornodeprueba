@@ -1,8 +1,12 @@
 import {
+  HISTORICAL_WRITE_FREEZE_FLOOR_DATE,
+  HISTORICAL_WRITE_FREEZE_WINDOW_DAYS,
   canApplyPreviousDayCudyr,
   canCleanInvalidEpisodeDay,
   canReleaseClosedWindowRefusals,
   canWriteCensusDay,
+  isHistoricalWriteFrozenDate,
+  resolveHistoricalWriteFreezeCutoffDate,
 } from '@/shared/access/censusDayWriteAccessPolicy';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { canAccessSpecialAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
@@ -26,11 +30,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 describe('censusDayWriteAccessPolicy', () => {
   const HOUR_MS = 60 * 60 * 1000;
-  /** Rapa Nui midnight of 2026-11-15 and 2026-11-16, summer time (UTC-5). */
-  const MIDNIGHT_15 = Date.parse('2026-11-15T05:00:00.000Z');
-  const MIDNIGHT_16 = Date.parse('2026-11-16T05:00:00.000Z');
-  /** 10:00 in Rapa Nui on 2026-11-15. */
-  const NOW = MIDNIGHT_15 + 10 * HOUR_MS;
+  /** Rapa Nui midnight of 2026-11-20 and 2026-11-21, summer time (UTC-5), inside the active window. */
+  const MIDNIGHT_20 = Date.parse('2026-11-20T05:00:00.000Z');
+  const MIDNIGHT_21 = Date.parse('2026-11-21T05:00:00.000Z');
+  /** 10:00 in Rapa Nui on 2026-11-20. */
+  const NOW = MIDNIGHT_20 + 10 * HOUR_MS;
 
   const ROLES = [
     'admin',
@@ -47,11 +51,11 @@ describe('censusDayWriteAccessPolicy', () => {
 
   /** Day → inside the nurse window at NOW: from 24 h before to 48 h after its Rapa Nui midnight. */
   const DAYS: ReadonlyArray<readonly [string, boolean]> = [
-    ['2026-11-13', false],
-    ['2026-11-14', true],
-    ['2026-11-15', true],
-    ['2026-11-16', true],
-    ['2026-11-17', false],
+    ['2026-11-18', false],
+    ['2026-11-19', true],
+    ['2026-11-20', true],
+    ['2026-11-21', true],
+    ['2026-11-22', false],
     ['2026-11-1', false],
     ['', false],
   ];
@@ -95,11 +99,40 @@ describe('censusDayWriteAccessPolicy', () => {
 
     it('closes the window at the exact hospital instant, 48 h after the day starts', () => {
       process.env.TZ = timezone;
-      expect(canWriteCensusDay('2026-11-14', false, MIDNIGHT_16 - 1)).toBe(true);
-      expect(canWriteCensusDay('2026-11-14', false, MIDNIGHT_16)).toBe(false);
-      expect(canCleanInvalidEpisodeDay('2026-11-14', MIDNIGHT_16 - 1)).toBe(true);
-      expect(canCleanInvalidEpisodeDay('2026-11-14', MIDNIGHT_16)).toBe(false);
-      expect(canWriteCensusDay('2026-11-14', true, MIDNIGHT_16)).toBe(true);
+      expect(canWriteCensusDay('2026-11-19', false, MIDNIGHT_21 - 1)).toBe(true);
+      expect(canWriteCensusDay('2026-11-19', false, MIDNIGHT_21)).toBe(false);
+      expect(canCleanInvalidEpisodeDay('2026-11-19', MIDNIGHT_21 - 1)).toBe(true);
+      expect(canCleanInvalidEpisodeDay('2026-11-19', MIDNIGHT_21)).toBe(false);
+      expect(canWriteCensusDay('2026-11-19', true, MIDNIGHT_21)).toBe(true);
+    });
+  });
+
+  describe('historical write freeze (60 days / 2026-11-15)', () => {
+    it('resolves the floor cutoff before rolling forward at 60 days', () => {
+      expect(HISTORICAL_WRITE_FREEZE_FLOOR_DATE).toBe('2026-11-15');
+      expect(HISTORICAL_WRITE_FREEZE_WINDOW_DAYS).toBe(60);
+      expect(resolveHistoricalWriteFreezeCutoffDate('2027-01-02')).toBe('2026-11-15');
+      expect(resolveHistoricalWriteFreezeCutoffDate('2027-01-14')).toBe('2026-11-15');
+      expect(resolveHistoricalWriteFreezeCutoffDate('2027-01-15')).toBe('2026-11-16');
+      expect(resolveHistoricalWriteFreezeCutoffDate('2027-02-01')).toBe('2026-12-03');
+      // Historical fake clocks before the floor apply the rolling 60-day window cleanly.
+      expect(resolveHistoricalWriteFreezeCutoffDate('2026-05-13')).toBe('2026-03-14');
+    });
+
+    it('blocks census writes even for administrators on frozen historical days', () => {
+      const jan2Noon = Date.parse('2027-01-02T17:00:00.000Z');
+      expect(isHistoricalWriteFrozenDate('2026-11-14', '2027-01-02')).toBe(true);
+      expect(isHistoricalWriteFrozenDate('2026-11-15', '2027-01-02')).toBe(false);
+      expect(isHistoricalWriteFrozenDate('', '2027-01-02')).toBe(false);
+      expect(isHistoricalWriteFrozenDate('2026-02-30', '2027-01-02')).toBe(false);
+
+      expect(canWriteCensusDay('2026-11-14', true, jan2Noon)).toBe(false);
+      expect(canWriteCensusDay('2026-11-14', false, jan2Noon)).toBe(false);
+      expect(canWriteCensusDay('2026-11-15', true, jan2Noon)).toBe(true);
+
+      const feb1Noon = Date.parse('2027-02-01T17:00:00.000Z');
+      expect(canWriteCensusDay('2026-12-02', true, feb1Noon)).toBe(false);
+      expect(canWriteCensusDay('2026-12-03', true, feb1Noon)).toBe(true);
     });
   });
 

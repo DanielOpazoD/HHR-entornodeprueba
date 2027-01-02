@@ -16,8 +16,7 @@ import { unexplainedPreviousCensusOccupants } from '../domain/previousCensusCont
 import { neonatalMaternalLookupRut } from '../domain/neonatalMaternalLookupIdentity';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
 import { parseStatisticalDischargeEvidence } from '../mapping/parseStatisticalDischargeReport';
-import { decodePdfBase64 } from '../domain/historicalStatisticalDischargeRecovery';
-import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
+import { decodePdfBase64, extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
 
 /**

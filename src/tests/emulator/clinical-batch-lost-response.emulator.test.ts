@@ -1,6 +1,6 @@
 import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import { createRequire } from 'node:module';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -51,6 +51,10 @@ describe('clinical batch client recovers a lost committed response', () => {
     app = initializeApp({ projectId: 'demo-hhr-clinical-lost-response' }, 'clinical-lost-response');
     db = getFirestore(app);
   });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-14T16:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
   afterAll(async () => {
     if (db) await db.terminate();
     if (app) await deleteApp(app);

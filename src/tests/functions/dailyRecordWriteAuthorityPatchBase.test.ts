@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reconstructAuthorityPatchResponse } from '@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import {
@@ -11,6 +11,11 @@ import {
 const date = '2026-05-13';
 const currentVersion = '2026-05-13T12:00:00.000Z';
 const patch = { 'beds.R1.pathology': 'CAMBIO SINTETICO' };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(currentVersion) });
+});
+afterEach(() => vi.useRealTimers());
 const setup = (remoteChanges: Record<string, unknown> = {}, role = 'admin') => {
   const mock = createAdminMock({
     remoteData: {

@@ -1,7 +1,7 @@
 // Review probes of W20-EGR1 (PR #1819): official egreso calendar day from the report row through
 // review, the movement, the IndexedDB save and the migrated read. Synthetic data only.
 import 'fake-indexeddb/auto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
@@ -20,7 +20,6 @@ import {
   saveRecordStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { latestReportRowsByEpisode } from '@/features/rayen-import/domain/historicalAdministrativeEvidence';
 
 const census = '2026-11-06';
 const episode: RayenEncounter = {
@@ -235,10 +234,10 @@ it.each(['06', '07'])('texto PDF del %s → revisión → movimiento', async dd 
     movementDateSource: 'official',
   });
 });
-it('el historial y la aplicación eligen la fecha civil más reciente en ambos órdenes', async () => {
+it('la aplicación elige la fecha civil más reciente en ambos órdenes', async () => {
   const first = row('06-11-2026 08:30'),
     latest = row('07-11-2026 08:30');
-  const observed: { first: string; history?: string; movement?: string }[] = [];
+  const observed: { first: string; movement?: string }[] = [];
   for (const rows of [
     [first, latest],
     [latest, first],
@@ -246,12 +245,10 @@ it('el historial y la aplicación eligen la fecha civil más reciente en ambos �
     const { events } = await flow(rows);
     observed.push({
       first: rows[0].fechaEgreso,
-      history: latestReportRowsByEpisode(rows).get(episode.encounterId)?.fechaEgreso,
       movement: events[0]?.movementDate,
     });
   }
   expect(observed.map(o => o.movement)).toEqual(['2026-11-07', '2026-11-07']);
-  expect(observed.map(o => o.history)).toEqual(['07-11-2026 08:30', '07-11-2026 08:30']);
 });
 it('egreso de viernes antes de su ingreso a mediodía permanece para revisión', async () => {
   const current = record();
@@ -262,57 +259,54 @@ it('egreso de viernes antes de su ingreso a mediodía permanece para revisión',
   expect(saved.beds.R2.patientName).toBeTruthy();
   expect(diff.conflicts.length).toBeGreaterThan(0);
 });
-it('el historial conserva la elección de main entre la fila corregida de las 00:30 y la de las 21:30', () => {
-  const late = row('04-11-2026 21:30');
-  const early = row('05-11-2026 00:30', {
-    correctedDay: '2026-11-04',
-    correctedTime: '00:30',
-    correctedCalendarDay: '2026-11-05',
-  });
-  expect(latestReportRowsByEpisode([late, early]).get(episode.encounterId)).toBe(late);
-});
 it('archivar en el censo previo conserva el día y la hora incluso tras reintento', async () => {
-  const { fileCrossDayCorrections, computePreviousDayEdits } =
-    await import('@/features/rayen-import/workflow/previousDayCorrections');
-  type Port = import('@/application/ports/dailyRecordPort').DailyRecordRepositoryPort;
-  const day = '2026-11-08',
-    current = { ...record(day), beds: {} },
-    historical = { ...record(census), beds: {} };
-  await reread(historical);
-  const port = {
-    getAuthoritativeForDate: getRecordForDateStrict,
-    getLocalForDateWithMeta: async () => ({
-      record: null,
-      hasPendingWrites: false,
-      writeState: 'none',
-    }),
-    updatePartial: async (date: string, patch: Partial<DailyRecord>) => {
-      const before = await getRecordForDateStrict(date);
-      expect(before).toBeTruthy();
-      const saved = await saveRecordStrict({ ...before!, ...patch });
-      expect(saved.store).toBe('indexeddb');
-      return { savedHere: true, state: 'confirmed', localCopy: 'current' };
-    },
-  } as unknown as Port;
-  for (const raw of ['06-11-2026 08:30', '07-11-2026 08:40']) {
-    const diff = applyEgresoReport(plan(current, []), [row(raw)], current);
-    const planned = await computePreviousDayEdits(port, diff, day, true);
-    await fileCrossDayCorrections(
-      port,
-      current,
-      { ...diff, reportEgresos: planned.reportEgresos, previousDayEdits: planned.edits },
-      day,
-      true,
-      ctx.idFactory,
-      { syncRunId: ctx.syncRunId }
-    );
-    const stored = await getRecordForDateStrict(census);
-    const events = movements(migrateLegacyDataWithReport(stored!, census).record);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      movementDate: census,
-      time: '08:30',
-      movementDateSource: 'official',
-    });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-08T18:00:00.000Z'));
+  try {
+    const { fileCrossDayCorrections, computePreviousDayEdits } =
+      await import('@/features/rayen-import/workflow/previousDayCorrections');
+    type Port = import('@/application/ports/dailyRecordPort').DailyRecordRepositoryPort;
+    const day = '2026-11-08',
+      current = { ...record(day), beds: {} },
+      historical = { ...record(census), beds: {} };
+    await reread(historical);
+    const port = {
+      getAuthoritativeForDate: getRecordForDateStrict,
+      getLocalForDateWithMeta: async () => ({
+        record: null,
+        hasPendingWrites: false,
+        writeState: 'none',
+      }),
+      updatePartial: async (date: string, patch: Partial<DailyRecord>) => {
+        const before = await getRecordForDateStrict(date);
+        expect(before).toBeTruthy();
+        const saved = await saveRecordStrict({ ...before!, ...patch });
+        expect(saved.store).toBe('indexeddb');
+        return { savedHere: true, state: 'confirmed', localCopy: 'current' };
+      },
+    } as unknown as Port;
+    for (const raw of ['06-11-2026 08:30', '07-11-2026 08:40']) {
+      const diff = applyEgresoReport(plan(current, []), [row(raw)], current);
+      const planned = await computePreviousDayEdits(port, diff, day, true);
+      await fileCrossDayCorrections(
+        port,
+        current,
+        { ...diff, reportEgresos: planned.reportEgresos, previousDayEdits: planned.edits },
+        day,
+        true,
+        ctx.idFactory,
+        { syncRunId: ctx.syncRunId }
+      );
+      const stored = await getRecordForDateStrict(census);
+      const events = movements(migrateLegacyDataWithReport(stored!, census).record);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        movementDate: census,
+        time: '08:30',
+        movementDateSource: 'official',
+      });
+    }
+  } finally {
+    vi.useRealTimers();
   }
 });

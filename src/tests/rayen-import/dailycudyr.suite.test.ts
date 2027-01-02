@@ -545,7 +545,6 @@ describe('dischargeIdentityInvariantMatrix', () => {
           sourceSnapshot: snapshot,
           egresoRows: [makeReportRow(scenario.reportRun, scenario.reportEpisode)],
           reportDate: '2026-09-02',
-          isHistoricalDay: false,
           invalidEpisodeIds: new Set<string>(),
         },
         {

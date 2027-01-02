@@ -113,7 +113,6 @@ const run = async ({
       sourceSnapshot: snapshot(isComplete),
       egresoRows: [],
       reportDate: record.date,
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
     },
     {

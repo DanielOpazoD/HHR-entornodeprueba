@@ -142,7 +142,6 @@ const runReplanPipeline = async (
       sourceSnapshot: snapshot,
       egresoRows: rows,
       reportDate: '2026-09-02',
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
     },
     {
@@ -186,47 +185,6 @@ describe('replanRayenStructure', () => {
     lookupEgresos: vi.fn().mockResolvedValue([]),
   };
 
-  it.each([false, true])(
-    'does not confirm a blank historical census from unavailable population evidence (later live patient: %s)',
-    async laterPatient => {
-      const record = { ...makeJulyRecord({}), date: '2026-07-01' };
-      await expect(
-        replanRayenStructure(
-          record,
-          {
-            sourceSnapshot: { ...snapshot, encounters: laterPatient ? [encounter] : [] },
-            egresoRows: [],
-            reportDate: record.date,
-            isHistoricalDay: true,
-            invalidEpisodeIds: new Set<string>(),
-          },
-          dependencies
-        )
-      ).rejects.toThrow('No hay evidencia suficiente');
-    }
-  );
-
-  it('preserves an existing historical day with recorded movements even if its occupancy is now empty', async () => {
-    const record = {
-      ...makeJulyRecord({}),
-      date: '2026-07-01',
-      discharges: [{ patientName: 'Paciente conservado' }],
-    } as DailyRecord;
-    const diff = await replanRayenStructure(
-      record,
-      {
-        sourceSnapshot: { ...snapshot, encounters: [] },
-        egresoRows: [],
-        reportDate: record.date,
-        isHistoricalDay: true,
-        invalidEpisodeIds: new Set<string>(),
-      },
-      dependencies
-    );
-    expect(diff.admissions).toEqual([]);
-    expect(record.discharges).toHaveLength(1);
-  });
-
   it.each(['recorded', 'deleted', 'other-episode'] as const)(
     'keeps death only for the exact active historical episode (%s)',
     async outcome => {
@@ -265,7 +223,6 @@ describe('replanRayenStructure', () => {
         {
           sourceSnapshot: { ...snapshot, encounters: [] },
           reportDate: current.date,
-          isHistoricalDay: false,
           invalidEpisodeIds: new Set<string>(),
           egresoRows: [
             {
@@ -322,7 +279,6 @@ describe('replanRayenStructure', () => {
       sourceSnapshot: { ...snapshot, encounters: [overnight] },
       egresoRows: [],
       reportDate: '2026-07-28',
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
     };
     for (let i = 0; i < 2; i++) {
@@ -349,7 +305,6 @@ describe('replanRayenStructure', () => {
       sourceSnapshot: snapshot,
       egresoRows: [],
       reportDate: current.date,
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
     };
     const plan = () => replanRayenStructure(current, evidence, dependencies);
@@ -392,7 +347,6 @@ describe('replanRayenStructure', () => {
       sourceSnapshot: snapshot,
       egresoRows: [],
       reportDate: '2026-07-28',
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
     } as const;
 
@@ -424,7 +378,6 @@ describe('replanRayenStructure', () => {
       sourceSnapshot: snapshot,
       egresoRows: [],
       reportDate: '2026-07-28',
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
     } as const;
 
@@ -584,7 +537,6 @@ describe('replanRayenStructureClosedMotherCrib', () => {
           sourceSnapshot: snapshotOf([closedEncounter(occupant), replacement]),
           egresoRows: [],
           reportDate: '2026-09-02',
-          isHistoricalDay: false,
           invalidEpisodeIds: new Set<string>(),
         },
         {

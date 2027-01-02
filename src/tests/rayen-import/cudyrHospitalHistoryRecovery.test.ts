@@ -17,7 +17,10 @@ vi.mock('@/services/cudyr/cudyrHistoryService', () => ({ readCudyrEpisodeCapture
 vi.mock('@/features/rayen-import/bridge/patientFlowBridge', () => ({
   requestPatientFlowReport: vi.fn(),
 }));
-vi.mock('@/services/pdf/pdfTextExtractionRuntime', () => ({ extractPdfTextFromBuffer: vi.fn() }));
+vi.mock('@/services/pdf/pdfTextExtractionRuntime', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/pdf/pdfTextExtractionRuntime')>()),
+  extractPdfTextFromBuffer: vi.fn(),
+}));
 const episode = '1001';
 const text = `Flujo del Paciente\nPaciente: Ejemplo RUN: 111111111
 01/10/2026 09:00:00 Urgencias BOX 1 UEA B1UEA

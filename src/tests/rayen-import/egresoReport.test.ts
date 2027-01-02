@@ -1,5 +1,6 @@
 import { recordedOutcomes } from '@/features/rayen-import/domain/censusDischargeHistory';
 import { describe, expect, it } from 'vitest';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { mapDestinoDeAlta } from '@/features/rayen-import/domain/egresoReportStamps';
 import { requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
@@ -474,6 +475,73 @@ describe('applyEgresoReport', () => {
     expect(enriched.reportEgresos).toEqual([
       expect.objectContaining({ encounterId: 'OLDER-EPISODE' }),
     ]);
+  });
+
+  it('keeps carried occupants and surfaces a conflict when a confirmed discharge is older than 30 days', () => {
+    const carried = {
+      ...patient('10.000.128-4', 'Paciente Antiguo'),
+      bedId: 'R2',
+      clinicalEpisodeId: 'OLD-DISCHARGE-EP',
+    };
+    const record = makeRecord({ R2: carried }); // date: 2026-07-14
+    const enriched = applyEgresoReport(
+      makeDiff(),
+      [
+        row({
+          run: carried.rut,
+          encounterId: 'OLD-DISCHARGE-EP',
+          destino: 'Domicilio',
+          fechaEgreso: '01-06-2026 11:00',
+          correctedDay: '2026-06-01',
+          correctedTime: '11:00',
+        }),
+      ],
+      record
+    );
+
+    expect(enriched.discharges).toEqual([]);
+    expect(enriched.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          bedId: 'R2',
+          reason: expect.stringContaining('30 días'),
+        }),
+      ])
+    );
+
+    // Defense-in-depth: even if a >30d discharge reaches applyCensusImportDiff directly,
+    // the bed stays intact (no unexplained erasure) while unrelated admissions still apply.
+    const unrelated = {
+      ...patient('22.222.222-2', 'Paciente Nuevo'),
+      bedId: 'R3',
+      clinicalEpisodeId: 'NEW-EP',
+    };
+    const applied = applyCensusImportDiff(
+      record,
+      makeDiff({
+        discharges: [
+          {
+            bedId: 'R2',
+            rut: carried.rut,
+            patientName: carried.patientName,
+            kind: 'alta',
+            status: 'Vivo',
+            reason: 'administrative-discharge',
+            encounterId: 'OLD-DISCHARGE-EP',
+            correctedDay: '2026-06-01',
+            correctedTime: '11:00',
+          },
+        ],
+        admissions: [{ bedId: 'R3', patient: unrelated, isCma: false }],
+      }),
+      { idFactory: () => 'id-1', syncRunId: 'run-old-discharge' }
+    );
+
+    expect(applied.record.beds.R2?.clinicalEpisodeId).toBe('OLD-DISCHARGE-EP');
+    expect(applied.record.beds.R3?.clinicalEpisodeId).toBe('NEW-EP');
+    expect(applied.skipped).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'discharge', bedId: 'R2' })])
+    );
   });
 });
 

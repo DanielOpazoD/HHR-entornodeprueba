@@ -81,20 +81,6 @@ export const presentRayenCoverage = (
   };
 };
 
-export const presentRayenLegacyCoverageGap = (coverage: RayenSyncCoverage): string => {
-  const gaps: string[] = [];
-  if (coverage.errors > 0) {
-    gaps.push(`${plural(coverage.errors, 'paciente')} con información clínica incompleta`);
-  }
-  if (coverage.sourceErrors > 0) {
-    gaps.push(
-      `${plural(coverage.sourceErrors, 'lectura')} de fuente ${coverage.sourceErrors === 1 ? 'pendiente' : 'pendientes'}`
-    );
-  }
-  const summary = gaps.join(' y ') || 'información clínica incompleta';
-  return `Esta ejecución anterior registró ${summary}, pero no conservó la cama ni la etapa. Al reintentar, una nueva ejecución mostrará cama, fuente y causa si vuelve a ocurrir.`;
-};
-
 export const rayenPrimaryActionLabel = (
   connection: RayenExtensionConnectionState,
   syncing: boolean

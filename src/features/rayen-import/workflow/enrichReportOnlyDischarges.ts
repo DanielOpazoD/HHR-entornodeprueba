@@ -1,11 +1,5 @@
-import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
-import {
-  hasNonRutLetter,
-  hasPassportShapeBeforeLetterRule,
-  isSameForeignDocument,
-  isValidRut,
-  normalizeRut,
-} from '@/utils/rutUtils';
+import { decodePdfBase64, extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
+import { hasNonRutLetter, isSameForeignDocument, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { EgresoReportRow } from '../contracts/egresoReport';
@@ -17,13 +11,8 @@ import {
 } from '../mapping/reportEgresoDateTime';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import { reportRowStamp, correctedReportClock, reportClocks } from '../domain/egresoReportStamps';
-import { decodePdfBase64 } from '../domain/historicalStatisticalDischargeRecovery';
 import { matchesEgresoLookup } from '../domain/egresoLookupIdentity';
 import { isPavilionRecoveryLocation } from '../domain/pavilionRecoverySyncPolicy';
-import {
-  recoverHistoricalReportEpisodes,
-  type HistoricalReportEpisodeDependencies,
-} from '../domain/historicalReportEpisodeRecovery';
 import {
   previousCensusEgresoIdentity,
   previousCensusEgresoRowIdentity,
@@ -44,9 +33,6 @@ interface ReportOnlyDischargeDependencies {
   ) => boolean;
   /** Exact D-1 episodes that can disambiguate mother/newborn rows sharing maternal RUN + day. */
   previousCensusCandidates?: readonly PreviousCensusEgresoCandidate[];
-  /** Historical reconstruction also needs episodes discharged after the requested cutoff. */
-  allReportDays?: boolean;
-  lookupHospitalizations?: HistoricalReportEpisodeDependencies['lookupHospitalizations'];
 }
 
 // clinical-clock-allow instant-calendar-slice: The statistical report parser supplies unzoned hospital admission/discharge wall time.
@@ -103,6 +89,7 @@ const enrichFromGestionCamas = async (
   const digitRowKey = (row: EgresoReportRow): string => {
     if (isPavilionRecoveryLocation(row.bedLabel)) return '';
     const run = normalizeRut(row.run);
+    if (!/\d/.test(run)) return '';
     const { correctedDay } = reportRowStamp(row);
     // Unzoned bulk cells may already use the island clock. Either interpretation may locate
     // this census's episode; only the subsequent exact API/PDF verification confirms its time.
@@ -111,7 +98,7 @@ const enrichFromGestionCamas = async (
         ? encounterWallClockInRapaNui(row.fechaEgreso)
         : null;
     const day = local && censusDay(local) === reportDate ? reportDate : correctedDay;
-    return run && day && (dependencies.allReportDays || day === reportDate) ? `${run}|${day}` : '';
+    return run && day && day === reportDate ? `${run}|${day}` : '';
   };
   const exactCandidatesByIdentity = new Map<string, PreviousCensusEgresoCandidate[]>();
   for (const candidate of dependencies.previousCensusCandidates ?? []) {
@@ -128,7 +115,7 @@ const enrichFromGestionCamas = async (
   const ambiguousKeys = new Set<string>();
   const digitKeys = new Map<EgresoReportRow, string>();
   for (const row of rows) {
-    if (row.encounterId || hasPassportShapeBeforeLetterRule(row.run)) continue;
+    if (row.encounterId) continue;
     // Try the census episode first, even for a document with an internal letter.
     const pending = exactCandidatesByIdentity
       .get(previousCensusEgresoRowIdentity(row))
@@ -313,13 +300,4 @@ export const enrichReportOnlyDischarges = async (
   rows: readonly EgresoReportRow[],
   reportDate: string,
   dependencies: ReportOnlyDischargeDependencies
-): Promise<EgresoReportRow[]> => {
-  const enriched = await enrichFromGestionCamas(rows, reportDate, dependencies);
-  return dependencies.allReportDays && dependencies.lookupHospitalizations
-    ? recoverHistoricalReportEpisodes(enriched, reportDate, {
-        ...dependencies,
-        lookupHospitalizations: dependencies.lookupHospitalizations,
-        extractText: dependencies.extractText ?? extractPdfTextFromBuffer,
-      })
-    : enriched;
-};
+): Promise<EgresoReportRow[]> => enrichFromGestionCamas(rows, reportDate, dependencies);

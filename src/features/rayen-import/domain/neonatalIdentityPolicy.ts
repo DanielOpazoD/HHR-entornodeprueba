@@ -1,5 +1,5 @@
 import type { PatientData } from '@/types/domain/patient';
-import { hasPassportShapeBeforeLetterRule, isValidRut, normalizeRut } from '@/utils/rutUtils';
+import { hasPassportLetter, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import {
   extractMaternalNameFromRnLabel,
   isNeonatalPlaceholderName,
@@ -55,9 +55,8 @@ export const isMoreCompleteMaternalRnName = (
 
 /**
  * True when a newborn carries a valid personal document (Chilean RUN or passport).
- * For incoming Eloísa captures, passports require the pre-letter-rule shape so mid-string
- * typos/maternal passports stay provisional (#1508/#1530); stored HHR passports also accept
- * previously confirmed numeric passports.
+ * For incoming Eloísa captures, passports require a non-RUT letter; stored HHR passports
+ * also accept previously confirmed numeric passports.
  */
 export const hasRegisteredNeonatalDocument = (
   patient: Pick<PatientData, 'rut' | 'documentType'>,
@@ -66,7 +65,7 @@ export const hasRegisteredNeonatalDocument = (
   const rut = (patient.rut ?? '').trim();
   if (!rut) return false;
   if (patient.documentType === 'Pasaporte') {
-    return options.allowLegacyPassportShape === true ? true : hasPassportShapeBeforeLetterRule(rut);
+    return options.allowLegacyPassportShape === true ? true : hasPassportLetter(rut);
   }
   return isValidRut(rut);
 };

@@ -9,17 +9,13 @@ import { resolveIsNewAdmissionForRecord } from '@/features/census/controllers/pa
 import { decodeClinicalDauAuth } from '@/features/rayen-import/bridge/clinicalActionsBridge';
 import { EloisaLinksButton } from '@/features/census/components/EloisaLinksButton';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
-import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
-import type { RayenSyncBundle } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { ApplyResult } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { computePreviousDayEdits } from '@/features/rayen-import/workflow/previousDayCorrections';
 import type { RayenSyncRun } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import {
   applyConfirmedRayenImport,
   hasSkippedPreviousDayCorrections,
 } from '@/features/rayen-import/workflow/confirmRayenImport';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -227,105 +223,16 @@ describe('EloisaLinksRing', () => {
 });
 
 describe('historicalResolvedSync', () => {
-  const row: EgresoReportRow = {
-    run: '12.345.678-5',
-    patientName: 'Paciente Resuelto',
-    bedLabel: 'H4C1',
-    servicio: 'AMQI',
-    edad: '40',
-    destino: 'Domicilio',
-    motivo: 'Alta',
-    fechaEgreso: '24-07-2026 17:38',
-  };
   const record = asStoredDailyRecordShape({
     date: '2026-07-24',
     beds: {},
     transfers: [],
     cma: [],
-    discharges: [
-      {
-        id: 'resolved',
-        bedId: 'H4C1',
-        rut: row.run,
-        patientName: row.patientName,
-        clinicalEpisodeId: '142845',
-        movementDate: '2026-07-24',
-        time: '15:38',
-        movementProvenance: { source: 'gestion_camas' },
-      },
-    ],
+    discharges: [],
   });
 
   describe('resolved historical synchronization', () => {
     afterEach(() => vi.useRealTimers());
-
-    it('does not reconstruct an administrative row whose exact discharge is already recorded', async () => {
-      const lookupEgresos = vi.fn().mockResolvedValue([
-        {
-          run: row.run,
-          encounterId: '142845',
-          egreso: { id: '142845', hasAdministrativeDischarge: true },
-        },
-      ]);
-      const fetchStatisticalDischarge = vi.fn().mockResolvedValue({ base64: 'QQ==' });
-      const planningSnapshot = {
-        capturedAt: '2026-07-25T13:00:00-06:00',
-        facilityId: 1342,
-        isComplete: true,
-        encounters: [],
-      };
-      const result = await prepareRayenStructuralPlan({
-        baseRecord: record,
-        planningSnapshot,
-        bundle: { egresoRows: [row] } as RayenSyncBundle,
-        isHistoricalDay: true,
-        invalidEpisodeIds: new Set<string>(),
-        reportDate: record.date,
-        dailyRecord: repository,
-        isAdmin: true,
-        counters: { requests: 0, cacheHits: 0, timeouts: 0 },
-        measureEvidence: operation => operation(),
-        evidenceClient: {
-          lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
-          lookupEgresos,
-          fetchStatisticalDischarge,
-          fetchPatientFlowReport: vi.fn(),
-        },
-        extractStatisticalText: async () => `Informe Estadístico de Egreso Hospitalario
-1.RUN: 1 2 3 4 5 6 7 8 - 5
-24 INGRESO 1 0 - 0 0 2 4 - 0 7 - 2 6 Área Médico Quirúrgico Cuidados Medios 4 0 4
-25 1er TRASLADO - - -
-26 2° TRASLADO - - -
-27 3er TRASLADO - - -
-28 4° TRASLADO - - -
-29 EGRESO 1 5 - 3 8 2 4 - 0 7 - 2 6 1. Domicilio. 4 0 4`,
-      });
-      expect(lookupEgresos).toHaveBeenCalled();
-      expect(fetchStatisticalDischarge).toHaveBeenCalledWith('142845');
-      expect(result.diff.conflicts).toEqual([]);
-      expect(result.diff.admissions).toEqual([]);
-      expect(result.diff.reportEgresos).toEqual([]);
-    });
-
-    it.each([
-      { fechaEgreso: '24-07-2026 17:39' },
-      { encounterId: '142846', fechaEgreso: 'sin fecha verificable' },
-      { bedLabel: 'H4C2' },
-    ])('does not hide a different or unresolved episode: %j', async change => {
-      const result = await reconstructHistoricalSnapshotAtClose(
-        '2026-07-24',
-        {
-          capturedAt: '2026-07-25T13:00:00-06:00',
-          facilityId: 1342,
-          isComplete: true,
-          encounters: [],
-        },
-        record,
-        [{ ...row, ...change }],
-        { fetchReport: vi.fn() }
-      );
-      expect(result.conflicts).toHaveLength(1);
-    });
 
     it('includes a verified, editable night admission in the ordinary confirmation', async () => {
       resetPreviousDayAdmissionFixtures();

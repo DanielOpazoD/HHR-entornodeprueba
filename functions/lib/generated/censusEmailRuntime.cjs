@@ -2213,11 +2213,6 @@ var isValidRut = (rut) => {
   const expectedVerifier = calculateRutVerifier(body);
   return verifier === expectedVerifier;
 };
-var hasPassportShapeBeforeLetterRule = (value) => {
-  if (!value) return false;
-  const cleaned = value.replace(/[\s-.]/g, "");
-  return /^[A-Za-z]/.test(cleaned) || /[A-Za-z]{2,}/.test(cleaned);
-};
 
 // node_modules/zod/v4/core/util.js
 var util_exports = {};
@@ -6731,7 +6726,7 @@ var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
   }
   const previousIdentityStatus = patient.identityStatus;
   const isNeonatal = patient.bedMode === "Cuna" || Boolean(patient.neonatalPlacementDecision || patient.neonatalMaternalRut) || /^\s*R\.?\s*N\.?\s+de\b/i.test(patient.patientName ?? "") || /^\d+d$/.test(patient.age ?? "");
-  const hasUnusableNeonatalDoc = isNeonatal && Boolean(patient.rut?.trim()) && patient.documentType !== "Pasaporte" && !hasPassportShapeBeforeLetterRule(patient.rut) && !isValidRut(patient.rut);
+  const hasUnusableNeonatalDoc = isNeonatal && Boolean(patient.rut?.trim()) && patient.documentType !== "Pasaporte" && !hasNonRutLetter(patient.rut) && !isValidRut(patient.rut);
   if (!patient.rut || hasUnusableNeonatalDoc) {
     patient.identityStatus = "provisional";
   } else if (!patient.identityStatus || patient.identityStatus === "provisional") {

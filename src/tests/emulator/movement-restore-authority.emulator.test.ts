@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import {
@@ -20,6 +20,10 @@ beforeAll(() => {
   );
   db = getFirestore(app);
 });
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-13T16:00:00.000Z') });
+});
+afterEach(() => vi.useRealTimers());
 afterAll(async () => {
   if (db) await db.terminate();
   if (app) await deleteApp(app);

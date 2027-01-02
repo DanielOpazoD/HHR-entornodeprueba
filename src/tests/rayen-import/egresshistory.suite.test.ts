@@ -347,39 +347,45 @@ describe('eloisaNamePartsSource', () => {
     });
 
     it('clears the marker on earlier episode days that receive the edited name', async () => {
-      const { patient } = rayenToPatientData(encounter(), REFERENCE);
-      const sourcePatient = { ...patient, bedId: 'R1', firstSeenDate: '2026-11-07' };
-      const updatePartial = vi.fn().mockResolvedValue({
-        date: '2026-11-07',
-        state: 'confirmed',
-        localCopy: 'current',
-        savedHere: true,
-      });
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-08T18:00:00.000Z'));
+      try {
+        const { patient } = rayenToPatientData(encounter(), REFERENCE);
+        const sourcePatient = { ...patient, bedId: 'R1', firstSeenDate: '2026-11-07' };
+        const updatePartial = vi.fn().mockResolvedValue({
+          date: '2026-11-07',
+          state: 'confirmed',
+          localCopy: 'current',
+          savedHere: true,
+        });
 
-      await harmonizeEpisodeDemographicsHistory({
-        currentDate: '2026-11-08',
-        sourcePatient,
-        updatedFields: { firstName: 'Ana María', patientName: 'Ana María Pérez Soto' },
-        dailyRecordReadRepository: {
-          getAvailableDates: vi.fn().mockResolvedValue([]),
-          getForDate: vi
-            .fn()
-            .mockResolvedValue(
-              DataFactory.createMockDailyRecord('2026-11-07', { beds: { R1: sourcePatient } })
-            ),
-        },
-        dailyRecordWriteRepository: { updatePartial },
-      });
+        await harmonizeEpisodeDemographicsHistory({
+          currentDate: '2026-11-08',
+          sourcePatient,
+          updatedFields: { firstName: 'Ana María', patientName: 'Ana María Pérez Soto' },
+          dailyRecordReadRepository: {
+            getAvailableDates: vi.fn().mockResolvedValue([]),
+            getForDate: vi
+              .fn()
+              .mockResolvedValue(
+                DataFactory.createMockDailyRecord('2026-11-07', { beds: { R1: sourcePatient } })
+              ),
+          },
+          dailyRecordWriteRepository: { updatePartial },
+        });
 
-      expect(updatePartial).toHaveBeenCalledTimes(1);
-      const [date, patch] = updatePartial.mock.calls[0];
-      expect(date).toBe('2026-11-07');
-      expect(Object.keys(patch).sort()).toEqual([
-        'beds.R1.firstName',
-        'beds.R1.namePartsSource',
-        'beds.R1.patientName',
-      ]);
-      expect(patch['beds.R1.namePartsSource']).toBeUndefined();
+        expect(updatePartial).toHaveBeenCalledTimes(1);
+        const [date, patch] = updatePartial.mock.calls[0];
+        expect(date).toBe('2026-11-07');
+        expect(Object.keys(patch).sort()).toEqual([
+          'beds.R1.firstName',
+          'beds.R1.namePartsSource',
+          'beds.R1.patientName',
+        ]);
+        expect(patch['beds.R1.namePartsSource']).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     describe('newborn names kept from HHR', () => {

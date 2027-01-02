@@ -1,7 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { OccupiedBedEvidence } from './egresoReportPolicy';
-import { isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 
 type ConflictEntry = CensusImportDiff['conflicts'][number];
 
@@ -19,13 +19,13 @@ export const hasDifferentIncomingPrincipal = (
     entry =>
       entry.bedId === parentBedId &&
       entry.source?.encounterId !== reportedEpisode &&
-      !isSameDocumentBeforeLetterRule(entry.patient.rut, document)
+      !isSameDocument(entry.patient.rut, document)
   ) ||
   diff.moves.some(
     entry =>
       entry.toBedId === parentBedId &&
       entry.source.encounterId !== reportedEpisode &&
-      !isSameDocumentBeforeLetterRule(entry.rut, document)
+      !isSameDocument(entry.rut, document)
   ) ||
   diff.conflicts.some(
     entry =>
@@ -33,7 +33,7 @@ export const hasDifferentIncomingPrincipal = (
       entry.bedId === parentBedId &&
       Boolean(entry.source) &&
       entry.source?.encounterId !== reportedEpisode &&
-      !isSameDocumentBeforeLetterRule(entry.source?.run, document) &&
+      !isSameDocument(entry.source?.run, document) &&
       Boolean(normalizeRut(entry.source?.run ?? entry.rut))
   );
 

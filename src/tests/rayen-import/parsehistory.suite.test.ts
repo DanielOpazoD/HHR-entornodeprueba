@@ -528,11 +528,14 @@ describe('passportRutComparisons', () => {
       ).toBe('12.345.678-5');
     });
 
-    it('never rewrites the stored document of a patient already in the census', () => {
-      // The source carries text with a letter for the same episode; whatever the mapper makes of it,
-      // an ordinary sync must not turn it into a change of this patient's official document.
+    it('preserves a manually overridden stored document when the episode arrives with letters', () => {
       const source = encounter({ run: '12A3456785' });
-      const stored = { ...rayenToPatientData(source, REFERENCE).patient, rut: '12.345.678-5' };
+      const stored = {
+        ...rayenToPatientData(source, REFERENCE).patient,
+        rut: '12.345.678-5',
+        documentType: 'RUT' as const,
+        documentManualOverride: true,
+      };
       const current: DailyRecord = {
         ...recordWith(source, newborn()),
         beds: { [stored.bedId]: stored },

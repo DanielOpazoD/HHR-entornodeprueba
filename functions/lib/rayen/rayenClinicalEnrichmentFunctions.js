@@ -10,6 +10,7 @@ const {
 const {
   assertAuthorizedDailyRecordWriter,
 } = require('../daily-record/dailyRecordWriteAuthorityFunctions');
+const { assertHistoricalWriteNotFrozen } = require('../daily-record/dailyRecordWritePolicy');
 const {
   protectSpecialtyDecisions,
   SpecialtyDecisionError,
@@ -191,6 +192,7 @@ const createRayenClinicalEnrichmentFunctions = ({
               revision = resolveRecordRevision(remoteData);
               return { historySnapshotWritten: false };
             }
+            assertHistoricalWriteNotFrozen(payload.date);
             // Split counters only once a receipt no longer answers, as in the other two callables.
             if (derived) requestSummary = { ...requestSummary, ...derived.telemetry };
             derived?.assertSupported();

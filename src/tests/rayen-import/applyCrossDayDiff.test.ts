@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyCrossDayDiff } from '@/features/rayen-import/domain/applyCrossDayDiff';
-import { planPreviousDayEdits } from '@/features/rayen-import/domain/planPreviousDayEdits';
+import {
+  isWithinCrossDayLookback,
+  MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS,
+  planPreviousDayEdits,
+} from '@/features/rayen-import/domain/planPreviousDayEdits';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
@@ -459,5 +463,43 @@ describe('planPreviousDayEdits', () => {
     expect(edits.find(edit => edit.day === '2026-07-11')?.patientNames).toContain(
       'Koarahi Castillo'
     );
+  });
+
+  it('caps cross-day correction lookback at 30 calendar days (accepts D-1 and D-30, ignores D-31+)', () => {
+    expect(MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS).toBe(30);
+    expect(isWithinCrossDayLookback('2026-07-11', '2026-07-12')).toBe(true);
+    expect(isWithinCrossDayLookback('2026-06-12', '2026-07-12')).toBe(true);
+    expect(isWithinCrossDayLookback('2026-06-11', '2026-07-12')).toBe(false);
+    expect(isWithinCrossDayLookback('2026-05-28', '2026-07-12')).toBe(false);
+    expect(isWithinCrossDayLookback('2026-07-12', '2026-07-12')).toBe(false);
+    expect(isWithinCrossDayLookback('2026-07-13', '2026-07-12')).toBe(false);
+
+    const edits = planPreviousDayEdits(
+      diff({
+        discharges: [
+          entry({ correctedDay: '2026-07-11', patientName: 'Paciente D1', rut: '11.111.111-1' }),
+          entry({ correctedDay: '2026-06-12', patientName: 'Paciente D30', rut: '22.222.222-2' }),
+          entry({ correctedDay: '2026-06-11', patientName: 'Paciente D31', rut: '33.333.333-3' }),
+        ],
+        reportEgresos: [
+          {
+            run: '44.444.444-4',
+            patientName: 'Paciente Reporte D45',
+            bedLabel: 'H1C1',
+            destino: 'Domicilio',
+            fechaEgreso: '28-05-2026 14:00',
+            kind: 'alta',
+            status: 'Vivo',
+            correctedDay: '2026-05-28',
+            correctedTime: '14:00',
+          },
+        ],
+      }),
+      '2026-07-12',
+      probes
+    );
+
+    expect(edits.map(edit => edit.day)).toEqual(['2026-06-12', '2026-07-11']);
+    expect(edits.flatMap(edit => edit.patientNames)).toEqual(['Paciente D30', 'Paciente D1']);
   });
 });

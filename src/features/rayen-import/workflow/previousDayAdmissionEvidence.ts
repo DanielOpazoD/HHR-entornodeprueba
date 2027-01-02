@@ -20,9 +20,9 @@ import {
 } from '../mapping/parsePatientFlow';
 import { mapRayenBed } from '../mapping/bedMapping';
 import { rayenToPatientData } from '../mapping/rayenToPatientData';
-import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
+import { decodePdfBase64, extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import { resolveClinicalDayBounds } from '@/utils/clinicalDayScheduleUtils';
-import { isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 
 interface EvidenceDependencies {
   fetchReport: (encounterId: string) => Promise<PatientFlowReportResult>;
@@ -32,11 +32,6 @@ interface EvidenceDependencies {
   currentRecord?: DailyRecord;
   reference?: Date;
 }
-
-const decodePdfBase64 = (base64: string): ArrayBuffer => {
-  const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-};
 
 const secondsBefore = (localTimestamp: string, seconds: number): string => {
   const parsed = new Date(`${localTimestamp}Z`);
@@ -106,9 +101,7 @@ const currentPrincipalFor = (
     if (encounter.encounterId && patient.clinicalEpisodeId) {
       return encounter.encounterId === patient.clinicalEpisodeId;
     }
-    return (
-      !!normalizeRut(encounter.run) && isSameDocumentBeforeLetterRule(encounter.run, patient.rut)
-    );
+    return !!normalizeRut(encounter.run) && isSameDocument(encounter.run, patient.rut);
   });
 
 const historicalPrincipalFor = (

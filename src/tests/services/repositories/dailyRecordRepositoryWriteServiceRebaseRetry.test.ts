@@ -266,4 +266,52 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
 
     expect(updateRecordPartialToFirestore).toHaveBeenCalledTimes(1);
   });
+
+  it('omite el clinicalEpisodeId auto-generado al reintentar si otra pestaña ya asignó uno al mismo paciente', async () => {
+    const legacyPatient: PatientData = {
+      ...buildPatient('R1', 'Paciente sin episodio'),
+      clinicalEpisodeId: undefined,
+      firstSeenDate: '2026-02-10',
+      admissionDate: '2026-02-10',
+      admissionTime: '08:00',
+      status: PatientStatus.ESTABLE,
+    };
+    const current = buildRecord('2026-02-15');
+    current.beds = { R1: legacyPatient };
+
+    const remote = buildRecord('2026-02-15');
+    remote.beds = {
+      R1: {
+        ...legacyPatient,
+        clinicalEpisodeId: 'ep_winner_from_tab_1',
+        pathology: 'Diagnóstico guardado por pestaña 1',
+      },
+    };
+    remote.lastUpdated = '2026-02-15T12:34:56.000Z';
+
+    vi.mocked(getRecordFromIndexedDB).mockResolvedValueOnce(current);
+    vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce(buildConcurrencyError());
+    vi.mocked(getRecordFromFirestore).mockResolvedValue(remote);
+
+    await expect(
+      updatePartial(
+        '2026-02-15',
+        { 'beds.R1.status': 'Grave' },
+        { authoringSession: captureAuthoringSession() }
+      )
+    ).resolves.toBeUndefined();
+
+    expect(updateRecordPartialToFirestore).toHaveBeenCalledTimes(2);
+    const firstPatch = vi.mocked(updateRecordPartialToFirestore).mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    const retryPatch = vi.mocked(updateRecordPartialToFirestore).mock.calls[1][1] as Record<
+      string,
+      unknown
+    >;
+    expect(String(firstPatch['beds.R1.clinicalEpisodeId'])).toMatch(/^ep_/);
+    expect(retryPatch).not.toHaveProperty('beds.R1.clinicalEpisodeId');
+    expect(retryPatch['beds.R1.status']).toBe('Grave');
+  });
 });

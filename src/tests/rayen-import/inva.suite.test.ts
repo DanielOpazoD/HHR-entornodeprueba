@@ -185,7 +185,6 @@ describe('invalidClinicalEpisodeSync', () => {
         sourceSkewMs: 0,
         egresoRows,
       },
-      isHistoricalDay: false,
       invalidEpisodeIds,
       reportDate: baseRecord.date,
       dailyRecord,
@@ -194,7 +193,6 @@ describe('invalidClinicalEpisodeSync', () => {
       measureEvidence: operation => operation(),
       extractStatisticalText: vi.fn().mockResolvedValue(''),
       evidenceClient: {
-        lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
         lookupEgresos: vi.fn().mockResolvedValue([]),
         fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
         fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),

@@ -11,13 +11,7 @@ import { RefreshCw } from 'lucide-react';
 import { BEDS } from '@/constants/beds';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { CensusImportDiff, ClinicalCribDischargeRepair } from '../contracts/censusImportDiff';
-import {
-  ddmmyyyy,
-  HistoricalReconstructionReview,
-  MovementRow,
-  Section,
-  VerificationBadges,
-} from './RayenImportDiffReviewParts';
+import { ddmmyyyy, MovementRow, Section, VerificationBadges } from './RayenImportDiffReviewParts';
 import { countReviewChanges, summarizePatientUpdates } from './rayenImportUpdatePresentation';
 import type { ReportEgreso } from '../contracts/egresoReport';
 import type { RayenSyncStage } from '../workflow/rayenSyncExecutionState';
@@ -175,10 +169,8 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
     () => summarizePatientUpdates(diff?.updates ?? []),
     [diff?.updates]
   );
-  const historicalConflicts = conflicts.filter(entry => entry.code === 'historical-reconstruction');
   const blockingConflicts = conflicts.filter(
     entry =>
-      entry.code !== 'historical-reconstruction' &&
       entry.code !== 'cma-physical-bed-collision' &&
       !(
         entry.neonatalAssociationReview &&
@@ -194,22 +186,18 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
       (stage.type === 'needs_review' && stage.scope === 'structure'));
   const showReview = (hasReviewContent || hasConflicts) && canReview;
   const conflictReview = (
-    <>
-      <HistoricalReconstructionReview conflicts={historicalConflicts} />
-
-      <Section title="Cambios que requieren revisión" count={blockingConflicts.length}>
-        {blockingConflicts.map((entry, index) => (
-          <li key={`con-${index}`} className={SYNC_TONE.review.text}>
-            {showReview && entry.scope === 'clinical-crib' && entry.patientName
-              ? `${entry.patientName}: `
-              : entry.bedId
-                ? `${entry.bedId}: `
-                : ''}
-            {entry.reason}
-          </li>
-        ))}
-      </Section>
-    </>
+    <Section title="Cambios que requieren revisión" count={blockingConflicts.length}>
+      {blockingConflicts.map((entry, index) => (
+        <li key={`con-${index}`} className={SYNC_TONE.review.text}>
+          {showReview && entry.scope === 'clinical-crib' && entry.patientName
+            ? `${entry.patientName}: `
+            : entry.bedId
+              ? `${entry.bedId}: `
+              : ''}
+          {entry.reason}
+        </li>
+      ))}
+    </Section>
   );
   const confirmLabel = hasActionablePreviousDayEdit
     ? acceptedPreviousDays

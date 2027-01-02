@@ -88,6 +88,7 @@ const createDailyRecordRestoreFunctions = ({
     const email = requireAuthenticatedEmail(context);
     if (!isAdminRole(await resolveRoleForEmail(email, context)))
       fail('permission-denied', 'Solo un administrador puede restaurar un censo.');
+    // PITR emergency recovery is explicitly exempt from the 60-day historical write freeze.
     const source = parseRestoreSource(data, clock());
     const hospital = getHospitalRef(db);
     const ref = hospital.collection('dailyRecords').doc(source.date);

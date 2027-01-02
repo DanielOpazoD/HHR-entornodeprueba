@@ -84,18 +84,17 @@ describe('sourceDocumentWithLetters', () => {
     });
   });
 
-  describe('a stored patient keeps its document when the same episode arrives with letters', () => {
+  describe('a stored patient with manual document override or passport keeps its document', () => {
     it.each([
       ['12A3456785', '12.345.678-5'],
       ['1234567A', '123.456-7'],
-      // The earlier mapper kept an inner K among the digits.
-      ['12K3456785', '12K.345.678-5'],
-    ])('incoming %j leaves the stored RUT %j untouched', (run, storedRut) => {
+    ])('incoming %j leaves the manually overridden stored RUT %j untouched', (run, storedRut) => {
       const source = passportSource(run);
       const stored: PatientData = {
         ...rayenToPatientData(source, REFERENCE).patient,
         rut: storedRut,
         documentType: 'RUT',
+        documentManualOverride: true,
         identityStatus: 'official',
       };
       const current = record({ [stored.bedId]: stored });

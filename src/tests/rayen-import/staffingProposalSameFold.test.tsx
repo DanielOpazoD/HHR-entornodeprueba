@@ -82,41 +82,47 @@ describe.each(['nurse', 'tens'] as const)(
     });
 
     it('confirming writes «Luz Peña», never «Luz Pena» in her place', async () => {
-      const nurse = role === 'nurse';
-      const previous = nurse ? ['Luz Pena', 'Vera Vidal'] : ['Luz Pena'];
-      const incoming = nurse ? ['Alba Prado', 'Luz Peña'] : ['Luz Peña'];
-      const record = DataFactory.createMockDailyRecord(date, {
-        [slot]: previous,
-        lastUpdated: `${date}T12:00:00Z`,
-      });
-      const proposal = infer(
-        incoming.flatMap((author, index) => activity(role, author, `id${index}`)),
-        [...previous, ...incoming]
-      );
-      const reviewed = reconcileNursingShiftProposal(record, {
-        ...proposal,
-        sourceLastUpdated: record.lastUpdated,
-      });
-      spies.fresh.mockResolvedValue({ record });
-      spies.patch.mockReset();
-      const { result } = renderHook(() =>
-        useRayenStaffingProposalActions({
-          proposal: reviewed,
-          isBusy: false,
-          setProposal: vi.fn(),
-          setIsBusy: vi.fn(),
-          setError: vi.fn(),
-          currentRecordRef: { current: record },
-          isAdmin: true,
-          dailyRecord: { ...buildMockDailyRecordRepository(), updatePartial: spies.patch },
-          queryClient: new QueryClient(),
-        })
-      );
-      expect(await result.current.confirm()).toBe(true);
-      expect(spies.patch).toHaveBeenCalledTimes(1);
-      const written = spies.patch.mock.calls[0]?.[1]?.[slot] as string[];
-      expect(written).toContain('Luz Peña');
-      if (nurse) expect(written).not.toContain('Luz Pena');
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(`${date}T18:00:00Z`));
+      try {
+        const nurse = role === 'nurse';
+        const previous = nurse ? ['Luz Pena', 'Vera Vidal'] : ['Luz Pena'];
+        const incoming = nurse ? ['Alba Prado', 'Luz Peña'] : ['Luz Peña'];
+        const record = DataFactory.createMockDailyRecord(date, {
+          [slot]: previous,
+          lastUpdated: `${date}T12:00:00Z`,
+        });
+        const proposal = infer(
+          incoming.flatMap((author, index) => activity(role, author, `id${index}`)),
+          [...previous, ...incoming]
+        );
+        const reviewed = reconcileNursingShiftProposal(record, {
+          ...proposal,
+          sourceLastUpdated: record.lastUpdated,
+        });
+        spies.fresh.mockResolvedValue({ record });
+        spies.patch.mockReset();
+        const { result } = renderHook(() =>
+          useRayenStaffingProposalActions({
+            proposal: reviewed,
+            isBusy: false,
+            setProposal: vi.fn(),
+            setIsBusy: vi.fn(),
+            setError: vi.fn(),
+            currentRecordRef: { current: record },
+            isAdmin: true,
+            dailyRecord: { ...buildMockDailyRecordRepository(), updatePartial: spies.patch },
+            queryClient: new QueryClient(),
+          })
+        );
+        expect(await result.current.confirm()).toBe(true);
+        expect(spies.patch).toHaveBeenCalledTimes(1);
+        const written = spies.patch.mock.calls[0]?.[1]?.[slot] as string[];
+        expect(written).toContain('Luz Peña');
+        if (nurse) expect(written).not.toContain('Luz Pena');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   }
 );

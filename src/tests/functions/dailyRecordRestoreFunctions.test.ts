@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   harness,
   record,
@@ -194,29 +194,38 @@ describe('daily record administrative restore', () => {
     expect(h.docs.get(`${DAY}/clinicalDerived/episode-1`)).toEqual(episode());
   });
   it('rejects a pending full save from another team against the restored version', async () => {
-    const h = harness();
-    await runRestore(h, h.request);
-    h.log.length = 0;
-    const authority = createDailyRecordWriteAuthorityFunctions({
-      firestore: h.firestore,
-      Timestamp,
-      resolveRoleForEmail: async () => 'admin',
-    });
-    await expect(
-      authority.saveDailyRecordWithClinicalAuthoritySantiago.run({
-        data: {
-          date: DATE,
-          record: record(),
-          expectedLastUpdated: record().lastUpdated,
-          mode: 'enforced',
-          origin: 'direct_save',
-          syncContract: { mutationId: 'pending-other-team', baseRevision: 10, changedPaths: ['*'] },
-        },
-        ...CONTEXT,
-      })
-    ).rejects.toMatchObject({ code: 'aborted' });
-    expect(h.log.filter(write => write.path === DAY)).toHaveLength(0);
-    expect(h.docs.get(DAY)?.meta).toMatchObject({ revision: 11 });
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    try {
+      const h = harness();
+      await runRestore(h, h.request);
+      h.log.length = 0;
+      const authority = createDailyRecordWriteAuthorityFunctions({
+        firestore: h.firestore,
+        Timestamp,
+        resolveRoleForEmail: async () => 'admin',
+      });
+      await expect(
+        authority.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
+            date: DATE,
+            record: record(),
+            expectedLastUpdated: record().lastUpdated,
+            mode: 'enforced',
+            origin: 'direct_save',
+            syncContract: {
+              mutationId: 'pending-other-team',
+              baseRevision: 10,
+              changedPaths: ['*'],
+            },
+          },
+          ...CONTEXT,
+        })
+      ).rejects.toMatchObject({ code: 'aborted' });
+      expect(h.log.filter(write => write.path === DAY)).toHaveLength(0);
+      expect(h.docs.get(DAY)?.meta).toMatchObject({ revision: 11 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('rejects incoherent episode documents and unsupported layouts without writing', async () => {
     const h = harness();

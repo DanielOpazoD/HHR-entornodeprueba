@@ -2,6 +2,11 @@ import { loadPdfJsTextRuntime } from '@/services/pdf/pdfJsTextRuntime';
 
 export type PdfTextNormalizer = (text: string) => string;
 
+export const decodePdfBase64 = (base64: string): ArrayBuffer => {
+  const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+};
+
 export const normalizePdfText = (text: string): string =>
   text
     .replace(/\u00a2/g, 'ó')

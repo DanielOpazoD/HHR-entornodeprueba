@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createClinicalAdminMock,
   createRayenClinicalEnrichmentFunctions,
@@ -48,7 +48,11 @@ const createHistoricalAdmin = () => {
 };
 
 describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-28T12:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it.each(['admin', 'nurse_hospital'])(
     'authorizes a CUDYR patch from the frozen source-day run (%s)',

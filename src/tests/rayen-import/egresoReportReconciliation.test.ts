@@ -209,7 +209,6 @@ describe('egresoReportExactEpisodeBoundary', () => {
         },
         egresoRows: rows,
         reportDate: '2026-09-02',
-        isHistoricalDay: false,
         invalidEpisodeIds: new Set<string>(),
       },
       {
@@ -418,20 +417,6 @@ describe('egresoReportPassportBoundary', () => {
     expect(result.conflicts).toEqual(diff.conflicts);
   });
 
-  it.each(['08-07-2026 12:00', '07-07-2026 12:00'])(
-    'keeps legacy truncated documents visible (%s)',
-    stamp => {
-      const result = applyEgresoReport(
-        createEmptyCensusImportDiff(true),
-        [passportRow('1234567A', stamp)],
-        record('123.456-7')
-      );
-      expect(result.discharges).toEqual([]);
-      expect(result.reportEgresos ?? []).toEqual([]);
-      expect(result.conflicts).toHaveLength(1);
-    }
-  );
-
   it('keeps the exact passport episode ahead of an episode-less duplicate', () => {
     const r = record('P123456785');
     r.beds.H5C1.clinicalEpisodeId = '1001';
@@ -542,27 +527,6 @@ describe('egresoReportPassportDigits', () => {
   const motherWithCrib = (crib: PatientData): DailyRecord['beds'] => ({
     H5C1: { ...person('11.111.111-1', 'MADRE', '9001'), clinicalCrib: crib },
   });
-
-  it.each([false, true])(
-    'keeps only the ambiguous planned identity under review, reversed=%s',
-    reversed => {
-      const record = rec({ H5C1: person('11.111.111-1', 'SALIDA', 'ACTIVE') });
-      const plan = createEmptyCensusImportDiff(true);
-      plan.admissions.push({
-        bedId: 'H5C2',
-        patient: person('12.345.678-5', 'INGRESO', 'NEW', 'H5C2'),
-        isCma: false,
-      });
-      const rows = [reportRow('11.111.111-1'), reportRow('12A3456785', undefined, 'H5C2')];
-      if (reversed) rows.reverse();
-      const before = structuredClone({ record, plan, rows });
-      const result = applyEgresoReport(plan, rows, record);
-      expect(result.admissions).toEqual(plan.admissions);
-      expect(result.discharges.map(d => d.bedId)).toEqual(['H5C1']);
-      expect(result.conflicts.map(c => c.rut)).toEqual(['12A3456785']);
-      expect({ record, plan, rows }).toStrictEqual(before);
-    }
-  );
 
   it.each(['P123456785', 'p-123 456785'])(
     'a newborn with passport leaves the crib with its egreso although another RUT with its digits was discharged (%s)',

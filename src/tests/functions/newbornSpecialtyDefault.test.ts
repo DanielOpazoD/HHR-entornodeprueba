@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAdminMock,
   createDailyRecordWriteAuthorityFunctions,
@@ -31,7 +31,11 @@ const applyDefault = (candidate: object, extra: object = {}) =>
   });
 
 describe('server-owned newborn specialty default', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-14T12:00:00.000Z') });
+  });
   afterEach(() => {
+    vi.useRealTimers();
     delete process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT;
     vi.clearAllMocks();
   });

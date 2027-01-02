@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createClinicalAdminMock,
   createRayenClinicalEnrichmentFunctions,
@@ -17,7 +17,11 @@ const createApi = (admin: ReturnType<typeof createClinicalAdminMock>, role = 'nu
   });
 
 describe('applyRayenClinicalEnrichmentBatch', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-28T12:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('returns idempotent success before revision checks for the same run and mutation', async () => {
     const remote = makeClinicalRecord();

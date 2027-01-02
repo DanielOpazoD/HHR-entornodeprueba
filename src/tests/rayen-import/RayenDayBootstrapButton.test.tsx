@@ -196,4 +196,25 @@ describe('creation schedule lock', () => {
     expect(onCopyPrevious).not.toHaveBeenCalled();
     expect(onReady).not.toHaveBeenCalled();
   });
+
+  it('shows a copy-only action without Eloísa connection status when syncAfterCopy is false', async () => {
+    const onCopyPrevious = vi.fn().mockResolvedValue(true);
+    const onReady = vi.fn();
+    render(
+      <RayenDayBootstrapButton
+        copySourceDate="2026-09-20"
+        syncAfterCopy={false}
+        onCopyPrevious={onCopyPrevious}
+        onReady={onReady}
+      />
+    );
+    const button = screen.getByRole('button', { name: 'Copiar censo anterior' });
+    expect(button).toBeEnabled();
+    expect(
+      screen.getByText(/sincronización con Eloísa está disponible únicamente para el censo de hoy/i)
+    ).toBeVisible();
+    expect(screen.queryByTestId('eloisa-bootstrap-status')).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() => expect(onCopyPrevious).toHaveBeenCalledOnce());
+  });
 });

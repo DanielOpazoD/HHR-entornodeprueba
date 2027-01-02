@@ -5,13 +5,10 @@ import {
   calculateRutVerifier,
   isValidRut,
   hasNonRutLetter,
-  hasPassportShapeBeforeLetterRule,
   isSameRut,
   isSameDocument,
   normalizeRut,
   documentIdentityKey,
-  documentKeyBeforeLetterRule,
-  isSameDocumentBeforeLetterRule,
 } from '@/utils/rutUtils';
 
 describe('rutUtils', () => {
@@ -178,18 +175,6 @@ describe('rutUtils', () => {
       expect(hasNonRutLetter(value)).toBe(false);
     });
   });
-
-  describe('hasPassportShapeBeforeLetterRule', () => {
-    it('keeps the shape read as a passport before the letter rule', () => {
-      expect(hasPassportShapeBeforeLetterRule('A1234567')).toBe(true);
-      expect(hasPassportShapeBeforeLetterRule('123 ABC 456')).toBe(true);
-      // A letter in the middle was read as a RUT then; it is a passport now.
-      expect(hasPassportShapeBeforeLetterRule('12A3456785')).toBe(false);
-      expect(hasNonRutLetter('12A3456785')).toBe(true);
-      expect(hasPassportShapeBeforeLetterRule('12.345.678-9')).toBe(false);
-      expect(hasPassportShapeBeforeLetterRule('')).toBe(false);
-    });
-  });
 });
 
 describe('documentIdentityKey', () => {
@@ -239,51 +224,5 @@ describe('documentIdentityKey', () => {
     expect(documentIdentityKey('12.345.678-9', 'RUT')).not.toBe(
       documentIdentityKey('12.345.678-9', 'Pasaporte')
     );
-  });
-});
-
-describe('isSameDocumentBeforeLetterRule, the discharge report comparison', () => {
-  it('never matches a passport HHR always read as one with the RUT of its digits', () => {
-    expect(isSameDocumentBeforeLetterRule('P123456785', '12.345.678-5')).toBe(false);
-    expect(isSameDocumentBeforeLetterRule('12.345.678-5', 'AB12345')).toBe(false);
-    expect(isSameDocumentBeforeLetterRule('P123456785', ' p-123.456785 ')).toBe(true);
-  });
-
-  it('keeps the digit reading for everything else, as before the letter rule', () => {
-    const corpus = [
-      '12.345.678-5',
-      '123456785',
-      '12.345.678-K',
-      '12345678k',
-      '123K45678',
-      '1234567A',
-      '123.456-7',
-      '12A3456785',
-      'P123456785',
-      'p-123456785',
-      'AB12345',
-      '',
-      'SIN RUT',
-      'RN',
-    ];
-    for (const left of corpus)
-      for (const right of corpus) {
-        const alwaysPassport =
-          /\d/.test(left) &&
-          /\d/.test(right) &&
-          (hasPassportShapeBeforeLetterRule(left) || hasPassportShapeBeforeLetterRule(right));
-        expect({ left, right, equal: isSameDocumentBeforeLetterRule(left, right) }).toEqual({
-          left,
-          right,
-          equal: alwaysPassport
-            ? isSameDocument(left, right)
-            : normalizeRut(left) === normalizeRut(right),
-        });
-        expect({
-          left,
-          right,
-          equal: documentKeyBeforeLetterRule(left) === documentKeyBeforeLetterRule(right),
-        }).toEqual({ left, right, equal: isSameDocumentBeforeLetterRule(left, right) });
-      }
   });
 });

@@ -1,5 +1,11 @@
 import { buildVisibleBeds } from '@/tests/support/visibleBeds';
-import { encounter, newborn, REFERENCE, seed } from './clinicalCribDischargePromotion.fixtures';
+import {
+  encounter,
+  newborn,
+  REFERENCE,
+  seed,
+  snapshotOf,
+} from './clinicalCribDischargePromotion.fixtures';
 import {
   INDEPENDENT_CARE_AT,
   prepareNeonatalReview,
@@ -304,21 +310,15 @@ describe('newbornUnusableRun', () => {
       ).toBe('22.222.222-2');
     });
 
-    // #1508 and #1530: a newborn whose source document has a letter in the middle stays provisional
-    // without it, until the owner decides otherwise. That document may be its mother's passport.
     it.each(['12A3456785', '1234567A'])(
-      'leaves the newborn provisional without the source document %j',
+      'keeps own non-RUT-letter passport %j under the unified passport rule',
       passport => {
         const ownCrib = syncedCrib(record({ H5C1: seed(mother()) }), [mother(), newborn(passport)]);
-        const passportMother = { ...mother(), run: passport };
-        const motherPassportCrib = syncedCrib(record({ H5C1: seed(passportMother) }), [
-          passportMother,
-          newborn(passport),
-        ]);
-
-        for (const crib of [ownCrib, motherPassportCrib]) {
-          expect(crib).toMatchObject({ rut: '', identityStatus: 'provisional' });
-        }
+        expect(ownCrib).toMatchObject({
+          rut: passport,
+          documentType: 'Pasaporte',
+          identityStatus: 'official',
+        });
       }
     );
 
@@ -606,6 +606,86 @@ describe('operationalBedOccupancy', () => {
       expect(cudyrModality({ bedId: 'H2C1', location: result.record.beds.H2C1.location })).toBe(
         'hospitalizacion'
       );
+    });
+  });
+});
+
+describe('neonatal passport identity safeguards', () => {
+  it('clears a passport shared with the confirmed mother instead of marking the newborn official', () => {
+    const mother = encounter({
+      encounterId: 'MOTHER-PASSPORT',
+      run: '12A3456785',
+      firstGivenName: 'Amalia',
+      firstFamilyName: 'Inventada',
+    });
+    const child = {
+      ...newborn(),
+      encounterId: 'NEWBORN-MATERNAL-PASSPORT',
+      run: '12A3456785',
+      firstGivenName: 'RN de Amalia',
+      firstFamilyName: 'Inventada',
+    };
+    const current: DailyRecord = {
+      date: '2026-07-08',
+      beds: {},
+      discharges: [],
+      transfers: [],
+      cma: [],
+      lastUpdated: '',
+      nurses: [],
+      activeExtraBeds: [],
+    };
+    const diff = reconcileCensus(current, snapshotOf([mother, child]), { reference: REFERENCE });
+    const saved = applyCensusImportDiff(current, diff, {
+      idFactory: () => 'id-passport',
+      now: REFERENCE,
+      syncRunId: 'run-maternal-passport',
+    });
+    expect(saved.record.beds.H5C1.rut).toBe('12A3456785');
+    expect(saved.record.beds.H5C1.documentType).toBe('Pasaporte');
+    expect(saved.record.beds.H5C1.clinicalCrib).toMatchObject({
+      clinicalEpisodeId: 'NEWBORN-MATERNAL-PASSPORT',
+      rut: '',
+      documentType: 'RUT',
+      identityStatus: 'provisional',
+    });
+  });
+
+  it('preserves a lone K passport document on a newborn first import', () => {
+    const mother = encounter({
+      encounterId: 'MOTHER-RUT',
+      run: '123456785',
+      firstGivenName: 'Amalia',
+      firstFamilyName: 'Inventada',
+    });
+    const child = {
+      ...newborn(),
+      encounterId: 'NEWBORN-LONE-K',
+      run: 'K',
+      firstGivenName: 'RN de Amalia',
+      firstFamilyName: 'Inventada',
+    };
+    const current: DailyRecord = {
+      date: '2026-07-08',
+      beds: {},
+      discharges: [],
+      transfers: [],
+      cma: [],
+      lastUpdated: '',
+      nurses: [],
+      activeExtraBeds: [],
+    };
+    const diff = reconcileCensus(current, snapshotOf([mother, child]), { reference: REFERENCE });
+    const saved = applyCensusImportDiff(current, diff, {
+      idFactory: () => 'id-k',
+      now: REFERENCE,
+      syncRunId: 'run-lone-k',
+    });
+    expect(saved.record.beds.H5C1.clinicalCrib).toMatchObject({
+      clinicalEpisodeId: 'NEWBORN-LONE-K',
+      rut: 'K',
+      documentType: 'Pasaporte',
+      identityStatus: 'official',
     });
   });
 });

@@ -19,13 +19,15 @@ vi.mock('@/features/rayen-import/bridge/rayenSnapshotBridge', () => ({
 }));
 
 vi.mock('@/features/rayen-import/workflow/reportDateHelpers', () => ({
+  HISTORICAL_SYNC_UNSUPPORTED_MESSAGE:
+    'La sincronización con Eloísa solo está disponible para el censo del día actual. Para corregir egresos de días previos, sincroniza desde el censo de hoy.',
   toIsoReportDate: (candidate: DailyRecord) => candidate.date,
   resolveSyncReportRequest: (candidate: DailyRecord) => ({
     target: {
-      kind: 'historical',
+      kind: 'current',
       calendarDay: candidate.date,
       clinicalDay: candidate.date,
-      lookbackDays: 1,
+      lookbackDays: 0,
     },
     range: { dateStart: candidate.date, dateEnd: candidate.date },
   }),

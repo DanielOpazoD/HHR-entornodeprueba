@@ -18,7 +18,6 @@ interface EvidenceCounters {
 }
 
 export const createRayenSnapshotEvidenceClient = (
-  isHistoricalDay: boolean,
   counters: EvidenceCounters,
   // A matched bundle already checked both connections at capture close. This only avoids
   // a passive ping. The extension still authorizes each report for the exact episode.
@@ -69,7 +68,7 @@ export const createRayenSnapshotEvidenceClient = (
 
   const fetchStatisticalDischarge = cachedReport(requestStatisticalDischargeEvidence);
   const fetchPatientFlowReport = cachedReport(async id => {
-    const first = await requestPatientFlowReport(id, isHistoricalDay ? 15_000 : 30_000);
+    const first = await requestPatientFlowReport(id, 30_000);
     if (!isRayenTimeoutMessage(first.error)) return first;
     // Only flow reports retry a timeout, once for the same episode.
     counters.timeouts += 1;
@@ -147,16 +146,9 @@ export const createRayenSnapshotEvidenceClient = (
     return keys.map(key => results.get(key) ?? confirmed.get(key)!);
   };
 
-  const lookupHospitalizations = async (patientRun: string) => {
-    const { requestRayenHospitalizationEpisodes } =
-      await import('../bridge/hospitalizationReportsBridge');
-    counters.requests += 1;
-    return requestRayenHospitalizationEpisodes({ patientRun }, 30_000);
-  };
   return {
     fetchPatientFlowReport,
     fetchStatisticalDischarge,
     lookupEgresos,
-    lookupHospitalizations,
   };
 };

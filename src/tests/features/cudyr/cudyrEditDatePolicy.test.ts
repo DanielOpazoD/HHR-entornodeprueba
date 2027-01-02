@@ -47,13 +47,48 @@ describe('canEditCudyrForDate', () => {
     ).toBe(false);
   });
 
-  it('allows admin to edit historical CUDYR records', () => {
+  it('allows admin to edit historical CUDYR records within the active 60-day window', () => {
     expect(
       canEditCudyrForDate({
         role: 'admin',
         readOnly: false,
         recordDate: '2026-04-01',
         todayISO: '2026-04-12',
+      })
+    ).toBe(true);
+  });
+
+  it('blocks admin from editing frozen historical CUDYR records (>60d / before 2026-11-15)', () => {
+    expect(
+      canEditCudyrForDate({
+        role: 'admin',
+        readOnly: false,
+        recordDate: '2026-11-14',
+        todayISO: '2027-01-02',
+      })
+    ).toBe(false);
+    expect(
+      canEditCudyrForDate({
+        role: 'admin',
+        readOnly: false,
+        recordDate: '2026-11-15',
+        todayISO: '2027-01-02',
+      })
+    ).toBe(true);
+    expect(
+      canEditCudyrForDate({
+        role: 'admin',
+        readOnly: false,
+        recordDate: '2026-12-02',
+        todayISO: '2027-02-01',
+      })
+    ).toBe(false);
+    expect(
+      canEditCudyrForDate({
+        role: 'admin',
+        readOnly: false,
+        recordDate: '2026-12-03',
+        todayISO: '2027-02-01',
       })
     ).toBe(true);
   });

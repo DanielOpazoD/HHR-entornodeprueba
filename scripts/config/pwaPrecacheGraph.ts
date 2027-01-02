@@ -7,7 +7,7 @@ export const PRECACHE_STATIC_IMPORT_EXCEPTIONS = [
   {
     name: 'replanRayenStructure',
     reason:
-      'Both generated chunks hold online-only Eloisa/Rayen domain logic: historical reconstruction, and the import, enrichment and clinical-panel rules. Shared PDF, image and CUDYR loaders live in the precached shared-runtime-loaders chunk instead. Neither belongs to offline census startup.',
+      'Both generated chunks hold online-only Eloisa/Rayen domain logic: the import, enrichment and clinical-panel rules. Shared PDF, image and CUDYR loaders live in the precached shared-runtime-loaders chunk instead. Neither belongs to offline census startup.',
   },
   {
     name: 'RayenImportPreviewModal',

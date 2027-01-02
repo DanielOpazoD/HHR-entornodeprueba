@@ -5,7 +5,7 @@ import type {
   MoveEntry,
   UpdateEntry,
 } from '../contracts/censusImportDiff';
-import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import { isVerifiableLegacyOccupant } from './dischargeSubjectIdentity';
 
 interface ReleasedBedPlacementResult {
@@ -121,9 +121,7 @@ export const resolveReleasedBedPlacements = (
     // A review for the departing occupant stays visible without blocking their replacement.
     if (
       !identity &&
-      departures.some(
-        entry => normalizeRut(entry.rut) && isSameDocumentBeforeLetterRule(entry.rut, conflict.rut)
-      )
+      departures.some(entry => normalizeRut(entry.rut) && isSameDocument(entry.rut, conflict.rut))
     )
       continue;
     // An incoming newborn crib waiting for its mother's principal bed must not veto the

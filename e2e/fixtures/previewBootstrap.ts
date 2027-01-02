@@ -56,6 +56,7 @@ export const seedPersistedSessionAndRecord = async (
 
       const now = Date.now();
       localStorage.setItem('hhr_e2e_bootstrap_user', JSON.stringify(bootstrapUser));
+      localStorage.setItem('hhr_e2e_force_editable_record', 'true');
       sessionStorage.setItem(
         'firebase:authUser:test:[DEFAULT]',
         JSON.stringify({

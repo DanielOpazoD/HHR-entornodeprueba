@@ -14,15 +14,13 @@ import {
 import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
 import { applyEgresoLookupFallback } from '../domain/applyEgresoLookupFallback';
 import { applyEgresoReport } from '../domain/applyEgresoReport';
-import { reconstructHistoricalSnapshotAtClose } from './historicalSnapshotReconstruction';
-import { assertHistoricalCensusHasEvidence } from '../domain/historicalCensusSync';
 import {
   computePreviousDayEdits,
   verifyPreviousDayAdmissionPlacements,
 } from './previousDayCorrections';
 import { planRayenCensusImport } from '../importRayenCensusUseCase';
 import { previousCensusContinuityConflicts } from '../domain/previousCensusContinuity';
-import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from '../domain/egresoLookupIdentity';
+import { matchesEgresoLookup } from '../domain/egresoLookupIdentity';
 import {
   scrubInvalidEpisodesFromDiff,
   type InvalidClinicalEpisodeIds,
@@ -39,8 +37,7 @@ export const collectEgresoLookupTargets = (
         !existingResults.some(result =>
           matchesEgresoLookup(
             { run: entry.rut, encounterId: entry.encounterId, documentType: entry.documentType },
-            result,
-            EGRESO_LOOKUP_SITE_RULES.pendingCoverage
+            result
           )
         )
     )
@@ -55,7 +52,6 @@ export interface CapturedRayenStructuralEvidence {
   sourceSnapshot: RayenCensusSnapshot;
   egresoRows: readonly EgresoReportRow[];
   reportDate: string;
-  isHistoricalDay: boolean;
   /** Episodes marked «paciente no válido», read once from the server for this execution. */
   invalidEpisodeIds: InvalidClinicalEpisodeIds;
 }
@@ -137,67 +133,45 @@ export const replanRayenStructure = async (
   let lookupResults: EgresoLookupResult[] = [];
   let diff: CensusImportDiff;
 
-  if (evidence.isHistoricalDay) {
-    const reconstruction = await measure(() =>
-      reconstructHistoricalSnapshotAtClose(
-        evidence.reportDate,
-        evidence.sourceSnapshot,
-        record,
-        [...evidence.egresoRows],
-        {
-          fetchReport: dependencies.fetchPatientFlowReport,
-          lookupEgresos: dependencies.lookupEgresos,
-          fetchDischargeReport: dependencies.fetchStatisticalDischarge,
-        }
-      )
-    );
-    evidenceSnapshot = reconstruction.snapshot;
-    diff = applyEgresoReport(
-      appendConflicts(plan(evidenceSnapshot), reconstruction.conflicts),
-      [...evidence.egresoRows],
-      record
-    );
+  let baseEnriched =
+    initial?.diff ?? applyEgresoReport(plan(evidenceSnapshot), [...evidence.egresoRows], record);
+  const targets = collectEgresoLookupTargets(baseEnriched);
+  if (targets.length) lookupResults = await measure(() => dependencies.lookupEgresos(targets));
+  const recovered = await measure(() =>
+    recoverMissingSnapshotPlacements(
+      record,
+      evidenceSnapshot,
+      baseEnriched,
+      lookupResults,
+      { fetchReport: dependencies.fetchPatientFlowReport },
+      plan
+    )
+  );
+  if (recovered.snapshot !== evidenceSnapshot) {
+    evidenceSnapshot = recovered.snapshot;
+    baseEnriched = applyEgresoReport(recovered.diff, [...evidence.egresoRows], record);
+  }
+  // Incorporate confirmed per-episode lookup discharges BEFORE bed traceability so already
+  // discharged occupants do not trigger unnecessary patient-flow PDF fetches.
+  const diffForTraceability =
+    lookupResults.length > 0
+      ? applyEgresoLookupFallback(baseEnriched, lookupResults, record)
+      : baseEnriched;
+  const traceability = await measure(() =>
+    resolveOccupiedBedTraceabilityChain(
+      record,
+      evidenceSnapshot,
+      diffForTraceability,
+      { fetchReport: dependencies.fetchPatientFlowReport },
+      plan
+    )
+  );
+  if (traceability.snapshot !== evidenceSnapshot) {
+    evidenceSnapshot = traceability.snapshot;
+    diff = applyEgresoReport(traceability.diff, [...evidence.egresoRows], record);
   } else {
-    let baseEnriched =
-      initial?.diff ?? applyEgresoReport(plan(evidenceSnapshot), [...evidence.egresoRows], record);
-    const targets = collectEgresoLookupTargets(baseEnriched);
-    if (targets.length) lookupResults = await measure(() => dependencies.lookupEgresos(targets));
-    const recovered = await measure(() =>
-      recoverMissingSnapshotPlacements(
-        record,
-        evidenceSnapshot,
-        baseEnriched,
-        lookupResults,
-        { fetchReport: dependencies.fetchPatientFlowReport },
-        plan
-      )
-    );
-    if (recovered.snapshot !== evidenceSnapshot) {
-      evidenceSnapshot = recovered.snapshot;
-      baseEnriched = applyEgresoReport(recovered.diff, [...evidence.egresoRows], record);
-    }
-    // Incorporate confirmed per-episode lookup discharges BEFORE bed traceability so already
-    // discharged occupants do not trigger unnecessary patient-flow PDF fetches.
-    const diffForTraceability =
-      lookupResults.length > 0
-        ? applyEgresoLookupFallback(baseEnriched, lookupResults, record)
-        : baseEnriched;
-    const traceability = await measure(() =>
-      resolveOccupiedBedTraceabilityChain(
-        record,
-        evidenceSnapshot,
-        diffForTraceability,
-        { fetchReport: dependencies.fetchPatientFlowReport },
-        plan
-      )
-    );
-    if (traceability.snapshot !== evidenceSnapshot) {
-      evidenceSnapshot = traceability.snapshot;
-      diff = applyEgresoReport(traceability.diff, [...evidence.egresoRows], record);
-    } else {
-      // Snapshot did not change: keep the single-pass enriched diff without re-applying raw rows.
-      diff = baseEnriched;
-    }
+    // Snapshot did not change: keep the single-pass enriched diff without re-applying raw rows.
+    diff = baseEnriched;
   }
 
   const lookupTargets = collectEgresoLookupTargets(diff, lookupResults);
@@ -256,15 +230,6 @@ export const replanRayenStructure = async (
     diff = scrubInvalidEpisodesFromDiff(
       appendConflicts(diff, previousCensusContinuityConflicts(previousRecord, record, diff)),
       invalidEpisodeIds
-    );
-  }
-  if (evidence.isHistoricalDay) {
-    // Keep actionable continuity conflicts from the prior HHR day before rejecting a wholly
-    // unsupported empty bootstrap. Both paths remain unresolved, rather than certifying zero.
-    assertHistoricalCensusHasEvidence(
-      record,
-      { snapshot: evidenceSnapshot, conflicts: diff.conflicts },
-      evidence.egresoRows
     );
   }
   const planned = {
