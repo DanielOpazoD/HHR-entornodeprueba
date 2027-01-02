@@ -79,6 +79,7 @@ describe('imágenes de la pasarela de pruebas', () => {
       .mockResolvedValueOnce(image)
       .mockResolvedValueOnce(new Blob(['html'], { type: 'text/html' }));
     await expect(readImage(bucket, path)).resolves.toBe(image);
+    expect(getBlob).toHaveBeenCalledWith({ bucket, fullPath: path });
     await expect(readImage(bucket, path)).rejects.toThrow();
     await expect(readImage('other', path)).rejects.toThrow();
     expect(getBlob).toHaveBeenCalledTimes(2);

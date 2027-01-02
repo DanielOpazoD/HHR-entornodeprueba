@@ -70,7 +70,9 @@ export async function readImage(bucket: string, path: string): Promise<Blob> {
   const storage = await defaultStorageRuntime.getStorage();
   const object = ref(storage, path);
   if (object.bucket !== bucket || object.fullPath !== path) throw new Error();
-  const blob = await getBlob(object, 5 * 1024 * 1024);
+  // The SDK slices ranged downloads without preserving the MIME type. Storage
+  // rules already bound these objects. Check the intact blob before displaying it.
+  const blob = await getBlob(object);
   if (
     !/^image\/(png|jpeg|webp|gif|heic|heif)$/i.test(blob.type) ||
     blob.size === 0 ||
