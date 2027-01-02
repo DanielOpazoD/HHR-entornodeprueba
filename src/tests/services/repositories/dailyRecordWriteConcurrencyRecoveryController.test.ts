@@ -8,11 +8,12 @@ import {
   createFieldChangedElsewhereError,
 } from '@/services/storage/syncErrorCatalog';
 
-vi.mock('@/services/repositories/dailyRecordConflictAutoMergeController', () => ({
-  attemptConflictAutoMergeRecovery: vi.fn(),
+vi.mock('@/services/storage/sync', () => ({
+  isRetryableSyncError: vi.fn(),
+  queueDailyRecordSyncTaskWithLocalRecord: vi.fn(),
 }));
 
-import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
+import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';
 
 const buildRecord = (date: string): DailyRecord =>
   ({
@@ -50,28 +51,14 @@ describe('dailyRecordWriteConcurrencyRecoveryController', () => {
     vi.clearAllMocks();
   });
 
-  it('leaves a merged write to the queue, marked as a conflict', async () => {
-    vi.mocked(attemptConflictAutoMergeRecovery).mockResolvedValueOnce({ status: 'auto_merged' });
-
-    const step = await recover(new Error('Concurrency conflict'), ['*']);
-
-    // A real merge integrated the other device's change: nothing is held.
-    expect(step).toEqual({
-      next: 'return',
-      result: expect.objectContaining({
-        savedHere: true,
-        state: 'local',
-        cause: 'merged',
-        concurrencyConflict: true,
-        userSafeMessage: 'Se resolvió un conflicto remoto mediante fusión automática.',
-        blockingError: undefined,
-      }),
-    });
-  });
-
   it('holds the edit with its reason when another device changed the same field', async () => {
     const error = createFieldChangedElsewhereError();
-    vi.mocked(attemptConflictAutoMergeRecovery).mockResolvedValueOnce({ status: 'auto_merged' });
+    vi.mocked(queueDailyRecordSyncTaskWithLocalRecord).mockResolvedValueOnce({
+      accepted: true,
+      mode: 'created',
+      pendingTasks: 1,
+      maxPendingTasks: 1000,
+    });
 
     const step = await recover(error, ['handoffNovedadesNightShift']);
 
@@ -84,19 +71,22 @@ describe('dailyRecordWriteConcurrencyRecoveryController', () => {
         userSafeMessage: FIELD_CHANGED_ELSEWHERE_MESSAGE,
       }),
     });
-    // The refusal travels to the queue so the task is stored held, not resent.
-    expect(attemptConflictAutoMergeRecovery).toHaveBeenCalledWith(
-      '2026-04-15',
-      expect.anything(),
-      ['handoffNovedadesNightShift'],
-      expect.anything(),
-      error
+    expect(queueDailyRecordSyncTaskWithLocalRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ date: '2026-04-15' }),
+      expect.objectContaining({
+        origin: 'partial_update_retry',
+        syncContract: expect.objectContaining({
+          changedPaths: ['handoffNovedadesNightShift'],
+        }),
+      }),
+      expect.objectContaining({
+        heldByConflict: error,
+      })
     );
   });
 
-  it('holds the write for review with its own error when merge is not possible', async () => {
+  it('holds the write for manual review instead of auto-merging on generic concurrency errors', async () => {
     const error = new Error('Concurrency conflict');
-    vi.mocked(attemptConflictAutoMergeRecovery).mockResolvedValueOnce({ status: 'not_possible' });
 
     const step = await recover(error, ['beds.R1.patientName']);
 
@@ -110,9 +100,10 @@ describe('dailyRecordWriteConcurrencyRecoveryController', () => {
         userSafeMessage: 'Se detectó un conflicto remoto que requiere revisión manual.',
       }),
     });
+    expect(queueDailyRecordSyncTaskWithLocalRecord).not.toHaveBeenCalled();
   });
 
-  it('never auto-merges a stale movement reclassification', async () => {
+  it('fails closed on a stale movement reclassification', async () => {
     const error = new Error('Concurrent reclassification');
 
     const step = await recover(error, ['discharges', 'cma'], false);
@@ -128,6 +119,6 @@ describe('dailyRecordWriteConcurrencyRecoveryController', () => {
           'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
       }),
     });
-    expect(attemptConflictAutoMergeRecovery).not.toHaveBeenCalled();
+    expect(queueDailyRecordSyncTaskWithLocalRecord).not.toHaveBeenCalled();
   });
 });

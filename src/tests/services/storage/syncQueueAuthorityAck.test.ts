@@ -270,7 +270,19 @@ describe('transactional outbox authority ACK', () => {
             changedPaths: [changedPath],
           },
         },
-        { authoringSession: captureAuthoringSession(), deferProcessing: true, holdForMs: 60000 }
+        {
+          authoringSession: captureAuthoringSession(),
+          patchWrite: {
+            baseRecord: first(),
+            patch:
+              changedPath === 'nursesDayShift'
+                ? { nursesDayShift: ['Sintetica B'] }
+                : { tensDayShift: ['Sintetica B'] },
+            prepare: record => ({ ...record, [changedPath]: ['Sintetica B'] }),
+          },
+          deferProcessing: true,
+          holdForMs: 60000,
+        }
       );
       const later = (await hospitalDB.syncQueue.toArray()).find(row => row.id !== task.id)!;
       const persistedA = {

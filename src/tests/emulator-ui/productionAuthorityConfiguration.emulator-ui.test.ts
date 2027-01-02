@@ -566,7 +566,12 @@ describe('daily record writes under the production authority', () => {
         { authoringSession: captureAuthoringSession(), baseRecord: baseRecord() }
       )
     );
-    expect(result).toMatchObject({ savedHere: true, state: 'local', cause: 'merged' });
+    expect(result).toMatchObject({
+      savedHere: true,
+      state: 'held',
+      reason: 'needs_review',
+      concurrencyConflict: true,
+    });
     await settleQueue();
     expect((await read()).beds.R1.pathology).toBe('A');
     expect(await hospitalDB.syncQueue.toArray()).toMatchObject([

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Firestore } from 'firebase/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { capturePatchBaseContext } from '@/services/storage/sync/dailyRecordPatchBase';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
@@ -79,7 +80,12 @@ it.each(['unchanged', 'changed', 'same-clock', 'lost-ack'] as const)(
   async scenario => {
     const base = {
       ...local(),
-      beds: { R1: DataFactory.createMockPatient('R1', { pathology: 'BASE' }) },
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          pathology: 'BASE',
+          clinicalEpisodeId: 'ep_synthetic_r1',
+        }),
+      },
     };
     const edited = { ...base, beds: { R1: { ...base.beds.R1, pathology: 'A OFFLINE' } } };
     const remote = {
@@ -93,6 +99,7 @@ it.each(['unchanged', 'changed', 'same-clock', 'lost-ack'] as const)(
       ...task(),
       payload: edited,
       patchBaseValues: { 'beds.R1.pathology': 'BASE' },
+      patchBaseContext: capturePatchBaseContext(base),
       syncContract: {
         mutationId: 'queued-edit',
         expectedVersion: base.lastUpdated,

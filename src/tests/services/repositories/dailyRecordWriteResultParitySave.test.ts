@@ -28,10 +28,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
     await import('./dailyRecordWriteResultParityServer.test-support')
   ).scriptedFirestoreRecordQueries(importOriginal)
 );
-vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
-  buildConflictId: () => 'synthetic-conflict',
-  saveConflictVersionSnapshots: async () => ({ saved: false }),
-}));
 
 /**
  * W14-D1-1 — parity table, whole-day saves (`saveDetailed`, `buildWriteResult` and
@@ -170,33 +166,34 @@ export const SAVE_CASES: Record<string, SaveCase> = {
       notaGuardada: 'NOCHE BASE',
     },
   },
-  // W16-SR1: the merge stores the day here with its task, so the box agrees with the notice.
+  // Patient erasure on whole-day save fails closed as blocked DataRegressionError (no auto-merge).
   'el día completo vaciaría una cama que el servidor tiene ocupada': {
-    from: 'dailyRecordRepositoryWriteService.ts:76-105 (fusión automática del bloqueo)',
+    from: 'dailyRecordRepositoryWriteService.ts (blocked DataRegressionError)',
     record: () => {
       const day = edited();
       day.beds.R1 = { ...day.beds.R1, patientName: '', rut: '', clinicalEpisodeId: '' };
       return day;
     },
     expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
-      aviso: 'Censo actualizado: El sistema integró los cambios recientes automáticamente.',
-      flujo: 'sigue',
-      repositorio: 'sigue',
+      vista: 'vuelve al valor anterior',
+      cuadro: 'error',
+      aviso:
+        'Protección de Datos: Se detectó una pérdida masiva de datos (50.0%). El guardado fue bloqueado.',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: Se detectó una pérdida masiva de datos (50.0%). El guardado fue bloqueado.',
+      repositorio:
+        'lanza DataRegressionError: Se detectó una pérdida masiva de datos (50.0%). El guardado fue bloqueado.',
       ingreso: 'no aplica',
       confirmado: {
         cuadroYAviso: false,
         especialidad: 'no aplica',
       },
       historico:
-        'lanza Error: Se detectó una posible pérdida de datos y se fusionó automáticamente con la copia remota.',
+        'lanza DataRegressionError: Se detectó una pérdida masiva de datos (50.0%). El guardado fue bloqueado.',
       rayen:
-        'lanza Error: Se detectó una posible pérdida de datos y se fusionó automáticamente con la copia remota.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+        'lanza DataRegressionError: Se detectó una pérdida masiva de datos (50.0%). El guardado fue bloqueado.',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
   'importación estructural de Rayen confirmada por el servidor': {

@@ -5,7 +5,6 @@ import {
   createDailyRecordBaseReviewError,
 } from '@/services/storage/syncErrorCatalog';
 import { normalizeChangedPaths } from '@/services/repositories/conflictResolutionUtils';
-import { evaluateDailyRecordConflictPostMergeInvariants } from '@/services/repositories/dailyRecordConflictPostMergeInvariantChecker';
 import {
   applyDailyRecordClinicalConsistencyCheck,
   recordClinicalConsistencyTelemetry,
@@ -142,28 +141,11 @@ export const prepareNursingHandoffRecoveryTask = (task: SyncTask): SyncTask => {
 };
 
 export const validateMergedRecord = (
-  remoteRecord: DailyRecord,
+  _remoteRecord: DailyRecord,
   record: DailyRecord,
   mergedRecord: DailyRecord
 ): DailyRecord => {
-  const postMergeInvariants = evaluateDailyRecordConflictPostMergeInvariants({
-    remote: remoteRecord,
-    local: record,
-    resolved: mergedRecord,
-    context: {
-      date: record.date,
-      phase: 'sync_publish',
-    },
-  });
-
-  if (postMergeInvariants.status === 'blocked') {
-    throw new ConcurrencyError(
-      `Sync queue: post-merge invariants blocked stale task for ${record.date}: ` +
-        postMergeInvariants.violations.map(violation => violation.path).join(', ')
-    );
-  }
-
-  const consistency = applyDailyRecordClinicalConsistencyCheck(postMergeInvariants.record, {
+  const consistency = applyDailyRecordClinicalConsistencyCheck(mergedRecord, {
     date: record.date,
     phase: 'sync_publish',
   });

@@ -1,7 +1,5 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { resolveDailyRecordConflictWithTrace } from '@/services/repositories/conflictResolutionMatrix';
-import { DataFactory } from '@/tests/factories/DataFactory';
 
 const requireFromHere = createRequire(import.meta.url);
 const dailyRecordWritePolicy = requireFromHere(
@@ -14,46 +12,7 @@ const dailyRecordWritePolicy = requireFromHere(
   }) => { requiresStructuralAuthority: boolean };
 };
 
-describe('PR 8: clinical crib identity in conflict matrix and server patch policy', () => {
-  it('blocks stale local clinicalCrib edits when either the crib or mother episode changed', () => {
-    const date = '2026-11-05';
-    const local = DataFactory.createMockDailyRecord(date, {
-      beds: {
-        R1: DataFactory.createMockPatient('R1', {
-          clinicalEpisodeId: 'ep_mother_a',
-          rut: '11.111.111-1',
-          clinicalCrib: DataFactory.createMockPatient('R1', {
-            bedMode: 'Cuna',
-            clinicalEpisodeId: 'legacy_ep_rn_same',
-            pathology: 'Diagnóstico local viejo',
-            handoffNoteDayShift: 'Nota local vieja',
-          }),
-        }),
-      },
-    });
-    const remoteNewMotherSameLegacyCrib = DataFactory.createMockDailyRecord(date, {
-      beds: {
-        R1: DataFactory.createMockPatient('R1', {
-          clinicalEpisodeId: 'ep_mother_b',
-          rut: '22.222.222-2',
-          clinicalCrib: DataFactory.createMockPatient('R1', {
-            bedMode: 'Cuna',
-            clinicalEpisodeId: 'legacy_ep_rn_same',
-            pathology: 'Diagnóstico remoto madre B',
-            handoffNoteDayShift: 'Nota remota madre B',
-          }),
-        }),
-      },
-    });
-
-    const { record } = resolveDailyRecordConflictWithTrace(remoteNewMotherSameLegacyCrib, local, {
-      changedPaths: ['beds.R1.clinicalCrib.pathology', 'beds.R1.clinicalCrib.handoffNoteDayShift'],
-    });
-
-    expect(record.beds.R1.clinicalCrib?.pathology).toBe('Diagnóstico remoto madre B');
-    expect(record.beds.R1.clinicalCrib?.handoffNoteDayShift).toBe('Nota remota madre B');
-  });
-
+describe('PR 8: clinical crib identity in server patch policy', () => {
   it('allows doctor role to patch beds.<id>.clinicalCrib.isUPC and upcChecklist via inspectAuthorizedPatch', () => {
     const remoteData = {
       beds: {

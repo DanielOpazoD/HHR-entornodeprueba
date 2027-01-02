@@ -9,7 +9,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
 import { parseDailyRecordWithDefaults, safeParseDailyRecord } from '@/schemas/zodSafeParsers';
 import { addStaffAndChecklist, addNovedadesSection } from '@/services/pdf/handoffPdfLayoutSections';
-import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
@@ -103,17 +102,6 @@ describe('shared nursing handoff checklist', () => {
       '2026-10-31'
     );
     expect(salvaged.handoffSharedChecklist).toEqual(shared);
-  });
-
-  it('merges independent shared fields without dropping either value', () => {
-    const remote = createDailyRecordFixture({
-      handoffSharedChecklist: { crashCartReviewDate: shared.crashCartReviewDate },
-    });
-    const local = createDailyRecordFixture({
-      handoffSharedChecklist: { crashCartCode: shared.crashCartCode },
-    });
-    const result = resolveDailyRecordConflict(remote, local);
-    expect(result.handoffSharedChecklist).toEqual(shared);
   });
 
   it.each(['day', 'night'] satisfies ('day' | 'night')[])(

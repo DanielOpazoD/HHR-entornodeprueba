@@ -18,7 +18,7 @@
     "test:at-date": "node scripts/test-at-date.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --config vitest.unit-shard.config.ts --coverage",
-    "test:clinical-sync-simulator": "vitest run src/tests/support/clinicalSyncSimulator",
+    "test:clinical-sync-simulator": "vitest run src/tests/rayen-import/rayenSyncAcceptance.test.ts src/tests/rayen-import/eloisaReaderPrototype.test.ts",
     "test:sync-load": "vitest run src/tests/services/storage/syncQueueLoad.test.ts",
     "test:e2e": "unset NO_COLOR; playwright test",
     "test:e2e:ui": "playwright test --ui",

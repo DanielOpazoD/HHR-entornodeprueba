@@ -114,7 +114,7 @@ export const checkOwnModuleMockCeiling = (root, options = {}) => {
         'Cada uno ata la prueba a una ruta interna y encarece reorganizar el código. En vez de simular el módulo, inyecta un doble en la frontera:',
         '- registro diario: createMockDailyRecordRepositoryPort (src/tests/factories/dailyRecordPortMocks.ts) dentro de <RepositoryProvider value={createRepositoryContainer({ dailyRecord })}>;',
         '- vistas y hooks del censo: src/tests/support/censusTestHarness.tsx;',
-        '- guardado y sincronización: src/tests/support/clinicalSyncSimulator.',
+        '- guardado y sincronización: src/tests/emulator-ui o src/tests/rayen-import/rayenSyncAcceptance.test.ts.',
         `Si no hay frontera para ese caso, retira otro vi.mock de la misma área en la misma PR. El techo (${CEILING_PATH}) no se sube.`,
         '',
       ].join('\n'),

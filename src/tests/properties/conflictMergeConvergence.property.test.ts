@@ -5,7 +5,6 @@ import {
   ALL_CONFLICT_DOMAIN_CONTEXTS,
   classifyConflictChangedContexts,
 } from '@/services/repositories/conflictResolutionDomainPolicy';
-import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';
 
 /**
@@ -99,113 +98,6 @@ describe('mergeMovementArrayById · propiedades', () => {
         const byId = (items: MovementLike[]) => new Map(items.map(item => [item.id, item]));
         expect(byId(oneWay)).toEqual(byId(otherWay));
       })
-    );
-  });
-});
-
-const deviceArb = fc.constantFrom('VVP', 'CVC', 'CUP', 'VMI', 'SNG', 'SF');
-const deviceListArb = fc.uniqueArray(deviceArb, { maxLength: 4 });
-const deviceDetailsArb = fc.dictionary(
-  deviceArb,
-  fc.record({ removalDate: fc.constantFrom('', '2026-07-10') }),
-  { maxKeys: 4 }
-);
-const deviceHistoryArb = fc.array(
-  fc.record({
-    type: deviceArb,
-    status: fc.constantFrom('Active', 'Removed'),
-    removalDate: fc.constantFrom('', '2026-07-10'),
-  }),
-  { maxLength: 5 }
-);
-
-type DeviceDetails = Record<string, { removalDate: string } | undefined>;
-type DeviceHistory = Array<{ type: string; status: string; removalDate: string }>;
-
-/**
- * Contrato documentado del retiro local («device_active_snapshot_preserve_local_retire»):
- * un dispositivo está retirado si sus detalles traen fecha de retiro, o si su
- * historial tiene un retiro fechado y ninguna instancia activa.
- */
-const isRetiredLocally = (device: string, details: DeviceDetails, history: DeviceHistory) => {
-  if (String(details[device]?.removalDate ?? '').trim()) return true;
-  const own = history.filter(item => item.type === device);
-  const hasActive = own.some(item => item.status === 'Active');
-  const hasDatedRemoval = own.some(
-    item => item.status === 'Removed' && String(item.removalDate || '').trim()
-  );
-  return hasDatedRemoval && !hasActive;
-};
-
-describe('mergePatientDevices · propiedades', () => {
-  it('conserva EXACTAMENTE los activos del lado preferido: ningún retiro local vuelve y ningún activo se pierde', () => {
-    fc.assert(
-      fc.property(
-        deviceListArb,
-        deviceListArb,
-        deviceDetailsArb,
-        deviceHistoryArb,
-        fc.boolean(),
-        (remote, local, details, history, preferLocal) => {
-          const merged = mergePatientDevices(remote, local, details, history, preferLocal);
-          const preferred: string[] = preferLocal ? local : remote;
-          const expected = preferred.filter(device => !isRetiredLocally(device, details, history));
-
-          expect(new Set(merged).size).toBe(merged.length);
-          expect(new Set(merged)).toEqual(new Set(expected));
-        }
-      )
-    );
-  });
-
-  it.each([
-    { preferLocal: true, expected: ['VVP'] },
-    { preferLocal: false, expected: ['CVC'] },
-  ])(
-    'no incorpora activos exclusivos del lado descartado con preferLocal=$preferLocal',
-    ({ preferLocal, expected }) => {
-      expect(mergePatientDevices(['CVC'], ['VVP'], {}, [], preferLocal)).toEqual(expected);
-    }
-  );
-
-  it('una lista local marcada como cambio explícito gana tal cual (sin duplicados), ignorando el remoto', () => {
-    fc.assert(
-      fc.property(
-        deviceListArb,
-        fc.array(deviceArb, { maxLength: 6 }),
-        deviceDetailsArb,
-        deviceHistoryArb,
-        fc.boolean(),
-        (remote, local, details, history, preferLocal) => {
-          const merged = mergePatientDevices(
-            remote,
-            local,
-            details,
-            history,
-            preferLocal,
-            undefined,
-            '',
-            true
-          );
-          expect(merged).toEqual(Array.from(new Set(local)));
-        }
-      )
-    );
-  });
-
-  it('es idempotente: reaplicar el merge sobre su propio resultado no cambia la lista', () => {
-    fc.assert(
-      fc.property(
-        deviceListArb,
-        deviceListArb,
-        deviceDetailsArb,
-        deviceHistoryArb,
-        fc.boolean(),
-        (remote, local, details, history, preferLocal) => {
-          const merged = mergePatientDevices(remote, local, details, history, preferLocal);
-          expect(mergePatientDevices(merged, local, details, history, preferLocal)).toEqual(merged);
-        }
-      )
     );
   });
 });

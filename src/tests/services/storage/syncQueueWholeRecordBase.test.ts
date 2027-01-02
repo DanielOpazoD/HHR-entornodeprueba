@@ -282,12 +282,15 @@ describe('opaque full-save base', () => {
         nursesDayShift: ['SINTETICA REMOTA', 'SINTETICA REMOTA 2'],
       })
     );
-    const input = task({
-      changedPaths: ['tensDayShift'],
-      expectedVersion: earlier,
-      baseRevision: 6,
-    });
-    input.payload = record(earlier);
+    const input = {
+      ...task({
+        changedPaths: ['tensDayShift'],
+        expectedVersion: earlier,
+        baseRevision: 6,
+      }),
+      patchBaseValues: { tensDayShift: stored().tensDayShift },
+      payload: record(earlier),
+    };
 
     const expected = {
       nursesDayShift: ['SINTETICA REMOTA', 'SINTETICA REMOTA 2'],

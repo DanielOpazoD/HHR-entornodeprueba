@@ -15,7 +15,7 @@ import {
 import {
   createClinicalSyncCensusRecord,
   createClinicalSyncPatient,
-} from './clinicalSyncSimulatorFixtures';
+} from '@/tests/support/dailyRecordSyncTestFixtures';
 import '~/eloisa-extension/fichamedico/fichamedico-alert-entry-runtime.js';
 import {
   createEloisaReaderPrototype,

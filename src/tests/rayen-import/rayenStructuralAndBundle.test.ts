@@ -627,25 +627,32 @@ describe('rayenStructuralPersistenceClinicalDerived', () => {
     });
 
   describe('buildRayenStructuralPersistenceBase on a split day', () => {
-    it('keeps the local note but takes the moved fields, marker and meta from the authoritative day', () => {
-      const base = build(
-        record({ R4: patient() }, `${date}T20:00:00.000Z`, {
-          clinicalDerivedLayout: marker,
-          meta: { revision: 9 },
-        })
+    it('fails closed when an active unconfirmed local write is still pending', () => {
+      expect(() =>
+        build(
+          record({ R4: patient() }, `${date}T20:00:00.000Z`, {
+            clinicalDerivedLayout: marker,
+            meta: { revision: 9 },
+          })
+        )
+      ).toThrow('Hay cambios locales sin confirmar. Actualiza el censo antes de continuar.');
+    });
+
+    it('uses the authoritative day with its split marker and meta when no local write is pending', () => {
+      const authoritative = record({ R4: patient() }, `${date}T20:00:00.000Z`, {
+        clinicalDerivedLayout: marker,
+        meta: { revision: 9 },
+      });
+      const base = buildRayenStructuralPersistenceBase(
+        authoritative,
+        pendingLocal,
+        createStructuralDiff()
       );
 
-      expect(base.beds.R4?.medicalHandoffNote).toBe('Nota local pendiente');
+      expect(base).toBe(authoritative);
       expect(base.beds.R4).not.toHaveProperty('vitalSignsHistory');
       expect(base.beds.R4).not.toHaveProperty('clinicalSyncCheckpoint');
       expect(base).toMatchObject({ clinicalDerivedLayout: marker, meta: { revision: 9 } });
-    });
-
-    it('keeps the local embedded copies on an unmarked day, as before', () => {
-      const base = build(record({ R4: patient() }, `${date}T20:00:00.000Z`));
-
-      expect(base.beds.R4).toMatchObject({ vitalSignsHistory, clinicalSyncCheckpoint });
-      expect(base).not.toHaveProperty('clinicalDerivedLayout');
     });
   });
 });

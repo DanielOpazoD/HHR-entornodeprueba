@@ -28,7 +28,7 @@ import {
   withVacatedSlots,
 } from '@/services/storage/sync/dayTaskReplayGuard';
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';
-import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
+import { mergeRayenSyncHistory } from '@/types/domain/rayenSync';
 import {
   getValueAtPath,
   hasSameComparableValue,

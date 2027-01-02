@@ -79,7 +79,7 @@ describe('own-module mock ceiling', () => {
     for (const double of [
       'src/tests/factories/dailyRecordPortMocks.ts',
       'src/tests/support/censusTestHarness.tsx',
-      'src/tests/support/clinicalSyncSimulator',
+      'src/tests/emulator-ui o src/tests/rayen-import/rayenSyncAcceptance.test.ts',
     ]) {
       assert.ok(grown.stderr.includes(double));
     }

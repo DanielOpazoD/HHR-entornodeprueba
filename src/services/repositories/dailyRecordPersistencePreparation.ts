@@ -8,7 +8,7 @@ import {
   listMovementRepairsWorthReviewing,
   normalizeMovementBedConsistency,
 } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
-import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
+import { mergeRayenSyncHistory } from '@/types/domain/rayenSync';
 import { assertAdmissionDatePersistencePolicy } from '@/services/repositories/dailyRecordAdmissionDateWritePolicy';
 import { isClinicalEventsOnlyDailyRecordPatch } from '@/services/repositories/dailyRecordClinicalDomainService';
 import {

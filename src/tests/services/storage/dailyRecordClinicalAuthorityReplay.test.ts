@@ -9,7 +9,7 @@ import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import {
   createClinicalSyncCensusRecord,
   createClinicalSyncPatient,
-} from '@/tests/support/clinicalSyncSimulator/clinicalSyncSimulatorFixtures';
+} from '@/tests/support/dailyRecordSyncTestFixtures';
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),

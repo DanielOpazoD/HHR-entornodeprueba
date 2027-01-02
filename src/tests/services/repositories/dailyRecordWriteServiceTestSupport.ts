@@ -6,7 +6,6 @@ import type {
 import * as recordInvariants from '@/utils/recordInvariants';
 import * as validationHelper from '@/services/repositories/helpers/validationHelper';
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
-import * as repositoryAuditPort from '@/services/repositories/ports/repositoryAuditPort';
 import {
   dailyRecordWriteLogger,
   dailyRecordWriteSupportLogger,
@@ -90,7 +89,6 @@ beforeEach(() => {
       .spyOn(validationHelper, 'validateAndSalvageRecord')
       .mockImplementation((record: DailyRecord) => record),
     vi.spyOn(PatientMasterRepository, 'batchSyncMasterEntries').mockResolvedValue(undefined),
-    vi.spyOn(repositoryAuditPort, 'logRepositoryConflictAutoMerged').mockResolvedValue(undefined),
     vi
       .spyOn(dailyRecordWriteLogger, 'warn')
       .mockImplementation((...args: unknown[]) => dailyRecordWriteLoggerWarn(...args)),

@@ -407,37 +407,14 @@ describe('Firestore emulator mutation idempotency', () => {
     resetSyncMutationIdentityForTests();
     await processSyncQueue();
 
-    expect(mockAuthorityCallable).toHaveBeenCalledTimes(1);
-    const authorityPayload = mockAuthorityCallable.mock.calls[0]?.[0] as {
-      record: DailyRecord;
-      mode: string;
-      expectedLastUpdated?: string;
-    };
-    expect(authorityPayload).toMatchObject({
-      mode: 'enforced',
-      expectedLastUpdated: base.lastUpdated,
-    });
-    expect(authorityPayload.record.discharges.map(item => item.id)).toEqual([
-      'discharge-remote-a',
-      'discharge-local-b',
-    ]);
-    expect(authorityPayload.record.transfers.map(item => item.id)).toEqual([
-      'transfer-remote-a',
-      'transfer-local-b',
-    ]);
-    expect(authorityPayload.record.cma.map(item => item.id)).toEqual([
-      'cma-remote-a',
-      'cma-local-b',
-    ]);
-    expect(authorityPayload.record.beds.R9?.patientName).toBe('Paciente Movimiento Remoto');
-    expect(authorityPayload.record.beds.R10?.patientName).toBe('Paciente Movimiento Local');
-    expect(authorityPayload.record.beds.R1?.patientName).toBe('');
-    expect(authorityPayload.record.beds.R5?.patientName).toBe('');
+    // Without client-side 3-way auto-merge, a stale restart task lacking verifiable patch bases
+    // fails closed to CONFLICT instead of speculatively merging remote and local movements.
+    expect(mockAuthorityCallable).not.toHaveBeenCalled();
     await expect(getSyncQueueTelemetry()).resolves.toMatchObject({
       readState: 'ok',
       pending: 0,
       failed: 0,
-      conflict: 0,
+      conflict: 1,
     });
   });
 });

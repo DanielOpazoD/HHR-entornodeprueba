@@ -33,7 +33,6 @@ import {
   preparePatchedRecordPersistence,
 } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { runRemoteSaveIntegrityCheck } from '@/services/repositories/dailyRecordRemoteWriteController';
-import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
 import { syncPatientsToMasterInBackground } from '@/services/repositories/dailyRecordMasterSyncController';
 import {
   resolveBlockingFieldShrinkages,
@@ -130,20 +129,6 @@ const queuedHereResult = (
     { userSafeMessage }
   );
 
-/** `null`: no merge. A merge means the queue stored the merged day here with its task. */
-const tryAutoMergeBlockedFullSaveRegression = async (
-  date: string,
-  record: DailyRecord,
-  authoringSession: SaveDailyRecordOptions['authoringSession']
-): Promise<DailyRecordWriteResult | null> => {
-  const mergeResult = await attemptConflictAutoMergeRecovery(date, record, ['*'], authoringSession);
-  if (mergeResult?.status !== 'auto_merged') return null;
-  return queuedHereResult(
-    date,
-    'merged',
-    'Se detectó una posible pérdida de datos y se fusionó automáticamente con la copia remota.'
-  );
-};
 const resolvePartialUpdateBaseRecord = async (
   date: string,
   options: PartialUpdateDailyRecordOptions
@@ -214,18 +199,6 @@ const saveDetailedWithinLock = async (
     }
     if (!options.deferRemoteSync) await runRemoteSaveIntegrityCheck(command.date, validatedRecord);
   } catch (err) {
-    const merged =
-      err instanceof DataRegressionError &&
-      !options.deferRemoteSync &&
-      !options.rayenStructuralWriteGuard
-        ? await tryAutoMergeBlockedFullSaveRegression(
-            command.date,
-            validatedRecord,
-            options.authoringSession
-          )
-        : null;
-    if (merged) return merged;
-
     if (
       err instanceof DataRegressionError ||
       err instanceof VersionMismatchError ||

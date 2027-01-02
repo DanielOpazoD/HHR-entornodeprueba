@@ -61,7 +61,8 @@ describe('test governance (ESLint + unit shard config)', () => {
         'src/tests/security/firestore-rules.test.ts',
         'src/tests/security/storage-rules.test.ts',
         'src/tests/services/storage/syncQueueLoad.test.ts',
-        'src/tests/support/clinicalSyncSimulator/**',
+        'src/tests/rayen-import/rayenSyncAcceptance.test.ts',
+        'src/tests/rayen-import/eloisaReaderPrototype.test.ts',
         'src/tests/emulator/**',
         'src/tests/emulator-ui/**',
       ])

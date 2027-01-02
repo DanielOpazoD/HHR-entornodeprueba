@@ -291,12 +291,9 @@ describe('storage/sync public entrypoint', () => {
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     await processSyncQueue();
 
-    expect(setDoc).toHaveBeenCalledTimes(1);
-    const writtenRecord = vi.mocked(setDoc).mock.calls[0][1] as DailyRecord;
-    expect(writtenRecord.beds.R1.pathology).toBe('Diagnostico local stale');
-    expect(writtenRecord.beds.R1.bedMode).toBe('Cama');
-    expect(writtenRecord.lastUpdated).toBe('2025-01-13T10:20:00.000Z');
-    await expect(hospitalDB.syncQueue.toArray()).resolves.toHaveLength(0);
+    expect(setDoc).not.toHaveBeenCalled();
+    const tasks = await hospitalDB.syncQueue.toArray();
+    expect(tasks).toMatchObject([{ status: 'CONFLICT', lastErrorCategory: 'conflict' }]);
   });
 
   it('writes non-stale daily record tasks without remote remerge', async () => {

@@ -69,9 +69,15 @@ try {
       '[changed] Pruebas de emulador excluidas; ejecútalas con npm run test:emulator:file -- <ruta>.'
     );
   }
-  if (source.some(file => file.startsWith('src/tests/support/clinicalSyncSimulator/'))) {
+  if (
+    source.some(
+      file =>
+        file === 'src/tests/rayen-import/rayenSyncAcceptance.test.ts' ||
+        file === 'src/tests/rayen-import/eloisaReaderPrototype.test.ts'
+    )
+  ) {
     console.log(
-      '[changed] Simulador clínico excluido del shard unitario; ejecútalo con npm run test:clinical-sync-simulator.'
+      '[changed] Pruebas de aceptación de sincronización Eloísa excluidas del shard unitario; ejecútalas con npm run test:clinical-sync-simulator.'
     );
   }
   if (triggers.length) {

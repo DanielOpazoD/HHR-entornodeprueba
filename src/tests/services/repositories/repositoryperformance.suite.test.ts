@@ -4,11 +4,6 @@ import {
   resolveConflictDomainContextForPath,
 } from '@/services/repositories/conflictResolutionDomainPolicy';
 import {
-  mergePatientData,
-  mergeUnknown,
-} from '@/services/repositories/conflictResolutionMergeUtils';
-import { decideScalarByPolicy } from '@/services/repositories/conflictResolutionPolicy';
-import {
   createCopyPatientToDateCommand,
   createDeleteDayCommand,
 } from '@/services/repositories/contracts/dailyRecordLifecycleCommands';
@@ -24,16 +19,6 @@ import {
   buildFieldShrinkageBlockedPartialUpdateResult,
   buildMissingBasePartialUpdateResult,
 } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import {
-  PATIENT_SYNC_OWNERSHIP_FIELDS,
-  resolveDailyRecordSyncOwnership,
-  SYNC_OWNERSHIP_POLICY_VERSION,
-} from '@/services/repositories/dailyRecordSyncOwnershipPolicy';
-import {
-  buildRecoveryTaskMeta,
-  resolveEffectiveChangedPaths,
-  resolveRetryOrigin,
-} from '@/services/repositories/dailyRecordConflictAutoMergeController';
 import {
   assessSchemaCompatibility,
   migrateRecordSchemaToCurrent,
@@ -218,102 +203,6 @@ describe('repositoryPoliciesAndContracts', () => {
       expect(result.blockingError?.name).toBe('DataRegressionError');
       expect(result.userSafeMessage).toContain('100 -> 25');
       expect(result.blockingError?.message).toBe(result.userSafeMessage);
-    });
-  });
-
-  describe('dailyRecordSyncOwnershipPolicy', () => {
-    it('classifies patient fields through a central ownership matrix', () => {
-      expect(SYNC_OWNERSHIP_POLICY_VERSION).toBe('2026-05-daily-record-v2');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.patientName')).toBe('remoteCanonical');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.rut')).toBe('remoteCanonical');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.pathology')).toBe('remoteCanonical');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.specialty')).toBe('remoteCanonical');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.status')).toBe('remoteCanonical');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.upcChecklist')).toBe('remoteCanonical');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.bedMode')).toBe('adminRemote');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.location')).toBe('adminRemote');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib')).toBe('movementInvariant');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib.pathology')).toBe(
-        'remoteCanonical'
-      );
-      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib.admissionDate')).toBe(
-        'adminRemote'
-      );
-      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib.handoffNoteDayShift')).toBe(
-        'localNarrative'
-      );
-      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalSyncCheckpoint')).toBe('mergeById');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.handoffNote')).toBe('localNarrative');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.medicalHandoffNote')).toBe('localNarrative');
-      expect(resolveDailyRecordSyncOwnership('discharges')).toBe('mergeById');
-      expect(resolveDailyRecordSyncOwnership('transfers')).toBe('mergeById');
-      expect(resolveDailyRecordSyncOwnership('beds.R1.unknown')).toBe('default');
-    });
-
-    it('does not leave known patient fields without an explicit sync ownership', () => {
-      expect(PATIENT_SYNC_OWNERSHIP_FIELDS.length).toBeGreaterThan(40);
-
-      PATIENT_SYNC_OWNERSHIP_FIELDS.forEach(field => {
-        expect(resolveDailyRecordSyncOwnership(`beds.R1.${field}`)).not.toBe('default');
-      });
-    });
-
-    it('resolves clinicalCrib scalar conflicts by nested field ownership and preserves local object arrays in mergeUnknown', () => {
-      const cribPathologyDecision = decideScalarByPolicy(
-        'beds.R1.clinicalCrib.pathology',
-        'DX REMOTO RN',
-        'DX LOCAL RN',
-        true
-      );
-      expect(cribPathologyDecision.winner).toBe('remote');
-      expect(cribPathologyDecision.value).toBe('DX REMOTO RN');
-      expect(cribPathologyDecision.reason).toBe('clinical_census_remote_priority');
-
-      expect(resolveConflictDomainContextForPath('staffingDetailsV1.day')).toBe('staffing');
-
-      expect(mergeUnknown([], [{ id: 'v1', recordedAt: '08:00' }], true)).toEqual([
-        { id: 'v1', recordedAt: '08:00' },
-      ]);
-
-      const mergedWithoutPhantomCrib = mergePatientData(
-        {
-          bedId: 'R1',
-          patientName: 'Paciente',
-          rut: '11.111.111-1',
-          admissionDate: '2026-07-01',
-          clinicalCrib: undefined,
-        } as DailyRecord['beds'][string],
-        {
-          bedId: 'R1',
-          patientName: 'Paciente',
-          rut: '11.111.111-1',
-          admissionDate: '2026-07-01',
-          clinicalCrib: undefined,
-        } as DailyRecord['beds'][string],
-        true
-      );
-      expect(mergedWithoutPhantomCrib.clinicalCrib).toBeUndefined();
-    });
-  });
-
-  describe('dailyRecordWriteRecoveryController', () => {
-    it('falls back to wildcard path when changed paths are empty', () => {
-      expect(resolveEffectiveChangedPaths([])).toEqual(['*']);
-    });
-
-    it('resolves retry origin from effective changed paths', () => {
-      expect(resolveRetryOrigin([])).toBe('full_save_retry');
-      expect(resolveRetryOrigin(['beds.R1.patientName'])).toBe('partial_update_retry');
-    });
-
-    it('builds recovery task meta from changed paths and origin', () => {
-      expect(buildRecoveryTaskMeta(['beds.R1.patientName'], 'partial_update_retry')).toEqual({
-        contexts: ['clinical'],
-        origin: 'partial_update_retry',
-        syncContract: {
-          changedPaths: ['beds.R1.patientName'],
-        },
-      });
     });
   });
 

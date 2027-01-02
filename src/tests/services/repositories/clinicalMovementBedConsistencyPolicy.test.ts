@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
@@ -54,7 +53,10 @@ describe('clinical movement-bed consistency policy', () => {
       }),
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.discharges).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('');
@@ -88,7 +90,10 @@ describe('clinical movement-bed consistency policy', () => {
       },
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.discharges).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('Paciente Nuevo');
@@ -134,8 +139,9 @@ describe('clinical movement-bed consistency policy', () => {
       },
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local, {
-      changedPaths: ['beds.R1.devices', 'beds.R1.deviceDetails'],
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
     });
 
     expect(resolved.discharges).toHaveLength(1);
@@ -173,7 +179,10 @@ describe('clinical movement-bed consistency policy', () => {
       },
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.discharges).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('Paciente Reingresado');
@@ -209,7 +218,10 @@ describe('clinical movement-bed consistency policy', () => {
       },
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.beds.R1.patientName).toBe('Paciente Reingresado');
     expect(resolved.beds.R1.pathology).toBe('Reingreso valido');
@@ -252,7 +264,10 @@ describe('clinical movement-bed consistency policy', () => {
       }),
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.cma).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('');
@@ -287,7 +302,10 @@ describe('clinical movement-bed consistency policy', () => {
       },
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.cma).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('Paciente Sin Rut');
@@ -326,7 +344,10 @@ describe('clinical movement-bed consistency policy', () => {
       },
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.cma).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('Paciente Reingresado');
@@ -363,7 +384,10 @@ describe('clinical movement-bed consistency policy', () => {
       }),
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local);
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
+    });
 
     expect(resolved.cma).toHaveLength(1);
     expect(resolved.beds.R1.patientName).toBe('');
@@ -437,8 +461,9 @@ describe('clinical movement-bed consistency policy', () => {
       }),
     };
 
-    const resolved = resolveDailyRecordConflict(remote, local, {
-      changedPaths: ['beds.R1.deliveryRoute', 'beds.R1.medicalHandoffAudit'],
+    const { record: resolved } = normalizeMovementBedConsistency({
+      ...remote,
+      beds: local.beds,
     });
 
     expect(resolved.beds.R1.patientName).toBe('');
@@ -477,50 +502,5 @@ describe('clinical movement-bed consistency policy', () => {
     expect(normalized.record.beds.R1.patientName).toBe('');
     expect(normalized.record.beds.R1.rut).toBe('');
     expect(normalized.patches['beds.R1']).toBeDefined();
-  });
-
-  it('does not leak handoff notes or events across a same-day bed turnover with distinct RUTs', () => {
-    const remote = makeRecord('2026-02-18T15:00:00.000Z');
-    remote.beds = {
-      R1: {
-        ...createEmptyPatient('R1'),
-        patientName: 'Paciente B Nuevo',
-        rut: '98.765.432-1',
-        pathology: 'Apendicitis',
-        admissionDate: '2026-02-18',
-        handoffNoteDayShift: 'Nota limpia Paciente B',
-        clinicalEvents: [],
-        medicalHandoffEntries: [],
-        status: PatientStatus.ESTABLE,
-      },
-    };
-
-    const local = makeRecord('2026-02-18T15:05:00.000Z');
-    local.beds = {
-      R1: {
-        ...createEmptyPatient('R1'),
-        patientName: 'Paciente A Egresado',
-        rut: '12.345.678-9',
-        pathology: 'Neumonia',
-        admissionDate: '2026-02-18',
-        handoffNoteDayShift: 'Nota privada Paciente A',
-        clinicalEvents: [
-          {
-            id: 'evt-a',
-            name: 'Evento Paciente A',
-            date: '2026-02-18',
-            note: 'Confidencial A',
-            createdAt: '2026-02-18T10:00:00.000Z',
-          },
-        ],
-        status: PatientStatus.ESTABLE,
-      },
-    };
-
-    const resolved = resolveDailyRecordConflict(remote, local);
-
-    expect(resolved.beds.R1.rut).toBe('98.765.432-1');
-    expect(resolved.beds.R1.handoffNoteDayShift).toBe('Nota limpia Paciente B');
-    expect(resolved.beds.R1.clinicalEvents).toEqual([]);
   });
 });

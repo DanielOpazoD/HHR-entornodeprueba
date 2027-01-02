@@ -12,7 +12,7 @@ import { evaluateDailyRecordClinicalAuthority } from '@/services/repositories/da
 import {
   createClinicalSyncCensusRecord,
   createClinicalSyncPatient,
-} from '@/tests/support/clinicalSyncSimulator/clinicalSyncSimulatorFixtures';
+} from '@/tests/support/dailyRecordSyncTestFixtures';
 
 // Combined scenario with synthetic identities: A and a mother (with her newborn in the crib)
 // swap occupied beds while another tab still queues an edit made before the swap. The same

@@ -42,10 +42,6 @@ vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', async impor
     >();
   return { ...actual, updatePartialDetailed: vi.fn(actual.updatePartialDetailed) };
 });
-vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
-  buildConflictId: () => 'synthetic-conflict',
-  saveConflictVersionSnapshots: async () => ({ saved: false }),
-}));
 
 /**
  * W14-D1-1 — parity table of the write result of one census edit sent directly
@@ -224,34 +220,37 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       notaGuardada: 'NOTA SINTETICA A',
     },
   },
-  'otro equipo cambió otro campo: se fusiona solo': {
-    from: 'dailyRecordWriteConcurrencyRecoveryController.ts:60-68',
-    answer: refuses(versionConflict),
-    arrange: () =>
-      (server.remoteDay = {
-        ...server.remoteDay!,
-        lastUpdated: '2026-11-17T09:00:00.000Z',
-        handoffNovedadesDayShift: 'DIA CAMBIADO EN OTRO EQUIPO',
-      }),
-    expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
-      aviso: 'Cambio actualizado: El sistema integró los cambios recientes automáticamente.',
-      flujo: 'sigue',
-      repositorio: 'sigue',
-      ingreso: 'sigue',
-      confirmado: {
-        cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
+  'otro equipo cambió otro campo y el reintento también falla por versión: queda retenido para revisión':
+    {
+      from: 'dailyRecordRemoteWriteController.ts (unresolvedConflict)',
+      answer: refuses(versionConflict),
+      arrange: () =>
+        (server.remoteDay = {
+          ...server.remoteDay!,
+          lastUpdated: '2026-11-17T09:00:00.000Z',
+          handoffNovedadesDayShift: 'DIA CAMBIADO EN OTRO EQUIPO',
+        }),
+      expected: {
+        vista: 'vuelve al valor anterior',
+        cuadro: 'local',
+        aviso:
+          'Cambio local sin sincronización: Se detectó un conflicto remoto que requiere revisión manual.',
+        flujo:
+          'lanza DailyRecordWriteBlockedOutcomeError: Se detectó un conflicto remoto que requiere revisión manual.',
+        repositorio: 'lanza ConcurrencyError: synthetic version conflict',
+        ingreso: 'lanza ConcurrencyError: synthetic version conflict',
+        confirmado: {
+          cuadroYAviso: false,
+          especialidad: 'lanza ConcurrencyError: synthetic version conflict',
+        },
+        historico: 'durably_queued',
+        rayen: 'lanza ConcurrencyError: synthetic version conflict',
+        cola: {
+          'PENDING de quien editó': 1,
+        },
+        notaGuardada: 'NOTA SINTETICA A',
       },
-      historico: 'confirmed',
-      rayen: 'lanza ConcurrencyError: Se resolvió un conflicto remoto mediante fusión automática.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
     },
-  },
   'otro equipo cambió el mismo campo: queda retenido para revisión': {
     from: 'dailyRecordWriteConcurrencyRecoveryController.ts:51-58',
     answer: refuses(createFieldChangedElsewhereError),

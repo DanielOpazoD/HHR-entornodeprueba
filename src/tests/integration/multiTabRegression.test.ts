@@ -94,12 +94,7 @@ vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   },
 }));
 
-vi.mock('@/services/repositories/dailyRecordConflictAutoMergeController', () => ({
-  attemptConflictAutoMergeRecovery: vi.fn(),
-}));
-
 import * as validationHelper from '@/services/repositories/helpers/validationHelper';
-import * as repositoryAuditPort from '@/services/repositories/ports/repositoryAuditPort';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 
 import {
@@ -110,7 +105,6 @@ import {
 import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
-import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 // Remote sync on for this file through the real runtime switch, not a module double.
@@ -176,7 +170,6 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(validationHelper, 'validateAndSalvageRecord').mockImplementation(record => record);
-    vi.spyOn(repositoryAuditPort, 'logRepositoryConflictAutoMerged').mockResolvedValue(undefined);
     warnSpy = vi.spyOn(dailyRecordWriteLogger, 'warn').mockImplementation(() => {});
     vi.spyOn(dailyRecordWriteLogger, 'error').mockImplementation(() => {});
     vi.spyOn(dailyRecordWriteLogger, 'info').mockImplementation(() => {});
@@ -305,15 +298,9 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
     });
   });
 
-  it('auto-merges partial updates when Firestore raises ConcurrencyError', async () => {
-    // Tab A and Tab B both held the same lastUpdated; Firestore
-    // accepted Tab B first, so Tab A's update fails with a
-    // ConcurrencyError. The recovery controller should resolve via
-    // auto-merge instead of dropping the patch.
+  it('holds concurrent same-field partial updates for review when Firestore raises ConcurrencyError', async () => {
     const date = '2026-02-19';
     const baseline = buildDenseRecord(date);
-    // Tab B ganó el CAS escribiendo el MISMO campo: el retry re-basado no
-    // aplica (el campo sí cambió remotamente) y debe correr el auto-merge.
     const remoteFromTabB = {
       ...baseline,
       lastUpdated: '2026-02-19T10:05:00.000Z',
@@ -329,7 +316,6 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
     concurrencyError.name = 'ConcurrencyError';
     vi.mocked(updateRecordPartialToFirestore).mockReset();
     vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce(concurrencyError);
-    vi.mocked(attemptConflictAutoMergeRecovery).mockResolvedValueOnce({ status: 'auto_merged' });
 
     const result = await updatePartialDetailed(
       date,
@@ -339,14 +325,10 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
       { authoringSession: captureAuthoringSession() }
     );
 
-    expect(attemptConflictAutoMergeRecovery).toHaveBeenCalledWith(
-      date,
-      expect.objectContaining({ date }),
-      expect.arrayContaining(['beds.R1.pathology']),
-      captureAuthoringSession(),
-      // A stale version merges and is sent again; only «changed elsewhere» is held at once.
-      undefined
-    );
-    expect(result).toMatchObject({ state: 'local', cause: 'merged', concurrencyConflict: true });
+    expect(result).toMatchObject({
+      state: 'held',
+      reason: 'needs_review',
+      concurrencyConflict: true,
+    });
   });
 });

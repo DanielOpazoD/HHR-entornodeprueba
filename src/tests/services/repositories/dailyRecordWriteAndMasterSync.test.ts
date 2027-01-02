@@ -11,8 +11,6 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { resolveAddDischargeMovement } from '@/features/census/controllers/patientMovementCreationController';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
-import { buildConflictAuditSummary } from '@/services/repositories/conflictResolutionAuditSummary';
-import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { resolveInheritedDailyRecordStaffing } from '@/services/repositories/dailyRecordInitializationSupport';
 import { syncPatientsToMasterInBackground } from '@/services/repositories/dailyRecordMasterSyncController';
@@ -396,13 +394,7 @@ describe('dailyRecordCensusIncidentRegression', () => {
       });
       if (!discharge.ok) throw new Error(discharge.error.code);
 
-      const remote = makeRecord('2026-07-01T13:30:00.000Z');
-      remote.discharges = [];
-      local.discharges = discharge.value.updatedRecord.discharges;
-
-      const resolved = resolveDailyRecordConflict(remote, local);
-
-      expect(resolved.discharges).toEqual(
+      expect(discharge.value.updatedRecord.discharges).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             id: 'discharge-budegutu-2026-07-01',
@@ -412,23 +404,6 @@ describe('dailyRecordCensusIncidentRegression', () => {
           }),
         ])
       );
-
-      const auditSummary = buildConflictAuditSummary(
-        ['beds.H2C1', 'beds.H2C2', 'discharges'],
-        '2026-03-v3',
-        [
-          {
-            path: 'discharges',
-            strategy: 'merge_array_by_id',
-            winner: 'merged',
-            reason: 'remote_snapshot_priority_preserve_local_movements',
-          },
-        ]
-      );
-      expect(auditSummary.sampleDecisions[0]).toMatchObject({
-        path: 'discharges',
-        winner: 'merged',
-      });
     });
   });
 });

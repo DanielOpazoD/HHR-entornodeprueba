@@ -215,12 +215,13 @@ export const adoptAuthoritativeDailyRecordInOutbox: NonNullable<
         stripped && !pendingTask.syncContract?.changedPaths?.length
           ? { record: authoritativeRecord, task: null }
           : buildReplacement(localRecord, pendingTask);
-      // A confirmed command may fully supersede quarantine. Residual edits must
-      // remain quarantined; reconciliation alone does not authorize retrying them.
+      // A confirmed command may fully supersede quarantine, or strip obsolete edits for a bed that
+      // was just cleared/discharged (ID-01/ID-05) while keeping residual edits quarantined.
+      const keepStrippedConflict = Boolean(stripped && pendingTask.status === 'CONFLICT');
       if (
         !replacement ||
         !pendingTask.id ||
-        (pendingTask.status !== 'PENDING' && replacement.task !== null)
+        (pendingTask.status !== 'PENDING' && replacement.task !== null && !keepStrippedConflict)
       )
         return blocked;
       await hospitalDB.dailyRecords.put(replacement.record);
@@ -234,7 +235,18 @@ export const adoptAuthoritativeDailyRecordInOutbox: NonNullable<
         await hospitalDB.syncQueue.delete(pendingTask.id);
         return { status: 'adopted' as const, record: replacement.record };
       }
-      const restoredConflict = pendingTask.conflictBeforeDirectWrite;
+      const restoredConflict =
+        pendingTask.conflictBeforeDirectWrite ??
+        (keepStrippedConflict
+          ? {
+              error: pendingTask.error,
+              lastErrorCode: pendingTask.lastErrorCode,
+              lastErrorCategory: pendingTask.lastErrorCategory,
+              lastErrorSeverity: pendingTask.lastErrorSeverity,
+              lastErrorAction: pendingTask.lastErrorAction,
+              lastErrorAt: pendingTask.lastErrorAt,
+            }
+          : undefined);
       await hospitalDB.syncQueue.put({
         ...pendingTask,
         ...replacement.task,
