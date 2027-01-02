@@ -11,7 +11,6 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
-import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import { resolveBlockingFieldShrinkages } from '@/services/repositories/dailyRecordFieldShrinkageGuard';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { runRemoteSaveIntegrityCheck } from '@/services/repositories/dailyRecordRemoteWriteController';
@@ -363,13 +362,7 @@ describe('transporte, estabilidad, CAS y retención en admisión remota', () => 
   for (const delayed of ['puntual', 'E'] as const) {
     it(`inflight CAS ${delayed} with S`, async () => {
       let { remote } = await prepare('limpia');
-      remote = prepareDailyRecordForPersistence(
-        resolveDailyRecordConflict(
-          migrateLegacyData(remote, DATE),
-          migrateLegacyData(remote, DATE)
-        ),
-        DATE
-      );
+      remote = prepareDailyRecordForPersistence(migrateLegacyData(remote, DATE), DATE);
       delete remote.rayenSyncHistory;
       delete remote.rayenBedCollisionResolutions;
       h.remote = remote;

@@ -1,5 +1,4 @@
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
-import type { ConflictResolutionTraceContext } from '@/services/repositories/conflictResolutionTrace';
 import {
   hasSameComparableValue,
   indexItemsById,
@@ -76,18 +75,8 @@ const chooseMovementByPolicy = <T>(remote: T, local: T, preferLocal: boolean): T
 export const mergeMovementArrayById = <T>(
   remote: T[] = [],
   local: T[] = [],
-  preferLocal: boolean,
-  traceContext?: ConflictResolutionTraceContext,
-  path = ''
+  preferLocal: boolean
 ): T[] => {
-  traceContext?.add({
-    path,
-    strategy: 'merge_array_by_id',
-    winner: 'merged',
-    reason: preferLocal
-      ? 'local_changed_path_preserve_remote_tombstones'
-      : 'remote_snapshot_priority_preserve_local_movements',
-  });
   // Collapse duplicates within each snapshot before deciding which side wins a deletion.
   const merged = indexItemsById<T | undefined>(remote);
   for (const [id, item] of indexItemsById(local)) {

@@ -37,10 +37,6 @@ vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', async impor
     >();
   return { ...actual, updatePartialDetailed: vi.fn(actual.updatePartialDetailed) };
 });
-vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
-  buildConflictId: () => 'synthetic-conflict',
-  saveConflictVersionSnapshots: async () => ({ saved: false }),
-}));
 
 /**
  * W14-D1-1 — parity table, second part: census edits that the server must accept first, the

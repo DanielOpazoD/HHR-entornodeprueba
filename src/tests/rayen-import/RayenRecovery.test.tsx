@@ -12,7 +12,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
-import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
 import {
@@ -320,7 +319,6 @@ it('does not invent dates for unknown retirement or installation', async () => {
   });
   expect(removed).not.toHaveProperty('removalDate');
   expect(removed).not.toHaveProperty('removalTime');
-  expect(mergePatientDevices(['VVP'], [], {}, [removed], false)).toEqual([]);
   expect(patch['beds.R1.devices']).toEqual([]);
 });
 it('reopens only on a different device conflict and blocks stale enrichment even after a receipt-only write', async () => {

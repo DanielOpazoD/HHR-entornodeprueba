@@ -301,7 +301,7 @@ test('triggers accounts, cudyr, and extension lanes on single-file shared depend
 
   const simScope = classifyCiScope({
     eventName: 'pull_request',
-    changedFiles: ['src/tests/support/clinicalSyncSimulator/eloisaReaderPrototype.ts'],
+    changedFiles: ['src/tests/rayen-import/eloisaReaderPrototype.ts'],
   });
   assert.equal(simScope.runExtension, true);
 });

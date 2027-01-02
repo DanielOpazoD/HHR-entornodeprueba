@@ -1,6 +1,5 @@
 import { resolveHandoffCudyrPrintDisplay } from '@/services/cudyr/handoffCudyrPrintSupport';
 import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
-import { resolveCudyrRecordCompletion } from '@/domain/cudyr/cudyrCompletion';
 import { describe, it, expect, vi } from 'vitest';
 import { addCudyrTable } from '@/services/pdf/handoffPdfCudyrSection';
 import { HANDOFF_PDF_PAGE_LAYOUT } from '@/services/pdf/handoffPdfPageLayout';
@@ -29,7 +28,7 @@ describe('handoffPdfCudyrSection', () => {
     ['different source date', { sourceDate: '2027-01-02' }, false],
     ['unconfirmed file', { reportId: '' }, false],
   ] as const)(
-    'uses the same documentary evidence for summary, completion, print and PDF (%s)',
+    'uses the same documentary evidence for summary, print and PDF (%s)',
     (_case, patch, valid) => {
       const date = '2026-12-31';
       const patient = {
@@ -63,12 +62,10 @@ describe('handoffPdfCudyrSection', () => {
       addCudyrTable(createDocMock(), record, 10, table as never);
       expect({
         summary: buildDailyCudyrSummary(record).categorizedCount,
-        completion: resolveCudyrRecordCompletion(record).completedCount,
         print: resolveHandoffCudyrPrintDisplay(date, patient).categorization.finalCat,
         pdf: table.mock.calls[0][1].body[0][19],
       }).toEqual({
         summary: Number(valid),
-        completion: Number(valid),
         print: valid ? 'C2' : '',
         pdf: valid ? 'C2' : '-',
       });

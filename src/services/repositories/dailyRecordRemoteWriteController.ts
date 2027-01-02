@@ -1,10 +1,6 @@
 import { CURRENT_SCHEMA_VERSION } from '@/constants/version';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
-import {
-  attemptConflictAutoMergeRecovery,
-  buildRecoveryTaskMeta,
-  resolveRetryOrigin,
-} from '@/services/repositories/dailyRecordConflictAutoMergeController';
+import { classifyConflictChangedContexts } from '@/services/repositories/conflictResolutionDomainPolicy';
 import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 import {
   pendingWriteOutcome,
@@ -20,6 +16,7 @@ import {
   isRetryableSyncError,
   queueDailyRecordSyncTaskWithLocalRecord,
 } from '@/services/storage/sync';
+import { buildDailyRecordSyncContract } from '@/services/storage/sync/syncTaskContractPolicy';
 import {
   FIELD_CHANGED_ELSEWHERE_MESSAGE,
   isFieldChangedElsewhereError,
@@ -32,6 +29,30 @@ import {
   DataRegressionError,
   VersionMismatchError,
 } from '@/utils/integrityGuard';
+
+const resolveEffectiveChangedPaths = (changedPaths: string[]): string[] =>
+  changedPaths.length > 0 ? changedPaths : ['*'];
+
+const resolveRetryOrigin = (changedPaths: string[]): 'full_save_retry' | 'partial_update_retry' =>
+  resolveEffectiveChangedPaths(changedPaths).includes('*')
+    ? 'full_save_retry'
+    : 'partial_update_retry';
+
+const buildRecoveryTaskMeta = (
+  changedPaths: string[],
+  origin: 'full_save_retry' | 'partial_update_retry',
+  expectedVersion?: string
+) => {
+  const effectiveChangedPaths = resolveEffectiveChangedPaths(changedPaths);
+  return {
+    contexts: classifyConflictChangedContexts(effectiveChangedPaths),
+    origin,
+    syncContract: {
+      ...(expectedVersion ? { expectedVersion } : {}),
+      changedPaths: effectiveChangedPaths,
+    },
+  };
+};
 
 const isConcurrencyError = (error: unknown): boolean =>
   error instanceof Error && error.name === 'ConcurrencyError';
@@ -119,13 +140,14 @@ const unresolvedConflict = (
 });
 
 export const resolveConcurrencyRemoteWriteRecovery = async (
-  date: string,
+  _date: string,
   record: DailyRecord,
   changedPaths: string[],
   error: unknown,
   current: DailyRecordWriteResult,
   authoringSession: AuthoringSession,
-  allowAutoMerge: boolean = true
+  allowAutoMerge: boolean = true,
+  expectedVersion?: string
 ): Promise<RemoteWriteStep> => {
   if (!allowAutoMerge) {
     return unresolvedConflict(
@@ -135,34 +157,29 @@ export const resolveConcurrencyRemoteWriteRecovery = async (
     );
   }
 
-  const fieldChangedElsewhere = isFieldChangedElsewhereError(error);
-  const mergeResult = await attemptConflictAutoMergeRecovery(
-    date,
-    record,
-    changedPaths,
-    authoringSession,
-    fieldChangedElsewhere ? error : undefined
-  );
-  if (mergeResult.status === 'auto_merged' && fieldChangedElsewhere) {
-    // Held as a conflict that keeps this device's text: nothing was integrated, and sending it
-    // again would only meet the same refusal.
-    return {
-      result: settleWriteResult(
-        current,
-        { state: 'held', reason: 'field_changed_elsewhere' },
-        { userSafeMessage: FIELD_CHANGED_ELSEWHERE_MESSAGE, concurrencyConflict: true }
-      ),
-      next: 'return',
-    };
-  }
-  if (mergeResult.status === 'auto_merged') {
-    return {
-      result: settleWriteResult(current, pendingWriteOutcome(current, 'merged'), {
-        userSafeMessage: 'Se resolvió un conflicto remoto mediante fusión automática.',
-        concurrencyConflict: true,
-      }),
-      next: 'return',
-    };
+  if (isFieldChangedElsewhereError(error)) {
+    const meta = buildRecoveryTaskMeta(
+      changedPaths,
+      resolveRetryOrigin(changedPaths),
+      expectedVersion
+    );
+    const syncContract = buildDailyRecordSyncContract(record, meta.syncContract);
+    const held = await queueDailyRecordSyncTaskWithLocalRecord(
+      record,
+      { ...meta, syncContract },
+      { authoringSession, heldByConflict: error }
+    );
+    if (held.accepted) {
+      // Held as a conflict that keeps this device's text without silent 3-way auto-merge.
+      return {
+        result: settleWriteResult(
+          current,
+          { state: 'held', reason: 'field_changed_elsewhere' },
+          { userSafeMessage: FIELD_CHANGED_ELSEWHERE_MESSAGE, concurrencyConflict: true }
+        ),
+        next: 'return',
+      };
+    }
   }
 
   return unresolvedConflict(
@@ -252,7 +269,8 @@ export const resolveRemoteWriteRecovery = async ({
       error,
       current,
       authoringSession,
-      allowConflictAutoMerge
+      allowConflictAutoMerge,
+      expectedVersion
     );
   }
 

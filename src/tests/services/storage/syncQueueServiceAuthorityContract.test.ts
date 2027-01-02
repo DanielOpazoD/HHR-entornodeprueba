@@ -122,11 +122,9 @@ describe('storage/sync authority contract', () => {
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     await processSyncQueue();
 
-    expect(setDoc).toHaveBeenCalledTimes(1);
-    const writtenRecord = vi.mocked(setDoc).mock.calls[0][1] as DailyRecord;
-    expect(writtenRecord.beds.R1.pathology).toBe('Diagnostico local nuevo');
-    expect(writtenRecord.beds.R1.status).toBe('Grave');
-    expect(writtenRecord.lastUpdated).toBe('2025-01-16T10:00:10.000Z');
+    expect(setDoc).not.toHaveBeenCalled();
+    const tasks = await hospitalDB.syncQueue.toArray();
+    expect(tasks).toMatchObject([{ status: 'CONFLICT', lastErrorCategory: 'conflict' }]);
   });
 });
 

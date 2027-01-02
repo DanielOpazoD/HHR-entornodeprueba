@@ -15,7 +15,6 @@ import {
   ConcurrencyError,
   createDailyRecordBaseReviewError,
 } from '@/services/storage/syncErrorCatalog';
-import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import {
   getValueAtPath,
   hasSameComparableValue,
@@ -180,27 +179,29 @@ const resolveRecordForSyncTask = async (
   const plainPaths = plainDayFieldReplayPaths(remaining);
   if (plainPaths) return { record, resolution: 'accepted', publishTask: remaining, plainPaths };
 
-  const rebasedPart =
-    !stripped && withoutUnchangedPlainDayFields(ownTask, remoteRecord, queuedRecord);
+  const rebasedPart = withoutUnchangedPlainDayFields(
+    stripped ? task : ownTask,
+    remoteRecord,
+    stripped ? record : queuedRecord
+  );
   const canRebasePatch = Boolean(
-    rebasedPart && checks.hasUnchangedPatchBase(rebasedPart, remoteRecord, queuedRecord)
+    rebasedPart &&
+    checks.hasUnchangedPatchBase(rebasedPart, remoteRecord, stripped ? record : queuedRecord)
   );
   if (task.nursingHandoffRecovery) {
-    record = resolveDailyRecordConflict(remoteRecord, record, {
-      changedPaths: task.syncContract?.changedPaths,
-    });
+    const recoveryPaths = normalizeChangedPaths(task.syncContract?.changedPaths);
+    record = copyFields(remoteRecord, record, recoveryPaths);
   }
   // Note fields outside this write's changed paths keep the stored day's values, before either
   // acceptance or conflict merging.
   record = checks.keepStoredNoteFields(task, record, remoteRecord) ?? record;
-  if (
-    !stripped &&
+  const sameBaseVersion =
     !shouldRevalidateAgainstRemote(remoteLastUpdated, expectedVersion) &&
     (!canRebasePatch ||
       baseRevision === undefined ||
-      baseRevision === resolveRecordBaseRevision(remoteRecord)) &&
-    !checks.hasOtherOccupantInUntouchedBed(task, record, remoteRecord)
-  ) {
+      baseRevision === resolveRecordBaseRevision(remoteRecord));
+  const otherOccupantChanged = checks.hasOtherOccupantInUntouchedBed(task, record, remoteRecord);
+  if (!stripped && sameBaseVersion && !otherOccupantChanged) {
     // When expectedVersion already matched remoteLastUpdated (and revision matched above) on a
     // granular patch task, server state has not advanced; keep the conservative wall-clock drift
     // guard only for opaque whole-record overwrites or legacy tasks lacking expectedVersion.
@@ -215,19 +216,19 @@ const resolveRecordForSyncTask = async (
     };
   }
 
-  if (!canRebasePatch)
+  const canOverlayOnSameVersion = Boolean(
+    sameBaseVersion && !isWholeRecordTask(task) && (stripped || otherOccupantChanged)
+  );
+  if (!canRebasePatch && !canOverlayOnSameVersion) {
     assertNoSamePathRemoteMutation(task, remoteData, remoteRecord, record, applied);
+    throw new ConcurrencyError('Se detectó un conflicto remoto que requiere revisión manual.');
+  }
   const changed = normalizeChangedPaths(task.syncContract?.changedPaths);
   // The captured bases prove these edits are independent. Apply the named values to the
   // stored day so a remote-priority merge cannot acknowledge an age it left unchanged.
-  let merged: DailyRecord;
-  if (canRebasePatch) {
-    merged = copyFields(remoteRecord, record, changed);
-    if (changed.some(path => STAFFING_PATH.test(path)))
-      merged = applyDailyRecordStaffingCompatibility(merged);
-  } else {
-    merged = resolveDailyRecordConflict(remoteRecord, record, { changedPaths: changed });
-  }
+  let merged = copyFields(remoteRecord, record, changed);
+  if (changed.some(path => STAFFING_PATH.test(path)))
+    merged = applyDailyRecordStaffingCompatibility(merged);
   const revalidatedRecord = validateMergedRecord(remoteRecord, record, merged);
 
   return {

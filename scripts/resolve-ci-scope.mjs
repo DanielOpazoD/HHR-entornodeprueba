@@ -79,7 +79,7 @@ const ACCOUNTS_TRIGGER_PATTERNS = [
 ];
 
 const EXTENSION_TRIGGER_PATTERNS = [
-  /^src\/(?:features\/rayen-import\/|services\/transport\/|services\/auth\/|services\/firebase-runtime\/|app-shell\/|tests\/support\/clinicalSyncSimulator\/)/,
+  /^src\/(?:features\/rayen-import\/|services\/transport\/|services\/auth\/|services\/firebase-runtime\/|app-shell\/|tests\/rayen-import\/(?:rayenSyncAcceptance|eloisaReaderPrototype))/,
   /^scripts\/(?:smoke-rayen-extension-|smoke-urgency-dau-login|smoke-shared-offscreen-|lib\/rayenExtensionSmoke\/|fixtures\/shared-offscreen\/|check-rayen-extension-release|resolve-ci-scope\.mjs)/,
   /^(?:netlify\.toml|vite\.config\.ts|package\.json|package-lock\.json)$/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,

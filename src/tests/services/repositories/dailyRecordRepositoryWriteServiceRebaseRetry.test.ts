@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import './dailyRecordWriteServiceTestSupport';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { updatePartial } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { logRepositoryConflictAutoMerged } from '@/services/repositories/ports/repositoryAuditPort';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
@@ -55,12 +54,6 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
     const retryCall = vi.mocked(updateRecordPartialToFirestore).mock.calls[1];
     expect(retryCall[0]).toBe('2026-02-15');
     expect(retryCall[2]).toBe(remote.lastUpdated);
-    expect(logRepositoryConflictAutoMerged).not.toHaveBeenCalled();
-    expect(queueSyncTask).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ origin: 'conflict_auto_merge' }),
-      { authoringSession: captureAuthoringSession() }
-    );
   });
 
   it('no reintenta cuando el remoto sí cambió el campo del patch (conflicto real)', async () => {
@@ -83,14 +76,9 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
         { 'beds.R1.status': 'Grave' },
         { authoringSession: captureAuthoringSession() }
       )
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow('Concurrency conflict');
 
     expect(updateRecordPartialToFirestore).toHaveBeenCalledTimes(1);
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ origin: 'conflict_auto_merge' }),
-      { authoringSession: captureAuthoringSession() }
-    );
   });
 
   it('rebasa una edición demográfica disjunta y recompone el nombre completo', async () => {
@@ -148,11 +136,6 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
       remote.lastUpdated,
       expect.anything()
     );
-    expect(queueSyncTask).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ origin: 'conflict_auto_merge' }),
-      { authoringSession: captureAuthoringSession() }
-    );
   });
 
   it('no rebasa nombres demográficos entre episodios distintos', async () => {
@@ -192,14 +175,9 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
         },
         { authoringSession: captureAuthoringSession() }
       )
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow('Concurrency conflict');
 
     expect(updateRecordPartialToFirestore).toHaveBeenCalledTimes(1);
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ origin: 'conflict_auto_merge' }),
-      { authoringSession: captureAuthoringSession() }
-    );
   });
 
   it('no rebasa un patientName remoto independiente de sus componentes', async () => {
@@ -239,14 +217,9 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
         },
         { authoringSession: captureAuthoringSession() }
       )
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow('Concurrency conflict');
 
     expect(updateRecordPartialToFirestore).toHaveBeenCalledTimes(1);
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ origin: 'conflict_auto_merge' }),
-      { authoringSession: captureAuthoringSession() }
-    );
   });
 
   it.each([
@@ -294,7 +267,9 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
     vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce(buildConcurrencyError());
     vi.mocked(getRecordFromFirestore).mockResolvedValue(remote);
 
-    await updatePartial('2026-02-15', patch, { authoringSession: captureAuthoringSession() });
+    await expect(
+      updatePartial('2026-02-15', patch, { authoringSession: captureAuthoringSession() })
+    ).rejects.toThrow('Concurrency conflict');
 
     expect(updateRecordPartialToFirestore).toHaveBeenCalledTimes(1);
   });
