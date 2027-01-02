@@ -118,7 +118,7 @@ describe('online-first JSON backup import', () => {
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
-  it('blocks the import without touching syncQueue when a server write fails', async () => {
+  it('reports partial commit with failed remaining dates when a later server write fails', async () => {
     remote.saveRecordToFirestore
       .mockImplementationOnce(async (record: DailyRecord) => ({
         recordState: { record, lastUpdated: record.lastUpdated, meta: { revision: 2 } },
@@ -129,11 +129,28 @@ describe('online-first JSON backup import', () => {
 
     const result = await importDataJSONDetailed(toFile(records()));
 
+    expect(result).toMatchObject({
+      success: true,
+      outcome: 'partial',
+      importedCount: 1,
+      pendingDates: [dates[1]],
+      skippedEntries: [dates[1]],
+    });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
+  it('blocks the import with zero imported when the first server write fails', async () => {
+    remote.saveRecordToFirestore.mockRejectedValueOnce(
+      Object.assign(new Error('synthetic server failure'), { code: 'unavailable' })
+    );
+
+    const result = await importDataJSONDetailed(toFile(records()));
+
     expect(result).toMatchObject({ success: false, outcome: 'blocked', importedCount: 0 });
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
-  it('aborts remaining days immediately if the authoring session changes mid-import', async () => {
+  it('blocks import if the authoring session changes while the first day is in flight', async () => {
     remote.saveRecordToFirestore.mockImplementationOnce(async (record: DailyRecord) => {
       admitSyntheticSession('user:other', 'session-import-2');
       return {

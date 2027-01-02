@@ -18,11 +18,14 @@ import {
   CUDYR_ARCHIVE_RETENTION_TTL_MS,
   countPendingCudyrArchiveTasks,
   deletePendingCudyrArchiveByKey,
+  dismissOwnedLegacyDailyRecordTasks,
   drainCudyrArchiveOutbox,
   enqueueCudyrArchiveTask,
+  listOwnedLegacyDailyRecordTasks,
   markOwnedCudyrArchivesRetained,
   purgeExpiredCudyrArchiveTasks,
   releaseCudyrArchiveHoldByKey,
+  resetCudyrArchiveOutboxSchedulerForTests,
 } from '@/services/storage/sync/cudyrArchiveOutbox';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { CudyrArchiveOutboxPayload } from '@/types/domain/cudyrHistory';
@@ -100,6 +103,7 @@ describe('cudyrArchiveOutbox', () => {
   });
 
   afterEach(async () => {
+    resetCudyrArchiveOutboxSchedulerForTests();
     vi.useRealTimers();
     vi.restoreAllMocks();
     await hospitalDB.syncQueue.clear();
@@ -542,6 +546,150 @@ describe('cudyrArchiveOutbox', () => {
         pending: 3,
         failed: 1,
       });
+    });
+  });
+
+  describe('scheduled retry and lease wakeup', () => {
+    it('automatically retries a deferred transient failure when its backoff timer elapses', async () => {
+      let scheduledCallback: (() => void) | null = null;
+      let scheduledDelay = -1;
+      const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+        cb: () => void,
+        ms?: number
+      ) => {
+        scheduledCallback = cb;
+        scheduledDelay = Number(ms ?? 0);
+        return 1 as unknown as ReturnType<typeof setTimeout>;
+      }) as typeof setTimeout);
+      const session = admitOwner(OWNER_A);
+      await enqueueCudyrArchiveTask(makePayload('cap-wakeup'), {
+        authoringSession: session,
+        holdForMs: 0,
+      });
+
+      mockArchiveCallable.mockRejectedValueOnce(
+        Object.assign(new Error('Transient unavailable'), { code: 'functions/unavailable' })
+      );
+
+      await drainCudyrArchiveOutbox(mockRuntime);
+      expect(mockArchiveCallable).toHaveBeenCalledTimes(1);
+      expect(scheduledCallback).not.toBeNull();
+      expect(scheduledDelay).toBeGreaterThanOrEqual(1_900);
+
+      // Advance logical clock past nextAttemptAt and fire the scheduled wakeup.
+      const [row] = await hospitalDB.syncQueue.toArray();
+      const targetTime = (row.nextAttemptAt ?? Date.now()) + 100;
+      vi.spyOn(Date, 'now').mockReturnValue(targetTime);
+      setTimeoutSpy.mockRestore();
+      scheduledCallback!();
+
+      await vi.waitFor(async () => {
+        expect(mockArchiveCallable).toHaveBeenCalledTimes(2);
+        expect(await hospitalDB.syncQueue.count()).toBe(0);
+      });
+    });
+
+    it('wakes up to recover an expired PROCESSING lease without waiting for an online event', async () => {
+      const now = Date.now();
+      admitOwner(OWNER_A);
+      await hospitalDB.syncQueue.add({
+        opId: 'ARCHIVE_CUDYR:cudyr:lease-wakeup:1',
+        type: 'ARCHIVE_CUDYR',
+        key: 'cudyr:lease-wakeup',
+        ownerKey: OWNER_A,
+        payload: makePayload('lease-wakeup'),
+        timestamp: now - 5_000,
+        retryCount: 0,
+        status: 'PROCESSING',
+        leaseOwner: 'crashed-other-tab',
+        leaseUntil: now + 80,
+        attemptId: 'crashed-attempt',
+        processingStartedAt: now - 5_000,
+      });
+
+      await drainCudyrArchiveOutbox(mockRuntime);
+      expect(mockArchiveCallable).not.toHaveBeenCalled();
+
+      await vi.waitFor(
+        async () => {
+          expect(mockArchiveCallable).toHaveBeenCalledTimes(1);
+          expect(await hospitalDB.syncQueue.count()).toBe(0);
+        },
+        { timeout: 2_000 }
+      );
+    });
+  });
+
+  describe('legacy UPDATE_DAILY_RECORD upgrade recovery & bounded 72h cleanup', () => {
+    it('lists and dismisses owned pre-F4 legacy rows without leaking other owners', async () => {
+      const now = Date.parse('2026-11-10T23:30:00.000Z');
+      await hospitalDB.syncQueue.bulkAdd([
+        {
+          opId: 'legacy-a',
+          type: 'UPDATE_DAILY_RECORD',
+          key: 'daily:2026-11-10',
+          ownerKey: OWNER_A,
+          payload: { date: '2026-11-10' },
+          timestamp: now,
+          retryCount: 0,
+          status: 'PENDING',
+        } as unknown as SyncTask,
+        {
+          opId: 'legacy-b',
+          type: 'UPDATE_DAILY_RECORD',
+          key: 'daily:2026-11-10',
+          ownerKey: OWNER_B,
+          payload: { date: '2026-11-10' },
+          timestamp: now,
+          retryCount: 0,
+          status: 'PENDING',
+        } as unknown as SyncTask,
+      ]);
+
+      const ownedA = await listOwnedLegacyDailyRecordTasks(OWNER_A);
+      expect(ownedA).toHaveLength(1);
+      expect(ownedA[0].key).toBe('daily:2026-11-10');
+
+      const dismissed = await dismissOwnedLegacyDailyRecordTasks(OWNER_A);
+      expect(dismissed).toBe(1);
+      expect(await listOwnedLegacyDailyRecordTasks(OWNER_A)).toEqual([]);
+      expect(await listOwnedLegacyDailyRecordTasks(OWNER_B)).toHaveLength(1);
+    });
+
+    it('stamps retainedAt on logout and purges legacy rows older than 72 hours', async () => {
+      const t0 = Date.parse('2026-11-10T23:00:00.000Z');
+      await hospitalDB.syncQueue.bulkAdd([
+        {
+          opId: 'legacy-old',
+          type: 'UPDATE_DAILY_RECORD',
+          key: 'daily:2026-11-05',
+          ownerKey: OWNER_A,
+          payload: { date: '2026-11-05' },
+          timestamp: t0 - CUDYR_ARCHIVE_RETENTION_TTL_MS - 1_000,
+          retryCount: 0,
+          status: 'PENDING',
+        } as unknown as SyncTask,
+        {
+          opId: 'legacy-fresh',
+          type: 'UPDATE_DAILY_RECORD',
+          key: 'daily:2026-11-10',
+          ownerKey: OWNER_A,
+          payload: { date: '2026-11-10' },
+          timestamp: t0,
+          retryCount: 0,
+          status: 'PENDING',
+        } as unknown as SyncTask,
+      ]);
+
+      await markOwnedCudyrArchivesRetained(OWNER_A, t0);
+      const purgedAtT0 = await purgeExpiredCudyrArchiveTasks(t0);
+      expect(purgedAtT0).toBe(0);
+
+      const purgedAfter72h = await purgeExpiredCudyrArchiveTasks(
+        t0 + CUDYR_ARCHIVE_RETENTION_TTL_MS
+      );
+      expect(purgedAfter72h).toBe(2);
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
     });
   });
 });

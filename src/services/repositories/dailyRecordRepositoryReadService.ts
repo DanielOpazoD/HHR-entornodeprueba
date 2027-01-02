@@ -1,4 +1,5 @@
-import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { getTabOwnerKey, guardAuthoringSession } from '@/services/session/authoringSession';
+import { listOwnedLegacyDailyRecordTasks } from '@/services/storage/sync/cudyrArchiveOutbox';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import {
@@ -93,6 +94,28 @@ export const getLocalForDateWithMeta = async (
   date: string
 ): Promise<LocalDailyRecordReadResult> => {
   const record = await getLocalForDate(date);
+  const legacyTasks = await listOwnedLegacyDailyRecordTasks(getTabOwnerKey()).catch(() => {
+    // empty-on-failure-allow optional-capability: legacy upgrade check is non-blocking when IndexedDB is unavailable.
+    return [];
+  });
+  if (legacyTasks.length > 0) {
+    const matchingTasks = legacyTasks.filter(task => {
+      if (task.key === `daily:${date}` || task.key === `dailyRecord:${date}`) return true;
+      const payload = task.payload as { date?: unknown } | undefined;
+      return payload?.date === date;
+    });
+    const writeState = matchingTasks.length
+      ? matchingTasks.some(task => String(task.status) === 'CONFLICT')
+        ? 'conflict'
+        : 'failed'
+      : 'none';
+    return {
+      record,
+      hasPendingWrites: true,
+      hasPendingWritesForDate: matchingTasks.length > 0,
+      writeState,
+    };
+  }
   return {
     record,
     hasPendingWrites: false,

@@ -245,7 +245,8 @@ describe('daily record read service against the real server and local store', ()
     expect(ordinary.source).toBe('firestore');
     expect(ordinary.serverConfirmed).toBe(true);
     expect(ordinary.record?.beds.R4.clinicalEpisodeId).toBe('episode-move');
-    expect(ordinary.record?.beds.R1).toBeUndefined();
+    expect(ordinary.record?.beds.R1?.clinicalEpisodeId).not.toBe('episode-move');
+    expect(ordinary.record?.beds.R1?.patientName).toBe('');
     expect((await storedLocal())?.beds.R4.clinicalEpisodeId).toBe('episode-move');
   });
 

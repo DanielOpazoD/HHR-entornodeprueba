@@ -25,8 +25,20 @@ export const CUDYR_ARCHIVE_RETENTION_TTL_MS = 72 * 60 * 60 * 1000;
 let isDraining = false;
 let drainPending = false;
 let onlineListenerBound = false;
+let scheduledWakeupTimer: ReturnType<typeof setTimeout> | null = null;
 
 const isOnline = (): boolean => (typeof navigator === 'undefined' ? true : navigator.onLine);
+
+const clearScheduledWakeup = (): void => {
+  if (scheduledWakeupTimer !== null) {
+    clearTimeout(scheduledWakeupTimer);
+    scheduledWakeupTimer = null;
+  }
+};
+
+export const resetCudyrArchiveOutboxSchedulerForTests = (): void => {
+  clearScheduledWakeup();
+};
 
 const bindOnlineDrainListener = (): void => {
   if (onlineListenerBound || typeof window === 'undefined') return;
@@ -34,6 +46,53 @@ const bindOnlineDrainListener = (): void => {
   window.addEventListener('online', () => {
     void drainCudyrArchiveOutbox();
   });
+};
+
+const scheduleWakeupAt = (
+  targetAtMs: number,
+  runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
+): void => {
+  if (!isOnline()) return;
+  clearScheduledWakeup();
+  const delayMs = Math.max(50, targetAtMs - Date.now());
+  const timer = setTimeout(() => {
+    scheduledWakeupTimer = null;
+    void drainCudyrArchiveOutbox(runtime);
+  }, delayMs);
+  if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+    (timer as { unref?: () => void }).unref?.();
+  }
+  scheduledWakeupTimer = timer;
+};
+
+const scheduleNextCudyrArchiveWakeup = async (
+  ownerKey: string,
+  runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
+): Promise<void> => {
+  clearScheduledWakeup();
+  if (!isOnline() || isDatabaseInFallbackMode()) return;
+  const rows = await hospitalDB.syncQueue
+    .where('[ownerKey+type]')
+    .equals([ownerKey, 'ARCHIVE_CUDYR'])
+    .toArray();
+  let earliest: number | null = null;
+  for (const row of rows) {
+    let candidateAt: number | null = null;
+    if (
+      row.status === 'PENDING' &&
+      (row.lastErrorAction !== 'reload_functions' || !isFunctionsReloadRequired())
+    ) {
+      candidateAt = Math.max(row.nextAttemptAt ?? 0, row.preOutboxHoldUntil ?? 0);
+    } else if (row.status === 'PROCESSING' && typeof row.leaseUntil === 'number') {
+      candidateAt = row.leaseUntil;
+    }
+    if (candidateAt !== null && (earliest === null || candidateAt < earliest)) {
+      earliest = candidateAt;
+    }
+  }
+  if (earliest !== null) {
+    scheduleWakeupAt(earliest, runtime);
+  }
 };
 
 const nextBackoffDelayMs = (attempt: number): number => {
@@ -85,6 +144,9 @@ export const enqueueCudyrArchiveTask = async (
   };
   await hospitalDB.syncQueue.add(row);
   bindOnlineDrainListener();
+  if (holdForMs > 0) {
+    scheduleWakeupAt(now + holdForMs);
+  }
   return { accepted: true, key };
 };
 
@@ -246,6 +308,9 @@ export const drainCudyrArchiveOutbox = async (
           await failClaimedCudyrArchiveTask(claimed, error);
         }
       }
+      if (isAuthoringSessionCurrent(session)) {
+        await scheduleNextCudyrArchiveWakeup(session.ownerKey, runtime);
+      }
     } while (drainPending && isOnline());
   } finally {
     isDraining = false;
@@ -257,12 +322,11 @@ export const markOwnedCudyrArchivesRetained = async (
   now: number = Date.now()
 ): Promise<number> => {
   if (!ownerKey) return 0;
+  clearScheduledWakeup();
   await ensureDbReady();
   return hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
     const owned = await hospitalDB.syncQueue
-      .where('[ownerKey+type]')
-      .equals([ownerKey, 'ARCHIVE_CUDYR'])
-      .filter(row => row.status !== 'RETIRED' && row.id !== undefined)
+      .filter(row => row.ownerKey === ownerKey && row.status !== 'RETIRED' && row.id !== undefined)
       .toArray();
     await Promise.all(
       owned.map(row =>
@@ -273,7 +337,9 @@ export const markOwnedCudyrArchivesRetained = async (
           leaseUntil: undefined,
           attemptId: undefined,
           processingStartedAt: undefined,
-          ...(row.status === 'PROCESSING' ? { status: 'PENDING' as const, nextAttemptAt: 0 } : {}),
+          ...(row.type === 'ARCHIVE_CUDYR' && row.status === 'PROCESSING'
+            ? { status: 'PENDING' as const, nextAttemptAt: 0 }
+            : {}),
         })
       )
     );
@@ -285,17 +351,53 @@ export const purgeExpiredCudyrArchiveTasks = async (now: number = Date.now()): P
   await ensureDbReady();
   return hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
     const expired = await hospitalDB.syncQueue
-      .filter(
-        row =>
-          row.type === 'ARCHIVE_CUDYR' &&
-          row.id !== undefined &&
-          typeof row.retainedAt === 'number' &&
-          now - row.retainedAt >= CUDYR_ARCHIVE_RETENTION_TTL_MS
-      )
+      .filter(row => {
+        if (row.id === undefined) return false;
+        if (row.type === 'ARCHIVE_CUDYR') {
+          return (
+            typeof row.retainedAt === 'number' &&
+            now - row.retainedAt >= CUDYR_ARCHIVE_RETENTION_TTL_MS
+          );
+        }
+        // Bounded 72-hour cleanup for any pre-F4 legacy queue rows left in upgrading browsers.
+        const anchor = typeof row.retainedAt === 'number' ? row.retainedAt : row.timestamp;
+        return typeof anchor === 'number' && now - anchor >= CUDYR_ARCHIVE_RETENTION_TTL_MS;
+      })
       .toArray();
     if (!expired.length) return 0;
     await Promise.all(expired.map(row => hospitalDB.syncQueue.delete(row.id!)));
     return expired.length;
+  });
+};
+
+export const listOwnedLegacyDailyRecordTasks = async (
+  ownerKey: string | null
+): Promise<SyncTask[]> => {
+  if (!ownerKey) return [];
+  await ensureDbReady();
+  if (isDatabaseInFallbackMode()) return [];
+  return hospitalDB.syncQueue
+    .where('[ownerKey+type]')
+    .equals([ownerKey, 'UPDATE_DAILY_RECORD'])
+    .filter(row => row.status !== 'RETIRED')
+    .toArray();
+};
+
+export const dismissOwnedLegacyDailyRecordTasks = async (
+  ownerKey: string | null
+): Promise<number> => {
+  if (!ownerKey) return 0;
+  await ensureDbReady();
+  if (isDatabaseInFallbackMode()) return 0;
+  return hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
+    const legacy = await hospitalDB.syncQueue
+      .where('[ownerKey+type]')
+      .equals([ownerKey, 'UPDATE_DAILY_RECORD'])
+      .filter(row => row.id !== undefined)
+      .toArray();
+    if (!legacy.length) return 0;
+    await Promise.all(legacy.map(row => hospitalDB.syncQueue.delete(row.id!)));
+    return legacy.length;
   });
 };
 

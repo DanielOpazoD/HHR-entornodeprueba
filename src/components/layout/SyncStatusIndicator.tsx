@@ -5,6 +5,10 @@ import clsx from 'clsx';
 import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { useDatabaseFallbackStatus } from '@/hooks/useDatabaseFallbackStatus';
+import {
+  useLegacySyncQueueRecovery,
+  type LegacySyncQueueRecoveryState,
+} from '@/hooks/useLegacySyncQueueRecovery';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
@@ -58,21 +62,24 @@ const issues = {
   error: { icon: AlertTriangle, label: 'Error', detail: 'Guardado sin confirmar' },
   fallback: { icon: Database, label: 'Limitado', detail: 'Guardado local limitado' },
   offline: { icon: WifiOff, label: 'Sin red', detail: 'Sin conexión al servidor' },
+  legacy: { icon: AlertTriangle, label: 'Recuperar', detail: 'Ediciones previas sin enviar' },
   local: { icon: CloudOff, label: 'Local', detail: 'Copia local sin confirmar en el servidor' },
 };
 
 interface SyncConditions {
   fallback: boolean;
   offline: boolean;
+  legacyCount: number;
 }
 
 function primaryIssue(
   status: SyncStatus,
-  { fallback, offline }: SyncConditions
+  { fallback, offline, legacyCount }: SyncConditions
 ): keyof typeof issues | null {
   if (status === 'error') return 'error';
   if (fallback) return 'fallback';
   if (offline) return 'offline';
+  if (legacyCount > 0) return 'legacy';
   if (status === 'local') return 'local';
   return null;
 }
@@ -84,9 +91,16 @@ export function SyncStatusIndicator({
 }) {
   const { syncStatus, lastSyncTime } = useDailyRecordStatus();
   const fallback = useDatabaseFallbackStatus();
-  const conditions = { fallback, offline: !isFirebaseConnected };
+  const legacyRecovery = useLegacySyncQueueRecovery();
+  const conditions = {
+    fallback,
+    offline: !isFirebaseConnected,
+    legacyCount: legacyRecovery.count,
+  };
   const issue = primaryIssue(syncStatus, conditions);
-  if (issue) return <SyncIssue key={issue} issue={issue} {...conditions} />;
+  if (issue) {
+    return <SyncIssue key={issue} issue={issue} {...conditions} legacyRecovery={legacyRecovery} />;
+  }
 
   const saving = syncStatus === 'saving';
   const visible = saving || (syncStatus === 'saved' && Boolean(lastSyncTime));
@@ -125,9 +139,10 @@ export function SyncStatusIndicator({
 
 interface SyncIssueProps extends SyncConditions {
   issue: keyof typeof issues;
+  legacyRecovery: LegacySyncQueueRecoveryState;
 }
 
-function SyncIssue({ issue, fallback, offline }: SyncIssueProps) {
+function SyncIssue({ issue, fallback, offline, legacyCount, legacyRecovery }: SyncIssueProps) {
   const { isOpen, menuRef, triggerRef, panelId, toggle, closeAndRestoreFocus, onKeyDown, onBlur } =
     useNavbarDisclosure();
   const { icon: Icon, label, detail } = issues[issue];
@@ -175,6 +190,30 @@ function SyncIssue({ issue, fallback, offline }: SyncIssueProps) {
               Sin conexión al servidor (modo solo lectura). Comprueba la red y vuelve a intentar
               cuando regrese la conexión.
             </p>
+          )}
+          {legacyCount > 0 && (
+            <div className="space-y-1.5 rounded border border-amber-200 bg-amber-50/70 p-2 text-amber-950">
+              <p>
+                Hay {legacyCount} edición(es) anterior(es) sin enviar de una versión previa. Puedes
+                descargar el respaldo antes de descartarlas.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="rounded border border-amber-300 bg-white px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100"
+                  onClick={legacyRecovery.downloadBackup}
+                >
+                  Descargar respaldo
+                </button>
+                <button
+                  type="button"
+                  className="rounded px-2 py-0.5 text-amber-800 hover:bg-amber-100"
+                  onClick={() => void legacyRecovery.dismiss()}
+                >
+                  Descartar
+                </button>
+              </div>
+            </div>
           )}
           {issue === 'local' && (
             <p>El cambio está en este equipo. Comprueba la conexión antes de cerrar.</p>

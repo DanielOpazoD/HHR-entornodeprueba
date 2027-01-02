@@ -25,19 +25,28 @@ export const saveBackupImport = async (records: DailyRecord[], sourceDates: stri
         leases.set(date, lease);
         return lock(index + 1);
       });
-    for (const record of records) {
-      check();
-      const localRecord = await getRecordForDateStrict(record.date);
-      if (isClinicalDerivedLayoutRegression(localRecord, record)) {
-        throw new Error('El día local dividido cambió durante la importación.');
+    const committedDates: string[] = [];
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i];
+      if (!record) continue;
+      try {
+        check();
+        const localRecord = await getRecordForDateStrict(record.date);
+        if (isClinicalDerivedLayoutRegression(localRecord, record)) {
+          throw new Error('El día local dividido cambió durante la importación.');
+        }
+        const saved = await saveDetailed(record, record.lastUpdated, {
+          authoringSession: session,
+          writeOrigin: 'backup_restore',
+          dailyRecordWriteLease: leases.get(record.date),
+        });
+        assertDailyRecordRepositoryWriteAccepted(saved);
+        if (!saved.savedHere) throw new Error('No fue posible guardar el respaldo.');
+        committedDates.push(record.date);
+      } catch (error) {
+        if (committedDates.length === 0) throw error;
+        return records.slice(i).map(remaining => remaining.date);
       }
-      const saved = await saveDetailed(record, record.lastUpdated, {
-        authoringSession: session,
-        writeOrigin: 'backup_restore',
-        dailyRecordWriteLease: leases.get(record.date),
-      });
-      assertDailyRecordRepositoryWriteAccepted(saved);
-      if (!saved.savedHere) throw new Error('No fue posible guardar el respaldo.');
     }
     check();
     return [];

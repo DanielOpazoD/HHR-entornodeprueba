@@ -46,7 +46,7 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
 
     const importedRecords: DailyRecord[] = [];
     const skippedEntries: string[] = [];
-    let repairedCount = 0;
+    const repairedDates = new Set<string>();
     const clinicalDerivedSection = payload[CLINICAL_DERIVED_BACKUP_SECTION];
 
     Object.entries(payload).forEach(([key, value]) => {
@@ -62,7 +62,7 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
         importedRecords.push(parsed.record);
 
         if (hasStructuralRepairs(parsed.report)) {
-          repairedCount += 1;
+          repairedDates.add(key);
         }
       } catch (_error) {
         skippedEntries.push(key);
@@ -109,7 +109,28 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
       restoredRecords,
       Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
     );
+    const pendingDateSet = new Set(pendingDates);
+    const committedRecords = acceptedRecords.filter(record => !pendingDateSet.has(record.date));
+    const committedRepairedCount = committedRecords.filter(record =>
+      repairedDates.has(record.date)
+    ).length;
+    const committedIncompleteDates = clinicalDerivedIncompleteDates.filter(
+      date => !pendingDateSet.has(date)
+    );
     if (pendingDates.length) {
+      if (committedRecords.length > 0) {
+        return {
+          success: true,
+          outcome: 'partial',
+          importedCount: committedRecords.length,
+          repairedCount: committedRepairedCount,
+          skippedEntries: [...skippedEntries, ...pendingDates],
+          pendingDates,
+          ...(committedIncompleteDates.length > 0
+            ? { clinicalDerivedIncompleteDates: committedIncompleteDates }
+            : {}),
+        };
+      }
       return {
         success: false,
         outcome: 'blocked',
@@ -121,18 +142,20 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
     }
 
     const outcome =
-      skippedEntries.length > 0 || clinicalDerivedIncompleteDates.length > 0
+      skippedEntries.length > 0 || committedIncompleteDates.length > 0
         ? 'partial'
-        : repairedCount > 0
+        : committedRepairedCount > 0
           ? 'repaired'
           : 'clean';
     return {
       success: true,
       outcome,
-      importedCount: acceptedRecords.length,
-      repairedCount,
+      importedCount: committedRecords.length,
+      repairedCount: committedRepairedCount,
       skippedEntries,
-      ...(clinicalDerivedIncompleteDates.length > 0 ? { clinicalDerivedIncompleteDates } : {}),
+      ...(committedIncompleteDates.length > 0
+        ? { clinicalDerivedIncompleteDates: committedIncompleteDates }
+        : {}),
     };
   } catch (error) {
     jsonImportLogger.error('JSON import failed', error);
