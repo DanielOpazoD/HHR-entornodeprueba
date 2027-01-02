@@ -201,10 +201,7 @@ export const createRayenCensusDiffApplication =
         const persistenceBase = buildRayenStructuralPersistenceBase(
           record,
           localResult.record,
-          diff,
-          {
-            localWriteState: localResult.writeState,
-          }
+          diff
         );
         const { immediateDiff, deferredDependentsCount } = deferHistoricalDependentOperations(
           persistenceBase,

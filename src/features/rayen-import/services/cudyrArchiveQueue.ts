@@ -2,14 +2,20 @@ import type {
   ArchiveCudyrHistoryRequest,
   CudyrArchiveLocalContext,
 } from '@/types/domain/cudyrHistory';
-import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrHistoryService';
-import { archiveCudyrHistory } from '@/services/cudyr/cudyrHistoryService';
+import {
+  archiveCudyrHistory,
+  assertCudyrArchiveAcknowledged,
+} from '@/services/cudyr/cudyrHistoryService';
 import {
   ensureDbReady,
   isDatabaseInFallbackMode,
 } from '@/services/storage/indexeddb/indexedDbCore';
-import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
-import { queueCudyrArchiveTask, processSyncQueue } from '@/services/storage/sync/publicSyncQueue';
+import {
+  deletePendingCudyrArchiveByKey,
+  drainCudyrArchiveOutbox,
+  enqueueCudyrArchiveTask,
+  releaseCudyrArchiveHoldByKey,
+} from '@/services/storage/sync/cudyrArchiveOutbox';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
 
 export type CudyrArchiveDisposition = 'persisted' | 'queued' | 'failed';
@@ -31,17 +37,9 @@ export const persistCudyrArchivePart = async (
   checkSession();
   if (!owner || !generation || !sameSession() || isDatabaseInFallbackMode()) return 'failed';
   const id = crypto.randomUUID();
-  const key = `cudyr:${id}`;
-  const store = createDexieSyncQueueStore();
-  const queued = await queueCudyrArchiveTask(
+  const queued = await enqueueCudyrArchiveTask(
     { id, request, ...(localContext || {}) },
-    {
-      authoringSession: session,
-      deferProcessing: true,
-      holdForMs: 30_000,
-      preOutboxHoldOwner: id,
-      preOutboxHoldReason: 'awaiting_remote_ack',
-    }
+    { authoringSession: session, holdForMs: 30_000 }
   );
   checkSession();
   if (!queued.accepted || !sameSession()) return 'failed';
@@ -62,7 +60,7 @@ export const persistCudyrArchivePart = async (
     if (!sameSession()) return 'queued';
     assertCudyrArchiveAcknowledged(request, result);
     acknowledged = true;
-    if (sameSession()) await store.deletePendingByKey('ARCHIVE_CUDYR', key, owner);
+    if (sameSession()) await deletePendingCudyrArchiveByKey(queued.key, owner);
     checkSession();
     return sameSession() ? 'persisted' : 'queued';
   } catch {
@@ -70,8 +68,8 @@ export const persistCudyrArchivePart = async (
   } finally {
     if (onAbort) signal?.removeEventListener('abort', onAbort);
     if (!acknowledged && sameSession()) {
-      await store.releasePreOutboxHoldByKey('ARCHIVE_CUDYR', key, owner).catch(() => undefined);
-      if (sameSession()) void processSyncQueue();
+      await releaseCudyrArchiveHoldByKey(queued.key, owner).catch(() => undefined);
+      if (sameSession()) void drainCudyrArchiveOutbox();
     }
   }
 };

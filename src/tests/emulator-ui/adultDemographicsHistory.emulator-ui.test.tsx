@@ -1,7 +1,7 @@
 import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /**
  * A demographic correction saved from an adult's or a mother's row reaches the same patient on
- * the day before, as main did, through the real port, queue and authority handlers (ID-01, ID-02).
+ * the day before, as main did, through the real port and authority handlers (ID-01, ID-02).
  * A day saved without an episode id carries only a derived `legacy_ep_` id, which accredits
  * nothing. Without the same accredited episode, a single match by a declared, valid and equal RUT,
  * or by name when neither day holds a document, still updates it; a passport never does.
@@ -13,7 +13,6 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { processSyncQueue } from '@/services/storage/sync';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -81,8 +80,6 @@ beforeAll(async () => {
     })
     .firestore();
   setFirestoreEnabled(true);
-  // Offline: the correction waits in the queue and each test sends it with processSyncQueue.
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const context = () => ({
     auth: { uid: 'synthetic-B', token: { email: 'synthetic-B@example.invalid' } },
   });
@@ -645,7 +642,6 @@ for (const role of ['adult', 'mother'] as const) {
         // The history loop awaits this single read, then calls the write port synchronously.
         await read.mock.results[0].value;
         await Promise.all(write.mock.results.map(call => call.value));
-        await processSyncQueue();
 
         const remote = (await admin.doc(path).get()).data() as DailyRecord;
         const ages = Object.keys(beds).map(bedId => remote.beds[bedId].age);

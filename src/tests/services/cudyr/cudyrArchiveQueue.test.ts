@@ -18,19 +18,16 @@ vi.mock('@/services/cudyr/cudyrHistoryService', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/cudyr/cudyrHistoryService')>()),
   archiveCudyrHistory: h.archive,
 }));
-vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
+vi.mock('@/services/storage/indexeddb/indexedDbCore', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/storage/indexeddb/indexedDbCore')>()),
   ensureDbReady: h.ready,
   isDatabaseInFallbackMode: () => h.fallback,
 }));
-vi.mock('@/services/storage/sync/dexieSyncQueueStore', () => ({
-  createDexieSyncQueueStore: () => ({
-    deletePendingByKey: h.remove,
-    releasePreOutboxHoldByKey: h.release,
-  }),
-}));
-vi.mock('@/services/storage/sync/publicSyncQueue', () => ({
-  queueCudyrArchiveTask: h.queue,
-  processSyncQueue: h.process,
+vi.mock('@/services/storage/sync/cudyrArchiveOutbox', () => ({
+  enqueueCudyrArchiveTask: h.queue,
+  deletePendingCudyrArchiveByKey: h.remove,
+  releaseCudyrArchiveHoldByKey: h.release,
+  drainCudyrArchiveOutbox: h.process,
 }));
 
 import { persistCudyrArchivePart } from '@/features/rayen-import/services/cudyrArchiveQueue';
@@ -63,7 +60,7 @@ beforeEach(() => {
   admitSyntheticSession('user:synthetic', 'session-test');
   h.fallback = false;
   h.ready.mockResolvedValue(undefined);
-  h.queue.mockResolvedValue({ accepted: true });
+  h.queue.mockResolvedValue({ accepted: true, key: 'cudyr:test-key' });
   h.archive.mockResolvedValue({
     success: true,
     persisted: true,
@@ -93,7 +90,7 @@ describe('durable CUDYR archive handoff', () => {
     expect(h.queue).toHaveBeenCalledWith(
       { id: expect.any(String), request },
       expect.objectContaining({
-        deferProcessing: true,
+        holdForMs: 30_000,
         authoringSession: { ownerKey: 'user:synthetic', generation: 'session-test' },
       })
     );
@@ -120,7 +117,7 @@ describe('durable CUDYR archive handoff', () => {
     expect(h.release).toHaveBeenCalledOnce();
   });
   it('does not send if durable storage rejects the capture', async () => {
-    h.queue.mockResolvedValue({ accepted: false, mode: 'rejected_backpressure' });
+    h.queue.mockResolvedValue({ accepted: false, key: 'cudyr:rejected' });
     expect(await persist()).toBe('failed');
     expect(h.archive).not.toHaveBeenCalled();
   });
@@ -169,7 +166,7 @@ describe('durable CUDYR archive handoff', () => {
   it('stops dispatch when the user session changes while enqueuing', async () => {
     h.queue.mockImplementation(async () => {
       replaceStoredSessionOwner('user:other');
-      return { accepted: true };
+      return { accepted: true, key: 'cudyr:test-key' };
     });
     await expect(persist()).rejects.toThrow('La sesión cambió.');
     expect(h.archive).not.toHaveBeenCalled();

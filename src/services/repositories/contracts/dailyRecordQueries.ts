@@ -8,7 +8,8 @@ import type {
   DailyRecordReadConsistencyState,
   DailyRecordSourceOfTruth,
 } from '@/services/repositories/contracts/dailyRecordConsistency';
-import type { DailyRecordQueuedWriteState } from '@/services/storage/syncQueueTypes';
+
+export type DailyRecordQueuedWriteState = 'none' | 'active' | 'failed' | 'conflict';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 

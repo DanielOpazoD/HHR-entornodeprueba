@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
 import type { Functions } from 'firebase/functions';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 const mocks = vi.hoisted(() => ({
   readback: vi.fn(),
@@ -33,7 +31,6 @@ import {
   saveRecordToFirestore,
   updateRecordPartial,
 } from '@/services/storage/firestore/firestoreRecordWrites';
-import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 
 const date = '2026-11-01';
 const mutationId = 'synthetic-authority-fallback';
@@ -96,33 +93,6 @@ describe('production authority route', () => {
           syncContract: { mutationId, changedPaths: ['beds.R1.patientName'] },
         }),
     },
-    {
-      name: 'sync publication',
-      origin: 'full_save_retry',
-      run: () => {
-        mocks.readback.mockResolvedValueOnce({
-          exists: () => false,
-          metadata: { fromCache: false, hasPendingWrites: false },
-          data: () => undefined,
-        });
-        const task: SyncTask = {
-          id: 1,
-          opId: mutationId,
-          key: `daily:${date}`,
-          type: 'UPDATE_DAILY_RECORD',
-          payload: record(),
-          timestamp: 1,
-          retryCount: 0,
-          status: 'PENDING',
-          origin: 'full_save_retry',
-          syncContract,
-        };
-        return createFirestoreSyncTransport({
-          getDb: () => ({}) as Firestore,
-          ready: Promise.resolve(),
-        }).run(task);
-      },
-    },
   ];
 
   describe.each(cases)('$name', ({ run, origin }) => {
@@ -143,19 +113,14 @@ describe('production authority route', () => {
         })
       );
       expect(mocks.invoke.mock.calls[0][0]).not.toHaveProperty('dryRun');
-      const expectedReadbacks = (origin === 'full_save_retry' ? 1 : 0) + (lost ? 1 : 0);
-      expect(mocks.readback).toHaveBeenCalledTimes(expectedReadbacks);
+      expect(mocks.readback).toHaveBeenCalledTimes(lost ? 1 : 0);
       if (lost) {
         expect(mocks.readback).toHaveBeenCalledWith({ date });
-        expect(result).toMatchObject(
-          origin === 'full_save_retry'
-            ? { authoritativeRecord: { meta: committed().meta, cudyrLocked: true } }
-            : {
-                success: true,
-                mutationId,
-                recordState: { record: { meta: committed().meta, cudyrLocked: true } },
-              }
-        );
+        expect(result).toMatchObject({
+          success: true,
+          mutationId,
+          recordState: { record: { meta: committed().meta, cudyrLocked: true } },
+        });
       }
       expect(mocks.directSave).not.toHaveBeenCalled();
       expect(mocks.directPatch).not.toHaveBeenCalled();

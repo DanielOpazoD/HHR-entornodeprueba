@@ -64,9 +64,9 @@ let stopRefusing = () => {};
 
 export const RECOVERY_CASES: Record<string, ParityCase> = {
   // A patch that moves a patient between two movement lists may never be merged automatically.
-  // Same disagreement as H1: notice and box say «local», the view reverts, the queue keeps it.
+  // Online-first blocks the write cleanly without mutating local storage or queuing offline work.
   'reclasificar un egreso que otro equipo cambió': {
-    from: 'dailyRecordWriteConcurrencyRecoveryController.ts:30-41 (allowConflictAutoMerge=false)',
+    from: 'dailyRecordRemotePersistenceController.ts (allowConflictAutoMerge=false)',
     answer: { kind: 'refuses', error: versionConflict },
     patch: {
       discharges: [],
@@ -75,9 +75,9 @@ export const RECOVERY_CASES: Record<string, ParityCase> = {
     read: record => record?.transfers?.length,
     expected: {
       vista: 'vuelve al valor anterior',
-      cuadro: 'local',
+      cuadro: 'error',
       aviso:
-        'Cambio local sin sincronización: El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
+        'Actualización bloqueada: El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
       flujo:
         'lanza DailyRecordWriteBlockedOutcomeError: El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
       repositorio: 'lanza ConcurrencyError: synthetic version conflict',
@@ -86,11 +86,9 @@ export const RECOVERY_CASES: Record<string, ParityCase> = {
         cuadroYAviso: false,
         especialidad: 'lanza ConcurrencyError: synthetic version conflict',
       },
-      historico: 'durably_queued',
+      historico: 'lanza ConcurrencyError: synthetic version conflict',
       rayen: 'lanza ConcurrencyError: synthetic version conflict',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
+      cola: {},
       notaGuardada: 'NOCHE BASE',
     },
   },
@@ -135,7 +133,7 @@ export const RECOVERY_CASES: Record<string, ParityCase> = {
   },
   // Disagree: box, notice and Rayen's history say confirmed; the flow throws and the view reverts.
   'el servidor confirma, pero este equipo no puede guardar su copia': {
-    from: 'dailyRecordConfirmedLocalPersistence.ts:27-46 (remoteCommitted)',
+    from: 'dailyRecordRemotePersistenceController.ts (storeConfirmed local adoption failure)',
     answer: { kind: 'accepts_with_receipt' },
     options: { requireRemoteAuthorityFirst: true, requireConfirmedRecord: true },
     // Server first touches Dexie only after the server confirmed.
@@ -148,17 +146,15 @@ export const RECOVERY_CASES: Record<string, ParityCase> = {
       flujo:
         'lanza DailyRecordWriteBlockedOutcomeError: Los cambios ya quedaron guardados en el servidor, pero no se pudo actualizar la copia local. Recarga la página antes de continuar.',
       repositorio:
-        'lanza ConcurrencyError: La sincronización local pendiente cambió o comenzó a procesarse. Recargue el censo antes de reintentar la limpieza.',
-      ingreso:
-        'lanza ConcurrencyError: La sincronización local pendiente cambió o comenzó a procesarse. Recargue el censo antes de reintentar la limpieza.',
+        'lanza QuotaExceededError: synthetic quota\n QuotaExceededError: synthetic quota',
+      ingreso: 'lanza QuotaExceededError: synthetic quota\n QuotaExceededError: synthetic quota',
       confirmado: {
         cuadroYAviso: true,
         especialidad:
-          'lanza ConcurrencyError: La sincronización local pendiente cambió o comenzó a procesarse. Recargue el censo antes de reintentar la limpieza.',
+          'lanza QuotaExceededError: synthetic quota\n QuotaExceededError: synthetic quota',
       },
       historico: 'confirmed',
-      rayen:
-        'lanza ConcurrencyError: La sincronización local pendiente cambió o comenzó a procesarse. Recargue el censo antes de reintentar la limpieza.',
+      rayen: 'lanza QuotaExceededError: synthetic quota\n QuotaExceededError: synthetic quota',
       cola: {},
       notaGuardada: 'NOCHE BASE',
     },

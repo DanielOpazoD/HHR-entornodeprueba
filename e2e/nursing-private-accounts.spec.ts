@@ -319,17 +319,14 @@ test('initial RUT access, password visibility, mandatory setup and email recover
         throw new Error('Unexpected synthetic session owner');
       queryClient.setQueryData(['synthetic-private-session'], { owner: uid });
       return hospitalDB.syncQueue.add({
-        type: 'UPDATE_DAILY_RECORD',
-        payload: { date: '2026-01-01', synthetic: 'preserved pending work' },
+        type: 'ARCHIVE_CUDYR',
+        key: 'cudyr:synthetic-revocation',
+        payload: { id: 'synthetic-revocation', date: '2026-01-01', synthetic: 'preserved archive' },
         timestamp: Date.now(),
         retryCount: 0,
         status: 'FAILED',
         opId: 'synthetic-revocation-test',
         ownerKey: `user:${uid}`,
-        syncContract: {
-          changedPaths: ['nursesDayShift'],
-          expectedVersion: 'synthetic-original-version',
-        },
       });
     }, nurse.uid);
     expect(adminContext).toBeDefined();
@@ -356,12 +353,9 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     expect(afterRevocation.privateCache).toBeNull();
     expect(afterRevocation.task).toMatchObject({
       ownerKey: `user:${nurse.uid}`,
+      type: 'ARCHIVE_CUDYR',
       status: 'FAILED',
-      payload: { date: '2026-01-01', synthetic: 'preserved pending work' },
-      syncContract: {
-        changedPaths: ['nursesDayShift'],
-        expectedVersion: 'synthetic-original-version',
-      },
+      payload: { id: 'synthetic-revocation', date: '2026-01-01', synthetic: 'preserved archive' },
     });
   } finally {
     await firestore.terminate();

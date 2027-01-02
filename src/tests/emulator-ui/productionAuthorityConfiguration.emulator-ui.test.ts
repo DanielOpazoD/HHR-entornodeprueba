@@ -28,7 +28,6 @@ import {
   setFirestoreEnabled,
   setFirestoreSyncState,
 } from '@/services/repositories/repositoryConfig';
-import { processSyncQueue } from '@/services/storage/sync';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import {
@@ -152,8 +151,8 @@ const shownNotice = (result: DailyRecordWriteResult) => {
 };
 const FIELD_CHANGED_NOTICE = [
   [
-    'warning',
-    'Cambio pendiente de revisión',
+    'error',
+    'Actualización bloqueada',
     'El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
   ],
 ];
@@ -266,32 +265,6 @@ describe('daily record writes under the production authority', () => {
     return Promise.allSettled([patch('A', a), patch('B', b)]);
   };
   const routeOf = (): Route | 'direct' => (calls.patch + calls.save > 0 ? 'authority' : 'direct');
-  /** Runs device B's queue until nothing is ready, as its browser would over the next minutes. */
-  const settleQueue = async () => {
-    let shift = 0;
-    for (let round = 0; round < 4; round++) {
-      // One read: a task the queue claims between two reads would otherwise end the wait early.
-      const tasks = await vi.waitFor(
-        async () => {
-          const tasks = await hospitalDB.syncQueue.toArray();
-          if (tasks.some(task => task.status === 'PROCESSING')) throw new Error('queue busy');
-          return tasks;
-        },
-        { timeout: 20_000, interval: 50 }
-      );
-      if (!tasks.some(task => task.status === 'PENDING' || task.status === 'FAILED')) return;
-      shift += 10 * 60_000;
-      const now = Date.now() + shift;
-      await actor('B', async () => {
-        const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-        try {
-          await processSyncQueue();
-        } finally {
-          clock.mockRestore();
-        }
-      });
-    }
-  };
 
   beforeAll(async () => {
     const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
@@ -411,7 +384,7 @@ describe('daily record writes under the production authority', () => {
   });
 
   // Through the app: device B's census save races device A's write of the same novedades.
-  it('handoff novedades: one of two simultaneous nurses is saved, the other keeps the text', async () => {
+  it('handoff novedades: one of two simultaneous nurses is saved, the other is blocked with the field-changed notice', async () => {
     await configure();
     await hospitalDB.dailyRecords.put(baseRecord());
     holdWritesTogether();
@@ -429,14 +402,19 @@ describe('daily record writes under the production authority', () => {
     const savedB = observed.value.state === 'confirmed';
     expect(calls.direct).toBe(0);
     expect([other.status === 'fulfilled', savedB].filter(Boolean)).toHaveLength(1);
-    await settleQueue();
     expect((await read()).handoffNovedadesDayShift).toBe(savedB ? 'NOVEDAD B' : 'NOVEDAD A');
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     if (!savedB) {
+      expect(observed.value).toMatchObject({
+        savedHere: false,
+        state: 'not_saved',
+        reason: 'blocked',
+        concurrencyConflict: true,
+      });
       expect(shownNotice(observed.value)).toEqual(FIELD_CHANGED_NOTICE);
-      expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe('NOVEDAD B');
-      expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-        { status: 'CONFLICT', lastErrorCategory: 'conflict' },
-      ]);
+      expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe(
+        'NOVEDAD BASE'
+      );
     }
   });
 
@@ -464,20 +442,20 @@ describe('daily record writes under the production authority', () => {
     if (observed.status === 'rejected') throw observed.reason;
     expect(other.status).toBe('fulfilled');
     expect(observed.value).toMatchObject({
-      savedHere: true,
-      state: 'held',
-      reason: 'field_changed_elsewhere',
+      savedHere: false,
+      state: 'not_saved',
+      reason: 'blocked',
+      concurrencyConflict: true,
     });
     expect(shownNotice(observed.value)).toEqual(FIELD_CHANGED_NOTICE);
-    await settleQueue();
     expect((await read()).handoffNovedadesDayShift).toBe('NOVEDAD A');
-    expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe('NOVEDAD B');
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-      { status: 'CONFLICT', lastErrorCategory: 'conflict' },
-    ]);
+    expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe(
+      'NOVEDAD BASE'
+    );
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
   });
 
-  it('a nurse whose novedades another device replaced first is warned and keeps the text', async () => {
+  it('a nurse whose novedades another device replaced first is blocked with the field-changed notice', async () => {
     await configure();
     await hospitalDB.dailyRecords.put(baseRecord());
     await patch('A', { handoffNovedadesDayShift: 'NOVEDAD A' });
@@ -489,17 +467,17 @@ describe('daily record writes under the production authority', () => {
       )
     );
     expect(result).toMatchObject({
-      savedHere: true,
-      state: 'held',
-      reason: 'field_changed_elsewhere',
+      savedHere: false,
+      state: 'not_saved',
+      reason: 'blocked',
+      concurrencyConflict: true,
     });
     expect(shownNotice(result)).toEqual(FIELD_CHANGED_NOTICE);
-    await settleQueue();
     expect((await read()).handoffNovedadesDayShift).toBe('NOVEDAD A');
-    expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe('NOVEDAD B');
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-      { status: 'CONFLICT', lastErrorCategory: 'conflict' },
-    ]);
+    expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe(
+      'NOVEDAD BASE'
+    );
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
   });
 
   it.each<[string, DailyRecordPatch]>([
@@ -555,7 +533,7 @@ describe('daily record writes under the production authority', () => {
     expect((await read()).beds.R1.pathology).toBe(results[0].status === 'fulfilled' ? '' : 'B');
   });
 
-  it('the device that loses a same-field bed edit keeps it as a conflict, never overwrites', async () => {
+  it('the device that loses a same-field bed edit is blocked as a conflict, never overwrites', async () => {
     await configure();
     await hospitalDB.dailyRecords.put(baseRecord());
     await patch('A', { 'beds.R1.pathology': 'A' });
@@ -567,20 +545,17 @@ describe('daily record writes under the production authority', () => {
       )
     );
     expect(result).toMatchObject({
-      savedHere: true,
-      state: 'held',
-      reason: 'needs_review',
+      savedHere: false,
+      state: 'not_saved',
+      reason: 'blocked',
       concurrencyConflict: true,
     });
-    await settleQueue();
     expect((await read()).beds.R1.pathology).toBe('A');
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-      { status: 'CONFLICT', lastErrorCategory: 'conflict' },
-    ]);
-    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('B');
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('BASE');
   });
 
-  it('an offline bed edit is queued and replayed through the authority when back online', async () => {
+  it('an offline bed edit is blocked without enqueuing or mutating local state', async () => {
     await configure();
     await hospitalDB.dailyRecords.put(baseRecord());
     setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
@@ -591,34 +566,11 @@ describe('daily record writes under the production authority', () => {
         { authoringSession: captureAuthoringSession(), baseRecord: baseRecord() }
       )
     );
-    expect(offline).toMatchObject({ savedHere: true, state: 'local', cause: 'stored' });
-    expect(await hospitalDB.syncQueue.count()).toBe(1);
-    setFirestoreEnabled(true);
-    await settleQueue();
-    expect(calls.save).toBeGreaterThan(0);
-    expect(calls.direct).toBe(0);
+    expect(offline).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
+    expect(calls).toMatchObject({ patch: 0, save: 0, direct: 0 });
     expect(await hospitalDB.syncQueue.count()).toBe(0);
-    expect((await read()).beds.R1.pathology).toBe('B OFFLINE');
-  });
-
-  it('an offline bed edit replayed after another device changed that field stays a conflict', async () => {
-    await configure();
-    await hospitalDB.dailyRecords.put(baseRecord());
-    setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
-    await actor('B', () =>
-      updatePartialDetailed(
-        date,
-        { 'beds.R1.pathology': 'B OFFLINE' },
-        { authoringSession: captureAuthoringSession(), baseRecord: baseRecord() }
-      )
-    );
-    await patch('A', { 'beds.R1.pathology': 'A ONLINE' });
-    setFirestoreEnabled(true);
-    await settleQueue();
-    expect(calls.direct).toBe(0);
-    expect((await read()).beds.R1.pathology).toBe('A ONLINE');
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([{ status: 'CONFLICT' }]);
-    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('B OFFLINE');
+    expect((await read()).beds.R1.pathology).toBe('BASE');
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('BASE');
   });
 
   it('saves an age edit atomically through server authority even when the normalizer repairs the local extra-bed list', async () => {

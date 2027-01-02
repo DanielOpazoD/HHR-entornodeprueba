@@ -1,118 +1,174 @@
 // @vitest-environment jsdom
-import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
-import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { day, harnessState, A } from '../storage/dayRecordOutboxHarness';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
-import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import { executeImportJsonBackup } from '@/hooks/controllers/fileImportFeedbackController';
+import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
+import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+
+const remote = vi.hoisted(() => ({
+  saveRecordToFirestore: vi.fn(),
+  getRecordFromFirestore: vi.fn(),
+}));
+
+vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordWrites')>()),
+  saveRecordToFirestore: (...args: unknown[]) => remote.saveRecordToFirestore(...args),
+}));
+
+vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
+  getRecordFromFirestore: (...args: unknown[]) => remote.getRecordFromFirestore(...args),
+}));
 
 const dates = ['2026-10-24', '2026-10-25'];
-const records = () => dates.map(date => day(date, { R4: A() }));
-const file = () =>
-  new File([JSON.stringify(Object.fromEntries(records().map(r => [r.date, r])))], 'synthetic.json');
-beforeEach(async () => {
-  localStorage.clear();
-  localStorage.setItem('hhr_session_owner_v1', 'user:synthetic');
-  await hospitalDB.syncQueue.clear();
-  await hospitalDB.dailyRecords.clear();
-  harnessState().offline = true;
-  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
-});
-afterEach(() => vi.restoreAllMocks());
-it('queues every imported day offline with backup origin', async () => {
-  expect(await importDataJSONDetailed(file())).toMatchObject({ success: true, importedCount: 2 });
-  expect(await hospitalDB.syncQueue.count()).toBe(2);
-  expect((await hospitalDB.syncQueue.toArray()).map(t => t.origin)).toEqual([
-    'backup_restore',
-    'backup_restore',
-  ]);
-});
-it('rejects the whole file with a live daily task', async () => {
-  const record = records()[1];
-  await hospitalDB.dailyRecords.put(record);
-  await saveDetailed(record, undefined, { authoringSession: captureAuthoringSession() });
-  const before = await hospitalDB.dailyRecords.toArray();
-  const queue = await hospitalDB.syncQueue.toArray();
-  expect(await importDataJSONDetailed(file())).toMatchObject({
-    success: false,
-    importedCount: 0,
-    pendingDates: [record.date],
+const makeDay = (date: string, overrides: Partial<DailyRecord> = {}): DailyRecord => {
+  const base = DataFactory.createMockDailyRecord(date, {
+    lastUpdated: `${date}T12:00:00.000Z`,
+    ...overrides,
   });
-  expect(await hospitalDB.dailyRecords.toArray()).toEqual(before);
-  expect(await hospitalDB.syncQueue.toArray()).toEqual(queue);
-});
-it('rolls back the first day and task if the second enqueue fails', async () => {
-  const changed = vi.fn();
-  window.addEventListener('daily-record-store-changed', changed);
-  const add = hospitalDB.syncQueue.add.bind(hospitalDB.syncQueue);
-  vi.spyOn(hospitalDB.syncQueue, 'add')
-    .mockImplementationOnce((...args) => add(...args))
-    .mockRejectedValueOnce(new Error('synthetic second enqueue failure'));
-  expect(await importDataJSONDetailed(file())).toMatchObject({ success: false, importedCount: 0 });
-  expect(await hospitalDB.dailyRecords.count()).toBe(0);
-  expect(await hospitalDB.syncQueue.count()).toBe(0);
-  window.removeEventListener('daily-record-store-changed', changed);
-  expect(changed).not.toHaveBeenCalled();
-});
+  return {
+    ...base,
+    beds: {
+      R4: DataFactory.createMockPatient('R4', {
+        patientName: 'Paciente Sintético A',
+        rut: '11.111.111-1',
+        clinicalEpisodeId: `ep-${date}-r4`,
+      }),
+    },
+  };
+};
+const records = () => dates.map(date => makeDay(date));
+const toFile = (days: DailyRecord[]) =>
+  new File([JSON.stringify(Object.fromEntries(days.map(r => [r.date, r])))], 'synthetic.json');
 
-it.each(['PENDING', 'PROCESSING', 'FAILED', 'CONFLICT'] as const)(
-  'rejects a file for %s work owned by another session',
-  async status => {
-    const record = records()[1];
-    await saveDetailed(record, undefined, { authoringSession: captureAuthoringSession() });
-    const task = (await hospitalDB.syncQueue.toArray())[0];
-    await hospitalDB.syncQueue.update(task.id!, { status, ownerKey: 'user:other' });
-    expect(await importDataJSONDetailed(file())).toMatchObject({
-      success: false,
-      pendingDates: [record.date],
-    });
-    expect(await hospitalDB.dailyRecords.get(dates[0])).toBeUndefined();
-  }
-);
-it('preserves the imported base rather than manufacturing one from the current server', async () => {
-  const result = await importDataJSONDetailed(file());
-  expect(result.success).toBe(true);
-  const tasks = await hospitalDB.syncQueue.toArray();
-  expect(tasks[0].syncContract?.expectedVersion).toBe(records()[0].lastUpdated);
-  expect(tasks[0].syncContract?.changedPaths).toEqual(['*']);
-});
-it('exposes D3 dates through the application outcome', async () => {
-  const { executeImportJsonBackup } =
-    await import('@/hooks/controllers/fileImportFeedbackController');
-  await saveDetailed(records()[1], undefined, { authoringSession: captureAuthoringSession() });
-  const outcome = await executeImportJsonBackup(file());
-  expect(outcome.status).toBe('failed');
-  expect(outcome.issues[0]?.message).toContain(dates[1]);
-  expect(outcome.data).toMatchObject({ importedCount: 0, pendingDates: [dates[1]] });
-});
-
-it.each(['user:synthetic', 'user:other'])(
-  'rejects a file whose entry is keyed by one date but holds a day with unsent work of %s',
-  async ownerKey => {
-    const [keyDate, writtenDate] = dates;
-    await saveDetailed(
-      {
-        ...day(writtenDate, { R4: A() }),
-        nursesDayShift: ['Edición sin enviar'],
+describe('online-first JSON backup import', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    admitSyntheticSession('user:synthetic', 'session-import-1');
+    setFirestoreSyncState({ mode: 'enabled', reason: 'ready' });
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    await hospitalDB.open();
+    await hospitalDB.syncQueue.clear();
+    await hospitalDB.dailyRecords.clear();
+    remote.getRecordFromFirestore.mockResolvedValue(null);
+    remote.saveRecordToFirestore.mockImplementation(async (record: DailyRecord) => ({
+      recordState: {
+        record,
+        lastUpdated: record.lastUpdated,
+        meta: { revision: 2 },
       },
-      undefined,
-      { authoringSession: captureAuthoringSession() }
+    }));
+  });
+
+  afterEach(async () => {
+    setFirestoreSyncState({ mode: 'enabled', reason: 'ready' });
+    clearSyntheticSession();
+    vi.restoreAllMocks();
+    await hospitalDB.syncQueue.clear();
+    await hospitalDB.dailyRecords.clear();
+  });
+
+  it('saves every imported day directly via server authority with backup_restore origin and zero syncQueue writes', async () => {
+    const days = records();
+    const result = await importDataJSONDetailed(toFile(days));
+
+    expect(result).toMatchObject({ success: true, outcome: 'clean', importedCount: 2 });
+    expect(remote.saveRecordToFirestore).toHaveBeenCalledTimes(2);
+    expect(remote.saveRecordToFirestore).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ date: dates[0] }),
+      days[0].lastUpdated,
+      expect.objectContaining({
+        origin: 'backup_restore',
+        syncContract: expect.objectContaining({
+          expectedVersion: days[0].lastUpdated,
+          changedPaths: ['*'],
+        }),
+      })
     );
-    const [task] = await hospitalDB.syncQueue.toArray();
-    await hospitalDB.syncQueue.update(task!.id!, { ownerKey });
-    const before = await hospitalDB.dailyRecords.toArray();
-    const queue = await hospitalDB.syncQueue.toArray();
-    const mismatched = new File(
-      [JSON.stringify({ [keyDate]: day(writtenDate, { R4: A() }) })],
-      'synthetic.json'
+    expect(remote.saveRecordToFirestore).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ date: dates[1] }),
+      days[1].lastUpdated,
+      expect.objectContaining({ origin: 'backup_restore' })
     );
-    expect(await importDataJSONDetailed(mismatched)).toMatchObject({
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+    expect((await hospitalDB.dailyRecords.get(dates[0]))?.date).toBe(dates[0]);
+    expect((await hospitalDB.dailyRecords.get(dates[1]))?.date).toBe(dates[1]);
+  });
+
+  it('blocks backup import when offline without enqueuing or mutating local dailyRecords', async () => {
+    setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+
+    const outcome = await executeImportJsonBackup(toFile(records()));
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.data).toMatchObject({
       success: false,
+      outcome: 'blocked',
       importedCount: 0,
-      pendingDates: [writtenDate],
     });
-    expect(await hospitalDB.dailyRecords.toArray()).toEqual(before);
-    expect(await hospitalDB.syncQueue.toArray()).toEqual(queue);
-  }
-);
+    expect(remote.saveRecordToFirestore).not.toHaveBeenCalled();
+    expect(await hospitalDB.dailyRecords.count()).toBe(0);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
+  it('blocks the import without touching syncQueue when a server write fails', async () => {
+    remote.saveRecordToFirestore
+      .mockImplementationOnce(async (record: DailyRecord) => ({
+        recordState: { record, lastUpdated: record.lastUpdated, meta: { revision: 2 } },
+      }))
+      .mockRejectedValueOnce(
+        Object.assign(new Error('synthetic server failure'), { code: 'unavailable' })
+      );
+
+    const result = await importDataJSONDetailed(toFile(records()));
+
+    expect(result).toMatchObject({ success: false, outcome: 'blocked', importedCount: 0 });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
+  it('aborts remaining days immediately if the authoring session changes mid-import', async () => {
+    remote.saveRecordToFirestore.mockImplementationOnce(async (record: DailyRecord) => {
+      admitSyntheticSession('user:other', 'session-import-2');
+      return {
+        recordState: { record, lastUpdated: record.lastUpdated, meta: { revision: 2 } },
+      };
+    });
+
+    const result = await importDataJSONDetailed(toFile(records()));
+
+    expect(result).toMatchObject({ success: false, outcome: 'blocked', importedCount: 0 });
+    expect(remote.saveRecordToFirestore).toHaveBeenCalledTimes(1);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
+  it('skips an older non-split backup entry when the local day already uses clinicalDerivedLayout', async () => {
+    const splitLocal = makeDay(dates[0], {
+      lastUpdated: `${dates[0]}T15:00:00.000Z`,
+      clinicalDerivedLayout: { version: 1, generation: 'gen_synthetic_split' },
+    });
+    await hospitalDB.dailyRecords.put(splitLocal);
+
+    const result = await importDataJSONDetailed(toFile(records()));
+
+    expect(result).toMatchObject({
+      success: true,
+      outcome: 'partial',
+      importedCount: 1,
+      skippedEntries: [dates[0]],
+    });
+    expect(remote.saveRecordToFirestore).toHaveBeenCalledTimes(1);
+    expect(remote.saveRecordToFirestore).toHaveBeenCalledWith(
+      expect.objectContaining({ date: dates[1] }),
+      expect.any(String),
+      expect.objectContaining({ origin: 'backup_restore' })
+    );
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+});

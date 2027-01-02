@@ -11,9 +11,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   saveRecord: saveToIndexedDBMock,
   saveRecordStrict: saveToIndexedDBMock,
 }));
-vi.mock('@/services/repositories/dailyRecordRemoteWriteController', () => ({
-  resolveRemoteWriteRecovery: vi.fn(),
-}));
 
 import { persistLocalAndAttemptRemoteSync } from '@/services/repositories/dailyRecordRemotePersistenceController';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
@@ -130,11 +127,11 @@ describe('daily record confirmed state handoff', () => {
     expect(result).toBe('continue');
     expect(readRemoteConfirmedRecord).toHaveBeenCalledOnce();
     expect(state.confirmedRecord).toBe(confirmedRecord);
-    expect(saveToIndexedDBMock).toHaveBeenNthCalledWith(1, submittedRecord);
-    expect(saveToIndexedDBMock).toHaveBeenNthCalledWith(2, confirmedRecord);
+    expect(saveToIndexedDBMock).toHaveBeenCalledTimes(1);
+    expect(saveToIndexedDBMock).toHaveBeenCalledWith(confirmedRecord);
   });
 
-  it('reconciles a normal confirmed write before acknowledging its pending outbox task', async () => {
+  it('adopts a confirmed write via adoptRemoteAuthorityRecord without a direct IndexedDB save', async () => {
     const submittedRecord = buildRecord();
     const remoteRecord = asStoredDailyRecordShape({
       ...submittedRecord,
@@ -152,7 +149,6 @@ describe('daily record confirmed state handoff', () => {
       ],
     } as DailyRecord;
     const adoptRemoteAuthorityRecord = vi.fn().mockResolvedValue(localProjection);
-    const ackLocalAfterRemote = vi.fn().mockResolvedValue(true);
 
     const { next: result, result: state } = await persistLocalAndAttemptRemoteSync({
       authoringSession: captureAuthoringSession(),
@@ -167,25 +163,12 @@ describe('daily record confirmed state handoff', () => {
         }),
         onRemoteFailure: vi.fn(),
       },
-      outbox: {
-        queueLocalBeforeRemote: vi.fn().mockResolvedValue({
-          accepted: true,
-          mode: 'reused',
-          pendingTasks: 1,
-          maxPendingTasks: 192,
-        }),
-        ackLocalAfterRemote,
-      },
       adoption: { adoptRemoteAuthorityRecord },
     });
 
     expect(result).toBe('continue');
     expect(adoptRemoteAuthorityRecord).toHaveBeenCalledWith(remoteRecord);
     expect(state.localProjectionRecord).toBe(localProjection);
-    expect(ackLocalAfterRemote).toHaveBeenCalledOnce();
-    expect(vi.mocked(adoptRemoteAuthorityRecord).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(ackLocalAfterRemote).mock.invocationCallOrder[0]
-    );
     expect(saveToIndexedDBMock).not.toHaveBeenCalled();
   });
 

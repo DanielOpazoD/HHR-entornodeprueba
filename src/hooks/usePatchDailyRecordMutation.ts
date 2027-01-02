@@ -2,18 +2,13 @@ import { isClinicalEventsOnlyDailyRecordPatch } from '@/services/repositories/da
 import { mutationOptions, onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
-import { flattenPlainObject as flattenObject } from '@/utils/objectFlatten';
-import { applyPatches } from '@/utils/patchUtils';
-import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
-import { hasSameEpisodeAtPath } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { queryKeys } from '@/config/queryClient';
 import { useRepositories } from '@/context/RepositoryContext';
 import { isDailyRecordWriteRejectedResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { resolveDailyRecordWriteIntent } from '@/services/repositories/contracts/dailyRecordWriteIntent';
+import { getFirestoreSyncState } from '@/services/repositories/repositoryConfig';
 import {
   applyOptimisticDailyRecordPatch,
   getDailyRecordQueryKey,
@@ -49,40 +44,8 @@ import {
   capturePatchMutationInput,
   executeDailyRecordPatchWrite,
   isAuthorSessionCurrent,
-  requiresRemoteAuthority,
   type PatchMutationInput,
 } from '@/hooks/controllers/dailyRecordPatchMutationExecutor';
-
-const isProjectionOnlyPath = (path: string): boolean => {
-  const segments = path.split('.');
-  return (
-    path === 'lastUpdated' ||
-    path === 'dateTimestamp' ||
-    segments[0] === 'meta' ||
-    segments.some(isRayenOwnedClinicalField)
-  );
-};
-
-export const rebaseLocalProjectionOntoNewerRecord = (
-  confirmedRecord: DailyRecord,
-  localProjectionRecord: DailyRecord,
-  newerRecord: DailyRecord
-): DailyRecord => {
-  const confirmed = flattenObject(confirmedRecord);
-  const projection = flattenObject(localProjectionRecord);
-  const paths = new Set([...Object.keys(confirmed), ...Object.keys(projection)]);
-  const projectionPatch: DailyRecordPatch = {};
-  for (const path of paths) {
-    if (confirmed[path] === projection[path] || isProjectionOnlyPath(path)) continue;
-    if (
-      hasSameEpisodeAtPath(path, confirmedRecord, newerRecord) &&
-      !arePatchValuesDeepEqual(confirmed[path], projection[path])
-    ) {
-      projectionPatch[path] = projection[path];
-    }
-  }
-  return applyPatches(newerRecord, projectionPatch);
-};
 
 export const shouldRollbackOptimisticDailyRecord = (
   cachedRecord: DailyRecord | null | undefined,
@@ -101,16 +64,16 @@ export const shouldPublishAuthoritativeConflictRecord = (
   toRecordTimestamp(cachedRecord?.lastUpdated) <=
     toRecordTimestamp(authoritativeRecord.lastUpdated);
 
-/** Granular daily-record writes, serialized per date and confirmed remotely when required. */
+/** Granular daily-record writes, serialized per date and confirmed online against server authority. */
 export const usePatchDailyRecordMutation = (currentDate: string) => {
   const queryClient = useQueryClient();
   const { dailyRecord } = useRepositories();
   const [patchBaseRecords] = useState(createDailyRecordPatchBaseRecordRegistry);
-  const [remoteSelected, setRemoteSelected] = useState(false);
   const options = mutationOptions({
     mutationKey: getDailyRecordPatchMutationKey(currentDate),
-    // The repository owns retries; do not replay a rejected decision as a new command.
+    // The repository owns bounded retries; never replay a rejected decision as a new command.
     retry: false,
+    networkMode: 'always',
     mutationFn: (input: PatchMutationInput) =>
       executeDailyRecordPatchWrite({
         input,
@@ -120,7 +83,7 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
       }),
     onMutate: async input => {
       const { date = currentDate } = input;
-      if (requiresRemoteAuthority(input) && !onlineManager.isOnline()) {
+      if (!onlineManager.isOnline() && getFirestoreSyncState().reason !== 'manual_override') {
         throw Object.assign(
           new Error('Se requiere conexión con el servidor para confirmar este cambio.'),
           { code: 'unavailable' }
@@ -135,13 +98,6 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         const remoteConfirmedAtBeforeMutation = getDailyRecordLastRemoteConfirmedAt(date);
         let freshRecord: DailyRecord | null;
         if (resolveDailyRecordWriteIntent(options).startsFromVisibleCensus) {
-          // Bed clear: optimistic UI is reversible and must not make the durable concurrency
-          // decision. The mutation itself independently binds the destructive write to a fresh
-          // server snapshot before committing it, and rolls this visual change back on rejection.
-          // Clinical-crib creation: an exact, reversible command. Start from the census the user
-          // sees and let the atomic remote CAS accept or reject that version. This avoids a
-          // redundant remote freshness read before the row can appear; rejection still rolls the
-          // optimistic row back and never enters the local outbox.
           freshRecord = previousRecordBeforeFreshness ?? null;
         } else {
           const freshness = await ensureFreshClinicalPatchMutation(date, {
@@ -157,7 +113,6 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
           });
           freshRecord = freshness.record;
         }
-        // Freshness may advance the cache, but it cannot change the base that authored a patch.
         rememberDailyRecordPatchBaseRecord(
           patchBaseRecords,
           partial,
@@ -167,7 +122,6 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
               : freshRecord)
         );
 
-        // The session may end before or during the wait below: nothing is painted in either case.
         const skipped = {
           previousRecord: undefined,
           optimisticRecord: undefined,
@@ -252,39 +206,9 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         }
         return;
       }
-      const result = payload.result;
-      if (result.state !== 'confirmed') {
-        // A queued clinical-events edit is the base for this tab's next edit, but is not an ACK.
-        // Publish only after local CAS accepted it, and never replace a newer visible record.
-        const cachedRecord = queryClient.getQueryData<DailyRecordQueryResult>(
-          getDailyRecordQueryKey(date)
-        )?.record;
-        // Kept on this computer with its queue task: retrying, merged, queue-routed, offline-stored, or held.
-        const waitsInQueue =
-          result.savedHere && (result.state === 'held' || result.state === 'local');
-        if (
-          waitsInQueue &&
-          isClinicalEventsOnlyDailyRecordPatch(payload.partial) &&
-          context &&
-          cachedRecord &&
-          cachedRecord === context.previousRecord
-        ) {
-          context.unregisterPendingPatch();
-          context.unregisterPendingPatch = registerPendingDailyRecordPatch(
-            date,
-            payload.partial,
-            cachedRecord
-          );
-          setDailyRecordQueryData(
-            queryClient,
-            date,
-            applyOptimisticDailyRecordPatch(cachedRecord, payload.partial)
-          );
-        }
-        return;
-      }
+      if (payload.result.state !== 'confirmed') return;
+
       const confirmedRecord = payload.result.confirmedRecord;
-      const displayRecord = payload.result.localProjectionRecord ?? confirmedRecord;
       const cachedRecord = queryClient.getQueryData<DailyRecordQueryResult>(
         getDailyRecordQueryKey(date)
       )?.record;
@@ -295,14 +219,8 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
       );
       const nextDisplayRecord =
         cacheAdvancedBeyondConfirmation && confirmedRecord && cachedRecord
-          ? payload.result.localProjectionRecord
-            ? rebaseLocalProjectionOntoNewerRecord(
-                confirmedRecord,
-                payload.result.localProjectionRecord,
-                cachedRecord
-              )
-            : cachedRecord
-          : displayRecord;
+          ? cachedRecord
+          : confirmedRecord;
       if (nextDisplayRecord) {
         const published = await setAcknowledgedDailyRecordQueryData(
           queryClient,
@@ -314,7 +232,7 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         );
         if (!published) return;
       }
-      const currentRecord = confirmedRecord ?? cachedRecord ?? displayRecord;
+      const currentRecord = confirmedRecord ?? cachedRecord;
       if (!currentRecord) return;
       markDailyRecordRemoteConfirmed(date, {
         source: 'write',
@@ -335,41 +253,24 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
       releasePendingPatchAfterFallbackTtl(context.unregisterPendingPatch);
     },
   });
-  // Keep server decisions paused offline; only local-first writes may enter the outbox now.
-  const local = useMutation({ ...options, networkMode: 'always' });
-  const remote = useMutation({ ...options, networkMode: 'online' });
-  const { mutate: mutateLocal, mutateAsync: mutateLocalAsync, reset: resetLocal } = local;
-  const { mutate: mutateRemote, mutateAsync: mutateRemoteAsync, reset: resetRemote } = remote;
-  // Stable identities: the census actions built on these must not change each time a write moves
-  // between pending and settled. The session is captured per call, never at creation.
+
+  const mutation = useMutation(options);
+  const { mutate: rawMutate, mutateAsync: rawMutateAsync, reset } = mutation;
   const mutate = useCallback(
-    (input: DailyRecordPatchMutationVariables, options?: Parameters<typeof mutateLocal>[1]) => {
-      const authored = capturePatchMutationInput(input);
-      const viaRemote = requiresRemoteAuthority(authored);
-      setRemoteSelected(viaRemote);
-      return viaRemote ? mutateRemote(authored, options) : mutateLocal(authored, options);
-    },
-    [mutateLocal, mutateRemote]
+    (input: DailyRecordPatchMutationVariables, mutateOptions?: Parameters<typeof rawMutate>[1]) =>
+      rawMutate(capturePatchMutationInput(input), mutateOptions),
+    [rawMutate]
   );
   const mutateAsync = useCallback(
     (
       input: DailyRecordPatchMutationVariables,
-      options?: Parameters<typeof mutateLocalAsync>[1]
-    ) => {
-      const authored = capturePatchMutationInput(input);
-      const viaRemote = requiresRemoteAuthority(authored);
-      setRemoteSelected(viaRemote);
-      return viaRemote ? mutateRemoteAsync(authored, options) : mutateLocalAsync(authored, options);
-    },
-    [mutateLocalAsync, mutateRemoteAsync]
+      mutateOptions?: Parameters<typeof rawMutateAsync>[1]
+    ) => rawMutateAsync(capturePatchMutationInput(input), mutateOptions),
+    [rawMutateAsync]
   );
-  const reset = useCallback(() => {
-    resetLocal();
-    resetRemote();
-  }, [resetLocal, resetRemote]);
+
   return {
-    ...(remoteSelected ? remote : local),
-    isPending: local.isPending || remote.isPending,
+    ...mutation,
     mutate,
     mutateAsync,
     reset,

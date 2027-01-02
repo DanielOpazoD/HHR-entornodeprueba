@@ -19,6 +19,7 @@ const storage = vi.hoisted(() => ({
 }));
 export { storage };
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
+  admitLocalRecords: storage.adopt,
   getRecordForDateStrict: storage.localRead,
   saveRecord: storage.localSave,
   saveRecordStrict: storage.localSave,
@@ -29,13 +30,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
   saveRecordToFirestore: vi.fn(),
   updateRecordPartial: storage.write,
-}));
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn(),
-  adoptAuthoritativeDailyRecordAtomically: storage.adopt,
-  queueDailyRecordSyncTaskWithLocalRecord: storage.queue,
-  releaseDailyRecordPreOutboxHold: vi.fn(),
-  renewDailyRecordPreOutboxHold: vi.fn(),
 }));
 
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
@@ -132,5 +126,11 @@ export const resetSpecialtyStorage = () => {
   storage.queue.mockReset();
   storage.adopt
     .mockReset()
-    .mockImplementation(async (record: DailyRecord) => ({ status: 'adopted', record }));
+    .mockImplementation(async (candidates: ReadonlyArray<{ record: DailyRecord }>) =>
+      candidates.map(candidate => ({
+        date: candidate.record.date,
+        status: 'admitted' as const,
+        record: candidate.record,
+      }))
+    );
 };

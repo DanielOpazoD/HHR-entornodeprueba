@@ -64,36 +64,23 @@ async function patchBase(): Promise<DailyRecord | null> {
   return base;
 }
 for (const path of ['P', 'B', 'I'] as const) {
-  for (const holder of [false, true]) {
-    it(`${path} uses admission with holder=${holder}`, async () => {
-      const local = DataFactory.createMockDailyRecord(date, {
-        lastUpdated: '2026-10-24T23:00:00.000Z',
-        nursesDayShift: ['LOCAL'],
-      });
-      await hospitalDB.dailyRecords.put(local);
-      if (holder)
-        await hospitalDB.syncQueue.add({
-          opId: 'synthetic-a5-holder',
-          type: 'UPDATE_DAILY_RECORD',
-          key: `daily:${date}`,
-          payload: local,
-          status: 'FAILED',
-          retryCount: 3,
-          timestamp: 1,
-        });
-      const tasks = await hospitalDB.syncQueue.toArray();
-      if (path === 'I') vi.spyOn(readService, 'getForDate').mockResolvedValueOnce(null);
-      const result =
-        path === 'P'
-          ? await getForDateWithMeta(date)
-          : path === 'B'
-            ? { record: await patchBase() }
-            : await initializeDayDetailed(date);
-      expect(result.record?.nursesDayShift).toEqual([holder ? 'LOCAL' : 'SERVER']);
-      expect(await hospitalDB.dailyRecords.get(date)).toEqual(result.record);
-      expect(await hospitalDB.syncQueue.toArray()).toEqual(tasks);
+  it(`${path} admits the server-confirmed record over a newer local copy`, async () => {
+    const local = DataFactory.createMockDailyRecord(date, {
+      lastUpdated: '2026-10-24T23:00:00.000Z',
+      nursesDayShift: ['LOCAL'],
     });
-  }
+    await hospitalDB.dailyRecords.put(local);
+    if (path === 'I') vi.spyOn(readService, 'getForDate').mockResolvedValueOnce(null);
+    const result =
+      path === 'P'
+        ? await getForDateWithMeta(date)
+        : path === 'B'
+          ? { record: await patchBase() }
+          : await initializeDayDetailed(date);
+    expect(result.record?.nursesDayShift).toEqual(['SERVER']);
+    expect(await hospitalDB.dailyRecords.get(date)).toEqual(result.record);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
 }
 it('a remote read does not admit after owner changes during network', async () => {
   wire.changeOwner = true;

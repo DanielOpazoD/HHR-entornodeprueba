@@ -6,10 +6,6 @@ import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { useDatabaseFallbackStatus } from '@/hooks/useDatabaseFallbackStatus';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
-import {
-  useSyncQueueAlertCounts,
-  type SyncQueueAlertCounts,
-} from '@/hooks/useSyncQueueAlertCounts';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import StorageStatusBadge from './StorageStatusBadge';
@@ -60,23 +56,21 @@ const slot =
   'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1 rounded-full border text-[10px] font-semibold uppercase';
 const issues = {
   error: { icon: AlertTriangle, label: 'Error', detail: 'Guardado sin confirmar' },
-  conflict: { icon: AlertTriangle, label: 'Revisar', detail: 'Conflicto pendiente de revisión' },
   fallback: { icon: Database, label: 'Limitado', detail: 'Guardado local limitado' },
   offline: { icon: WifiOff, label: 'Sin red', detail: 'Sin conexión al servidor' },
   local: { icon: CloudOff, label: 'Local', detail: 'Copia local sin confirmar en el servidor' },
 };
 
-interface SyncConditions extends SyncQueueAlertCounts {
+interface SyncConditions {
   fallback: boolean;
   offline: boolean;
 }
 
 function primaryIssue(
   status: SyncStatus,
-  { failed, conflict, fallback, offline }: SyncConditions
+  { fallback, offline }: SyncConditions
 ): keyof typeof issues | null {
-  if (status === 'error' || failed > 0) return 'error';
-  if (conflict > 0) return 'conflict';
+  if (status === 'error') return 'error';
   if (fallback) return 'fallback';
   if (offline) return 'offline';
   if (status === 'local') return 'local';
@@ -89,9 +83,8 @@ export function SyncStatusIndicator({
   isFirebaseConnected?: boolean;
 }) {
   const { syncStatus, lastSyncTime } = useDailyRecordStatus();
-  const counts = useSyncQueueAlertCounts();
   const fallback = useDatabaseFallbackStatus();
-  const conditions = { ...counts, fallback, offline: !isFirebaseConnected };
+  const conditions = { fallback, offline: !isFirebaseConnected };
   const issue = primaryIssue(syncStatus, conditions);
   if (issue) return <SyncIssue key={issue} issue={issue} {...conditions} />;
 
@@ -134,7 +127,7 @@ interface SyncIssueProps extends SyncConditions {
   issue: keyof typeof issues;
 }
 
-function SyncIssue({ issue, failed, conflict, fallback, offline }: SyncIssueProps) {
+function SyncIssue({ issue, fallback, offline }: SyncIssueProps) {
   const { isOpen, menuRef, triggerRef, panelId, toggle, closeAndRestoreFocus, onKeyDown, onBlur } =
     useNavbarDisclosure();
   const { icon: Icon, label, detail } = issues[issue];
@@ -173,29 +166,18 @@ function SyncIssue({ issue, failed, conflict, fallback, offline }: SyncIssueProp
         >
           {error && (
             <p>
-              <strong className="text-red-800">Guardado sin confirmar.</strong>{' '}
-              {failed > 0 &&
-                `Hay ${failed} ${failed === 1 ? 'cambio con error' : 'cambios con error'}. `}
-              Revisa los datos antes de reintentar.
-            </p>
-          )}
-          {conflict > 0 && (
-            <p>
-              <strong>
-                {conflict} {conflict === 1 ? 'conflicto pendiente' : 'conflictos pendientes'} de
-                revisión.
-              </strong>{' '}
-              Compara la copia local con la del servidor antes de volver a editar.
+              <strong className="text-red-800">Guardado sin confirmar.</strong> Revisa los datos
+              antes de reintentar.
             </p>
           )}
           {offline && (
-            <p>Sin conexión al servidor. Comprueba la red y espera la confirmación del guardado.</p>
+            <p>
+              Sin conexión al servidor (modo solo lectura). Comprueba la red y vuelve a intentar
+              cuando regrese la conexión.
+            </p>
           )}
           {issue === 'local' && (
-            <p>
-              El cambio está en este equipo. Comprueba la conexión y verifica que se sincronice
-              antes de cerrar.
-            </p>
+            <p>El cambio está en este equipo. Comprueba la conexión antes de cerrar.</p>
           )}
           {fallback && <StorageStatusBadge onClose={closeAndRestoreFocus} />}
           <p className="text-slate-600">Al recargar puedes perder cambios sin guardar.</p>

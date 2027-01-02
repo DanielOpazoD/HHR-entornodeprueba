@@ -28,7 +28,6 @@ import {
   createNotFoundDailyRecordReadResult,
 } from '@/services/repositories/dailyRecordReadResultController';
 import { resolveRemoteGoldenPathReadResult } from '@/services/repositories/dailyRecordRemoteReadController';
-import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 
 const loadFirestoreRecordQueries = createCachedRuntimeLoader(
   () => import('@/services/storage/firestore/firestoreRecordQueries')
@@ -94,11 +93,11 @@ export const getLocalForDateWithMeta = async (
   date: string
 ): Promise<LocalDailyRecordReadResult> => {
   const record = await getLocalForDate(date);
-  const state = await readDailyRecordQueueState(date, record?.lastUpdated);
   return {
     record,
-    hasPendingWrites: state.writeState === 'active',
-    ...state,
+    hasPendingWrites: false,
+    hasPendingWritesForDate: false,
+    writeState: 'none',
   };
 };
 

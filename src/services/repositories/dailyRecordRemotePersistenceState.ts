@@ -39,7 +39,7 @@ export const notStored = (
   current: DailyRecordWriteResult,
   blockingError: Error,
   userSafeMessage: string,
-  reason: 'local_failed' | 'session_changed' = 'local_failed'
+  reason: 'local_failed' | 'session_changed' | 'blocked' = 'local_failed'
 ): DailyRecordWriteResult =>
   settleWriteResult(current, { state: 'not_saved', reason }, { userSafeMessage, blockingError });
 
@@ -70,6 +70,7 @@ export const recoverAlreadyAppliedRemoteWrite = async ({
   resolveAlreadyAppliedRemoteRecord,
   confirmedConflictRecord,
   adoptAlreadyAppliedRemoteRecord,
+  isCurrent,
 }: {
   error: unknown;
   date: string;
@@ -77,6 +78,7 @@ export const recoverAlreadyAppliedRemoteWrite = async ({
   resolveAlreadyAppliedRemoteRecord?: ResolveAlreadyAppliedRemoteRecord;
   confirmedConflictRecord?: DailyRecord;
   adoptAlreadyAppliedRemoteRecord?: (record: DailyRecord) => Promise<DailyRecord>;
+  isCurrent?: () => boolean;
 }): Promise<RemoteWriteStep | null> => {
   if (!resolveAlreadyAppliedRemoteRecord) return null;
 
@@ -87,6 +89,7 @@ export const recoverAlreadyAppliedRemoteWrite = async ({
   } catch (resolutionError) {
     logger.warn('Could not verify whether the guarded write was already applied', resolutionError);
   }
+  if (isCurrent && !isCurrent()) return null;
   if (!alreadyAppliedRecord) return null;
   if (!adoptAlreadyAppliedRemoteRecord) {
     logger.warn('Already-applied guarded write has no safe local adoption callback');

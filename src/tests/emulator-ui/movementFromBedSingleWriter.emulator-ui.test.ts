@@ -17,9 +17,7 @@ import {
   resolvePatchOutcomeFeedback,
 } from '@/hooks/controllers/dailyRecordSyncNotificationController';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { processSyncQueue } from '@/services/storage/sync';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
 import {
@@ -192,7 +190,6 @@ describe('a movement that frees a bed, saved by one person', () => {
   let admin: Firestore;
   let api: ReturnType<typeof createDailyRecordWriteAuthorityFunctions>;
   let clients: Record<'A' | 'B', { db: unknown; uid: string; role: string }>;
-  const createdOrigins: string[] = [];
   const actor = <T>(id: 'A' | 'B', action: () => T): T => scope.run(clients[id], action);
   const readRemote = async () => {
     const data = (await admin.doc(dayPath).get()).data();
@@ -221,35 +218,6 @@ describe('a movement that frees a bed, saved by one person', () => {
         baseRecord: base,
       })
     );
-  // Waits for the queue to go idle; a task left to retry is processed once more with the clock
-  // moved past its backoff, as the browser runtime would.
-  const settleQueue = async (id: 'A' | 'B') => {
-    let shift = 0;
-    for (let round = 0; round < 4; round++) {
-      const tasks = await vi.waitFor(
-        async () => {
-          const current = await hospitalDB.syncQueue.toArray();
-          if (current.some(task => task.status === 'PROCESSING')) throw new Error('queue busy');
-          return current;
-        },
-        { timeout: 20_000, interval: 50 }
-      );
-      if (!tasks.some(task => task.status === 'PENDING' || task.status === 'FAILED')) return;
-      shift += 10 * 60_000;
-      const now = Date.now() + shift;
-      await actor(id, async () => {
-        const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-        try {
-          await processSyncQueue();
-        } finally {
-          clock.mockRestore();
-        }
-      });
-    }
-  };
-  const onCreateTask = (_key: unknown, task: { origin?: string }) => {
-    createdOrigins.push(String(task.origin));
-  };
 
   beforeAll(async () => {
     const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
@@ -281,13 +249,11 @@ describe('a movement that frees a bed, saved by one person', () => {
       A: nurse('synthetic-A', 'hospitalizados@hospitalhangaroa.cl'),
       B: nurse('synthetic-B', 'doctor@example.com'),
     };
-    asDexieDatabase(hospitalDB).syncQueue.hook('creating', onCreateTask);
   });
   beforeEach(async () => {
     await env.clearFirestore();
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();
-    createdOrigins.length = 0;
     localStorage.clear();
     localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-B');
     setFirestoreEnabled(true);
@@ -333,7 +299,6 @@ describe('a movement that frees a bed, saved by one person', () => {
     setFirestoreEnabled(true);
   });
   afterAll(async () => {
-    asDexieDatabase(hospitalDB).syncQueue.hook('creating').unsubscribe(onCreateTask);
     await env?.cleanup();
     await admin?.terminate();
     if (app) await deleteApp(app);
@@ -348,8 +313,6 @@ describe('a movement that frees a bed, saved by one person', () => {
       expect(result).toMatchObject({ state: 'confirmed' });
       expect(shownNotices(result).join('\n')).not.toMatch(/integró/);
 
-      await settleQueue('B');
-      expect(createdOrigins).toEqual(['direct_queue']);
       expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
       const remote = await readRemote();
       expect(movedNames(remote, movement)).toEqual([ANA.patientName]);
@@ -358,28 +321,28 @@ describe('a movement that frees a bed, saved by one person', () => {
     }
   );
 
-  it('keeps the second device discharge in its queue as a conflict when the first saved before', async () => {
+  it('blocks the second device discharge as a conflict without overwriting when the first saved before', async () => {
     const base = await readRemote();
-    await write('A', movementPatch('discharges', ANA, base), base);
-    await settleQueue('A');
+    const first = await write('A', movementPatch('discharges', ANA, base), base);
+    expect(first).toMatchObject({ state: 'confirmed' });
     expect(movedNames(await readRemote(), 'discharges')).toEqual([ANA.patientName]);
 
-    // Device B: its own copy and queue, still on the base it read before A saved.
+    // Device B: its own local cache, still on the base it read before A saved.
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.put(base);
-    createdOrigins.length = 0;
     const result = await write('B', movementPatch('discharges', BRUNO, base), base);
+    expect(result).toMatchObject({
+      savedHere: false,
+      state: 'not_saved',
+      reason: 'blocked',
+      concurrencyConflict: true,
+    });
     expect(shownNotices(result).join('\n')).not.toMatch(/integró/);
-    await settleQueue('B');
 
     const remote = await readRemote();
     expect(movedNames(remote, 'discharges')).toEqual([ANA.patientName]);
     expect(remote.beds[BRUNO.bedId].patientName).toBe(BRUNO.patientName);
-    const tasks = await hospitalDB.syncQueue.toArray();
-    expect(tasks.map(task => [task.origin, task.status])).toEqual([['direct_queue', 'CONFLICT']]);
-    expect(movedNames(tasks[0].payload as DailyRecord, 'discharges')).toEqual([BRUNO.patientName]);
-    expect(movedNames(await hospitalDB.dailyRecords.get(date), 'discharges')).toEqual([
-      BRUNO.patientName,
-    ]);
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    expect(movedNames(await hospitalDB.dailyRecords.get(date), 'discharges')).toEqual([]);
   });
 });

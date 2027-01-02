@@ -7,7 +7,6 @@
     "src/services/session/authoringSession.ts": "la puerta",
     "src/services/session/sessionSyncQueuePreservation.ts": "conservación de la cola al cerrar sesión (SAVE-03)",
     "src/hooks/useSessionEpoch.ts": "la época en React",
-    "src/services/storage/sync/browserSyncRuntime.ts": "puerto de sesión de la cola",
     "src/services/auth/": "ciclo de vida de la sesión"
   }
 }

@@ -207,7 +207,7 @@ describe('daily record patch retry ownership', () => {
     queryClient.clear();
   });
 
-  it('rejects remote-authority patches offline without deadlocking subsequent local edits on the same date', async () => {
+  it('rejects patches offline without deadlocking subsequent edits on the same date once online', async () => {
     const date = '2026-05-18';
     const record = DataFactory.createMockDailyRecord(date);
     const queryClient = createTestQueryClient();
@@ -228,11 +228,11 @@ describe('daily record patch retry ownership', () => {
     );
     vi.spyOn(freshnessController, 'ensureFreshClinicalPatchMutation').mockResolvedValue(
       createDailyRecordQueryResult(record, {
-        serverConfirmed: false,
+        serverConfirmed: true,
         date,
         availabilityState: 'resolved',
-        consistencyState: 'local_only',
-        sourceOfTruth: 'local',
+        consistencyState: 'remote_authoritative',
+        sourceOfTruth: 'remote',
         retryability: 'not_applicable',
         recoveryAction: 'none',
         conflictSummary: null,
@@ -242,10 +242,12 @@ describe('daily record patch retry ownership', () => {
     );
     const dailyRecord = buildMockDailyRecordRepository();
     vi.mocked(dailyRecord.updatePartial).mockResolvedValue({
-      state: 'local',
+      date,
+      state: 'confirmed',
+      localCopy: 'current',
       savedHere: true,
-      confirmedRecord: null,
-    } as never);
+      confirmedRecord: record,
+    });
 
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>
@@ -274,10 +276,20 @@ describe('daily record patch retry ownership', () => {
         ).rejects.toMatchObject({ code: 'unavailable' });
       });
 
-      // Local-first edit on the same date must proceed immediately without deadlocking the per-date mutex.
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({
+            partial: { 'beds.R2.pathology': 'Observación sin red' } as unknown as DailyRecordPatch,
+          })
+        ).rejects.toMatchObject({ code: 'unavailable' });
+      });
+      expect(dailyRecord.updatePartial).not.toHaveBeenCalled();
+
+      // Reconnecting must allow subsequent edits on the same date without deadlocking the per-date mutex.
+      onlineManager.setOnline(true);
       await act(async () => {
         await result.current.mutateAsync({
-          partial: { 'beds.R2.pathology': 'Observación local' } as unknown as DailyRecordPatch,
+          partial: { 'beds.R2.pathology': 'Observación confirmada' } as unknown as DailyRecordPatch,
         });
       });
       expect(dailyRecord.updatePartial).toHaveBeenCalledTimes(1);

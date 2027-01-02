@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { A, clone, day, harnessState } from './dayRecordOutboxHarness';
+import { A, clone, day, harnessState, installOnlineDayHarness } from './dayRecordDaySupport';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { DailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
@@ -39,12 +41,14 @@ const fields = [
 beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
-  localStorage.setItem('hhr_session_owner_v1', 'user:synthetic-newer-note');
+  localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-newer-note');
+  setSessionGeneration('user:synthetic-newer-note', 'user:synthetic-newer-note');
   await hospitalDB.syncQueue.clear();
   await hospitalDB.dailyRecords.clear();
   h.remote = null;
   h.offline = false;
-  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  installOnlineDayHarness();
 });
 
 afterEach(async () => {
@@ -222,28 +226,3 @@ it('D1 emits one content-free occurrence only for a newer unheld local row after
   expect(await hospitalDB.dailyRecords.count()).toBe(0);
   expect(await hospitalDB.settings.toArray()).toEqual([]);
 });
-
-for (const path of ['S', 'E'] as const) {
-  for (const status of ['FAILED', 'CONFLICT'] as const) {
-    it(`${path} leaves a quarantined daily task unchanged when its local copy is absent (${status})`, async () => {
-      const remote = day(DATE, { R4: A() });
-      const payload = clone(remote);
-      payload.beds.R4.pathology = 'Edición sintética pendiente conservada en payload';
-      await hospitalDB.syncQueue.add({
-        opId: 'synthetic-legacy-orphan',
-        type: 'UPDATE_DAILY_RECORD',
-        key: `daily:${DATE}`,
-        payload,
-        status,
-        timestamp: 1,
-        retryCount: 1,
-        ownerKey: 'user:synthetic-newer-note',
-      });
-      expect(await hospitalDB.dailyRecords.get(DATE)).toBeUndefined();
-      const before = await hospitalDB.syncQueue.toArray();
-      await read(path, remote);
-      const after = await hospitalDB.syncQueue.toArray();
-      expect(after).toEqual(before.map(task => ({ ...task, projectionReleased: true })));
-    });
-  }
-}

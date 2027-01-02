@@ -61,24 +61,21 @@ const DIALOGS = [
   'RayenSyncHistoryModal.tsx',
   'RayenSyncHistorySections.tsx',
   'RayenSyncIssueActions.tsx',
-  'RayenSyncQueueDetails.tsx',
   'RayenSyncStructuralReviewDetail.tsx',
   'StaffingBoundaryExclusions.tsx',
-  'localSyncPresentation.ts',
   'rayenSyncPresentation.ts',
 ];
 
 /**
- * Only local-sync stopped sends (SAVE-01) and explicit clinician-decision sections inside preview
- * confirmation may escalate to `SYNC_TONE.action` / `SYNC_TONE_ICON.action`. Informational dialogs,
- * history views, and recoverable notices must stay at `info` or `review`.
+ * Only explicit clinician-decision sections inside preview confirmation may escalate to
+ * `SYNC_TONE.action` / `SYNC_TONE_ICON.action`. Informational dialogs, history views, and
+ * recoverable notices must stay at `info` or `review`.
  */
 const ACTION_TONE_FILES = [
   'MaternalDischargeCribReview.tsx',
   'NeonatalPlacementReview.tsx',
   'NeonatalSourceChanges.tsx',
   'RayenPreviousDayReview.tsx',
-  'RayenSyncQueueDetails.tsx',
 ];
 const DIALOG_FAILURE = new RegExp(
   `${PERSON_FACING_FAILURE.source}|\\berror\\b|\\bfallas?\\b|\\bfallidas?\\b`,

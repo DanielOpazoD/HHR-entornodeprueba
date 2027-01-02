@@ -62,18 +62,9 @@ export const resolveRemoteGoldenPathReadResult = async ({
     if (!remote.serverConfirmed) return createUnavailableDailyRecordReadResult(date);
     return { ...createNotFoundDailyRecordReadResult(date, 'missing'), serverConfirmed: true };
   }
-  // Only admission of a candidate can compose pending writes. Inspection alone
-  // can still prove a remote absence while keeping the local day (SAVE-01).
-  const retained = decision?.status === 'retained_pending';
-  if (
-    retained ||
-    !candidate ||
-    !remote.serverConfirmed ||
-    !arePatchValuesDeepEqual(record, candidate)
-  ) {
+  if (!candidate || !remote.serverConfirmed || !arePatchValuesDeepEqual(record, candidate)) {
     return createLocalRuntimeReadResult(date, record, 'retained', {
-      // A pending copy is confirmed only when composed over the confirmed server day.
-      serverConfirmed: remote.serverConfirmed && (!retained || decision.serverComposed),
+      serverConfirmed: remote.serverConfirmed,
       conflictSummary:
         remote.serverConfirmed && !candidate
           ? { kind: 'remote_missing', sourceOfTruth: 'local' }

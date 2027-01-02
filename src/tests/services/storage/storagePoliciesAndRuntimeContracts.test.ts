@@ -13,11 +13,6 @@ import {
   MAX_BACKGROUND_RECOVERY_ATTEMPTS,
 } from '@/services/storage/indexeddb/indexedDbRecovery';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
-import {
-  resolveSyncQueueBudgetState,
-  resolveSyncQueueBudgets,
-  SYNC_QUEUE_RUNTIME_THRESHOLDS,
-} from '@/services/storage/sync/syncQueueOperationalBudgets';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 describe('firestoreQuerySupport', () => {
@@ -136,25 +131,5 @@ describe('syncErrorCatalog', () => {
 
     expect(result.category).toBe('conflict');
     expect(result.retryable).toBe(false);
-  });
-});
-
-describe('syncQueueOperationalBudgets', () => {
-  it('maps values to ok, warning and critical budget states', () => {
-    expect(resolveSyncQueueBudgetState(0, 1, 3)).toBe('ok');
-    expect(resolveSyncQueueBudgetState(1, 1, 3)).toBe('warning');
-    expect(resolveSyncQueueBudgetState(3, 1, 3)).toBe('critical');
-  });
-
-  it('escalates runtime state based on oldest pending age and retry counts', () => {
-    expect(resolveSyncQueueBudgets(0, 0, 0, 0).runtimeState).toBe('ok');
-    expect(
-      resolveSyncQueueBudgets(0, SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs, 0, 0)
-        .runtimeState
-    ).toBe('degraded');
-    expect(
-      resolveSyncQueueBudgets(0, 0, SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalRetryingSyncTasks, 0)
-        .runtimeState
-    ).toBe('blocked');
   });
 });

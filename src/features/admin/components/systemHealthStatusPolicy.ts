@@ -1,5 +1,4 @@
 import type { UserHealthStatus } from '@/services/admin/healthService';
-import { SYNC_QUEUE_RUNTIME_THRESHOLDS } from '@/services/storage/sync/syncQueueOperationalBudgets';
 
 export interface SystemHealthThresholds {
   warningOldestPendingAgeMs: number;
@@ -17,10 +16,10 @@ export interface SystemHealthThresholds {
 }
 
 export const DEFAULT_SYSTEM_HEALTH_THRESHOLDS: SystemHealthThresholds = {
-  warningOldestPendingAgeMs: SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs,
-  criticalOldestPendingAgeMs: SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalOldestPendingAgeMs,
-  warningRetryingSyncTasks: SYNC_QUEUE_RUNTIME_THRESHOLDS.warningRetryingSyncTasks,
-  criticalRetryingSyncTasks: SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalRetryingSyncTasks,
+  warningOldestPendingAgeMs: 60_000,
+  criticalOldestPendingAgeMs: 300_000,
+  warningRetryingSyncTasks: 1,
+  criticalRetryingSyncTasks: 3,
   warningPendingMutations: 1,
   criticalPendingMutations: 8,
   warningLocalErrorCount: 1,

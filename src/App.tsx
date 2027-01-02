@@ -32,7 +32,6 @@ import {
 } from '@/app-shell/routing/LazyViews';
 import { resolveRuntimeLoadingScreenMode } from '@/app-shell/bootstrap/appShellLoadingPolicy';
 import { AuditProvider } from '@/context/AuditContext';
-import { AuthSessionOverlays } from '@/components/layout/AuthSessionOverlays';
 import { AuthProvider } from '@/context/AuthProvider';
 import { UIProvider } from '@/context/UIContext';
 import { useAppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState';
@@ -254,7 +253,6 @@ export default function ProvidedApp({ openingDay }: { openingDay: string }) {
           <AppWithErrorBoundary openingDay={openingDay} />
         </AuditProvider>
       </UIProvider>
-      <AuthSessionOverlays />
     </AuthProvider>
   );
 }

@@ -5,18 +5,13 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { buildGuardedDailyRecordPatchPolicy } from '@/services/repositories/dailyRecordGuardedCommandPolicy';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-const { saveToIndexedDBMock, resolveRemoteWriteRecoveryMock } = vi.hoisted(() => ({
+const { saveToIndexedDBMock } = vi.hoisted(() => ({
   saveToIndexedDBMock: vi.fn(),
-  resolveRemoteWriteRecoveryMock: vi.fn(),
 }));
 
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   saveRecord: saveToIndexedDBMock,
   saveRecordStrict: saveToIndexedDBMock,
-}));
-
-vi.mock('@/services/repositories/dailyRecordRemoteWriteController', () => ({
-  resolveRemoteWriteRecovery: resolveRemoteWriteRecoveryMock,
 }));
 
 import { persistLocalAndAttemptRemoteSync } from '@/services/repositories/dailyRecordRemotePersistenceController';
@@ -64,8 +59,8 @@ describe('guarded remote-first daily-record persistence', () => {
     });
   });
 
-  it('never waits for or acknowledges an outbox task that it did not create', async () => {
-    const ackLocalAfterRemote = vi.fn(() => new Promise<void>(() => {}));
+  it('commits a guarded clinical crib write via remote authority receipt and mirrors locally', async () => {
+    const receipt = buildAuthorityReceipt();
 
     const { next: result, result: state } = await persistLocalAndAttemptRemoteSync({
       authoringSession: captureAuthoringSession(),
@@ -75,20 +70,19 @@ describe('guarded remote-first daily-record persistence', () => {
         changedPaths: ['beds.R1.clinicalCrib'],
       },
       remote: {
-        remoteWrite: vi.fn().mockResolvedValue(buildAuthorityReceipt()),
+        remoteWrite: vi.fn().mockResolvedValue(receipt),
         onRemoteFailure: vi.fn(),
       },
-      outbox: { ackLocalAfterRemote },
       policy: { remoteAuthorityFirst: true },
     });
 
     expect(result).toBe('continue');
-    expect(ackLocalAfterRemote).not.toHaveBeenCalled();
+    expect(saveToIndexedDBMock).toHaveBeenCalledWith(receipt.recordState.record);
     expect(state).toMatchObject({
       savedHere: true,
       state: 'confirmed',
       localCopy: 'current',
-      confirmedRecord: expect.any(Object),
+      confirmedRecord: receipt.recordState.record,
     });
   });
 

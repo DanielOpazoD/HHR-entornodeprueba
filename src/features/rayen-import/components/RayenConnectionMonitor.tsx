@@ -125,7 +125,6 @@ interface RayenConnectionMonitorProps {
   };
   working: boolean;
   lastSyncLine: React.ReactNode;
-  syncQueueDetail?: React.ReactNode;
   /** Estado del popover, controlado por la barra (otros flujos pueden abrirlo). */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -135,7 +134,6 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
   extension,
   working,
   lastSyncLine,
-  syncQueueDetail,
   open,
   onOpenChange,
 }) => {
@@ -443,7 +441,6 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
                 </div>
               )
             )}
-            {syncQueueDetail}
             {connection === 'incompatible' && (
               <p
                 data-testid="rayen-incompatible-extension-notice"

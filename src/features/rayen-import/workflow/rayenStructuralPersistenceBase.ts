@@ -1,7 +1,6 @@
 import { isOccupiedCensusPatient as isOccupied } from '../domain/censusReconciliationPredicates';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
-import type { DailyRecordQueuedWriteState } from '@/services/storage/syncQueueTypes';
 
 /**
  * Deterministic JSON-like key for structural comparisons in the Rayen import: object keys sorted,
@@ -34,33 +33,14 @@ const indexAuthoritativeEpisodes = (authoritative: DailyRecord): Map<string, str
 };
 
 /**
- * Structural Rayen persistence always starts from the authoritative remote record; any unconfirmed
- * local outbox work blocks the sync explicitly instead of attempting client-side 3-way auto-merge.
+ * Structural Rayen persistence always starts directly from the server-authoritative record
+ * after verifying that no episode appears in duplicate beds.
  */
 export const buildRayenStructuralPersistenceBase = (
   authoritative: DailyRecord,
-  local: DailyRecord | null,
-  _diff: CensusImportDiff,
-  options: { localWriteState?: DailyRecordQueuedWriteState } = {}
+  _local?: DailyRecord | null,
+  _diff?: CensusImportDiff
 ): DailyRecord => {
   indexAuthoritativeEpisodes(authoritative);
-  if (!local) return authoritative;
-
-  if (options.localWriteState === 'failed' || options.localWriteState === 'conflict') {
-    throw Object.assign(
-      new Error(
-        'Hay cambios locales que no pudieron guardarse. Abre «Recuperar ediciones» en la conexión de Eloísa y vuelve a sincronizar.'
-      ),
-      {
-        code:
-          options.localWriteState === 'conflict' ? 'local_write_conflict' : 'local_write_failed',
-      }
-    );
-  }
-
-  if (options.localWriteState === 'active') {
-    throw new Error('Hay cambios locales sin confirmar. Actualiza el censo antes de continuar.');
-  }
-
   return authoritative;
 };

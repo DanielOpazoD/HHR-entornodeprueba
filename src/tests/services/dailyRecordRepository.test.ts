@@ -208,19 +208,22 @@ describe('DailyRecordRepository (Expanded)', () => {
       );
     });
 
-    it('silently catches firestore errors to protect local data', async () => {
+    it('rejects firestore errors without mutating local data or queuing offline work', async () => {
       firestoreMock.updateRecordPartial.mockRejectedValueOnce(new Error('Network Fail'));
       const initial = createMockRecord('2024-12-28');
       await save(initial, undefined, { authoringSession: captureAuthoringSession() });
 
-      await updatePartial(
-        '2024-12-28',
-        { nurses: ['A', 'B'] },
-        { authoringSession: captureAuthoringSession() }
-      );
+      await expect(
+        updatePartial(
+          '2024-12-28',
+          { nurses: ['A', 'B'] },
+          { authoringSession: captureAuthoringSession() }
+        )
+      ).rejects.toThrow('Network Fail');
 
-      const updated = await getForDate('2024-12-28');
-      expect(updated?.nurses).toEqual(['A', 'B']);
+      const stored = await getForDate('2024-12-28', false);
+      expect(stored?.nurses).toEqual(['', '']);
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
     });
   });
 

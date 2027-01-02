@@ -152,7 +152,7 @@ describe('SAVE-03: only the queue modules remove queue tasks or the local databa
   ])('rejects a new removal route and names the fix: %s', async code => {
     const [message] = await violations(code);
     expect(message?.message).toContain(
-      'Solo dexieSyncQueueStore, dexieSyncQueueAuthorityAck, dexieSyncQueueQuarantine e indexedDbDeleteController borran tareas de la cola'
+      'Solo cudyrArchiveOutbox e indexedDbDeleteController borran tareas de la cola'
     );
   });
 
@@ -190,7 +190,7 @@ describe('SAVE-03: only the queue modules remove queue tasks or the local databa
     expect(
       await violations(
         'await hospitalDB.syncQueue.delete(taskId);',
-        'src/services/storage/sync/dexieSyncQueueQuarantine.ts'
+        'src/services/storage/sync/cudyrArchiveOutbox.ts'
       )
     ).toEqual([]);
   });

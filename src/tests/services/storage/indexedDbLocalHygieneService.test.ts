@@ -24,18 +24,17 @@ describe('indexedDbLocalHygieneService', () => {
     vi.restoreAllMocks();
   });
 
-  it('prunes old synced dailyRecords while preserving syncQueue, pending patches, and activeDate', async () => {
+  it('prunes old cached dailyRecords while preserving recent days, pending patches, activeDate, and syncQueue rows', async () => {
     const dates = [
       '2025-01-10', // prunable
-      '2025-02-15', // protected by syncQueue task.key
-      '2025-03-01', // protected by syncQueue payload.date
+      '2025-02-15', // prunable even when an unrelated syncQueue row exists
       '2025-03-10', // protected by localStorage pending patch
       '2025-04-01', // protected as activeDate
+      '2026-11-20', // protected by retention window
     ];
     await db.dailyRecords.bulkPut(dates.map(date => ({ date, beds: {} }) as DailyRecord));
     await db.syncQueue.bulkPut([
-      { id: 1, key: 'dailyRecord:2025-02-15', payload: {} },
-      { id: 2, key: 'other', payload: { date: '2025-03-01' } },
+      { id: 1, key: 'cudyr:2025-02-15', type: 'ARCHIVE_CUDYR', payload: {} },
     ] as SyncTask[]);
     window.localStorage.setItem(
       PENDING_DAILY_RECORD_PATCH_STORAGE_KEY,
@@ -48,8 +47,9 @@ describe('indexedDbLocalHygieneService', () => {
       nowMs: 1_700_000_000_000,
     });
 
-    expect(prunedCount).toBe(1);
-    expect((await db.dailyRecords.toArray()).map(record => record.date)).toEqual(dates.slice(1));
+    expect(prunedCount).toBe(2);
+    expect((await db.dailyRecords.toArray()).map(record => record.date)).toEqual(dates.slice(2));
+    expect(await db.syncQueue.count()).toBe(1);
     expect(window.localStorage.getItem(LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY)).toBe(
       '1700000000000'
     );
@@ -62,7 +62,7 @@ describe('indexedDbLocalHygieneService', () => {
       nowMs: 1_700_000_000_000 + 60_000,
     });
     expect(skippedCount).toBe(0);
-    expect(await db.dailyRecords.count()).toBe(dates.length);
+    expect(await db.dailyRecords.count()).toBe(4);
   });
 
   it.each(['{', 'null', '[]', 'denied'])(
@@ -85,46 +85,47 @@ describe('indexedDbLocalHygieneService', () => {
     }
   );
 
-  it('protects old dates without collecting an entire year of queued censuses in memory', async () => {
+  it('prunes a full year of old cached dailyRecords without scanning syncQueue', async () => {
     const days = Array.from({ length: 365 }, (_, i) =>
       new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10)
     );
     await db.dailyRecords.bulkPut(days.map(date => ({ date, beds: {} }) as DailyRecord));
-    await db.syncQueue.bulkAdd(
-      days.slice(1).map(
-        date =>
-          ({
-            key: 'other',
-            status: 'RETIRED',
-            payload: { date, note: 'x'.repeat(4096) },
-          }) as unknown as SyncTask
-      )
-    );
-    const all = vi.spyOn(db.syncQueue, 'toArray');
-    expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(1);
-    expect(await db.dailyRecords.count()).toBe(364);
-    expect(all).not.toHaveBeenCalled();
+    const toArraySpy = vi.spyOn(db.syncQueue, 'toArray');
+    const toCollectionSpy = vi.spyOn(db.syncQueue, 'toCollection');
+
+    expect(
+      await pruneOldSyncedLocalDailyRecords({ activeDate: days[0], todayIso: '2026-12-03' })
+    ).toBe(364);
+    expect(await db.dailyRecords.count()).toBe(1);
+    expect(toArraySpy).not.toHaveBeenCalled();
+    expect(toCollectionSpy).not.toHaveBeenCalled();
   });
 
-  it('preserves both the day and its task when a concurrent save follows the queue read', async () => {
+  it('preserves a day written concurrently while the prune transaction is active', async () => {
     const date = '2025-01-01';
     await db.dailyRecords.put({ date, beds: {} } as DailyRecord);
-    const collection = db.syncQueue.toCollection();
-    vi.spyOn(db.syncQueue, 'toCollection').mockReturnValueOnce(collection);
-    const read = collection.each.bind(collection);
+    const originalWhere = db.dailyRecords.where.bind(db.dailyRecords);
     let save: Promise<void> | undefined;
-    vi.spyOn(collection, 'each').mockImplementationOnce(async visit => {
-      await read(visit);
-      save = Dexie.ignoreTransaction(() =>
-        db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
-          await db.dailyRecords.put({ date, beds: {}, lastUpdated: 'new' } as DailyRecord);
-          await db.syncQueue.add({ key: 'daily:' + date, payload: { date } } as SyncTask);
-        })
-      );
-    });
+    vi.spyOn(db.dailyRecords, 'where').mockImplementationOnce(((index: string) => {
+      const clause = originalWhere(index);
+      const originalBetween = clause.between.bind(clause);
+      vi.spyOn(clause, 'between').mockImplementationOnce((...args) => {
+        const collection = originalBetween(...args);
+        const originalUniqueKeys = collection.uniqueKeys.bind(collection);
+        vi.spyOn(collection, 'uniqueKeys').mockImplementationOnce(async () => {
+          const keys = await originalUniqueKeys();
+          save = Dexie.ignoreTransaction(() =>
+            db.dailyRecords.put({ date, beds: {}, lastUpdated: 'new' } as DailyRecord)
+          ).then(() => undefined);
+          return keys;
+        });
+        return collection;
+      });
+      return clause;
+    }) as typeof db.dailyRecords.where);
+
     expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(1);
     await save;
-    expect(await db.syncQueue.count()).toBe(1);
     expect(await db.dailyRecords.get(date)).toMatchObject({ lastUpdated: 'new' });
   });
 

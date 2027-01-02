@@ -1,19 +1,17 @@
 import { CURRENT_SCHEMA_VERSION } from '@/constants/version';
 import { BACKEND_RUNTIME_CONTRACT_VERSION } from '@/constants/runtimeContracts';
 import type { UserHealthStatus } from '@/services/admin/healthService';
-import type { SyncQueueTelemetry } from '@/services/storage/sync';
+import type { SyncRuntimeTelemetry } from '@/services/observability/clientOperationalRuntimeSnapshot';
 import type { RepositoryPerformanceSummary } from '@/services/repositories/repositoryPerformance';
 import type { UserRole } from '@/types/authRoleTypes';
 import type { OperationalTelemetrySummary } from '@/services/observability/operationalTelemetryContracts';
 import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 import type { ErrorLog } from '@/services/utils/errorLogTypes';
-import type { SyncQueueOperationSnapshot } from '@/services/storage/sync';
 import type {
   FirestoreSyncReason,
   RemoteSyncRuntimeStatus,
 } from '@/services/repositories/repositoryConfig';
 import type { UserHealthRecentEvent, VersionUpdateReason } from '@/services/admin/healthService';
-import { buildSyncOperationHealthEvents } from '@/hooks/controllers/systemHealthSyncOperationEvents';
 import { canReportSystemHealth } from '@/shared/access/operationalAccessPolicy';
 
 const buildSystemHealthAppVersion = (syncBatchSize: number): string =>
@@ -33,7 +31,7 @@ export interface BuildUserHealthStatusOptions {
   navigatorOnline: boolean;
   platform: string;
   userAgent: string;
-  syncTelemetry: SyncQueueTelemetry;
+  syncTelemetry: SyncRuntimeTelemetry;
   repositoryPerformance: RepositoryPerformanceSummary;
   operationalTelemetry: OperationalTelemetrySummary;
   recentEvents?: UserHealthRecentEvent[];
@@ -42,7 +40,6 @@ export interface BuildUserHealthStatusOptions {
 export interface BuildRecentUserHealthEventsOptions {
   localErrors: ErrorLog[];
   operationalEvents: OperationalTelemetryEvent[];
-  recentSyncOperations?: SyncQueueOperationSnapshot[];
   maxEvents?: number;
 }
 
@@ -168,7 +165,6 @@ const getOperationFromContext = (
 export const buildRecentUserHealthEvents = ({
   localErrors,
   operationalEvents,
-  recentSyncOperations,
   maxEvents = 12,
 }: BuildRecentUserHealthEventsOptions): UserHealthRecentEvent[] => {
   const localErrorEvents: UserHealthRecentEvent[] = localErrors.map(error => {
@@ -209,9 +205,7 @@ export const buildRecentUserHealthEvents = ({
       contextSummary: buildContextSummary(event.context),
     }));
 
-  const syncQueueEvents = buildSyncOperationHealthEvents(recentSyncOperations);
-
-  return [...localErrorEvents, ...operationalHealthEvents, ...syncQueueEvents]
+  return [...localErrorEvents, ...operationalHealthEvents]
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, maxEvents);
 };

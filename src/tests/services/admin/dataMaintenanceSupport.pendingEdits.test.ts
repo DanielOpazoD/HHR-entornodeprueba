@@ -80,47 +80,16 @@ describe('maintenance range with real local storage', () => {
     }
   );
 
-  it('retains an edit queued while the remote maintenance read is in flight', async () => {
-    await hospitalDB.dailyRecords.put(record('Original'));
-    const local = record('Pending during read');
-    mocks.remote.mockImplementation(async () => {
-      await hospitalDB.dailyRecords.put(local);
-      await hospitalDB.syncQueue.add({
-        opId: 'synthetic-race',
-        key: `daily:${date}`,
-        type: 'UPDATE_DAILY_RECORD',
-        status: 'PENDING',
-        payload: local,
-        timestamp: 1,
-        retryCount: 0,
-      });
-      return [record('Remote', '2026-04-02T14:00:00.000Z')];
-    });
-    expect(await hydrateRangeRecords(date, date)).toEqual([local]);
-    expect(await hospitalDB.dailyRecords.get(date)).toEqual(local);
-    expect(await hospitalDB.syncQueue.count()).toBe(1);
-  });
-
-  it('keeps and returns the pending local note even when the remote timestamp wins the merge', async () => {
-    const local = record('Nota local nueva');
+  it('prefers the authoritative remote record over stale local cache when online', async () => {
+    const local = record('Nota local antigua');
+    const remote = record('Nota remota vigente', '2026-04-02T13:00:00.000Z');
     await hospitalDB.dailyRecords.put(local);
-    const id = await hospitalDB.syncQueue.add({
-      opId: 'synthetic-maintenance',
-      key: `daily:${date}`,
-      type: 'UPDATE_DAILY_RECORD',
-      status: 'PENDING',
-      payload: local,
-      timestamp: 1,
-      retryCount: 0,
-    });
-    const task = await hospitalDB.syncQueue.get(id);
-    mocks.remote.mockResolvedValue([record('Nota remota', '2026-04-02T13:00:00.000Z')]);
+    mocks.remote.mockResolvedValue([remote]);
 
     const result = await hydrateRangeRecords(date, date);
 
-    expect(await hospitalDB.dailyRecords.get(date)).toEqual(local);
-    expect(result).toEqual([local]);
-    expect(await hospitalDB.syncQueue.get(id)).toEqual(task);
+    expect(result).toEqual([remote]);
+    expect(await hospitalDB.dailyRecords.get(date)).toEqual(remote);
   });
 
   it.each(['month', 'year'])(

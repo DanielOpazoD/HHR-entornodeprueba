@@ -57,7 +57,6 @@ import { clearQueryCache } from '@/config/queryCacheClearRegistry';
 import { clearConfirmedAuthRole } from '@/services/auth/authRoleLookup';
 import { clearCachedUserAvatarProfiles } from '@/services/user-profile/userAvatarProfileCache';
 import { matchesActiveSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { useNursingHandoffLogout, type NursingLogoutPrompt } from '@/hooks/useNursingHandoffLogout';
 
 const shouldInitializeAsUnauthenticated = (): boolean => {
   const hasActiveSession = hasActiveFirebaseSession();
@@ -96,7 +95,6 @@ export interface UseAuthStateReturn {
   authRuntime: AuthRuntimeSnapshot;
   /** Signs out the current user */
   handleLogout: (reason?: 'manual' | 'automatic') => Promise<void>;
-  logoutPrompt?: NursingLogoutPrompt | null;
 
   // Role-based properties
   /** Current user's role */
@@ -206,7 +204,7 @@ export const useAuthState = (): UseAuthStateReturn => {
     [currentUser, setSessionState]
   );
   const closeSessionRef = useLatestRef(closeSession);
-  const { handleLogout, logoutPrompt } = useNursingHandoffLogout(currentUser, closeSession);
+  const handleLogout = closeSession;
   const isFirebaseConnected = useFirebaseConnectionStatus(
     currentUser,
     isOnline,
@@ -266,9 +264,8 @@ export const useAuthState = (): UseAuthStateReturn => {
         authLoading: authLoading || sessionState.status === 'authenticating',
         isFirebaseConnected,
         isOnline,
-        handleLogout,
       }),
-    [sessionState, authLoading, isFirebaseConnected, isOnline, handleLogout]
+    [sessionState, authLoading, isFirebaseConnected, isOnline]
   );
 
   // Cross-tab: react to logout/session events from other tabs
@@ -334,7 +331,6 @@ export const useAuthState = (): UseAuthStateReturn => {
     remoteSyncState: operationalState.remoteSyncState,
     authRuntime: operationalState.authRuntime,
     handleLogout,
-    logoutPrompt,
     role: operationalState.role,
     isEditor: operationalState.isEditor,
     isViewer: operationalState.isViewer,

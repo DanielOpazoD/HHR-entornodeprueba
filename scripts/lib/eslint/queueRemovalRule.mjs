@@ -1,8 +1,6 @@
 // SAVE-03: queue rows, pending patches and the local database are removed only in the modules whose tests prove when.
 export const QUEUE_REMOVAL_HOMES = [
-  'src/services/storage/sync/dexieSyncQueueStore.ts',
-  'src/services/storage/sync/dexieSyncQueueAuthorityAck.ts',
-  'src/services/storage/sync/dexieSyncQueueQuarantine.ts',
+  'src/services/storage/sync/cudyrArchiveOutbox.ts',
   'src/services/storage/indexeddb/indexedDbDeleteController.ts',
 ];
 
@@ -17,7 +15,7 @@ export const queueRemovalRule = {
     schema: [],
     messages: {
       removal:
-        'Solo dexieSyncQueueStore, dexieSyncQueueAuthorityAck, dexieSyncQueueQuarantine e indexedDbDeleteController borran tareas de la cola o la base local (SAVE-03). Llama a sus funciones; nada borra la cola sin confirmación explícita.',
+        'Solo cudyrArchiveOutbox e indexedDbDeleteController borran tareas de la cola o la base local (SAVE-03). Llama a sus funciones; nada borra la cola sin confirmación explícita.',
       pendingPatchStorage:
         'Solo dailyRecordPendingPatchController modifica o borra PENDING_DAILY_RECORD_PATCH_STORAGE_KEY (hhr_pending_daily_record_patches_v1, @/shared/storage/pendingDailyRecordPatchKey, SAVE-03). Nunca limpies localStorage/sessionStorage completo ni borres parches pendientes fuera de su controlador.',
     },
@@ -72,7 +70,7 @@ export const queueRemovalRule = {
       return undefined;
     };
     const reachesSyncQueue = node => {
-      for (let current = unwrap(node); current; ) {
+      for (let current = unwrap(node); current;) {
         if (current.type === 'Identifier') return aliases.has(variableOf(current));
         if (current.type === 'MemberExpression') {
           if (nameOf(current) === 'syncQueue') return true;
@@ -132,7 +130,7 @@ export const queueRemovalRule = {
       },
       'Program:exit'() {
         // First every const alias of the file, in any order (a closure may use one declared later).
-        for (let size = -1; size !== aliases.size; ) {
+        for (let size = -1; size !== aliases.size;) {
           size = aliases.size;
           for (const [target, value] of bindings) {
             const variable = variableOf(target);

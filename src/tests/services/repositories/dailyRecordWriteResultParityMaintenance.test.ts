@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from 'firebase/auth';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { importRecordsFromBackup } from '@/features/admin/services/dataMaintenanceService';
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
@@ -12,7 +16,7 @@ import {
   monthBackup,
   splitDay,
 } from '@/tests/services/exporters/clinicalDerivedBackupRestore.test-support';
-import { firestoreError, resetParityWorld } from './dailyRecordWriteResultParity.test-support';
+import { resetParityWorld } from './dailyRecordWriteResultParity.test-support';
 import { server, type ServerAnswer } from './dailyRecordWriteResultParityServer.test-support';
 
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
@@ -52,9 +56,9 @@ afterEach(() => {
 
 /**
  * W14-D1-1 — the backup restore's own «reached the server» rule (dataMaintenanceService.ts:318),
- * observed through the administrator's import report. The shipped repository saves the split
- * day (Dexie and real queue); the server's answer is the only scripted input. Replaces the copy
- * of that expression the parity table used to carry.
+ * observed through the administrator's import report. Under online-first persistence, a confirmed
+ * restore writes to server + Dexie cleanly, while an explicit local-only (`manual_override`)
+ * restore keeps the day locally without server confirmation and lists it as incomplete.
  */
 describe('write-result parity: restoring a split day from a monthly backup', () => {
   beforeEach(async () => {
@@ -66,19 +70,20 @@ describe('write-result parity: restoring a split day from a monthly backup', () 
     server.remoteDay = null;
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it.each<[string, ServerAnswer, Record<string, unknown>]>([
+  it.each<[string, { answer?: ServerAnswer; arrange?: () => void }, Record<string, unknown>]>([
     [
       'the server confirms the restored day: the report is clean',
-      { kind: 'accepts_with_receipt' },
+      { answer: { kind: 'accepts_with_receipt' } },
       { success: 1, failed: 0, repaired: 0, outcome: 'clean' },
     ],
     [
-      'the restored day waits in the queue: the report lists it as incomplete',
-      { kind: 'refuses', error: () => firestoreError('unavailable') },
+      'the restored day is stored only locally (manual_override): the report lists it as incomplete',
+      { arrange: () => setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' }) },
       {
         success: 1,
         failed: 0,
@@ -87,13 +92,15 @@ describe('write-result parity: restoring a split day from a monthly backup', () 
         clinicalDerivedIncompleteDates: [DATE],
       },
     ],
-  ])('%s', async (_label, answer, report) => {
-    server.answer = answer;
+  ])('%s', async (_label, setup, report) => {
+    if (setup.answer) server.answer = setup.answer;
+    setup.arrange?.();
     const backup = monthBackup([splitDay()]) as Parameters<typeof importRecordsFromBackup>[0];
 
     const result = await importRecordsFromBackup(backup);
 
     expect(result).toEqual(report);
     expect((await hospitalDB.dailyRecords.get(DATE)) as DailyRecord | undefined).toBeDefined();
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 });

@@ -1,4 +1,5 @@
-import { ensureDbReady, hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import { ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
+import { getRecordForDateStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import {
   runExclusiveDailyRecordWrite,
   type DailyRecordWriteLease,
@@ -9,7 +10,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 
-/** D3 checks every date the file names (even if D10 skips it) and every date it will write. */
+/** Online-first backup import: locks affected dates and saves each record directly via server authority. */
 export const saveBackupImport = async (records: DailyRecord[], sourceDates: string[]) => {
   await ensureDbReady();
   const { session, check } = guardAuthoringSession({
@@ -24,48 +25,22 @@ export const saveBackupImport = async (records: DailyRecord[], sourceDates: stri
         leases.set(date, lease);
         return lock(index + 1);
       });
-    return hospitalDB.transaction(
-      'rw',
-      hospitalDB.dailyRecords,
-      hospitalDB.syncQueue,
-      hospitalDB.settings,
-      async () => {
-        const tasks = await hospitalDB.syncQueue.toArray();
-        const pendingDates = dates.filter(date =>
-          tasks.some(
-            task =>
-              task.status !== 'RETIRED' &&
-              task.type === 'UPDATE_DAILY_RECORD' &&
-              (task.key === `daily:${date}` ||
-                (typeof task.payload === 'object' &&
-                  task.payload !== null &&
-                  'date' in task.payload &&
-                  task.payload.date === date))
-          )
-        );
-        if (pendingDates.length) return pendingDates;
-        for (const record of records) {
-          check();
-          if (
-            isClinicalDerivedLayoutRegression(
-              (await hospitalDB.dailyRecords.get(record.date)) ?? null,
-              record
-            )
-          )
-            throw new Error('El día local dividido cambió durante la importación.');
-          const saved = await saveDetailed(record, record.lastUpdated, {
-            authoringSession: session,
-            writeOrigin: 'backup_restore',
-            deferRemoteSync: true,
-            dailyRecordWriteLease: leases.get(record.date),
-          });
-          assertDailyRecordRepositoryWriteAccepted(saved);
-          if (!saved.savedHere) throw new Error('No fue posible guardar el respaldo local.');
-        }
-        check();
-        return [];
+    for (const record of records) {
+      check();
+      const localRecord = await getRecordForDateStrict(record.date);
+      if (isClinicalDerivedLayoutRegression(localRecord, record)) {
+        throw new Error('El día local dividido cambió durante la importación.');
       }
-    );
+      const saved = await saveDetailed(record, record.lastUpdated, {
+        authoringSession: session,
+        writeOrigin: 'backup_restore',
+        dailyRecordWriteLease: leases.get(record.date),
+      });
+      assertDailyRecordRepositoryWriteAccepted(saved);
+      if (!saved.savedHere) throw new Error('No fue posible guardar el respaldo.');
+    }
+    check();
+    return [];
   };
   return lock(0);
 };

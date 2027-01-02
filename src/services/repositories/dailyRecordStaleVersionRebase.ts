@@ -151,7 +151,6 @@ export const buildGranularPatchStaleVersionRetryHooks = <TResult>({
   isReclassification,
   semanticChangedPaths,
   baseRecord,
-  unsentBaseRecord,
   syncContract,
 }: {
   date: string;
@@ -160,11 +159,6 @@ export const buildGranularPatchStaleVersionRetryHooks = <TResult>({
   isReclassification: boolean;
   semanticChangedPaths: string[];
   baseRecord: DailyRecord;
-  /**
-   * The server's values when this computer's unsent day writes were made (resolveUnsentDayBase).
-   * A field may also be rebased while the server still holds the value its unsent edit replaced.
-   */
-  unsentBaseRecord?: DailyRecord;
   syncContract: SyncTaskContract;
 }): StaleVersionRebaseRetryHooks<TResult> => {
   const manualSpecialty = options.specialtyIntent?.kind === 'manual';
@@ -190,13 +184,9 @@ export const buildGranularPatchStaleVersionRetryHooks = <TResult>({
   // emptied by a confirmed discharge has no `firstSeenDate` there and null here.
   const holdsBaseValues = (freshRemoteRecord: DailyRecord) =>
     compatibilityPaths.every(path =>
-      [baseRecord, unsentBaseRecord].some(
-        base =>
-          base &&
-          hasSameComparableValue(
-            getValueAtPath(freshRemoteRecord, path) ?? null,
-            getValueAtPath(base, path) ?? null
-          )
+      hasSameComparableValue(
+        getValueAtPath(freshRemoteRecord, path) ?? null,
+        getValueAtPath(baseRecord, path) ?? null
       )
     );
 

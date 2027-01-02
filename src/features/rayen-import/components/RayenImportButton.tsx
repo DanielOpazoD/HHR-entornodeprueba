@@ -17,7 +17,6 @@ import { useRayenAutoStartSync } from '../hooks/useRayenAutoStartSync';
 import { RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS } from '../bridge/extensionHealthBridge';
 import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
-import { useSyncQueueMonitor } from '../hooks/useSyncQueueMonitor';
 import { SYNC_TONE } from './syncTone';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { formatRayenLastSync, rayenPrimaryActionLabel } from './rayenSyncPresentation';
@@ -33,10 +32,6 @@ import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
 // The sync history is an on-demand panel that only matters while Eloísa is connected, so its
 // sections and technical metrics stay out of the census view and the PWA precache.
-const RayenSyncQueueDetails = lazyWithRetry(() =>
-  import('./RayenSyncQueueDetails').then(module => ({ default: module.RayenSyncQueueDetails }))
-);
-
 const LazyRayenSyncHistoryModal = lazyWithRetry(() =>
   import('./RayenSyncHistoryModal').then(module => ({ default: module.RayenSyncHistoryModal }))
 );
@@ -63,26 +58,6 @@ interface RayenImportButtonProps {
   autoStartRequestId?: number;
   /** Receives the id it handled, so a request made meanwhile (another copied day) survives. */
   onAutoStartHandled?: (requestId: number) => void;
-}
-
-const SYNC_QUEUE_PAGE_SIZE = 12;
-
-function useLocalSyncQueue(enabled: boolean) {
-  const [limit, setLimit] = React.useState(SYNC_QUEUE_PAGE_SIZE);
-  // Request one extra row to decide whether the next page exists.
-  const { stats, operations, refresh } = useSyncQueueMonitor({
-    enabled,
-    operationLimit: enabled ? limit + 1 : 0,
-  });
-  return {
-    stats,
-    refresh,
-    operations: operations.slice(0, limit),
-    pagination: {
-      hasMore: operations.length > limit,
-      onShowMore: () => setLimit(value => value + SYNC_QUEUE_PAGE_SIZE),
-    },
-  };
 }
 
 // Progress follows the running capture. History and review always belong to the selected census.
@@ -127,7 +102,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const [reviewDay, setReviewDay] = React.useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [connectionMonitorOpen, setConnectionMonitorOpen] = React.useState(false);
-  const details = useLocalSyncQueue(connectionMonitorOpen);
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
   const sync = useRayenImport(selectedDate);
@@ -328,13 +302,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         <RayenConnectionMonitor
           extension={extension}
           working={working}
-          syncQueueDetail={
-            connectionMonitorOpen ? (
-              <React.Suspense fallback={null}>
-                <RayenSyncQueueDetails {...details} working={working} isAdmin={isAdmin} />
-              </React.Suspense>
-            ) : null
-          }
           lastSyncLine={
             offerReview ? (
               <button

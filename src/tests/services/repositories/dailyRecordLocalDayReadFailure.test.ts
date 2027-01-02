@@ -28,15 +28,14 @@ import { subscribeDetailed } from '@/services/repositories/dailyRecordRepository
 import { computePreviousDayEdits } from '@/features/rayen-import/workflow/previousDayCorrections';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { DailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
-import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-
-// Remote sync off for this file through the real runtime switch, not a module double.
-setFirestoreEnabled(false);
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 
 // Synthetic people and days only.
 const date = '2026-10-24';
@@ -56,19 +55,9 @@ const patient = (overrides: Partial<PatientData> = {}): PatientData =>
 const dayRecord = (day: string, overrides: Partial<DailyRecord> = {}): DailyRecord =>
   DataFactory.createMockDailyRecord(day, { lastUpdated: pendingVersion, ...overrides });
 
-/** Stores a local day whose edit has not reached the server yet. */
-const storePendingDay = async (record: DailyRecord): Promise<number> => {
+/** Stores a local day in IndexedDB. */
+const storeLocalDay = async (record: DailyRecord): Promise<void> => {
   await hospitalDB.dailyRecords.put(record);
-  const task: SyncTask = {
-    opId: `synthetic-pending-${record.date}`,
-    key: `daily:${record.date}`,
-    type: 'UPDATE_DAILY_RECORD',
-    status: 'PENDING',
-    payload: record,
-    timestamp: 1,
-    retryCount: 0,
-  };
-  return hospitalDB.syncQueue.add(task);
 };
 
 /** The device cannot read the next `count` point reads of a day; later reads work again. */
@@ -80,6 +69,7 @@ const failNextDayReads = (count: number) => {
 
 describe('a local day that could not be read is unknown, never absent', () => {
   beforeEach(async () => {
+    setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' });
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
     localStorage.clear();
@@ -87,12 +77,13 @@ describe('a local day that could not be read is unknown, never absent', () => {
   });
   afterEach(async () => {
     vi.restoreAllMocks();
+    setFirestoreEnabled(true);
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
   });
 
   describe('saving the day', () => {
-    const pending = () => dayRecord(date, { beds: { R1: patient() } });
+    const existing = () => dayRecord(date, { beds: { R1: patient() } });
     const changedAdmission = () =>
       dayRecord(date, {
         beds: { R1: patient({ admissionDate: '2026-10-21' }) },
@@ -100,32 +91,30 @@ describe('a local day that could not be read is unknown, never absent', () => {
       });
 
     it('does not validate an admission-date change against an absent day', async () => {
-      const taskId = await storePendingDay(pending());
-      const queued = await hospitalDB.syncQueue.get(taskId);
+      await storeLocalDay(existing());
       failNextDayReads(1);
 
       await expect(
         saveDetailed(changedAdmission(), pendingVersion, {
           authoringSession: captureAuthoringSession(),
-          baseRecord: pending(),
+          baseRecord: existing(),
         })
       ).rejects.toBe(readFailure);
 
-      // The pending edit stays as it was, and nothing new is queued as if it were saved.
-      expect(await hospitalDB.dailyRecords.get(date)).toEqual(pending());
-      expect(await hospitalDB.syncQueue.toArray()).toEqual([queued]);
+      expect(await hospitalDB.dailyRecords.get(date)).toEqual(existing());
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
     });
 
     it('still blocks the same change when the day reads normally', async () => {
-      await storePendingDay(pending());
+      await storeLocalDay(existing());
 
       const result = await saveDetailed(changedAdmission(), pendingVersion, {
         authoringSession: captureAuthoringSession(),
-        baseRecord: pending(),
+        baseRecord: existing(),
       });
 
       expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
-      expect(await hospitalDB.dailyRecords.get(date)).toEqual(pending());
+      expect(await hospitalDB.dailyRecords.get(date)).toEqual(existing());
     });
 
     it('keeps validating a day that really is absent by its admission window', async () => {
@@ -196,23 +185,30 @@ describe('a local day that could not be read is unknown, never absent', () => {
       getLocalForDateWithMeta,
     } as unknown as DailyRecordRepositoryPort;
 
-    it('does not plan the discharge again when the pending local day cannot be read', async () => {
-      await storePendingDay(pendingDischarge);
+    it('does not plan the discharge when the local day cannot be read', async () => {
+      await storeLocalDay(pendingDischarge);
       failNextDayReads(2);
 
       await expect(computePreviousDayEdits(port, diff, censusDay, true)).rejects.toBe(readFailure);
     });
 
-    it('recovers a single failed local read without planning a duplicate discharge', async () => {
-      await storePendingDay(pendingDischarge);
+    it('recovers a single failed local read and plans against authoritative server state', async () => {
+      await storeLocalDay(pendingDischarge);
       failNextDayReads(1);
-      expect((await computePreviousDayEdits(port, diff, censusDay, true)).edits).toEqual([]);
+      const plan = await computePreviousDayEdits(port, diff, censusDay, true);
+      expect(plan.edits).toMatchObject([
+        { day: historicalDay, patientNames: [departed.patientName] },
+      ]);
     });
 
-    it('recognises the pending discharge when the day reads normally', async () => {
-      await storePendingDay(pendingDischarge);
+    it('recognises a discharge already recorded in server authority when the local day reads normally', async () => {
+      await storeLocalDay(pendingDischarge);
+      const authoritativePort = {
+        getAuthoritativeForDate: async () => pendingDischarge,
+        getLocalForDateWithMeta,
+      } as unknown as DailyRecordRepositoryPort;
 
-      const plan = await computePreviousDayEdits(port, diff, censusDay, true);
+      const plan = await computePreviousDayEdits(authoritativePort, diff, censusDay, true);
 
       expect(plan.edits).toEqual([]);
     });
@@ -246,7 +242,7 @@ describe('a local day that could not be read is unknown, never absent', () => {
     };
 
     it('does not present the cached remote copy as applied when the local day cannot be read', async () => {
-      await storePendingDay(local());
+      await storeLocalDay(local());
       const { delivered, failed, stop } = listen();
       const reads = failNextDayReads(2);
 
@@ -261,7 +257,7 @@ describe('a local day that could not be read is unknown, never absent', () => {
     });
 
     it('keeps the local copy over a cached remote copy when the day reads normally', async () => {
-      await storePendingDay(local());
+      await storeLocalDay(local());
       const { delivered, failed, stop } = listen();
 
       remoteSnapshot.emit?.(remote(), false, { fromCache: true });

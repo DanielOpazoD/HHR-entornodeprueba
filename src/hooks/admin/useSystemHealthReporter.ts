@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getErrorLogs } from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import type { UserHealthStatus } from '@/services/admin/healthService';
 import { getLocalPersistenceRuntimeSnapshot } from '@/services/storage/indexeddb/indexedDbCore';
-import { getSyncQueueTelemetry, listRecentSyncQueueOperations } from '@/services/storage/sync';
+import { countPendingCudyrArchiveTasks } from '@/services/storage/sync/cudyrArchiveOutbox';
 import { getRepositoryPerformanceSummary } from '@/services/repositories/repositoryPerformance';
 import {
   getOperationalTelemetryEvents,
@@ -76,19 +76,23 @@ export const useSystemHealthReporter = (enabled = true) => {
         // The store records its own failed read. The rest of the report remains known.
         const logs = await getErrorLogs(100).catch(() => []);
         const localErrorCount = logs.length;
-        const [syncTelemetry, recentSyncOperations] = await Promise.all([
-          getSyncQueueTelemetry(),
-          // The public reader records this failure. Keep that event and the known counts
-          // reportable even when this optional list of recent operations is unavailable.
-          listRecentSyncQueueOperations(8).catch(() => []),
-        ]);
+        const cudyrOutbox = await countPendingCudyrArchiveTasks().catch(() => null);
         if (!active) return;
-        const pendingSyncTasks = syncTelemetry.pending;
-        const failedSyncTasks = syncTelemetry.failed;
-        const conflictSyncTasks = syncTelemetry.conflict;
-        const retryingSyncTasks = syncTelemetry.retrying;
-        const oldestPendingAgeMs = syncTelemetry.oldestPendingAgeMs;
-        const syncBatchSize = syncTelemetry.batchSize;
+        const syncTelemetry = {
+          pending: cudyrOutbox?.pending ?? 0,
+          failed: cudyrOutbox?.failed ?? 0,
+          conflict: 0,
+          retrying: 0,
+          orphanedTasks: 0,
+          oldestPendingAgeMs: 0,
+          batchSize: 1,
+          runtimeState: (cudyrOutbox === null
+            ? 'blocked'
+            : cudyrOutbox.failed > 0
+              ? 'degraded'
+              : 'ok') as 'ok' | 'degraded' | 'blocked',
+          readState: (cudyrOutbox === null ? 'unavailable' : 'ok') as 'ok' | 'unavailable',
+        };
         const repositoryPerformance = getRepositoryPerformanceSummary();
         const operationalEvents = getOperationalTelemetryEvents();
         const operationalTelemetry = getOperationalTelemetrySummary();
@@ -122,24 +126,12 @@ export const useSystemHealthReporter = (enabled = true) => {
           navigatorOnline: navigator.onLine,
           platform: navigator.platform,
           userAgent: navigator.userAgent,
-          syncTelemetry: {
-            pending: pendingSyncTasks,
-            failed: failedSyncTasks,
-            conflict: conflictSyncTasks,
-            retrying: retryingSyncTasks,
-            orphanedTasks: syncTelemetry.orphanedTasks || 0,
-            oldestPendingAgeMs,
-            batchSize: syncBatchSize,
-            oldestPendingBudgetState: syncTelemetry.oldestPendingBudgetState,
-            retryingBudgetState: syncTelemetry.retryingBudgetState,
-            runtimeState: syncTelemetry.runtimeState,
-          },
+          syncTelemetry,
           repositoryPerformance,
           operationalTelemetry,
           recentEvents: buildRecentUserHealthEvents({
             localErrors: logs,
             operationalEvents,
-            recentSyncOperations,
           }),
         });
 

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { User } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
+import {
+  saveRecordToFirestore,
+  updateRecordPartial,
+} from '@/services/storage/firestore/firestoreRecordWrites';
 
 const mocks = vi.hoisted(() => ({ reads: [] as string[] }));
 // Every read names its document, so the Rayen policy (settings/rayenImportPolicy) can be counted.
@@ -77,22 +77,11 @@ it('saves a bed field without reading the Rayen policy, however many times', asy
   expect(policyReads()).toBe(0);
 });
 
-it('resends queued days without reading the Rayen policy', async () => {
-  const transport = createFirestoreSyncTransport({
-    getDb: () => ({}) as Firestore,
-    ready: Promise.resolve(),
-  });
+it('saves whole days without reading the Rayen policy, however many times', async () => {
   for (let index = 0; index < SAVES; index += 1) {
-    const task: SyncTask = {
-      opId: `synthetic-op-${index}`,
-      type: 'UPDATE_DAILY_RECORD',
-      payload: day(),
-      timestamp: index,
-      retryCount: 0,
-      status: 'PENDING',
-      syncContract: { changedPaths: ['beds.R1.age'], mutationId: `synthetic-mutation-${index}` },
-    };
-    await transport.run(task);
+    await saveRecordToFirestore(day(), `${date}T10:00:00.000Z`, {
+      syncContract: { changedPaths: ['*'], mutationId: `synthetic-mutation-${index}` },
+    });
   }
   expect(saveSpy).toHaveBeenCalledTimes(SAVES);
   expect(policyReads()).toBe(0);

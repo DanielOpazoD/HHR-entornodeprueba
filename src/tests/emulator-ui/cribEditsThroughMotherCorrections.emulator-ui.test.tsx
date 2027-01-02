@@ -4,7 +4,7 @@ import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBin
  * name keeps its focus across its own autosave (ID-05). Only accredited episodes key the crib row:
  * a mother or newborn without one (a `legacy_ep_` id follows editable fields) keeps the row as it
  * was. Two newborns of different legacy mothers with the same provisional name and hour are the
- * documented limit of ID-05 and are not tested here. Real table, port, queue and authority handlers.
+ * documented limit of ID-05 and are not tested here. Real table, port and authority handlers.
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -12,7 +12,6 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { processSyncQueue } from '@/services/storage/sync';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -75,9 +74,6 @@ beforeAll(async () => {
     })
     .firestore();
   setFirestoreEnabled(true);
-  // Offline for the queue's own wake-up: a cell edit is sent straight to the server, and anything
-  // kept in the queue would only be sent by the processSyncQueue in settle().
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const context = () => ({
     auth: { uid: 'synthetic-B', token: { email: 'synthetic-B@example.invalid' } },
   });
@@ -298,7 +294,6 @@ async function settle(expected: {
   let saved: (Record<string, unknown> & { clinicalCrib: Record<string, unknown> }) | undefined;
   await waitFor(
     async () => {
-      await processSyncQueue();
       saved = (await admin.doc(path).get()).data()!.beds.R1;
       for (const [key, value] of Object.entries(expected.mother ?? {})) {
         expect(saved![key]).toBe(value);

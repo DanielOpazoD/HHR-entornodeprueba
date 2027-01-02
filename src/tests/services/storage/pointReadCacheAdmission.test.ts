@@ -12,7 +12,6 @@ import {
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 const date = '2026-10-29';
 const record = (staff: string) =>
@@ -75,33 +74,6 @@ describe('atomic point read cache admission', () => {
         existing ? 'YA GUARDADO' : 'REMOTO',
       ]);
       expect(changed).toHaveBeenCalledTimes(existing ? 0 : 1);
-    }
-  );
-
-  it.each(['PENDING', 'PROCESSING', 'FAILED', 'CONFLICT'] satisfies SyncTask['status'][])(
-    'retains unresolved %s work before checking the read base',
-    async status => {
-      const pending = record('EDICION PENDIENTE');
-      const task: SyncTask = {
-        opId: `synthetic-${status}`,
-        key: `daily:${date}`,
-        type: 'UPDATE_DAILY_RECORD',
-        status,
-        payload: pending,
-        timestamp: 1,
-        retryCount: 0,
-      };
-      await hospitalDB.dailyRecords.put(pending);
-      const id = await hospitalDB.syncQueue.add(task);
-      const outcome = await saveRecordStrict(record('REMOTO'), {
-        preserveUnresolvedWrites: true,
-        expectedBase: { kind: 'stored', record: null },
-      });
-      expect(outcome.retainedRecord).toEqual(pending);
-      expect(outcome.superseded).toBeUndefined();
-      expect(await hospitalDB.dailyRecords.get(date)).toEqual(pending);
-      expect(await hospitalDB.syncQueue.get(id)).toEqual({ ...task, id });
-      expect(changed).not.toHaveBeenCalled();
     }
   );
 

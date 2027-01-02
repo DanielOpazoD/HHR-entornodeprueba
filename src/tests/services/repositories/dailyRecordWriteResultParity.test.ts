@@ -7,18 +7,19 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import {
   ConcurrencyError,
   createFieldChangedElsewhereError,
-  createSavedByQueueRouteError,
 } from '@/services/storage/syncErrorCatalog';
 import {
   ELSEWHERE,
-  PARITY_OWNER,
   baseDay,
   endSession,
   firestoreError,
   patchDay,
   resetParityWorld,
 } from './dailyRecordWriteResultParity.test-support';
-import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 import { server, type ServerAnswer } from './dailyRecordWriteResultParityServer.test-support';
 import { observePatchCase, type ParityCase } from './dailyRecordWriteResultParityView.test-support';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -44,25 +45,10 @@ vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', async impor
 });
 
 /**
- * W14-D1-1 — parity table of the write result of one census edit sent directly
- * (`updatePartialDetailed` → `persistLocalAndAttemptRemoteSync` and its recovery). Each row
- * produces a shape that exists today with the shipped repository, Dexie queue and recovery
- * controllers, mounted under the census mutation hook; the server's answer is the only scripted
- * input. A row pins every consumer's answer to that same shape. Where consumers disagree, a
- * one-line comment says so: that is today's behaviour, pinned so later PRs can prove they keep
- * it (or change it on purpose), not fixed here.
- */
-/*
- * Columns (each consumer's own answer; values are what a person or the next step observes):
- * vista: what the census shows after the mutation (usePatchDailyRecordMutation onSuccess/onError);
- * cuadro: the sync box (dailyRecordSyncStatusController); aviso: the notice
- * (dailyRecordSyncNotificationController, or the error notice when the mutation rejects);
- * flujo: the census flow (assertDailyRecordWriteAccepted); repositorio: `updatePartial` callers
- * (dailyRecordRepositoryWriteOutcome); ingreso: the admission port; confirmado: each current
- * definition of «server-confirmed» that takes a result (box/notice, specialty; the timing event
- * and the backup restore are observed in their own flows: dailyRecordWriteRejectionAsSeen.test.tsx
- * and dailyRecordWriteResultParityMaintenance.test.ts); historico: Rayen's historical class;
- * rayen: the structural guard; cola / notaGuardada: what this computer keeps (Dexie).
+ * Online-first write-result parity table of one census edit sent directly
+ * (`updatePartialDetailed` -> `persistLocalAndAttemptRemoteSync`). Each row produces a shape
+ * with the shipped repository and IndexedDB cache, mounted under the census mutation hook; the
+ * server's answer is the only scripted input.
  */
 const refuses = (error: () => unknown): ServerAnswer => ({ kind: 'refuses', error });
 /** A clinical event: the census shows it only when the mutation publishes the write's record. */
@@ -83,7 +69,7 @@ const versionConflict = () =>
 
 export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
   'el servidor confirma sin devolver su versión': {
-    from: 'dailyRecordRemotePersistenceController.ts:425,465',
+    from: 'dailyRecordRemotePersistenceController.ts (confirmed without receipt)',
     expected: {
       vista: 'conserva la edición',
       cuadro: 'saved',
@@ -102,7 +88,7 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
     },
   },
   'el servidor confirma y devuelve su versión': {
-    from: 'dailyRecordRemotePersistenceController.ts:451-463',
+    from: 'dailyRecordRemotePersistenceController.ts (confirmed with receipt)',
     answer: { kind: 'accepts_with_receipt' },
     expected: {
       vista: 'muestra la versión del servidor',
@@ -121,10 +107,9 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       notaGuardada: 'NOTA SINTETICA A',
     },
   },
-  // Disagree: «confirmed» for Rayen's history, not for the box, the timing or specialty.
-  'solo en este equipo: no hay servidor configurado': {
-    from: 'dailyRecordRemotePersistenceController.ts:405',
-    arrange: () => setFirestoreEnabled(false),
+  'solo en este equipo: modo local explícito (manual_override)': {
+    from: 'dailyRecordRemotePersistenceController.ts (manual_override)',
+    arrange: () => setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' }),
     expected: {
       vista: 'conserva la edición',
       cuadro: 'local',
@@ -139,90 +124,84 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       },
       historico: 'confirmed',
       rayen: 'sigue',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
+      cola: {},
       notaGuardada: 'NOTA SINTETICA A',
     },
   },
-  'sin red: queda en la cola y se reintenta solo': {
-    from: 'dailyRecordRemoteWriteController.ts (resolveRemoteWriteRecovery: retryable)',
-    answer: refuses(() => firestoreError('unavailable')),
+  'sin servidor habilitado (sin manual_override): bloqueado sin guardar localmente': {
+    from: 'dailyRecordRemotePersistenceController.ts (offline blocked)',
+    arrange: () => setFirestoreEnabled(false),
     expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
+      vista: 'vuelve al valor anterior',
+      cuadro: 'error',
       aviso:
-        'Cambio pendiente de sincronización: La actualización quedó guardada localmente y se reintentará la sincronización.',
-      flujo: 'sigue',
-      repositorio: 'sigue',
-      ingreso: 'sigue',
+        'Actualización bloqueada: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      repositorio:
+        'lanza Error: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      ingreso:
+        'lanza Error: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
       confirmado: {
         cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
+        especialidad:
+          'lanza Error: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
       },
-      historico: 'confirmed',
+      historico:
+        'lanza Error: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
       rayen:
-        'lanza Error: Los cambios se guardaron localmente y quedaron pendientes de sincronización.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+        'lanza Error: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
-  // W14-D1 H1: contradice SAVE-01 (ver REPORT): the local copy the notice reports exists, yet
-  // the flow rejects and the view reverts while that durable copy keeps the edit.
-  'el servidor rechaza sin reintento después de encolar (H1)': {
-    from: 'dailyRecordRemoteWriteController.ts (resolveRemoteWriteRecovery: no safe route)',
+  'sin red: el cambio queda bloqueado sin guardar localmente': {
+    from: 'dailyRecordRemotePersistenceController.ts (online-first network failure)',
+    answer: refuses(() => firestoreError('unavailable')),
+    expected: {
+      vista: 'vuelve al valor anterior',
+      cuadro: 'error',
+      aviso:
+        'Actualización bloqueada: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      repositorio: 'lanza Error: synthetic unavailable',
+      ingreso: 'lanza Error: synthetic unavailable',
+      confirmado: {
+        cuadroYAviso: false,
+        especialidad: 'lanza Error: synthetic unavailable',
+      },
+      historico: 'lanza Error: synthetic unavailable',
+      rayen: 'lanza Error: synthetic unavailable',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
+    },
+  },
+  'el servidor rechaza sin reintento': {
+    from: 'dailyRecordRemotePersistenceController.ts (online-first non-network failure)',
     answer: refuses(() => firestoreError('permission-denied')),
     expected: {
       vista: 'vuelve al valor anterior',
-      cuadro: 'local',
+      cuadro: 'error',
       aviso:
-        'Cambio local sin sincronización: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
+        'Actualización bloqueada: No fue posible confirmar el cambio en el servidor. Revisa el censo y reintenta.',
       flujo:
-        'lanza DailyRecordWriteBlockedOutcomeError: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
-      repositorio: 'sigue',
-      ingreso:
-        'lanza Error: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
+        'lanza DailyRecordWriteBlockedOutcomeError: No fue posible confirmar el cambio en el servidor. Revisa el censo y reintenta.',
+      repositorio: 'lanza Error: synthetic permission-denied',
+      ingreso: 'lanza Error: synthetic permission-denied',
       confirmado: {
         cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
+        especialidad: 'lanza Error: synthetic permission-denied',
       },
-      historico: 'durably_queued',
-      rayen:
-        'lanza Error: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+      historico: 'lanza Error: synthetic permission-denied',
+      rayen: 'lanza Error: synthetic permission-denied',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
-  'un alta o traslado desde la cama: lo guarda la tarea del día': {
-    from: 'dailyRecordRemoteWriteController.ts:136-149',
-    answer: refuses(() => createSavedByQueueRouteError('synthetic route')),
-    expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
-      aviso: 'sin aviso',
-      flujo: 'sigue',
-      repositorio: 'sigue',
-      ingreso: 'sigue',
-      confirmado: {
-        cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
-      },
-      historico: 'confirmed',
-      rayen:
-        'lanza Error: Los cambios se guardaron localmente y quedaron pendientes de sincronización.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
-    },
-  },
-  'otro equipo cambió otro campo y el reintento también falla por versión: queda retenido para revisión':
+  'otro equipo cambió otro campo y el reintento también falla por versión: bloqueado por conflicto':
     {
-      from: 'dailyRecordRemoteWriteController.ts (unresolvedConflict)',
+      from: 'dailyRecordRemotePersistenceController.ts (online-first concurrency conflict)',
       answer: refuses(versionConflict),
       arrange: () =>
         (server.remoteDay = {
@@ -232,27 +211,23 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
         }),
       expected: {
         vista: 'vuelve al valor anterior',
-        cuadro: 'local',
-        aviso:
-          'Cambio local sin sincronización: Se detectó un conflicto remoto que requiere revisión manual.',
-        flujo:
-          'lanza DailyRecordWriteBlockedOutcomeError: Se detectó un conflicto remoto que requiere revisión manual.',
+        cuadro: 'error',
+        aviso: 'Actualización bloqueada: synthetic version conflict',
+        flujo: 'lanza DailyRecordWriteBlockedOutcomeError: synthetic version conflict',
         repositorio: 'lanza ConcurrencyError: synthetic version conflict',
         ingreso: 'lanza ConcurrencyError: synthetic version conflict',
         confirmado: {
           cuadroYAviso: false,
           especialidad: 'lanza ConcurrencyError: synthetic version conflict',
         },
-        historico: 'durably_queued',
+        historico: 'lanza ConcurrencyError: synthetic version conflict',
         rayen: 'lanza ConcurrencyError: synthetic version conflict',
-        cola: {
-          'PENDING de quien editó': 1,
-        },
-        notaGuardada: 'NOTA SINTETICA A',
+        cola: {},
+        notaGuardada: 'NOCHE BASE',
       },
     },
-  'otro equipo cambió el mismo campo: queda retenido para revisión': {
-    from: 'dailyRecordWriteConcurrencyRecoveryController.ts:51-58',
+  'otro equipo cambió el mismo campo: bloqueado por conflicto': {
+    from: 'dailyRecordRemotePersistenceController.ts (field changed elsewhere)',
     answer: refuses(createFieldChangedElsewhereError),
     arrange: () =>
       (server.remoteDay = {
@@ -261,147 +236,90 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
         handoffNovedadesNightShift: ELSEWHERE,
       }),
     expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
+      vista: 'vuelve al valor anterior',
+      cuadro: 'error',
       aviso:
-        'Cambio pendiente de revisión: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
-      flujo: 'sigue',
-      repositorio: 'sigue',
-      ingreso: 'sigue',
+        'Actualización bloqueada: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
+      repositorio:
+        'lanza ConcurrencyError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
+      ingreso:
+        'lanza ConcurrencyError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
       confirmado: {
         cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
+        especialidad:
+          'lanza ConcurrencyError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
       },
-      historico: 'confirmed',
+      historico:
+        'lanza ConcurrencyError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
       rayen:
         'lanza ConcurrencyError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
-      cola: {
-        'CONFLICT de quien editó daily_record_field_changed_elsewhere': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
-  // Same disagreement as H1: notice says «local», view reverts, the queue keeps the edit.
-  'conflicto que no se puede fusionar (el servidor no tiene el día)': {
-    from: 'dailyRecordWriteConcurrencyRecoveryController.ts:71-79',
+  'conflicto que no se puede rebasar (el servidor no tiene el día)': {
+    from: 'dailyRecordRemotePersistenceController.ts (unrebasable conflict)',
     answer: refuses(versionConflict),
     arrange: () => (server.remoteDay = null),
     expected: {
       vista: 'vuelve al valor anterior',
-      cuadro: 'local',
-      aviso:
-        'Cambio local sin sincronización: Se detectó un conflicto remoto que requiere revisión manual.',
-      flujo:
-        'lanza DailyRecordWriteBlockedOutcomeError: Se detectó un conflicto remoto que requiere revisión manual.',
+      cuadro: 'error',
+      aviso: 'Actualización bloqueada: synthetic version conflict',
+      flujo: 'lanza DailyRecordWriteBlockedOutcomeError: synthetic version conflict',
       repositorio: 'lanza ConcurrencyError: synthetic version conflict',
       ingreso: 'lanza ConcurrencyError: synthetic version conflict',
       confirmado: {
         cuadroYAviso: false,
         especialidad: 'lanza ConcurrencyError: synthetic version conflict',
       },
-      historico: 'durably_queued',
+      historico: 'lanza ConcurrencyError: synthetic version conflict',
       rayen: 'lanza ConcurrencyError: synthetic version conflict',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
-    },
-  },
-  'la cola está llena y no acepta el cambio': {
-    from: 'dailyRecordRemotePersistenceController.ts:382-393 (syncQueueEngine.ts:186-197)',
-    arrange: () =>
-      hospitalDB.syncQueue.bulkAdd(
-        Array.from({ length: 192 }, (_, index) => ({
-          opId: `synthetic-backlog-${index}`,
-          type: 'UPDATE_DAILY_RECORD' as const,
-          key: `daily:2026-10-01#${index}`,
-          payload: { date: '2026-10-01' },
-          timestamp: index,
-          retryCount: 0,
-          status: 'PENDING' as const,
-          ownerKey: PARITY_OWNER,
-        }))
-      ),
-    expected: {
-      vista: 'vuelve al valor anterior',
-      cuadro: 'error',
-      aviso: 'Cambio no guardado: No fue posible confirmar una copia local ni remota del cambio.',
-      flujo:
-        'lanza DailyRecordWriteBlockedOutcomeError: La cola de sincronización alcanzó su límite operativo. Revisa conectividad o libera tareas pendientes antes de reintentar.',
-      repositorio:
-        'lanza Error: La cola de sincronización alcanzó su límite operativo antes de confirmar la persistencia local.',
-      ingreso:
-        'lanza Error: La cola de sincronización alcanzó su límite operativo antes de confirmar la persistencia local.',
-      confirmado: {
-        cuadroYAviso: false,
-        especialidad:
-          'lanza Error: La cola de sincronización alcanzó su límite operativo antes de confirmar la persistencia local.',
-      },
-      historico:
-        'lanza Error: La cola de sincronización alcanzó su límite operativo antes de confirmar la persistencia local.',
-      rayen:
-        'lanza Error: La cola de sincronización alcanzó su límite operativo antes de confirmar la persistencia local.',
-      cola: {
-        'PENDING de quien editó': 192,
-      },
+      cola: {},
       notaGuardada: 'NOCHE BASE',
     },
   },
-  // Disagree: the result says «not accepted» while the queue keeps a task for its author.
-  // The view is left as it was: an edit whose session ended no longer writes the census cache
-  // (W14-H3). This harness changes the session without what clears that cache in the app:
-  // the logout, or the admission of a different account (useAuthState).
-  // dailyRecordWriteRejectionAsSeen.test.tsx measures what the next session sees.
-  'la sesión terminó antes de guardar: la cola lo guarda solo para su autor': {
-    from: 'dailyRecordRemotePersistenceController.ts:382-393 (retained_for_owner)',
+  'la sesión terminó antes de guardar: no envía ni guarda el cambio': {
+    from: 'dailyRecordRemotePersistenceController.ts (rejectForeignWrite pre-dispatch)',
     beforeWrite: endSession,
     expected: {
       vista: 'conserva la edición',
       cuadro: 'error',
       aviso: 'sin aviso',
       flujo:
-        'lanza DailyRecordWriteBlockedOutcomeError: La sesión cambió antes de guardar. El cambio quedó pendiente para la persona que lo hizo.',
-      repositorio:
-        'lanza Error: La sesión cambió antes de guardar; el cambio quedó para su usuario original.',
-      ingreso:
-        'lanza Error: La sesión cambió antes de guardar; el cambio quedó para su usuario original.',
+        'lanza DailyRecordWriteBlockedOutcomeError: La sesión cambió. La operación no fue enviada ni guardada.',
+      repositorio: 'lanza Error: La sesión cambió antes de enviar la escritura.',
+      ingreso: 'lanza Error: La sesión cambió antes de enviar la escritura.',
       confirmado: {
         cuadroYAviso: false,
-        especialidad:
-          'lanza Error: La sesión cambió antes de guardar; el cambio quedó para su usuario original.',
+        especialidad: 'lanza Error: La sesión cambió antes de enviar la escritura.',
       },
-      historico:
-        'lanza Error: La sesión cambió antes de guardar; el cambio quedó para su usuario original.',
-      rayen:
-        'lanza Error: La sesión cambió antes de guardar; el cambio quedó para su usuario original.',
-      cola: {
-        'FAILED de quien editó session_owner_logged_out': 1,
-      },
+      historico: 'lanza Error: La sesión cambió antes de enviar la escritura.',
+      rayen: 'lanza Error: La sesión cambió antes de enviar la escritura.',
+      cola: {},
       notaGuardada: 'NOCHE BASE',
     },
   },
-  // W14-D1 H3: the direct send keeps the edit; server-first reverts (Guards table).
-  'la sesión termina durante el envío directo (H3)': {
-    from: 'dailyRecordRemotePersistenceController.ts:467-482',
+  'la sesión termina durante el envío directo': {
+    from: 'dailyRecordRemotePersistenceController.ts (rejectForeignWrite on failure)',
     answer: { kind: 'refuses_after_session_ends', error: () => firestoreError('unavailable') },
     expected: {
       vista: 'conserva la edición',
-      cuadro: 'local',
+      cuadro: 'error',
       aviso: 'sin aviso',
-      flujo: 'sigue',
-      repositorio: 'sigue',
-      ingreso: 'sigue',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: La sesión cambió. La operación no fue enviada ni guardada.',
+      repositorio: 'lanza Error: La sesión cambió antes de enviar la escritura.',
+      ingreso: 'lanza Error: La sesión cambió antes de enviar la escritura.',
       confirmado: {
         cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
+        especialidad: 'lanza Error: La sesión cambió antes de enviar la escritura.',
       },
-      historico: 'confirmed',
-      rayen:
-        'lanza Error: El censo quedó guardado localmente y está pendiente de confirmación en la nube. La información clínica no se aplicó; vuelve a sincronizar cuando termine el guardado.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+      historico: 'lanza Error: La sesión cambió antes de enviar la escritura.',
+      rayen: 'lanza Error: La sesión cambió antes de enviar la escritura.',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
   // Disagree: the box says «saved», yet the census shows the event only after its next read:
@@ -424,38 +342,37 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       notaGuardada: 'NOCHE BASE',
     },
   },
-  // The queued event becomes the base of this tab's next edit, so the census shows it.
-  'un evento clínico sin red: queda en la cola': {
-    from: 'usePatchDailyRecordMutation.ts onSuccess (evento clínico encolado)',
+  'un evento clínico sin red: bloqueado y revertido': {
+    from: 'usePatchDailyRecordMutation.ts onSuccess (evento clínico bloqueado)',
     patch: EVENT_PATCH,
     read: shownEvents,
     answer: refuses(() => firestoreError('unavailable')),
     expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
+      vista: 'vuelve al valor anterior',
+      cuadro: 'error',
       aviso:
-        'Cambio pendiente de sincronización: La actualización quedó guardada localmente y se reintentará la sincronización.',
-      flujo: 'sigue',
-      repositorio: 'sigue',
-      ingreso: 'sigue',
+        'Actualización bloqueada: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      repositorio: 'lanza Error: synthetic unavailable',
+      ingreso: 'lanza Error: synthetic unavailable',
       confirmado: {
         cuadroYAviso: false,
-        especialidad: 'lanza Error: No se confirmó la especialidad en el censo remoto.',
+        especialidad: 'lanza Error: synthetic unavailable',
       },
-      historico: 'confirmed',
-      rayen:
-        'lanza Error: Los cambios se guardaron localmente y quedaron pendientes de sincronización.',
-      cola: { 'PENDING de quien editó': 1 },
+      historico: 'lanza Error: synthetic unavailable',
+      rayen: 'lanza Error: synthetic unavailable',
+      cola: {},
       notaGuardada: 'NOCHE BASE',
     },
   },
-  'un evento clínico sin servidor configurado: solo en este equipo': {
+  'un evento clínico en modo local explícito (manual_override)': {
     from: 'usePatchDailyRecordMutation.ts onSuccess (solo local)',
     patch: EVENT_PATCH,
     read: shownEvents,
-    arrange: () => setFirestoreEnabled(false),
+    arrange: () => setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' }),
     expected: {
-      vista: 'conserva la edición',
+      vista: 'vuelve al valor anterior',
       cuadro: 'local',
       aviso:
         'Cambio sólo local: La actualización quedó guardada en este dispositivo, sin confirmación del servidor.',
@@ -468,7 +385,7 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       },
       historico: 'confirmed',
       rayen: 'sigue',
-      cola: { 'PENDING de quien editó': 1 },
+      cola: {},
       notaGuardada: 'NOCHE BASE',
     },
   },
@@ -494,7 +411,7 @@ describe('write-result parity: a census edit sent directly', () => {
     expect(observed).toEqual(DIRECT_SEND_CASES[name].expected);
   });
 
-  it('keeps an offline event in its bed and preserves the other occupant in the local census', async () => {
+  it('blocks an offline clinical event without writing unconfirmed data locally or queuing it', async () => {
     const day = baseDay();
     const otherOccupant = {
       patientName: 'OTRO PACIENTE SINTÉTICO',
@@ -508,18 +425,10 @@ describe('write-result parity: a census edit sent directly', () => {
 
     const result = await patchDay(EVENT_PATCH, { baseRecord: day });
 
-    expect(result.savedHere).toBe(true);
-    const beds = {
-      R1: { clinicalEvents: EVENT_PATCH['beds.R1.clinicalEvents'] },
-      R2: otherOccupant,
-    };
-    expect(await hospitalDB.dailyRecords.get(day.date)).toMatchObject({ beds });
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-      {
-        status: 'PENDING',
-        syncContract: { changedPaths: ['beds.R1.clinicalEvents'] },
-        payload: { beds },
-      },
-    ]);
+    expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
+    const stored = await hospitalDB.dailyRecords.get(day.date);
+    expect(stored?.beds.R1.clinicalEvents).toEqual([]);
+    expect(stored?.beds.R2).toMatchObject(otherOccupant);
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
   });
 });

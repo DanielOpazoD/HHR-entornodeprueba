@@ -19,16 +19,24 @@ afterEach(() => {
   hospitalDB.close();
 });
 
-it('bounds automatic open attempts and recovers the durable edit when storage returns', async () => {
+it('bounds automatic open attempts and recovers durable ARCHIVE_CUDYR work when storage returns', async () => {
   const pending: SyncTask = {
-    type: 'UPDATE_DAILY_RECORD',
-    key: 'daily:2026-05-12',
+    type: 'ARCHIVE_CUDYR',
+    key: 'cudyr:cap-synthetic-1',
     ownerKey: 'user:synthetic',
     status: 'PENDING',
-    opId: 'synthetic-edit',
+    opId: 'ARCHIVE_CUDYR:cudyr:cap-synthetic-1:1',
     timestamp: 1,
     retryCount: 0,
-    payload: { date: '2026-05-12', handoffNovedadesDayShift: 'Nota sintética pendiente' },
+    payload: {
+      id: 'cap-synthetic-1',
+      request: {
+        schemaVersion: 1,
+        authorityDate: '2026-05-12',
+        runId: 'run-synthetic-1',
+        evaluations: [],
+      },
+    },
   };
   const initial = new HangaRoaDatabase();
   await initial.open();

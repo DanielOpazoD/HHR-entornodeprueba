@@ -1,7 +1,7 @@
 import { resolvePatientEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
-import type { SyncTask, SyncTaskContract } from '@/services/storage/syncQueueTypes';
+import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import { buildSyncMutationIdentity } from '@/services/storage/sync/syncMutationIdentity';
 
 const normalizeText = (value: unknown): string => String(value || '').trim();
@@ -36,9 +36,6 @@ export const resolveOptionalBaseRevision = (value: unknown): number | undefined 
   return Number.isSafeInteger(revision) && revision >= 0 ? revision : undefined;
 };
 
-/** A day version older than any the server stamps: a write based on it always merges by paths. */
-export const UNKNOWN_SERVER_VERSION = new Date(0).toISOString();
-
 export const resolveRecordBaseRevision = (record: DailyRecord): number | undefined =>
   resolveOptionalBaseRevision((record as { meta?: { revision?: unknown } }).meta?.revision);
 
@@ -68,61 +65,5 @@ export const buildDailyRecordSyncContract = (
     mutationId: baseContract.mutationId || mutationIdentity.mutationId,
     clientId: baseContract.clientId || mutationIdentity.clientId,
     tabId: baseContract.tabId || mutationIdentity.tabId,
-  };
-};
-
-export const buildSyncTaskContract = (
-  type: SyncTask['type'],
-  payload: unknown,
-  baseContract?: SyncTaskContract
-): SyncTaskContract | undefined => {
-  if (type !== 'UPDATE_DAILY_RECORD') {
-    return baseContract;
-  }
-
-  return buildDailyRecordSyncContract(payload as DailyRecord, baseContract);
-};
-
-const mergeUnique = (
-  left: string[] | undefined,
-  right: string[] | undefined
-): string[] | undefined => {
-  const values = [...(left || []), ...(right || [])].filter(Boolean);
-  if (values.includes('*')) {
-    return ['*'];
-  }
-  const merged = Array.from(new Set(values));
-  return merged.length > 0 ? merged : undefined;
-};
-
-const mergeMutationIds = (
-  existing: SyncTaskContract | undefined,
-  next: SyncTaskContract | undefined
-): string[] | undefined => {
-  const values = [
-    ...(existing?.mutationIds || []),
-    existing?.mutationId,
-    ...(next?.mutationIds || []),
-    next?.mutationId,
-  ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
-  const merged = Array.from(new Set(values));
-  return merged.length > 1 ? merged : undefined;
-};
-
-export const mergeSyncTaskContracts = (
-  existing: SyncTaskContract | undefined,
-  next: SyncTaskContract | undefined
-): SyncTaskContract | undefined => {
-  if (!existing) return next;
-  if (!next) return existing;
-
-  return {
-    ...existing,
-    ...next,
-    expectedVersion: next.expectedVersion ?? existing.expectedVersion,
-    baseRevision: next.baseRevision ?? existing.baseRevision,
-    changedPaths: mergeUnique(existing.changedPaths, next.changedPaths),
-    clinicalEpisodeKeys: mergeUnique(existing.clinicalEpisodeKeys, next.clinicalEpisodeKeys),
-    mutationIds: mergeMutationIds(existing, next),
   };
 };

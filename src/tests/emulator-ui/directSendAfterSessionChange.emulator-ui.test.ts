@@ -281,7 +281,7 @@ describe('a census edit on its way when the session changes', () => {
     'does not publish a %s after its author’s session ended',
     async kind => {
       slowStep.next = undefined;
-      const { field = note, base = 'NOCHE BASE', written = 'NOTA SINTETICA DE P1' } = sends[kind];
+      const { field = note, base = 'NOCHE BASE' } = sends[kind];
       server.dispatched = 0;
       await env.clearFirestore();
       await hospitalDB.dailyRecords.clear();
@@ -321,13 +321,8 @@ describe('a census edit on its way when the session changes', () => {
       };
       const edit = as('P1', () => sends[kind].send(shown));
       await sending;
-      // The edit is already in P1's queue on this computer: the send follows the local write.
-      const queued = await hospitalDB.syncQueue.toArray();
-      expect(
-        queued.some(
-          task => task.ownerKey === ownerOf('P1') && field(task.payload as DailyRecord) === written
-        )
-      ).toBe(true);
+      // Online-first: no daily-record task is queued while the send waits on the server.
+      expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
 
       const historyBeforeChange = await countHistory();
       // P1 closes the session (the 1 h inactivity logout runs the same cleanup) and P2 signs in.
@@ -338,36 +333,24 @@ describe('a census edit on its way when the session changes', () => {
       release();
       const result = await edit;
       const history = (await countHistory()) - historyBeforeChange;
-      const retained = (await hospitalDB.syncQueue.toArray()).map(task => ({
-        owner: task.ownerKey,
-        status: task.status,
-        code: task.lastErrorCode,
-        text: field(task.payload as DailyRecord),
-      }));
+      const remainingQueue = await hospitalDB.syncQueue.toArray();
       process.stdout.write(
         `SC2 ${kind} after session change ${JSON.stringify({
           state: result.state,
           server: field(await readServer()),
           dispatched: server.dispatched,
           history,
-          retained,
+          remainingQueue: remainingQueue.length,
         })}\n`
       );
-      // Rule: nothing is published for a session that is no longer the current one. P1's text
-      // stays in P1's queue («Sesión cerrada») for P1 to review and resend, and P2 sees nothing.
+      // Rule: nothing is published for a session that is no longer the current one,
+      // nothing is queued in syncQueue, and P2 sees no notice or data from P1.
       expect(field(await readServer())).toBe(base);
       expect(server.dispatched).toBe(0);
       expect(history).toBe(0);
-      expect(result.state).not.toBe('confirmed');
+      expect(result.state).toBe('not_saved');
       expect(result.feedback).toBeNull();
-      expect(retained).toEqual([
-        {
-          owner: ownerOf('P1'),
-          status: 'FAILED',
-          code: 'session_owner_logged_out',
-          text: written,
-        },
-      ]);
+      expect(remainingQueue).toEqual([]);
     },
     60_000
   );

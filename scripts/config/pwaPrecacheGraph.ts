@@ -65,9 +65,6 @@ export const OFFLINE_BOOT_CHUNKS = [
   'AppContentOverlays',
   'clinical-library-quick-action',
   'FunctionsRecoveryNotice',
-  // Closing a session with a pending nursing handoff must work offline.
-  'NursingHandoffOverlays',
-  'nursingHandoffSession',
   'sessionSyncQueuePreservation',
   // UPC classification round opens on demand from the census and must stay available offline.
   'UpcClassificationWindow',
@@ -87,12 +84,10 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'dailyRecordRepositorySyncService',
   'dailyRecordRepositoryInitializationService',
   'dailyRecordDeletionService',
-  'dexieDailyRecordOutbox',
-  'dexieSyncQueueAuthorityAck',
+  'cudyrArchiveOutbox',
   'writeAuditEventUseCase',
   'indexedDbErrorLogService',
   'auditService',
-  'publicSyncQueue',
   // Callable runtime & auth helpers (owner-approved offline precache to prevent failed-import stalls)
   'vendor-firebase-functions',
   'shared-runtime-loaders',
@@ -140,8 +135,7 @@ export const OFFLINE_MODULE_ROOTS: readonly string[] = [
   '/src/services/repositories/dailyRecordRepositorySyncService.ts',
   '/src/services/repositories/dailyRecordRepositoryInitializationService.ts',
   '/src/services/repositories/dailyRecordDeletionService.ts',
-  '/src/services/storage/sync/dexieDailyRecordOutbox.ts',
-  '/src/services/storage/sync/dexieSyncQueueAuthorityAck.ts',
+  '/src/services/storage/sync/cudyrArchiveOutbox.ts',
   '/src/services/storage/indexeddb/indexedDbErrorLogService.ts',
   '/src/application/audit/writeAuditEventUseCase.ts',
 ];

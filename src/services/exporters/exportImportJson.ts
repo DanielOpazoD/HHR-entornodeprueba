@@ -85,20 +85,12 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
     }
 
     if (acceptedRecords.length === 0) {
-      const pendingDates = await saveBackupImport(
-        [],
-        Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
-      );
-      // No raw alert here: the caller (executeImportJsonBackup +
-      // UI consumer) already presents the failure via useNotification
-      // based on the outcome contract below.
       return {
         success: false,
         outcome: 'blocked',
         importedCount: 0,
         repairedCount: 0,
         skippedEntries,
-        ...(pendingDates.length ? { pendingDates } : {}),
       };
     }
 

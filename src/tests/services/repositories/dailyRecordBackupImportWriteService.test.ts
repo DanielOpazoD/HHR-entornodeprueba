@@ -11,17 +11,17 @@ vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
 }));
 
 /**
- * Restoring a backup writes each day on this computer before anything is sent (W14-D1-5b): a
- * write that left no local copy stops the import instead of counting the day as restored.
+ * Online-first backup import saves each day directly via `saveDetailed`, requiring the repository
+ * write to be accepted and mirrored locally before counting the day as restored.
  */
 const DATE = '2026-11-17';
 const day = DataFactory.createMockDailyRecord(DATE, { lastUpdated: '2026-11-17T08:00:00.000Z' });
 
-const savedHere = (copyHere: boolean): DailyRecordWriteResult => ({
+const confirmedResult = (savedHere: boolean): DailyRecordWriteResult => ({
   date: DATE,
-  savedHere: copyHere,
-  state: 'local',
-  cause: 'stored',
+  savedHere,
+  state: 'confirmed',
+  localCopy: savedHere ? 'current' : 'stale',
 });
 
 describe('saveBackupImport', () => {
@@ -32,18 +32,30 @@ describe('saveBackupImport', () => {
     await hospitalDB.syncQueue.clear();
   });
 
-  it('restores a day this computer stored', async () => {
-    mocks.saveDetailed.mockResolvedValue(savedHere(true));
+  it('restores a day confirmed by the server and mirrored locally', async () => {
+    mocks.saveDetailed.mockResolvedValue(confirmedResult(true));
 
     await expect(saveBackupImport([day], [DATE])).resolves.toEqual([]);
     expect(mocks.saveDetailed).toHaveBeenCalledTimes(1);
   });
 
+  it('stops when the server blocks the write', async () => {
+    mocks.saveDetailed.mockResolvedValue({
+      date: DATE,
+      savedHere: false,
+      state: 'not_saved',
+      reason: 'blocked',
+      userSafeMessage: 'Sin conexión con el servidor.',
+    } satisfies DailyRecordWriteResult);
+
+    await expect(saveBackupImport([day], [DATE])).rejects.toThrow('Sin conexión con el servidor.');
+  });
+
   it('stops when the write left no local copy', async () => {
-    mocks.saveDetailed.mockResolvedValue(savedHere(false));
+    mocks.saveDetailed.mockResolvedValue(confirmedResult(false));
 
     await expect(saveBackupImport([day], [DATE])).rejects.toThrow(
-      'No fue posible guardar el respaldo local.'
+      'No fue posible guardar el respaldo.'
     );
   });
 });

@@ -4,10 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useSystemHealthReporter } from '@/hooks/admin/useSystemHealthReporter';
 import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import * as cudyrArchiveOutbox from '@/services/storage/sync/cudyrArchiveOutbox';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
-  operations: vi.fn(),
+  cudyrCounts: vi.fn(async () => ({ pending: 3, failed: 1 })),
   errorLogs: vi.fn(async () => [] as unknown[]),
   report: vi.fn(async () => true),
   auth: {
@@ -41,23 +42,14 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ isMutating: () => 0 }),
 }));
 vi.mock('@/services/admin/healthService', () => ({ reportUserHealth: mocks.report }));
-vi.mock('@/services/storage/sync', () => ({
-  listRecentSyncQueueOperations: mocks.operations,
-  getSyncQueueTelemetry: async () => ({
-    pending: 3,
-    failed: 1,
-    conflict: 0,
-    retrying: 1,
-    oldestPendingAgeMs: 5000,
-    batchSize: 25,
-    readState: 'ok',
-    runtimeState: 'degraded',
-  }),
-}));
 
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  mocks.cudyrCounts.mockResolvedValue({ pending: 3, failed: 1 });
+  vi.spyOn(cudyrArchiveOutbox, 'countPendingCudyrArchiveTasks').mockImplementation(
+    mocks.cudyrCounts
+  );
   vi.spyOn(indexedDbErrorLogService, 'getErrorLogs').mockImplementation(
     mocks.errorLogs as typeof indexedDbErrorLogService.getErrorLogs
   );
@@ -68,26 +60,31 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('still reports known queue counts when the recent-operation read rejects', async () => {
-  mocks.operations.mockRejectedValue(new Error('Synthetic recent-operation failure'));
+it('still reports health with zero queue counts when the CUDYR archive outbox read rejects', async () => {
+  mocks.cudyrCounts.mockRejectedValueOnce(new Error('Synthetic outbox read failure'));
   renderHook(() => useSystemHealthReporter());
 
   await waitFor(() => expect(mocks.report).toHaveBeenCalledTimes(1));
   expect(mocks.report).toHaveBeenCalledWith(
     expect.objectContaining({
       isOnline: true,
-      pendingSyncTasks: 3,
-      failedSyncTasks: 1,
-      retryingSyncTasks: 1,
+      pendingSyncTasks: 0,
+      failedSyncTasks: 0,
+      retryingSyncTasks: 0,
     })
   );
 });
 
-it('still reports its other counts when the local error history cannot be read', async () => {
-  mocks.operations.mockResolvedValue([]);
+it('still reports its CUDYR archive counts when the local error history cannot be read', async () => {
   mocks.errorLogs.mockRejectedValueOnce(new Error('Synthetic store failure'));
   renderHook(() => useSystemHealthReporter());
 
   await waitFor(() => expect(mocks.report).toHaveBeenCalledTimes(1));
-  expect(mocks.report).toHaveBeenCalledWith(expect.objectContaining({ pendingSyncTasks: 3 }));
+  expect(mocks.report).toHaveBeenCalledWith(
+    expect.objectContaining({
+      pendingSyncTasks: 3,
+      failedSyncTasks: 1,
+      localErrorCount: 0,
+    })
+  );
 });

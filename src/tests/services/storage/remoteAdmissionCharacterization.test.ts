@@ -2,22 +2,25 @@
 import 'fake-indexeddb/auto';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { A, B, clone, day, harnessState } from './dayRecordOutboxHarness';
+import { A, B, clone, day, harnessState, installOnlineDayHarness } from './dayRecordDaySupport';
 import * as firebase from 'firebase/firestore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
-import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import { resolveBlockingFieldShrinkages } from '@/services/repositories/dailyRecordFieldShrinkageGuard';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { runRemoteSaveIntegrityCheck } from '@/services/repositories/dailyRecordRemoteWriteController';
 import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
-import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import {
+  saveDetailed,
+  updatePartialDetailed,
+} from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { migrateLegacyData } from '@/services/repositories/dataMigration';
 import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
@@ -65,7 +68,6 @@ const paths = ['puntual', 'suscripción', 'rango', 'mantenimiento', 'JSON'] as c
 type Path = (typeof paths)[number];
 type ReadPath = Path | 'E' | 'A';
 const situations = [
-  'diaria',
   'optimista',
   'local nueva',
   'otro paciente',
@@ -81,13 +83,15 @@ const note = (record: DailyRecord | null | undefined) =>
 beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
-  localStorage.setItem('hhr_session_owner_v1', 'user:synthetic-admission');
+  localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-admission');
+  setSessionGeneration('user:synthetic-admission', 'user:synthetic-admission');
   clearPendingDailyRecordPatchesForTests();
   await hospitalDB.syncQueue.clear();
   await hospitalDB.dailyRecords.clear();
   h.remote = null;
   h.offline = false;
-  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  installOnlineDayHarness();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 afterEach(async () => {
@@ -101,34 +105,13 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-/**
- * A backup whose R4 holds another patient or episode, over a stored R4 whose handoff entries that
- * backup never read, is refused by the full-save note base guard (`fullSaveNoteBaseGuard`).
- */
-let backupReplacesOccupant = false;
-const backupReplacesOccupantIn = (situation: Situation) =>
-  situation === 'otro paciente' || situation === 'otro episodio';
-
 async function prepare(situation: Situation) {
-  backupReplacesOccupant = backupReplacesOccupantIn(situation);
   const base = day(DATE, {
     R4: A('R4', { pathology: 'Diagnóstico base', clinicalEpisodeId: 'ep_admission_a' }),
   });
   base.nursesDayShift = ['Local sintética'];
   await hospitalDB.dailyRecords.put(base);
   h.remote = clone(base);
-  if (situation === 'diaria') {
-    const task: SyncTask = {
-      opId: 'synthetic-admission-daily',
-      key: `daily:${DATE}`,
-      type: 'UPDATE_DAILY_RECORD',
-      status: 'PENDING',
-      payload: base,
-      timestamp: 1,
-      retryCount: 0,
-    };
-    await hospitalDB.syncQueue.add(task);
-  }
   if (situation === 'optimista' || situation === 'otro paciente' || situation === 'otro episodio') {
     registerPendingDailyRecordPatch(DATE, { 'beds.R4.pathology': Q });
   }
@@ -195,18 +178,15 @@ async function read(path: ReadPath, remote: DailyRecord): Promise<DailyRecord | 
   }
   if (path === 'rango') return (await syncRecordsRange(DATE, DATE))[0];
   if (path === 'mantenimiento') return (await hydrateRangeRecords(DATE, DATE))[0];
-  const hasPending = (await hospitalDB.syncQueue.count()) > 0;
-  const blocked = hasPending || backupReplacesOccupant;
   const result = await importDataJSONDetailed(
     new File([JSON.stringify({ [DATE]: remote })], 'synthetic.json', { type: 'application/json' })
   );
   expect(result).toEqual({
-    success: !blocked,
-    outcome: blocked ? 'blocked' : 'clean',
-    importedCount: blocked ? 0 : 1,
+    success: true,
+    outcome: 'clean',
+    importedCount: 1,
     repairedCount: 0,
     skippedEntries: [],
-    ...(hasPending ? { pendingDates: [DATE] } : {}),
   });
   return undefined; // Import returns counts, not a record or remote confirmation.
 }
@@ -250,56 +230,29 @@ for (const path of paths) {
       }
       const outcome =
         path === 'JSON'
-          ? backupReplacesOccupantIn(situation)
-            ? 'respaldo por comando; la guarda de base de nota lo rechaza'
-            : 'respaldo por comando; D3 rechaza días pendientes'
-          : situation === 'diaria'
-            ? 'conserva fila local y la devuelve'
-            : situation === 'local nueva'
-              ? `${path === 'rango' ? 'remoto' : 'local'} en fila y retorno (D1 pendiente)`
-              : situation === 'optimista'
-                ? `base durable; ${path === 'puntual' || path === 'suscripción' ? 'Q' : 'base'} para llamador`
-                : 'identidad y base remotas en fila y retorno';
+          ? 'respaldo en línea por autoridad; sin cola diaria'
+          : situation === 'local nueva'
+            ? 'remoto en fila y retorno'
+            : situation === 'optimista'
+              ? `base durable; ${path === 'puntual' || path === 'suscripción' ? 'Q' : 'base'} para llamador`
+              : 'identidad y base remotas en fila y retorno';
       it(`${situation}: ${outcome}; cola intacta`, async () => {
-        const { local, remote, tasks } = await prepare(situation);
+        const { remote, tasks } = await prepare(situation);
         const patchBefore = localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);
         const returned = await read(path, remote);
         const stored = await hospitalDB.dailyRecords.get(DATE);
         if (path === 'JSON') {
           expect(returned).toBeUndefined();
-          if (tasks.length || backupReplacesOccupant) {
-            expect(await hospitalDB.syncQueue.toArray()).toEqual(tasks);
-            expect(observed(stored)).toEqual(observed(local));
-          } else {
-            expect(observed(stored)).toEqual(observed(remote));
-            expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-              { origin: 'backup_restore' },
-            ]);
-          }
+          expect(observed(stored)).toEqual(observed(remote));
+          expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
           return;
         }
-        // Known-defect queue/patch invariants also run above without an expected-failure marker.
         expect(await hospitalDB.syncQueue.toArray()).toEqual(tasks);
         if (situation === 'optimista')
           expect(localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY)).toBe(patchBefore);
-        if (situation === 'diaria') {
-          expect(stored).toEqual(local);
-          expect(observed(returned)).toEqual(observed(local));
-          return;
-        }
         if (situation === 'local nueva') {
-          // Design steps 1/3 / D1: preserve the present per-path choice, pending product decision.
-          const expected = [
-            'puntual',
-            'suscripción',
-            'rango',
-            'mantenimiento',
-            'ACK readback',
-          ].includes(path)
-            ? remote
-            : local;
-          expect(observed(stored)).toEqual(observed(expected));
-          expect(observed(returned)).toEqual(observed(expected));
+          expect(observed(stored)).toEqual(observed(remote));
+          expect(observed(returned)).toEqual(observed(remote));
           return;
         }
         expect(observed(stored)).toEqual(observed(remote));
@@ -370,11 +323,11 @@ describe('transporte, estabilidad, CAS y retención en admisión remota', () => 
       let release!: () => void;
       let started = false;
       const gate = new Promise<void>(r => (release = r));
-      const original = firebase.getDoc;
+      const baseGetDoc = vi.mocked(firebase.getDoc).getMockImplementation()!;
       vi.mocked(firebase.getDoc).mockImplementationOnce(async (...args) => {
         started = true;
         await gate;
-        return original(...args);
+        return baseGetDoc(...args);
       });
       const pending = delayed === 'E' ? getForDateWithMeta(DATE, true) : getForDateWithMeta(DATE);
       await vi.waitFor(() => expect(started).toBe(true));
@@ -391,17 +344,17 @@ describe('transporte, estabilidad, CAS y retención en admisión remota', () => 
       const { remote } = await prepare('limpia');
       await read(path, remote);
       const base = (await hospitalDB.dailyRecords.get(DATE))!;
-      h.offline = true;
       const result = await updatePartialDetailed(
         DATE,
         { 'beds.R4.pathology': 'Diagnóstico editado sintético' },
         { authoringSession: captureAuthoringSession(), baseRecord: base }
       );
-      h.offline = false;
-      const tasks = await hospitalDB.syncQueue.toArray();
       expect(result.savedHere).toBe(true);
-      expect(tasks).toHaveLength(1);
-      expect(tasks[0].syncContract?.changedPaths).toEqual(['beds.R4.pathology']);
+      expect(result.state).toBe('confirmed');
+      expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R4.pathology).toBe(
+        'Diagnóstico editado sintético'
+      );
+      expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     });
   }
 
@@ -425,27 +378,6 @@ describe('transporte, estabilidad, CAS y retención en admisión remota', () => 
       ] as const) {
         expect(row).toHaveProperty(key, Reflect.get(remote, key));
       }
-    });
-  }
-
-  for (const path of ['suscripción', 'E'] as const) {
-    it(`daily holder ${path}`, async () => {
-      const { remote } = await prepare('diaria');
-      let result: DailyRecordReadResult | null | undefined;
-      if (path === 'E') result = await getForDateWithMeta(DATE, true);
-      else {
-        const stop = subscribeDetailed(DATE, r => (result = r));
-        wire.emit!(remote, false, { fromCache: false, hasPendingWrites: false });
-        await vi.waitFor(() => expect(result).toBeDefined());
-        stop();
-      }
-      // W14-H1B (SAVE-01): the held write declares no paths, so the server's day cannot be shown
-      // under it; the stored copy is kept and, not being the server's day, is not confirmed.
-      expect(result).toMatchObject({
-        serverConfirmed: false,
-        sourceOfTruth: 'local',
-        consistencyState: 'local_authoritative',
-      });
     });
   }
 
@@ -474,8 +406,6 @@ describe('transporte, estabilidad, CAS y retención en admisión remota', () => 
       expect(Object.keys(admittedRaw).sort()).toEqual(
         Object.keys(migrateLegacyData(raw, DATE)).sort()
       );
-      // The existing write command canonicalizes legacy shapes on main too.
-      // Use its idempotent schema for the transport assertion, without optional Rayen arrays.
       const remote = prepareDailyRecordForPersistence(migrateLegacyData(raw, DATE), DATE);
       delete remote.rayenSyncHistory;
       delete remote.rayenBedCollisionResolutions;
@@ -487,28 +417,26 @@ describe('transporte, estabilidad, CAS y retención en admisión remota', () => 
       expect(
         await resolveBlockingFieldShrinkages(DATE, base, { 'beds.R4.pathology': 'Dx' })
       ).toEqual([]);
-      h.offline = true;
-      await updatePartialDetailed(
-        DATE,
-        { 'beds.R4.pathology': 'Diagnóstico editado sintético' },
-        { authoringSession: captureAuthoringSession(), baseRecord: base }
-      );
-      h.offline = false;
-      const [task] = await hospitalDB.syncQueue.toArray();
       const writes: unknown[] = [];
       vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
         async ({ record }) => {
           writes.push(clone(record));
-          return { recordState: { record, lastUpdated: record.lastUpdated } } as never;
+          return {
+            recordState: { record, lastUpdated: record.lastUpdated, meta: { revision: 1 } },
+          } as never;
         }
       );
-      await createFirestoreSyncTransport().run(task);
+      const saved = await saveDetailed(base, base.lastUpdated, {
+        authoringSession: captureAuthoringSession(),
+      });
+      expect(saved.savedHere).toBe(true);
       expect(writes).toHaveLength(1);
       expect(
         Object.keys(writes[0] as Record<string, unknown>).filter(key => !(key in remote))
       ).toEqual([]);
       expect(writes[0]).not.toHaveProperty('rayenSyncHistory');
       expect(writes[0]).not.toHaveProperty('rayenBedCollisionResolutions');
+      expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     });
   }
 

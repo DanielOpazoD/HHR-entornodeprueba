@@ -8,20 +8,24 @@ import * as downloadBlobModule from '@/utils/downloadBlob';
  */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { A, E, clone, reconnect } from './dayRecordOutboxHarness';
 import {
+  A,
   B_AT,
   DATE,
+  E,
+  clone,
   local,
   queue,
   readStored,
   remote,
   remoteWrite,
   resetDay,
-  writeDay,
 } from './dayRecordDaySupport';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
+import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { exportDataJSONWithResult } from '@/services/exporters/exportService';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -106,17 +110,22 @@ it('keeps the fields when the day is read from the server', async () => {
   expect(medicalFields(await local())).toEqual(EXPECTED);
 });
 
-it('keeps the fields when a census edit merges over another session write', async () => {
-  const read = await readStored({ R4: signedA(), R6: E() });
-  await hospitalDB.dailyRecords.put(withOldFields(read));
+it('keeps the fields when a census edit rebases over another session write', async () => {
+  const read = withOldFields(await readStored({ R4: signedA(), R6: E() }));
+  await hospitalDB.dailyRecords.put(read);
   Object.assign(remote(), clone(OLD_DAY_FIELDS));
-  await writeDay({ 'beds.R6.pathology': 'Dx E corregido' });
   // Another session edits another field; the server keeps the old fields as they were.
   remoteWrite({ R4: signedA({ pathology: 'Dx A otro equipo' }), R6: E() }, B_AT);
   Object.assign(remote(), clone(OLD_DAY_FIELDS));
 
-  await reconnect();
+  const result = await updatePartialDetailed(
+    DATE,
+    { 'beds.R6.pathology': 'Dx E corregido' },
+    { authoringSession: captureAuthoringSession(), baseRecord: read }
+  );
 
+  expect(result.savedHere).toBe(true);
+  expect(result.state).toBe('confirmed');
   expect(remote().beds.R6.pathology).toBe('Dx E corregido');
   expect(remote().beds.R4.pathology).toBe('Dx A otro equipo');
   expect(medicalFields(remote())).toEqual(EXPECTED);
@@ -125,8 +134,9 @@ it('keeps the fields when a census edit merges over another session write', asyn
 });
 
 it('keeps the fields through a backup export and import', async () => {
-  const read = await readStored({ R4: signedA(), R6: E() });
-  await hospitalDB.dailyRecords.put(withOldFields(read));
+  const read = withOldFields(await readStored({ R4: signedA(), R6: E() }));
+  await hospitalDB.dailyRecords.put(read);
+  Object.assign(remote(), clone(OLD_DAY_FIELDS));
 
   expect((await exportDataJSONWithResult()).status).toBe('success');
   const text = await new Promise<string>(resolve => {
@@ -138,13 +148,17 @@ it('keeps the fields through a backup export and import', async () => {
   expect(medicalFields(exported[DATE])).toEqual(EXPECTED);
 
   await hospitalDB.dailyRecords.clear();
+  const saveSpy = vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable');
   const file = new File([JSON.stringify(exported)], 'respaldo-sintetico.json', {
     type: 'application/json',
   });
   expect(await importDataJSONDetailed(file)).toMatchObject({ success: true, importedCount: 1 });
 
+  expect(saveSpy).toHaveBeenCalledWith(
+    expect.objectContaining({ origin: 'backup_restore' }),
+    expect.any(Function)
+  );
   expect(medicalFields(await local())).toEqual(EXPECTED);
-  const [restore] = await queue();
-  expect(restore).toMatchObject({ origin: 'backup_restore' });
-  expect(medicalFields(restore.payload as DailyRecord)).toEqual(EXPECTED);
+  expect(medicalFields(remote())).toEqual(EXPECTED);
+  expect(await queue()).toEqual([]);
 });

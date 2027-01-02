@@ -9,7 +9,6 @@ import {
   getRecordForDateStrict as getRecordFromIndexedDB,
   saveRecordStrict as saveToIndexedDB,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask } from '@/services/storage/sync';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -72,12 +71,8 @@ describe('dailyRecordRepositoryWriteService field shrinkage telemetry', () => {
     );
 
     expect(result.state).toBe('confirmed');
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.objectContaining({ date: '2026-02-11' }),
-      expect.objectContaining({ origin: 'direct_queue' }),
-      expect.objectContaining({ preOutboxHoldReason: 'awaiting_remote_ack' })
-    );
     expect(updateRecordPartialToFirestore).toHaveBeenCalled();
+    expect(saveToIndexedDB).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-02-11' }));
   });
 
   it('blocks a suspicious diagnosis shrink when the remote token moved ahead', async () => {

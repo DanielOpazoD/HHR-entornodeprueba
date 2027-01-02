@@ -268,6 +268,9 @@ export const reconcileAuthorizedSessionOwner = (
     try {
       const { purgeExpiredRetainedSyncQueueTasks } = await import('./sessionSyncQueuePreservation');
       const purgedCount = await purgeExpiredRetainedSyncQueueTasks();
+      void import('@/services/storage/sync/cudyrArchiveOutbox')
+        .then(module => module.drainCudyrArchiveOutbox())
+        .catch(() => undefined);
       if (purgedCount > 0) {
         recordOperationalTelemetry({
           category: 'sync',

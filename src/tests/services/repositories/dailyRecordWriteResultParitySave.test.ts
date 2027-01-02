@@ -89,56 +89,48 @@ export const SAVE_CASES: Record<string, SaveCase> = {
       notaGuardada: 'NOTA SINTETICA A',
     },
   },
-  'sin red: el día completo queda en la cola': {
-    from: 'dailyRecordRemoteWriteController.ts (resolveRemoteWriteRecovery: retryable)',
+  'sin red: el día completo queda bloqueado sin guardar localmente': {
+    from: 'dailyRecordRemotePersistenceController.ts (online-first network failure)',
     answer: { kind: 'refuses', error: () => firestoreError('unavailable') },
     expected: {
-      vista: 'conserva la edición',
-      cuadro: 'local',
+      vista: 'vuelve al valor anterior',
+      cuadro: 'error',
       aviso:
-        'Guardado local pendiente: Los cambios se guardaron localmente y quedarán pendientes de sincronización.',
-      flujo: 'sigue',
-      repositorio: 'sigue',
+        'Guardado bloqueado: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      flujo:
+        'lanza DailyRecordWriteBlockedOutcomeError: Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+      repositorio: 'lanza Error: synthetic unavailable',
       ingreso: 'no aplica',
       confirmado: {
         cuadroYAviso: false,
         especialidad: 'no aplica',
       },
-      historico:
-        'lanza Error: Los cambios se guardaron localmente y quedaron pendientes de sincronización.',
-      rayen:
-        'lanza Error: Los cambios se guardaron localmente y quedaron pendientes de sincronización.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+      historico: 'lanza Error: synthetic unavailable',
+      rayen: 'lanza Error: synthetic unavailable',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
-  // Same disagreement as the edit's H1: the notice says «local» while the view reverts.
   'el servidor rechaza el día completo sin reintento': {
-    from: 'dailyRecordRemoteWriteController.ts (resolveRemoteWriteRecovery: no safe route)',
+    from: 'dailyRecordRemotePersistenceController.ts (online-first non-network failure)',
     answer: { kind: 'refuses', error: () => firestoreError('permission-denied') },
     expected: {
       vista: 'vuelve al valor anterior',
-      cuadro: 'local',
+      cuadro: 'error',
       aviso:
-        'Guardado local sin sincronización: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
+        'Guardado bloqueado: No fue posible confirmar el cambio en el servidor. Revisa el censo y reintenta.',
       flujo:
-        'lanza DailyRecordWriteBlockedOutcomeError: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
-      repositorio: 'sigue',
+        'lanza DailyRecordWriteBlockedOutcomeError: No fue posible confirmar el cambio en el servidor. Revisa el censo y reintenta.',
+      repositorio: 'lanza Error: synthetic permission-denied',
       ingreso: 'no aplica',
       confirmado: {
         cuadroYAviso: false,
         especialidad: 'no aplica',
       },
-      historico:
-        'lanza Error: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
-      rayen:
-        'lanza Error: Los cambios se guardaron localmente, pero la sincronización remota requiere revisión manual.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
-      notaGuardada: 'NOTA SINTETICA A',
+      historico: 'lanza Error: synthetic permission-denied',
+      rayen: 'lanza Error: synthetic permission-denied',
+      cola: {},
+      notaGuardada: 'NOCHE BASE',
     },
   },
   'el servidor usa un formato más nuevo que esta versión': {
@@ -240,28 +232,23 @@ export const SAVE_CASES: Record<string, SaveCase> = {
       notaGuardada: 'NOCHE BASE',
     },
   },
-  'respaldo importado: queda en la cola sin enviar': {
-    from: 'dailyRecordRepositoryWriteService.ts:195-214 (deferRemoteSync)',
+  'respaldo importado: se confirma directamente en el servidor': {
+    from: 'dailyRecordRepositoryWriteService.ts (online-first backup_restore)',
     backup: true,
     expected: {
       vista: 'no aplica: no pasa por el censo en pantalla',
       cuadro: 'no aplica',
-      aviso:
-        'Guardado local pendiente: Los cambios se guardaron localmente y quedarán pendientes de sincronización.',
+      aviso: 'Censo guardado: Los cambios quedaron confirmados en el servidor.',
       flujo: 'sigue',
       repositorio: 'sigue',
       ingreso: 'no aplica',
       confirmado: {
-        cuadroYAviso: false,
+        cuadroYAviso: true,
         especialidad: 'no aplica',
       },
-      historico:
-        'lanza Error: El censo quedó guardado localmente y está pendiente de confirmación en la nube. La información clínica no se aplicó; vuelve a sincronizar cuando termine el guardado.',
-      rayen:
-        'lanza Error: El censo quedó guardado localmente y está pendiente de confirmación en la nube. La información clínica no se aplicó; vuelve a sincronizar cuando termine el guardado.',
-      cola: {
-        'PENDING de quien editó': 1,
-      },
+      historico: 'lanza Error: No se confirmó la conciliación del censo histórico.',
+      rayen: 'sigue',
+      cola: {},
       notaGuardada: 'NOTA SINTETICA A',
     },
   },
@@ -273,7 +260,7 @@ const observeSave = async (testCase: SaveCase) => {
   const record = testCase.record?.() ?? edited();
   const run = testCase.backup
     ? {
-        result: await saveDay(record, { writeOrigin: 'backup_restore', deferRemoteSync: true }),
+        result: await saveDay(record, { writeOrigin: 'backup_restore' }),
         error: undefined,
         vista: 'no aplica: no pasa por el censo en pantalla',
         cuadro: 'no aplica',

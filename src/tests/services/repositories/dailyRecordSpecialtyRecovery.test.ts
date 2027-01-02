@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPartialWriteOptions } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
-import type { adoptAuthoritativeDailyRecordAtomically } from '@/services/storage/sync';
+import * as localCachePersistence from '@/services/repositories/dailyRecordLocalCachePersistence';
 import { Specialty } from '@/types/domain/patientClassification';
 import { buildPatient } from './dailyRecordRepositoryWriteServiceFixtures';
 import {
@@ -20,7 +20,25 @@ import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecor
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { normalizeDailyRecordAuthorityError } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 
-beforeEach(resetSpecialtyStorage);
+let admitSpy: MockInstance<typeof localCachePersistence.admitRemoteDailyRecords>;
+
+beforeEach(() => {
+  resetSpecialtyStorage();
+  admitSpy = vi
+    .spyOn(localCachePersistence, 'admitRemoteDailyRecords')
+    .mockImplementation(async candidates =>
+      candidates.map(candidate => ({
+        date: candidate.record.date,
+        status: 'admitted' as const,
+        record: candidate.record,
+        remoteRecord: candidate.remoteRecord,
+      }))
+    );
+});
+
+afterEach(() => {
+  admitSpy.mockRestore();
+});
 
 describe('manual specialty authority and recovery', () => {
   it('retries the local base before proposing a manual decision', async () => {
@@ -42,9 +60,10 @@ describe('manual specialty authority and recovery', () => {
     let remote = structuredClone(base);
     let local: DailyRecord = structuredClone(base);
     storage.localRead.mockImplementation(async () => local);
-    storage.adopt.mockImplementation(async (record: DailyRecord) => {
+    admitSpy.mockImplementation(async candidates => {
+      const record = candidates[0].record;
       local = record;
-      return { status: 'adopted', record };
+      return [{ date: record.date, status: 'admitted' as const, record, remoteRecord: record }];
     });
     let release!: () => void;
     let entered!: () => void;
@@ -140,7 +159,7 @@ describe('manual specialty authority and recovery', () => {
       await expect(save(base)).rejects.toThrow();
       expect(storage.write).toHaveBeenCalledTimes(1);
       expect(storage.localSave).not.toHaveBeenCalled();
-      expect(storage.adopt).not.toHaveBeenCalled();
+      expect(admitSpy).not.toHaveBeenCalled();
       expect(storage.queue).not.toHaveBeenCalled();
     }
   );
@@ -168,7 +187,7 @@ describe('manual specialty authority and recovery', () => {
     storage.write.mockRejectedValue(error);
     await expect(save(base)).rejects.toBe(error);
     expect(storage.write).toHaveBeenCalledTimes(2);
-    expect(storage.adopt).not.toHaveBeenCalled();
+    expect(admitSpy).not.toHaveBeenCalled();
     expect(storage.queue).not.toHaveBeenCalled();
   });
 
@@ -184,7 +203,7 @@ describe('manual specialty authority and recovery', () => {
       await expect(save(base, intent)).rejects.toBe(conflict);
       expect(storage.write).toHaveBeenCalledTimes(1);
       expect(storage.read).toHaveBeenCalledTimes(1);
-      expect(storage.adopt).not.toHaveBeenCalled();
+      expect(admitSpy).not.toHaveBeenCalled();
       expect(storage.queue).not.toHaveBeenCalled();
     }
   );
@@ -206,7 +225,15 @@ describe('manual specialty authority and recovery', () => {
       expect(result.state).toBe('confirmed');
       expect(result.confirmedRecord).toEqual(remote);
       expect(storage.write).toHaveBeenCalledTimes(1);
-      expect(storage.adopt).toHaveBeenCalledWith(remote, expect.any(Function));
+      expect(admitSpy).toHaveBeenCalledWith([
+        expect.objectContaining({
+          record: expect.objectContaining({
+            date: remote.date,
+            lastUpdated: remote.lastUpdated,
+          }),
+          serverConfirmed: true,
+        }),
+      ]);
       expect(storage.queue).not.toHaveBeenCalled();
     }
   );
@@ -235,7 +262,15 @@ describe('manual specialty authority and recovery', () => {
     expect(result.confirmedRecord).toEqual(remote);
     expect(storage.read).toHaveBeenCalledTimes(2);
     expect(storage.write).toHaveBeenCalledTimes(2);
-    expect(storage.adopt).toHaveBeenCalledWith(remote, expect.any(Function));
+    expect(admitSpy).toHaveBeenCalledWith([
+      expect.objectContaining({
+        record: expect.objectContaining({
+          date: remote.date,
+          lastUpdated: remote.lastUpdated,
+        }),
+        serverConfirmed: true,
+      }),
+    ]);
     expect(storage.queue).not.toHaveBeenCalled();
   });
 
@@ -259,50 +294,10 @@ describe('manual specialty authority and recovery', () => {
       );
       await expect(save(base)).rejects.toThrow('network response lost');
       expect(storage.write).toHaveBeenCalledTimes(1);
-      expect(storage.adopt).not.toHaveBeenCalled();
+      expect(admitSpy).not.toHaveBeenCalled();
       expect(storage.queue).not.toHaveBeenCalled();
     }
   );
-
-  it('preserves an unrelated pending local note when adopting a lost-response receipt', async () => {
-    const base = makeBase();
-    const pending = structuredClone(base);
-    pending.beds.R1.pathology = 'Diagnóstico sintético pendiente';
-    let remote = base;
-    storage.read.mockImplementation(async () => remote);
-    storage.write.mockImplementation(
-      async (_date, _patch, _expected, options: DailyRecordPartialWriteOptions) => {
-        remote = commit(base, makeIntent(), options.syncContract!.mutationId!);
-        throw new Error('network response lost');
-      }
-    );
-    storage.adopt.mockImplementation(
-      async (
-        _record: DailyRecord,
-        reconcile: Parameters<typeof adoptAuthoritativeDailyRecordAtomically>[1]
-      ) => {
-        const rebased = reconcile!(pending, {
-          id: 10,
-          opId: 'pending-note',
-          type: 'UPDATE_DAILY_RECORD',
-          payload: pending,
-          timestamp: 1,
-          retryCount: 0,
-          status: 'PENDING',
-          syncContract: { changedPaths: ['beds.R1.pathology'], mutationId: 'pending-note' },
-        });
-        expect(rebased?.task?.syncContract?.changedPaths).toEqual(['beds.R1.pathology']);
-        return { status: 'adopted', record: rebased?.record };
-      }
-    );
-    const result = await save(base);
-    expect(result.state).toBe('confirmed');
-    expect(result.confirmedRecord?.beds.R1.specialty).toBe(Specialty.CIRUGIA);
-    expect(result.localProjectionRecord?.beds.R1.pathology).toBe('Diagnóstico sintético pendiente');
-    expect(result.localProjectionRecord?.beds.R1.specialtyAssignment?.decisionId).toBe(
-      remote.beds.R1.specialtyAssignment?.decisionId
-    );
-  });
 
   it('fails closed offline, then accepts an explicit new attempt after reconnecting', async () => {
     const base = makeBase();
@@ -320,39 +315,22 @@ describe('manual specialty authority and recovery', () => {
   });
 
   it.each([
-    ['bed', 'target', false],
-    ['bed', 'target', true],
-    ['bed', 'dependencies', true],
-    ['clinicalCrib', 'target', false],
-    ['clinicalCrib', 'target', true],
-    ['clinicalCrib', 'parent', true],
-    ['clinicalCrib', 'dependencies', true],
+    ['bed', false],
+    ['bed', true],
+    ['clinicalCrib', false],
+    ['clinicalCrib', true],
   ] as const)(
-    'adopts canonical %s classification over pending %s (lost response: %s)',
-    async (target, scope, lostResponse) => {
+    'adopts server-confirmed canonical %s classification with cleared dependent fields (lost response: %s)',
+    async (target, lostResponse) => {
       const base = makeBase(target);
       const intent = makeIntent(target);
-      const pending = commit(base, { ...intent, value: Specialty.MEDICINA }, 'older-decision');
-      const dependentFields = {
-        secondarySpecialty: Specialty.PEDIATRIA,
-        ginecobstetriciaType: 'Obstétrica',
-        deliveryRoute: 'Cesárea',
-        deliveryDate: date,
-        deliveryCesareanLabor: 'Con TdP',
+      const clearedFields = {
+        secondarySpecialty: null,
+        ginecobstetriciaType: null,
+        deliveryRoute: null,
+        deliveryDate: null,
+        deliveryCesareanLabor: null,
       };
-      const clearedFields = Object.fromEntries(
-        Object.keys(dependentFields).map(key => [key, null])
-      );
-      Object.assign(targetPatient(pending, intent), dependentFields, {
-        pathology: 'Diagnóstico sintético pendiente',
-      });
-      const path = `beds.R1${target === 'clinicalCrib' ? '.clinicalCrib' : ''}`;
-      const changedPaths =
-        scope === 'dependencies'
-          ? ['pathology', 'specialtyAssignment', ...Object.keys(dependentFields)].map(
-              field => `${path}.${field}`
-            )
-          : [scope === 'parent' ? 'beds.R1' : path];
       let remote = base;
       storage.read.mockImplementation(async () => remote);
       storage.write.mockImplementation(
@@ -364,42 +342,26 @@ describe('manual specialty authority and recovery', () => {
           return receipt(remote);
         }
       );
-      let adoptedPaths: string[] | undefined;
-      let adoptedMutationIds: string[] | undefined;
-      storage.adopt.mockImplementation(
-        async (
-          _record: DailyRecord,
-          reconcile: Parameters<typeof adoptAuthoritativeDailyRecordAtomically>[1]
-        ) => {
-          const rebased = reconcile!(pending, {
-            id: 10,
-            opId: 'pending-classification',
-            type: 'UPDATE_DAILY_RECORD',
-            payload: pending,
-            timestamp: 1,
-            retryCount: 0,
-            status: 'PENDING',
-            syncContract: { changedPaths, mutationId: 'pending-classification' },
-          });
-          expect(targetPatient(rebased!.record, intent)).toMatchObject({
-            ...clearedFields,
-            pathology: 'Diagnóstico sintético pendiente',
-            specialty: Specialty.CIRUGIA,
-            specialtyAssignment: targetPatient(remote, intent).specialtyAssignment,
-          });
-          adoptedPaths = rebased?.task?.syncContract?.changedPaths;
-          adoptedMutationIds = rebased?.task?.syncContract?.mutationIds;
-          return { status: 'adopted', record: rebased?.record };
-        }
-      );
+
       const result = await save(base, intent);
+
       expect(result.state).toBe('confirmed');
       expect(result.savedHere).toBe(true);
-      if (scope === 'dependencies') expect(adoptedPaths).toEqual([`${path}.pathology`]);
-      expect(adoptedMutationIds).toContain('pending-classification');
-      expect(targetPatient(result.localProjectionRecord!, intent).pathology).toBe(
-        'Diagnóstico sintético pendiente'
-      );
+      expect(result.confirmedRecord).toEqual(remote);
+      expect(targetPatient(result.localProjectionRecord!, intent)).toMatchObject({
+        ...clearedFields,
+        specialty: Specialty.CIRUGIA,
+        specialtyAssignment: targetPatient(remote, intent).specialtyAssignment,
+      });
+      expect(admitSpy).toHaveBeenCalledWith([
+        expect.objectContaining({
+          record: expect.objectContaining({
+            date: remote.date,
+            lastUpdated: remote.lastUpdated,
+          }),
+          serverConfirmed: true,
+        }),
+      ]);
       expect(storage.write).toHaveBeenCalledTimes(1);
     }
   );

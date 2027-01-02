@@ -1,6 +1,5 @@
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { rayenSourceStateLabel } from '@/features/rayen-import/components/RayenConnectionMonitor';
-import { listQuarantinedOperations } from '@/features/rayen-import/components/localSyncPresentation';
 import { buildRayenSyncBarViewModel } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import type { RayenSyncBarViewModelInput } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import { rayenFailureReasonLabel } from '@/features/rayen-import/components/rayenSyncPresentation';
@@ -110,24 +109,6 @@ describe('syncTone', () => {
       expect(label.trim()).not.toBe('');
       expect(label).not.toMatch(FAILURE_WORDING);
     }
-  });
-
-  it('labels stopped sends with what happened, never as a bare error', () => {
-    const labels = (['conflict', 'authorization', 'validation', 'network', 'unknown'] as const).map(
-      category =>
-        listQuarantinedOperations([
-          {
-            id: 1,
-            type: 'UPDATE_DAILY_RECORD',
-            status: 'FAILED',
-            key: 'daily:2026-11-13',
-            lastErrorCategory: category,
-            retryCount: 1,
-            timestamp: 1,
-          },
-        ])[0].categoryLabel
-    );
-    for (const label of labels) expect(label).not.toMatch(FAILURE_WORDING);
   });
 });
 

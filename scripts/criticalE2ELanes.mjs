@@ -12,26 +12,19 @@ const partition = [
     'auth-login-resilience.spec.ts',
     'eloisa-day-bootstrap-critical.spec.ts',
     'bed-crib-lifecycle-critical.spec.ts',
-    'night-admission-sync-recovery-critical.spec.ts',
     'admit-edit-discharge-smoke.spec.ts',
     'legacy-firebase-compat.spec.ts',
     'auth-multi-tab-lock.spec.ts',
-    'pre-outbox-multitab.spec.ts',
     'authenticated-clinical-smoke.spec.ts',
     'census-specialty-save.spec.ts',
   ],
   [
-    'multiuser-offline-conflict.spec.ts',
     'clinical-document-ai-import.spec.ts',
     'census-persistence-reload.spec.ts',
     'rayen-mother-newborn-d1-discharge-critical.spec.ts',
     'critical-emulator.spec.ts',
   ],
-  [
-    'sync-conflict-resolution.spec.ts',
-    'rayen-delayed-health-preflight.spec.ts',
-    'release-role-smoke.spec.ts',
-  ],
+  ['rayen-delayed-health-preflight.spec.ts', 'release-role-smoke.spec.ts'],
 ];
 
 export const criticalLaneSpecs = (lane, root = process.cwd()) => {

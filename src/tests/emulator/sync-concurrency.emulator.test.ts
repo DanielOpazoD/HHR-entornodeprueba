@@ -40,7 +40,6 @@ import {
   saveRecord,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
-import { processSyncQueue } from '@/services/storage/sync';
 import {
   buildDetailedStaffingPatch,
   resolveDetailedStaffingState,
@@ -350,7 +349,7 @@ describe('Firestore emulator sync concurrency flow', () => {
     expect(hydratedLocal?.beds.R1.pathology).toBe('Puérpera');
   });
 
-  it('auto-merges a conflicted bed move and persists no duplicate patient after retry', async () => {
+  it('commits a bed move against fresh remote state and persists no duplicate patient', async () => {
     const date = CURRENT_RECORD_DATE;
     const staleBaseline = isoAt(date, '09:00:00');
     const remoteUpdated = isoAt(date, '10:00:00');
@@ -406,11 +405,10 @@ describe('Firestore emulator sync concurrency flow', () => {
       { authoringSession: captureAuthoringSession() }
     );
 
-    const localAfterConflict = await getRecordForDateStrict(date);
-    expect(localAfterConflict?.beds.R1.patientName).toBe('');
-    expect(localAfterConflict?.beds.R2.patientName).toBe('Paciente Movido');
-
-    await processSyncQueue();
+    const localAfterMove = await getRecordForDateStrict(date);
+    expect(localAfterMove?.beds.R1.patientName).toBe('');
+    expect(localAfterMove?.beds.R2.patientName).toBe('Paciente Movido');
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
 
     const persisted = await getRecordFromFirestore(date);
     expect(persisted?.beds.R1.patientName).toBe('');
@@ -425,7 +423,7 @@ describe('Firestore emulator sync concurrency flow', () => {
     expect(matchingBeds).toHaveLength(1);
   });
 
-  it('auto-merges a conflicted device retirement without reactivating the removed device', async () => {
+  it('commits a device retirement over a newer remote baseline without reactivating the removed device', async () => {
     const date = CURRENT_RECORD_DATE;
     const staleBaseline = isoAt(date, '09:00:00');
     const remoteUpdated = isoAt(date, '10:00:00');
@@ -480,11 +478,10 @@ describe('Firestore emulator sync concurrency flow', () => {
       { authoringSession: captureAuthoringSession() }
     );
 
-    const localAfterConflict = await getRecordForDateStrict(date);
-    expect(localAfterConflict?.beds.R1.devices).toEqual(['VVP#1']);
-    expect(localAfterConflict?.beds.R1.deviceDetails?.CVC?.removalDate).toBe(date);
-
-    await processSyncQueue();
+    const localAfterRetirement = await getRecordForDateStrict(date);
+    expect(localAfterRetirement?.beds.R1.devices).toEqual(['VVP#1']);
+    expect(localAfterRetirement?.beds.R1.deviceDetails?.CVC?.removalDate).toBe(date);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
 
     const persisted = await getRecordFromFirestore(date);
     expect(persisted?.beds.R1.devices).toEqual(['VVP#1']);

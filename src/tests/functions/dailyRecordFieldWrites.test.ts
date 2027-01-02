@@ -2,16 +2,10 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { Timestamp as AdminTimestamp } from 'firebase-admin/firestore';
 import { Timestamp as ClientTimestamp } from 'firebase/firestore';
-import {
-  fieldValueDigest as clientDigest,
-  isLastWrittenBy,
-  isWrittenElsewhereSince,
-  storedFieldWrites,
-} from '@/services/storage/sync/fieldWriteAttribution';
+import { fieldValueDigest as clientDigest } from '@/services/storage/sync/fieldValueDigest';
 
-// The server writes `meta.fieldWrites` (functions/lib/daily-record/dailyRecordFieldWrites.js) and the replay
-// reads it (fieldWriteAttribution.ts): both digest a stored value the same way, or no field is
-// ever credited to its own edit.
+// The server writes `meta.fieldWrites` (functions/lib/daily-record/dailyRecordFieldWrites.js) and
+// the client shares the same canonical digest (fieldValueDigest.ts).
 const require = createRequire(import.meta.url);
 type FieldWritesMap = {
   revision: number;
@@ -91,9 +85,6 @@ const serverWrite = (
     },
   };
 };
-
-const credit = (day: Day) =>
-  isLastWrittenBy(storedFieldWrites(day), 'beds.R1.pathology', ['m-P1'], day);
 
 describe('the field-write digest', () => {
   it.each([
@@ -221,7 +212,7 @@ describe('the map a write leaves', () => {
     // Under the Rayen fence the rules keep a client's direct write out of the bed tree.
     const fencedFirst = serverWrite(
       undefined,
-      record('NEUMONIA'),
+      Object.assign(record('NEUMONIA'), { night: 'NOCHE' }),
       ['beds.R1.pathology', 'night'],
       2,
       'm-P1',
@@ -231,8 +222,8 @@ describe('the map a write leaves', () => {
     const direct = { ...fencedFirst, lastUpdated: '2026-11-18T12:00:00.000Z' };
     const fencedNext = serverWrite(
       direct,
-      record('NEUMONIA', 'Grave'),
-      ['beds.R1.status'],
+      Object.assign(record('NEUMONIA'), { night: 'NOCHE' }),
+      ['beds.R2.status'],
       3,
       'm-P2',
       'c-P2',
@@ -241,9 +232,9 @@ describe('the map a write leaves', () => {
     const map = fencedNext.meta?.fieldWrites as FieldWritesMap;
     expect(map).toMatchObject({ fenced: true, outsideBedsIncompleteThrough: 2 });
     expect(map.incompleteThrough).toBeUndefined();
-    const writes = storedFieldWrites(fencedNext);
-    expect(isLastWrittenBy(writes, 'beds.R1.pathology', ['m-P1'], fencedNext)).toBe(true);
-    expect(isLastWrittenBy(writes, 'night', ['m-P1'], fencedNext)).toBe(false);
+    const author = { mutationId: 'm-P1', uid: 'u-c-P1', clientId: 'c-P1' };
+    expect(isStillWrittenBy(fencedNext, { 'beds.R1.pathology': 'NEUMONIA' }, author)).toBe(true);
+    expect(isStillWrittenBy(fencedNext, { night: 'NOCHE' }, author)).toBe(false);
     // Without the fence at either write, the direct write may have changed any field.
     for (const [before, now] of [
       [true, false],
@@ -262,15 +253,15 @@ describe('the map a write leaves', () => {
           ),
           lastUpdated: '2026-11-18T12:00:00.000Z',
         },
-        record('NEUMONIA', 'Grave'),
-        ['beds.R1.status'],
+        record('NEUMONIA'),
+        ['beds.R2.status'],
         3,
         'm-P2',
         'c-P2',
         now
       );
       expect((unfenced.meta?.fieldWrites as FieldWritesMap).incompleteThrough).toBe(2);
-      expect(credit(unfenced)).toBe(false);
+      expect(isStillWrittenBy(unfenced, { 'beds.R1.pathology': 'NEUMONIA' }, author)).toBe(false);
     }
   });
 
@@ -317,101 +308,6 @@ describe('the fields a whole-day save changes', () => {
         { at: new Date(1_763_000_000_000) }
       )
     ).toEqual([]);
-  });
-});
-
-describe('the replay’s reading of the map', () => {
-  /** P1's diagnosis (revision 2), then P2's status (revision 3). */
-  const stored = () =>
-    serverWrite(
-      serverWrite(undefined, record('NEUMONIA'), ['beds.R1.pathology'], 2, 'm-P1', 'c-P1'),
-      record('NEUMONIA', 'Grave'),
-      ['beds.R1.status'],
-      3,
-      'm-P2',
-      'c-P2'
-    );
-  const credited = (day: Day, path = 'beds.R1.pathology', ids = ['m-P1']) =>
-    isLastWrittenBy(storedFieldWrites(day), path, ids, day);
-
-  it('credits a field to its own earlier edit after another computer wrote another field', () => {
-    const day = stored();
-    expect(credited(day)).toBe(true);
-    expect(credited(day, 'beds.R1.status')).toBe(false);
-    expect(credited(day, 'beds.R1.pathology', ['m-other'])).toBe(false);
-  });
-
-  it('does not credit a field whose value no longer matches its digest', () => {
-    const day = stored();
-    day.beds.R1.pathology = 'OTRO';
-    expect(credited(day)).toBe(false);
-  });
-
-  it('does not credit a field after a write the map may have missed, even with the same text', () => {
-    // A direct client write puts another text and the first one back; then a server write.
-    const direct = { ...stored(), lastUpdated: '2026-11-18T12:00:00.000Z' };
-    expect(credited(direct)).toBe(false);
-    const next = serverWrite(direct, record('NEUMONIA', 'Estable'), ['beds.R1.status'], 4, 'm-P3');
-    expect(credited(next)).toBe(false);
-    // A later edit of P1 is credible again.
-    const own = serverWrite(
-      next,
-      record('NEUMONIA 2', 'Estable'),
-      ['beds.R1.pathology'],
-      5,
-      'm-P1b'
-    );
-    expect(credited(own, 'beds.R1.pathology', ['m-P1b'])).toBe(true);
-  });
-
-  it('does not take an identifier a non-recording write inherited as its own', () => {
-    // A CUDYR adjustment keeps `lastMutationId` and names its own field.
-    const before = stored();
-    const stamp = new AdminTimestamp(1_763_000_500, 0);
-    const adjusted = {
-      ...before,
-      lastUpdated: stamp,
-      meta: { ...before.meta, revision: 4, updatedAt: stamp, lastChangedPaths: ['beds.R1.status'] },
-    };
-    expect(credited(adjusted, 'beds.R1.status', ['m-P2'])).toBe(false);
-  });
-
-  it('tells another computer’s write after the revision a field was read at', () => {
-    const writes = storedFieldWrites(stored());
-    const elsewhere = (path: string, seen: number, ids: string[] = [], client?: string) =>
-      isWrittenElsewhereSince(writes, path, seen, ids, client);
-    expect(elsewhere('beds.R1.status', 1)).toBe(true);
-    expect(elsewhere('beds.R1.status', 3)).toBe(false);
-    expect(elsewhere('beds.R1.status', 1, ['m-P2'])).toBe(false);
-    expect(elsewhere('beds.R1.status', 1, [], 'c-P2')).toBe(false);
-    expect(elsewhere('beds.R1', 1)).toBe(true);
-    expect(elsewhere('beds.R1.status.detail', 1)).toBe(false);
-  });
-
-  it('reads a day saved before the map by its last write, as before', () => {
-    const stamp = new ClientTimestamp(1_763_000_000, 0);
-    const day = {
-      ...record('NEUMONIA'),
-      lastUpdated: stamp,
-      meta: {
-        revision: 2,
-        updatedAt: stamp,
-        lastMutationId: 'm-P1',
-        lastChangedPaths: ['beds.R1.pathology'],
-      },
-    };
-    expect(storedFieldWrites(day)).toEqual([
-      {
-        path: 'beds.R1.pathology',
-        revision: 2,
-        mutationId: 'm-P1',
-        clientId: undefined,
-        digest: clientDigest('NEUMONIA'),
-        credible: true,
-      },
-    ]);
-    expect(credited(day)).toBe(true);
-    expect(credited({ ...day, lastUpdated: '2026-11-18T12:00:00.000Z' })).toBe(false);
   });
 });
 
@@ -597,8 +493,6 @@ describe('the server’s reading of the map (a replay of an edit already stored)
       for (const id of ['m-P1', 'm-P2']) {
         const server = stillWritten(day, [path], P1(id));
         expect(server, `${path} by ${id}`).toBe(id === 'm-P1' && credited[path] === true);
-        // Never more than the replay credits by the same map.
-        if (server) expect(isLastWrittenBy(storedFieldWrites(day), path, [id], day)).toBe(true);
       }
   });
 

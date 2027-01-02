@@ -17,18 +17,16 @@ import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCal
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { processSyncQueue } from '@/services/storage/sync';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import { createDailyRecordWriteAuthorityFunctions } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
 // Bind SDK/auth per async writer; a mutable global DB would mix the two devices mid-write.
-const { scope, queueControl, transport } = await vi.hoisted(async () => {
+const { scope, transport } = await vi.hoisted(async () => {
   const { AsyncLocalStorage } = await import('node:async_hooks');
   return {
     transport: { reject: '', attempts: 0, transactionFailures: 0, transactionAttempts: 0 },
-    queueControl: { online: false },
     scope: new AsyncLocalStorage<{ db: unknown; uid: string; role: string }>(),
   };
 });
@@ -80,16 +78,6 @@ setEmulatorFirebaseBinding({
 });
 
 vi.unmock('@/services/repositories/dailyRecordPort');
-vi.mock('@/services/storage/sync/browserSyncRuntime', async importOriginal => {
-  const actual =
-    await importOriginal<typeof import('@/services/storage/sync/browserSyncRuntime')>();
-  return {
-    createBrowserSyncRuntime: () => ({
-      ...actual.createBrowserSyncRuntime(),
-      isOnline: () => queueControl.online,
-    }),
-  };
-});
 
 export { transport };
 export const date = getTodayISO();
@@ -255,7 +243,6 @@ export const describeMissingRemoteDay = (
       };
     }, 90_000);
     beforeEach(async () => {
-      queueControl.online = false;
       transport.reject = '';
       transport.attempts = 0;
       transport.transactionFailures = 0;
@@ -355,41 +342,19 @@ export const missingRemoteDayMatrix = (
             baseRecord: baseRecord(),
           })
         );
-        const queue = await hospitalDB.syncQueue.toArray();
-        const before = (await h.admin.doc(dayPath).get()).data();
-        queueControl.online = true;
-        await actor('B', () => processSyncQueue());
-        const after = (await h.admin.doc(dayPath).get()).data();
-        expect(result.state).not.toBe('confirmed');
-        expect(before).toBeUndefined();
-        expect(queue).toMatchObject([
-          {
-            status: 'PENDING',
-            payload: { date, beds: { R2: { clinicalEpisodeId: 'synthetic-episode-R2' } } },
-          },
-        ]);
-        if (role === 'doctor_urgency') {
-          expect(after).toBeUndefined();
-          expect(await hospitalDB.syncQueue.toArray()).toMatchObject([{ status: 'FAILED' }]);
-        } else {
-          expect(after?.date).toBe(date);
-          expect(Object.keys(after?.beds ?? {}).sort()).toEqual(
-            Object.keys(baseRecord().beds).sort()
-          );
-          expect(Object.keys(after ?? {}).some(key => key.includes('.'))).toBe(false);
-          expect(await hospitalDB.syncQueue.count()).toBe(0);
-        }
+        const remote = (await h.admin.doc(dayPath).get()).data();
         const otherDevice = await actor('A', () =>
           getRecordFromFirestore(date, { source: 'server' })
         );
-        if (role === 'doctor_urgency') expect(otherDevice).toBeNull();
-        else {
-          expect(otherDevice?.beds.R2.clinicalEpisodeId).toBe('synthetic-episode-R2');
-          if (label === 'bed') expect(otherDevice?.beds.R1.pathology).toBe('EDITADO');
-          if (label === 'day') expect(otherDevice?.handoffNovedadesDayShift).toBe('EDITADO');
-          if (label === 'staff') expect(otherDevice?.nursesDayShift).toContain('ENFERMERA NUEVA');
-        }
-        expect(result.savedHere).toBe(true);
+        expect(result).toMatchObject({
+          state: 'not_saved',
+          reason: 'blocked',
+          savedHere: false,
+        });
+        expect(remote).toBeUndefined();
+        expect(otherDevice).toBeNull();
+        expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+        expect(await hospitalDB.dailyRecords.get(date)).toEqual(baseRecord());
       });
     }
   }

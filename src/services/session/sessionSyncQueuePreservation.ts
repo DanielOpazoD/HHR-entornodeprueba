@@ -7,57 +7,20 @@ import {
 import { dispatchDailyRecordStoreChanged } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import { sessionClosedTaskState } from '@/services/storage/sync/syncQueueTaskFactory';
 import {
-  holdsDailyRecordProjection,
-  purgeExpiredRetainedSyncQueueTasks as purgeExpiredInQuarantine,
-  RETAINED_SYNC_QUEUE_TTL_MS,
-} from '@/services/storage/sync/dexieSyncQueueQuarantine';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
+  CUDYR_ARCHIVE_RETENTION_TTL_MS,
+  markOwnedCudyrArchivesRetained,
+  purgeExpiredCudyrArchiveTasks,
+} from '@/services/storage/sync/cudyrArchiveOutbox';
 
-export { RETAINED_SYNC_QUEUE_TTL_MS };
-
-/** A whole-day write that still holds the stored day, whose copy logout clears. */
-const holdsClearedDay = (task: SyncTask): boolean => {
-  const date = (task.payload as { date?: unknown } | null | undefined)?.date;
-  return typeof date === 'string' && holdsDailyRecordProjection(task, date);
-};
+export const RETAINED_SYNC_QUEUE_TTL_MS = CUDYR_ARCHIVE_RETENTION_TTL_MS;
 
 /**
- * Purges retained tasks from closed sessions that exceeded the 72 h TTL so
- * uncollected clinical payloads never linger indefinitely on shared PCs.
+ * Purges retained ARCHIVE_CUDYR captures from closed sessions that exceeded the 72 h TTL.
  */
 export const purgeExpiredRetainedSyncQueueTasks = async (now = Date.now()): Promise<number> => {
   await ensureDbReady();
-  return purgeExpiredInQuarantine(now);
-};
-
-/**
- * Keep owned edits recoverable after logout, without allowing the next actor to publish them.
- * Every day write, of any owner, loses its stored copy with the days: it is released and blocked,
- * with no attempt left to continue, so no session reads, absorbs or publishes it as that day again
- * and its owner finds it ready for review (subject to the 72 h retention TTL).
- */
-const preserveSessionSyncQueue = async (
-  ownerKey: string | null,
-  now = Date.now()
-): Promise<void> => {
-  await purgeExpiredInQuarantine(now);
-  for (const task of await hospitalDB.syncQueue.toArray()) {
-    if (task.id === undefined || task.status === 'RETIRED') continue;
-    const owned = !task.ownerKey || task.ownerKey === ownerKey;
-    const releases = holdsClearedDay(task);
-    if (!owned && !releases) continue;
-    const transitionsToClosed = task.status === 'PENDING' || task.status === 'PROCESSING';
-    await hospitalDB.syncQueue.update(task.id, {
-      ...(releases ? { projectionReleased: true as const } : {}),
-      // Unattributed legacy work is not silently adopted by the person signing in next.
-      ...(owned ? { ownerKey: task.ownerKey || `unattributed:${task.opId}` } : {}),
-      // Repeated closures must not extend the retention of a blocked task.
-      ...(transitionsToClosed ? sessionClosedTaskState() : {}),
-      retainedAt: transitionsToClosed ? now : (task.retainedAt ?? now),
-    });
-  }
+  return purgeExpiredCudyrArchiveTasks(now);
 };
 
 const USER_SCOPED_SETTINGS_KEYS = [
@@ -67,43 +30,29 @@ const USER_SCOPED_SETTINGS_KEYS = [
 ] as const;
 
 /**
- * Clears every stored day, audit log, local error log and user-scoped settings while keeping
- * recent unsent queue work recoverable (up to 72 h), in one transaction when IndexedDB is active:
- * either all commit or none does. Any failure fails the logout, keeping the next person out until
- * retry succeeds.
+ * Clears local read cache (`dailyRecords`), audit logs, local error logs, and user-scoped settings
+ * (including encrypted session drafts) on logout while preserving owner-scoped `ARCHIVE_CUDYR`
+ * outbox snapshots up to 72 h so immutable CUDYR captures are never lost on shared workstations.
  */
 export const clearSessionDailyRecords = async (ownerKey: string | null): Promise<void> => {
   try {
     await ensureDbReady();
     if (isDatabaseInFallbackMode()) {
-      // No transaction spans the fallback store. Days go first: patient data leaves this browser
-      // even if the queue step fails, and a failed clear has not changed the queue. The failed
-      // cleanup stands this document's queue worker down until this step succeeds on retry.
       localPersistence.records.clear();
       USER_SCOPED_SETTINGS_KEYS.forEach(key => localPersistence.settings.save(key, null));
-      await hospitalDB.transaction(
-        'rw',
-        hospitalDB.syncQueue,
-        hospitalDB.auditLogs,
-        hospitalDB.errorLogs,
-        async () => {
-          await preserveSessionSyncQueue(ownerKey);
-          await hospitalDB.auditLogs.clear();
-          await hospitalDB.errorLogs.clear();
-        }
-      );
+      await purgeExpiredCudyrArchiveTasks();
+      await markOwnedCudyrArchivesRetained(ownerKey);
+      await hospitalDB.transaction('rw', hospitalDB.auditLogs, hospitalDB.errorLogs, async () => {
+        await hospitalDB.auditLogs.clear();
+        await hospitalDB.errorLogs.clear();
+      });
     } else {
+      await purgeExpiredCudyrArchiveTasks();
+      await markOwnedCudyrArchivesRetained(ownerKey);
       await hospitalDB.transaction(
         'rw',
-        [
-          hospitalDB.dailyRecords,
-          hospitalDB.auditLogs,
-          hospitalDB.errorLogs,
-          hospitalDB.settings,
-          hospitalDB.syncQueue,
-        ],
+        [hospitalDB.dailyRecords, hospitalDB.auditLogs, hospitalDB.errorLogs, hospitalDB.settings],
         async () => {
-          await preserveSessionSyncQueue(ownerKey);
           await hospitalDB.dailyRecords.clear();
           await hospitalDB.auditLogs.clear();
           await hospitalDB.errorLogs.clear();
