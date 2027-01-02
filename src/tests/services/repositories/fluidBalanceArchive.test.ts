@@ -6,6 +6,7 @@ const firestore = vi.hoisted(() => ({
   doc: vi.fn((_db: unknown, path: string, id: string) => ({ path: `${path}/${id}` })),
   getDoc: vi.fn(),
   setDoc: vi.fn(),
+  runTransaction: vi.fn(),
   serverTimestamp: vi.fn(() => 'SERVER_TIME'),
 }));
 vi.mock('firebase/firestore', async importOriginal => ({
@@ -15,12 +16,15 @@ vi.mock('firebase/firestore', async importOriginal => ({
 
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import {
+  addManualDiuresis,
   extendWithSavedDays,
   groupCompleteFluidDays,
+  mergeManualDiuresis,
   readingFromSavedDays,
   readSavedFluidBalance,
   saveFluidBalanceReading,
   savePatientWeight,
+  voidManualDiuresis,
   type StoredFluidBalance,
 } from '@/services/repositories/fluidBalanceArchive';
 
@@ -41,6 +45,7 @@ const stored = (over: Partial<StoredFluidBalance> = {}): StoredFluidBalance => (
   days: {},
   unread: 0,
   weightKg: null,
+  manual: [],
   ...over,
 });
 const midnight = (day: string) => Date.parse(`${day}T00:00:00Z`);
@@ -215,6 +220,7 @@ describe('fluid balance archive', () => {
       days: day('2026-03-10', [RECORD]),
       weightKg: 70,
       unread: 0,
+      manual: [],
     });
     firestore.getDoc.mockReturnValue(new Promise(() => undefined));
     await expect(readSavedFluidBalance('900305', adapter, 5)).rejects.toThrow('no respondió');
@@ -231,5 +237,69 @@ describe('fluid balance archive', () => {
       },
       { mergeFields: ['weightKg', 'encounterId', 'updatedAt', 'updatedBy'] },
     ]);
+  });
+});
+
+describe('diuresis added in HHR', () => {
+  const at = Date.parse('2026-03-10T14:00:00Z');
+  const entry = { at, ml: 300, createdAt: 'T', createdBy: 'user_nurse' };
+  const set = vi.fn();
+  const inServer = (manual?: Record<string, unknown>) =>
+    firestore.runTransaction.mockImplementation((_db, run) =>
+      run({ get: async () => ({ data: () => manual && { manual } }), set })
+    );
+  beforeEach(() => {
+    set.mockReset();
+    setFirestoreEnabled(true);
+  });
+
+  it('writes only its own entry, signed, and returns every one', async () => {
+    inServer({ b: { ...entry, at: at + 1 } });
+    const found = await addManualDiuresis('900401', { id: 'a', at, ml: 300 }, adapter);
+    expect(found).toEqual([
+      { id: 'b', at: at + 1, ml: 300, isVoided: false },
+      { id: 'a', at, ml: 300, isVoided: false },
+    ]);
+    const [, data, options] = set.mock.calls[0]!;
+    expect(data).toMatchObject({
+      encounterId: '900401',
+      manualId: 'a',
+      manual: { a: { at, ml: 300, createdAt: 'SERVER_TIME', createdBy: 'user_nurse' } },
+    });
+    expect(options.mergeFields).toEqual([
+      'manual.a.at',
+      'manual.a.ml',
+      'manual.a.createdAt',
+      'manual.a.createdBy',
+      'manualId',
+      'encounterId',
+      'updatedAt',
+      'updatedBy',
+    ]);
+  });
+
+  it('changes nothing when what it repeats did arrive', async () => {
+    inServer({ a: entry });
+    expect(await addManualDiuresis('900402', { id: 'a', at, ml: 300 }, adapter)).toHaveLength(1);
+    inServer({ a: { ...entry, voidedAt: 'T', voidedBy: 'user_admin' } });
+    expect(await voidManualDiuresis('900402', 'a', adapter)).toMatchObject([{ isVoided: true }]);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('voids without erasing, and says when it could not', async () => {
+    inServer({ a: entry });
+    expect(await voidManualDiuresis('900403', 'a', adapter)).toMatchObject([{ isVoided: true }]);
+    expect(set.mock.calls[0]![1].manual).toEqual({
+      a: { voidedAt: 'SERVER_TIME', voidedBy: 'user_nurse' },
+    });
+    firestore.runTransaction.mockRejectedValue(new Error('unavailable'));
+    await expect(voidManualDiuresis('900403', 'a', adapter)).rejects.toThrow('unavailable');
+  });
+
+  it('joins two readings in any order without bringing back a voided one', () => {
+    const a = { id: 'a', at, ml: 300, isVoided: false };
+    const gone = { ...a, isVoided: true };
+    expect(mergeManualDiuresis([a], [gone])).toEqual([gone]);
+    expect(mergeManualDiuresis([gone], [a])).toEqual([gone]);
   });
 });

@@ -12,7 +12,9 @@ import {
   type StoredFluidBalance,
 } from '@/services/repositories/fluidBalanceArchive';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
+import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { canSaveFluidBalance } from '@/shared/access/operationalAccessPolicy';
+import { keepManualDiuresis } from './useManualDiuresis';
 
 export type FluidBalanceState =
   | { phase: 'idle' | 'loading' }
@@ -25,6 +27,8 @@ export type FluidBalanceState =
       /** Eloísa is still being read, or why it could not be. */
       reading?: boolean;
       failure?: string;
+      /** What HHR keeps could not be read: what was added by hand may be missing. */
+      lacksSaved?: boolean;
     } & FluidBalanceReading);
 
 const isEncounter = (encounterId: string | undefined): encounterId is string =>
@@ -90,18 +94,28 @@ export const useFluidBalance = ({
 
       let live: FluidBalanceReading | null = null;
       let kept: StoredFluidBalance | null = null;
+      let lacksSaved = false;
       const showSaved = (stored: StoredFluidBalance | null, rest: object): boolean => {
         const saved = readingFromSavedDays(stored, censusDate);
         if (saved) settle({ phase: 'ready', lookbackDays, ...saved, ...rest });
         return saved !== null;
       };
       const showLive = (reading: FluidBalanceReading, stored: StoredFluidBalance | null) =>
-        settle({ phase: 'ready', lookbackDays, ...extendWithSavedDays(reading, stored) });
+        settle({
+          phase: 'ready',
+          lookbackDays,
+          lacksSaved,
+          ...extendWithSavedDays(reading, stored),
+        });
       const saved = readSavedFluidBalance(encounterId)
-        .catch(() => null)
+        .catch(() => {
+          lacksSaved = isFirestoreEnabled();
+          return null;
+        })
         .then(stored => {
           kept = stored;
           if (!isShown()) return stored;
+          if (stored) keepManualDiuresis(encounterId, stored.manual);
           if (stored && !unsaved.has(encounterId)) {
             weights.set(encounterId, stored.weightKg);
             announceWeights();

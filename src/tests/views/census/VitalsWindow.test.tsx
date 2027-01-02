@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { vitalsControls } from '@/tests/support/vitalsWindow';
-import { getDoc, setDoc } from 'firebase/firestore';
+import { getDoc, runTransaction, setDoc } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -674,6 +674,122 @@ describe('fluid balance read from Eloísa', () => {
       await act(async () => press('Reintentar'));
       expect(screen.queryByRole('alert')).toBeNull();
       expect(writes().at(-1)).toMatchObject({ encounterId: '142056', weightKg: 71 });
+    });
+
+    describe('diuresis added by hand', () => {
+      const manual: Record<string, Record<string, unknown>> = {};
+      beforeEach(() => {
+        for (const id of Object.keys(manual)) delete manual[id];
+        keep(null);
+        vi.mocked(runTransaction)
+          .mockReset()
+          .mockImplementation((async (
+            _db: unknown,
+            run: (transaction: unknown) => Promise<unknown>
+          ) =>
+            run({
+              get: async () => ({ data: () => ({ manual: { ...manual } }) }),
+              set: (_ref: unknown, data: { manual: typeof manual }) =>
+                Object.entries(data.manual).forEach(([id, fields]) => {
+                  manual[id] = { ...manual[id], ...fields, voidedAt: fields.voidedBy };
+                }),
+            })) as never);
+      });
+      const fill = (day: string, time: string, volume: string) => {
+        press('Agregar diuresis');
+        const form = within(screen.getByRole('form', { name: 'Agregar diuresis' }));
+        fireEvent.change(form.getByLabelText('Fecha'), { target: { value: day } });
+        fireEvent.change(form.getByLabelText('Hora'), { target: { value: time } });
+        fireEvent.change(form.getByLabelText(/^Diuresis/), { target: { value: volume } });
+        press('Guardar');
+      };
+
+      it('adds it to the total, marks where it comes from and takes it off on request', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142060');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        vi.mocked(runTransaction).mockRejectedValueOnce(new Error('unavailable'));
+        fill('2026-03-10', '16:00', '320');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar');
+        expect(total('Diuresis')).toBe('Diuresis250ml');
+        press('Guardar');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
+        expect(screen.queryByRole('form', { name: 'Agregar diuresis' })).toBeNull();
+        expect(panel()).toHaveTextContent('incluye 320 ml agregados en HHR');
+        press(/^10-03 Día/);
+        press('Quitar 320 ml de las 16:00');
+        expect(total('Diuresis')).toBe('Diuresis570ml');
+        press('Sí');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis250ml'));
+        expect(panel()).not.toHaveTextContent('agregados en HHR');
+      });
+
+      it('shows it when Eloísa cannot be read and says so', async () => {
+        answerAsExtension({ entries: [] }, []);
+        openAs('nurse_hospital', '142061');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Actualiza la extensión');
+        fill('2026-03-10', '16:00', '320');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis320ml'));
+        expect(screen.getByText(/Solo se muestra lo agregado en HHR\.$/)).toBeVisible();
+      });
+
+      it('warns of one that looks like another of Eloísa, and drops the warning with it', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142064');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        press(/^10-03/);
+        const [hour, minute] = panel()
+          .textContent!.match(/(\d\d):(\d\d) Diuresis/)!
+          .slice(1);
+        const near = `${hour}:${minute === '00' ? '20' : '00'}`;
+        fill('2026-03-10', near, '250');
+        expect(await screen.findByText(/^Posible duplicado: 250 ml/)).toHaveTextContent(
+          `a las ${near} (HHR) y a las ${hour}:${minute} (Eloísa)`
+        );
+        press(/^Quitar 250 ml/);
+        press('Sí');
+        await waitFor(() => expect(screen.queryByText(/^Posible duplicado/)).toBeNull());
+      });
+
+      it('says when it was saved outside the period on screen', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142062');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        press('24 h');
+        fill('2026-03-08', '16:00', '1.200');
+        expect(
+          await screen.findByText(
+            'Guardada: 1.200 ml el 08-03 a las 16:00. Está fuera del período en pantalla.'
+          )
+        ).toBeVisible();
+      });
+
+      it('never saves the hour shown before one typed wrong', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142065');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        vi.mocked(runTransaction).mockRejectedValueOnce(new Error('unavailable'));
+        fill('2026-03-10', '16:00', '320');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar');
+        vi.mocked(runTransaction).mockClear();
+        fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '29:70' } });
+        fireEvent.blur(screen.getByLabelText('Hora'));
+        press('Guardar');
+        await act(async () => undefined);
+        expect(runTransaction).not.toHaveBeenCalled();
+        expect(screen.getByRole('form', { name: 'Agregar diuresis' })).toBeVisible();
+      });
+
+      it('lets others read it and not change it', async () => {
+        keep({ manual: { x: { at: Date.parse('2026-03-10T16:00:00Z'), ml: 320 } } });
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('viewer', '142063');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
+        expect(screen.queryByRole('button', { name: 'Agregar diuresis' })).toBeNull();
+        press(/^10-03 Día/);
+        expect(screen.getByText('HHR')).toBeVisible();
+        expect(screen.queryByRole('button', { name: /^Quitar/ })).toBeNull();
+      });
     });
 
     it.each(['nurse_hospital', 'viewer'] as const)(

@@ -54,6 +54,10 @@ interface FluidPeriodInput {
 
 const midnight = (day: string | undefined): number => Date.parse(`${day}T00:00:00Z`);
 
+/** The balance day of a census closes the next morning, when its night ends. */
+export const balanceCloseOf = (censusDate: string, dayHours: VitalsDayHours): number =>
+  midnight(censusDate) + DAY_MS + dayHours.day * HOUR_MS;
+
 /** Days to ask Eloísa for. Only the whole stay or chosen dates need more than the usual week. */
 export const resolveFluidLookback = ({
   period,
@@ -167,8 +171,7 @@ export const buildFluidWindows = ({
   readUntil?: number;
   now?: Date;
 }): FluidWindows => {
-  // The balance day of a census closes the next morning, when its night ends.
-  const close = midnight(censusDate) + DAY_MS + dayHours.day * HOUR_MS;
+  const close = balanceCloseOf(censusDate, dayHours);
   const { iso, hhmm } = calendarStampInClinicalTimeZone(now);
   const current = Math.min(Date.parse(`${iso}T${hhmm}:00Z`), readUntil);
   const reference = Math.min(current, close);

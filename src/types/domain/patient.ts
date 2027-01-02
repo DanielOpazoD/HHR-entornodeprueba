@@ -272,4 +272,6 @@ export interface FluidBalanceRecord {
   name: string;
   isUrine: boolean;
   ml: number;
+  /** Added by hand in HHR, and its identifier there; Eloísa does not have it. */
+  manualId?: string;
 }

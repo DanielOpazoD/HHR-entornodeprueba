@@ -5,6 +5,10 @@ import { writePrivateClipboardText } from '@/shared/runtime/browserClipboardRunt
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:h-11';
 
+/** A small field among the text of the window. */
+export const FIELD =
+  'h-7 rounded-md border border-slate-300 bg-white px-1 text-[12px] text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:h-11';
+
 /** Tab, period, filter or split: one look for every choice of the window. */
 export const ChoiceButton: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & { selected: boolean }

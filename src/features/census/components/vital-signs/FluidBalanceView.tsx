@@ -2,6 +2,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import {
+  balanceCloseOf,
   buildFluidWindows,
   describeUrineRate,
   FLUID_GROUPINGS,
@@ -22,6 +23,12 @@ import type {
   VitalsPeriod,
 } from '@/features/census/controllers/vitalsHistoryPeriod';
 import { describeVitalsAge } from '@/features/census/controllers/vitalsHistoryPeriod';
+import {
+  diuresisDayOf,
+  joinManualDiuresis,
+  newDiuresisDraft,
+  readDiuresisDraft,
+} from '@/features/census/controllers/manualDiuresis';
 import { printHtmlDocument } from '@/features/census/services/printIframeDocument';
 import type { VitalSignsProfile } from '@/constants/vitalSignsThresholds';
 import type { VitalsDayHours } from '@/services/storage/tableConfigDefaults';
@@ -29,7 +36,9 @@ import type { FluidBalanceRecord, PatientFluidBalance } from '@/types/domain/pat
 import { FluidBalanceDetail } from '../patient-row/FluidBalanceDetail';
 import { FluidBalanceChart } from './FluidBalanceChart';
 import { DayHoursControl, WeightControl } from './FluidBalanceSettings';
+import { AddDiuresisForm, ManualMark } from './ManualDiuresis';
 import { usePatientWeight, type FluidBalanceState } from './useFluidBalance';
+import { useManualDiuresis } from './useManualDiuresis';
 import { buildFluidBalancePrintHtml } from './vitalsPrint';
 import { ChoiceButton, CopyButton, FeedbackButton, TextAction } from './vitalsUi';
 
@@ -146,7 +155,9 @@ const StretchRow: React.FC<{
   grouping: FluidGrouping;
   columns: FluidColumn[];
   signed: boolean;
-}> = ({ line, repeatsDate, grouping, columns, signed }) => {
+  /** Takes off a diuresis added in HHR, for whoever may write it. */
+  onRemove?: (id: string) => Promise<void>;
+}> = ({ line, repeatsDate, grouping, columns, signed, onRemove }) => {
   const stretch = line[0]!;
   const last = line.length > 1 ? line.at(-1) : undefined;
   const [open, setOpen] = useState(false);
@@ -217,6 +228,12 @@ const StretchRow: React.FC<{
                     {signed && (record.kind === 'in' ? '+' : '−')}
                     {showMl(record.ml)}
                   </b>
+                  {record.manualId && (
+                    <ManualMark
+                      name={`${showMl(record.ml)} ml de las ${fluidHour(record.at)}`}
+                      onRemove={onRemove && (() => onRemove(record.manualId!))}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -275,6 +292,9 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
   const [onlyUrine, setOnlyUrine] = useState(false);
   const weight = usePatientWeight(encounterId);
   const { weightKg } = weight;
+  const manual = useManualDiuresis(encounterId);
+  const [isAdding, setIsAdding] = useState(false);
+  const [lastAdded, setLastAdded] = useState<{ id: string; at: number; ml: number } | null>(null);
   const lookback = resolveFluidLookback({ period, dates, censusDate, admissionDate });
   // A failed or cancelled read waits for the person; a longer period reads again by itself.
   const [stopped, setStopped] = useState(false);
@@ -283,7 +303,39 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
     if (missing && !stopped) load(lookback);
   }, [missing, stopped, load, lookback]);
 
-  if (state.phase !== 'ready') {
+  const joined = joinManualDiuresis(state.phase === 'ready' ? state.records : [], manual.entries);
+  // A later day says nothing about until when this census is known.
+  const close = balanceCloseOf(censusDate, dayHours);
+  const own = joined.records.filter(record => record.manualId && record.at < close);
+  const addForm = isAdding && (
+    <AddDiuresisForm
+      initial={newDiuresisDraft(censusDate, dayHours)}
+      read={draft =>
+        readDiuresisDraft(draft, { censusDate, admissionDate, dayHours, records: joined.records })
+      }
+      onSave={async entry => {
+        await manual.add(entry);
+        setLastAdded(entry);
+      }}
+      onClose={() => setIsAdding(false)}
+    />
+  );
+  const addAction = manual.canEdit && !isAdding && (
+    <TextAction
+      title="Se guarda en HHR; no se escribe en Eloísa"
+      onClick={() => {
+        setLastAdded(null);
+        setIsAdding(true);
+      }}
+      className="shrink-0 leading-6"
+    >
+      Agregar diuresis
+    </TextAction>
+  );
+  // Without Eloísa and without any saved day, what was added in HHR is still shown.
+  const onlyOwn = state.phase === 'error' && own.length > 0;
+
+  if (state.phase !== 'ready' && !onlyOwn) {
     return (
       <div className="space-y-2">
         <p className="flex flex-wrap items-center justify-center gap-2 py-5 text-[12px] text-slate-500">
@@ -316,16 +368,31 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
             </TextAction>
           )}
         </p>
+        {state.phase === 'error' && (
+          <div className="text-center text-[11.5px]">
+            {addAction}
+            {addForm}
+          </div>
+        )}
         <FluidBalanceDetail balance={saved} censusDate={censusDate} />
       </div>
     );
   }
+  const read =
+    state.phase === 'ready'
+      ? state
+      : {
+          unread: 0,
+          windowStart: diuresisDayOf(own[0]!),
+          readUntil: own.at(-1)!.at,
+        };
 
   const build = (records: FluidBalanceRecord[]) =>
     buildFluidWindows({
       records,
-      windowStart: state.windowStart,
-      readUntil: state.readUntil,
+      windowStart: read.windowStart,
+      // What was added in HHR later than the last reading is known too.
+      readUntil: read.readUntil && Math.max(read.readUntil, own.at(-1)?.at ?? 0),
       period,
       dates,
       censusDate,
@@ -333,10 +400,10 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
       grouping,
       dayHours,
     });
-  const whole = build(state.records);
+  const whole = build(joined.records);
   const canIsolateUrine = whole.urine !== null && whole.content !== 'urine';
   const windows =
-    onlyUrine && canIsolateUrine ? build(state.records.filter(record => record.isUrine)) : whole;
+    onlyUrine && canIsolateUrine ? build(joined.records.filter(record => record.isUrine)) : whole;
   const { content, records, stretches } = windows;
   const name = CONTENT_NAME[content];
   const showAccumulated = accumulated && content === 'balance';
@@ -387,12 +454,27 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
     `Última diuresis ${age || `el ${fluidDay(lastUrineAt)} a las ${fluidHour(lastUrineAt)}`}`;
   // Newest first, like the rest of the window.
   const lines = foldEmptyStretches(stretches).reverse();
+  const manualMl = records.reduce((sum, item) => sum + (item.manualId ? item.ml : 0), 0);
+  const manualText =
+    records.some(record => record.manualId) && `incluye ${showMl(manualMl)} ml agregados en HHR`;
   const notes = [
-    state.unread > 0 &&
-      `${state.unread === 1 ? 'Un registro' : `${state.unread} registros`} de Eloísa sin hora, tipo o volumen legible no ${state.unread === 1 ? 'está sumado' : 'están sumados'}.`,
-    state.failure &&
+    read.unread > 0 &&
+      `${read.unread === 1 ? 'Un registro' : `${read.unread} registros`} de Eloísa sin hora, tipo o volumen legible no ${read.unread === 1 ? 'está sumado' : 'están sumados'}.`,
+    state.phase === 'error' && `${state.message} Solo se muestra lo agregado en HHR.`,
+    state.phase === 'ready' &&
+      state.failure &&
       `${state.failure} Se muestra lo guardado hasta el ${fluidDay(state.readUntil ?? 0)} ${fluidHour(state.readUntil ?? 0)}.`,
-    windows.cut &&
+    state.phase === 'ready' &&
+      state.lacksSaved &&
+      'No se pudo leer lo guardado en HHR; puede faltar diuresis agregada a mano.',
+    ...joined.alike
+      .filter(({ manual: { manualId } }) => records.some(record => record.manualId === manualId))
+      .map(
+        ({ manual: entry, eloisa }) =>
+          `Posible duplicado: ${showMl(entry.ml)} ml el ${fluidDay(entry.at)} a las ${fluidHour(entry.at)} (HHR) y a las ${fluidHour(eloisa.at)} (Eloísa). Si es la misma, quita la de HHR.`
+      ),
+    state.phase === 'ready' &&
+      windows.cut &&
       !state.reading &&
       `Hay balance leído desde el ${fluidDay(Date.parse(`${state.windowStart}T00:00:00Z`))}.`,
   ].filter((note): note is string => Boolean(note));
@@ -413,18 +495,32 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
 
   return (
     <div>
-      {records.length > 0 && (
-        <div className="flex items-center justify-between gap-x-4 text-[11.5px] tabular-nums text-slate-500">
-          <span>{lastUrine}</span>
-          <TextAction
-            aria-expanded={showOptions}
-            aria-controls={showOptions ? optionsId : undefined}
-            onClick={() => setShowOptions(value => !value)}
-            className="shrink-0 leading-6"
-          >
-            Opciones
-          </TextAction>
+      {(records.length > 0 || addAction) && (
+        <div className="flex items-start justify-between gap-x-4 text-[11.5px] tabular-nums text-slate-500">
+          <span className="py-1 leading-tight">
+            {[lastUrine, manualText].filter(Boolean).join(' · ')}
+          </span>
+          <span className="flex shrink-0 gap-x-4">
+            {addAction}
+            {records.length > 0 && (
+              <TextAction
+                aria-expanded={showOptions}
+                aria-controls={showOptions ? optionsId : undefined}
+                onClick={() => setShowOptions(value => !value)}
+                className="leading-6"
+              >
+                Opciones
+              </TextAction>
+            )}
+          </span>
         </div>
+      )}
+      {addForm}
+      {lastAdded && !records.some(record => record.manualId === lastAdded.id) && (
+        <p role="status" className="mt-1.5 text-[11.5px] text-slate-600">
+          Guardada: {showMl(lastAdded.ml)} ml el {fluidDay(lastAdded.at)} a las{' '}
+          {fluidHour(lastAdded.at)}. Está fuera del período en pantalla.
+        </p>
       )}
       {records.length > 0 && showOptions && (
         <div
@@ -547,6 +643,7 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
                     grouping={windows.grouping}
                     columns={columns}
                     signed={content === 'balance'}
+                    onRemove={manual.canEdit ? manual.remove : undefined}
                   />
                 ))}
               </tbody>
@@ -559,8 +656,9 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
           ))}
         </>
       )}
+      {onlyOwn && <FluidBalanceDetail balance={saved} censusDate={censusDate} />}
       <footer className="mt-1.5 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11px] text-slate-500">
-        {state.reading ? (
+        {state.phase === 'ready' && state.reading ? (
           <span role="status">Actualizando…</span>
         ) : (
           <TextAction onClick={() => load(lookback)}>Actualizar</TextAction>
@@ -569,7 +667,7 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
           <>
             <CopyButton
               label="Copiar resumen"
-              text={`${name}, ${periodName}: ${summary}.`}
+              text={`${name}, ${periodName}: ${summary}${manualText ? ` · ${manualText}` : ''}.`}
               className={ACTION}
             />
             <FeedbackButton
@@ -585,7 +683,7 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
                     totals: totals.map(item => `${item.label} ${item.value} ${item.unit}`),
                     columns: columns.map(column => column.title),
                     groups: byName,
-                    notes,
+                    notes: [...(manualText ? [`${manualText.replace('i', 'I')}.`] : []), ...notes],
                     rows: lines.map(([stretch, ...more]) => ({
                       name: `${stretch!.name}${more.length ? ` a ${more.at(-1)!.name}` : ''}${!more.length && stretch!.state ? ` (${STATE_TEXT[stretch!.state]})` : ''}`,
                       values: columns.map(column =>

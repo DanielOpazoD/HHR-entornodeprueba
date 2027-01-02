@@ -6,10 +6,7 @@ import { parseWeightKg } from '@/features/census/controllers/fluidBalanceWindows
 import { showHour, VITALS_DAY_HOUR_OPTIONS } from '@/features/census/controllers/vitalsDaySegments';
 import type { VitalsDayHours } from '@/services/storage/tableConfigDefaults';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
-import { TextAction } from './vitalsUi';
-
-const FIELD =
-  'h-7 rounded-md border border-slate-300 bg-white px-1 text-[12px] text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:h-11';
+import { FIELD, TextAction } from './vitalsUi';
 
 /** Used only to read the diuresis per kilogram. */
 export const WeightControl: React.FC<{
