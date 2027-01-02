@@ -1,75 +1,69 @@
 import { createRequire } from 'node:module';
-import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { supplementBytes, supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
 import {
+  approveMonthV3InTx,
+  archiveTestHistoryCapture,
   buildBedOccupant,
+  buildDischarge,
+  buildTestV2OfficialReport,
+  buildVerifiedContextEntry,
+  capturePath,
   createControllableHospital,
-  putCudyrCapture,
-  putCudyrObservation,
+  dayRevisionPath,
+  extractApprovalDays,
+  findDocPath,
+  getMonthIndex,
+  HOSPITAL_PATH,
+  markDatesDirty,
+  observationPath,
+  onDailyRecordFullRead,
+  patchDailyRecord,
+  patchMonthDay,
+  putCompleteCapture,
   putDailyRecord,
+  putTestContextEvidence,
+  putTestObservation,
+  putTestVerifiedContext,
   readControlMonth,
   readFullMonth,
+  saveTestCensusApproval,
+  saveTestDischargeCorrection,
+  saveTestExclusion,
+  saveTestSupplement,
   seedDay,
+  seedEmptyMonthDays,
+  seedEpisodeAcrossDays,
+  seedEpisodeObsAndCapture,
+  seedFullMonth,
+  seedSingleBedDay,
+  setDayDischarges,
+  setSingleDischarge,
+  setupRayenSyncRecord,
+  tamperDayRevisionPayload,
+  tamperDoc,
 } from '@/tests/support/cudyrMonthStoreHospital';
 
 const require = createRequire(import.meta.url);
-const {
-  readIndicatorSummary,
-  approveCudyrMonthV3InTx,
-} = require('../../../functions/lib/cudyr/cudyrMonthQueries.js');
-const {
-  readMonthIndicesForDatesInTx,
-  applyDirtyMarksToMonthsInTx,
-} = require('../../../functions/lib/cudyr/cudyrMonthInvalidation.js');
-const { saveCudyrExclusion } = require('../../../functions/lib/cudyr/cudyrExclusionStore.js');
-const {
-  saveCudyrCensusApproval,
-} = require('../../../functions/lib/cudyr/cudyrCensusApprovalStore.js');
-const {
-  readOfficialReport,
-  sourceVersion,
-} = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
-const { saveCudyrSupplement } = require('../../../functions/lib/cudyr/cudyrSupplementStore.js');
-const { saveDischargeCorrection } = require('../../../functions/lib/cudyr/cudyrDischargeStore.js');
-const {
-  createCudyrHistoryFunctions,
-} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
-const { createHash } = require('node:crypto');
+const { readIndicatorSummary } = require('../../../functions/lib/cudyr/cudyrMonthQueries.js');
+const { readOfficialReport } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
 
 describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entre meses', () => {
   it('isolates day-scoped reconciliation issues, checks mutable stamps in indicator-summary, and uses a fresh clock on retry (P1-H, P1-I, P2-A)', async () => {
     const env = createControllableHospital();
-    // P1-H: Day 1 has valid observation & capture; day 2 has a documentary review referencing a missing supplement!
     seedDay(env, '2026-08-01', 'ep-h-1');
     seedDay(env, '2026-08-02', 'ep-h-2');
-    env.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-08', {
-      schemaVersion: 1,
-      month: '2026-08',
-      revision: 1,
-      verification: 'reviewed_documentary_context',
+    putTestVerifiedContext(env, '2026-08', {
       updatedAt: '2026-08-04T10:00:00.000Z',
-      reviewedBy: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      files: [],
-      reconstructedDays: [],
       entries: [
-        {
-          date: '2026-08-02',
-          reportId: '9'.repeat(64), // missing supplement -> emits day-scoped issue ONLY for 2026-08-02!
+        buildVerifiedContextEntry('2026-08-02', 'ep-h-2', '9'.repeat(64), {
           sourceRow: 10,
-          clinicalEpisodeId: 'ep-h-2',
           admissionAt: '2026-08-01T10:00:00-06:00',
           dischargeAt: '2026-08-04T10:00:00-06:00',
-          modality: 'hospitalizacion',
-          group: 'intermedia',
-          bedId: 'R1',
-          bedName: 'R1',
           document: '11111111-1',
-          documentType: 'RUT',
           basis: 'reviewed_documentary_context',
           reason: 'Prueba de aislamiento de incidencia localizada.',
           evidenceHashes: ['a'.repeat(64)],
-        },
+        }),
       ],
     });
 
@@ -78,7 +72,6 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
       '2026-08',
       new Date('2026-08-04T19:00:00.000Z')
     );
-    // Day 2 is pending with its localized issue; day 1 MUST remain unaffected & `conforme`!
     expect(withIssue.days['2026-08-01'].state).toBe('conforme');
     expect(withIssue.days['2026-08-02'].state).toBe('pending');
     expect(
@@ -90,25 +83,18 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
       withIssue.changedDays.find((d: { date: string }) => d.date === '2026-08-01')?.issues
     ).toEqual([]);
 
-    // P1-I: Seed full August (days 1..31, with day 31 mutable pending), materialize, then edit day 31 dailyRecord directly!
-    for (let d = 3; d <= 31; d += 1) {
-      const date = `2026-08-${String(d).padStart(2, '0')}`;
-      if (d < 31) {
-        seedDay(env, date, 'ep-h-1');
-      } else {
-        putDailyRecord(env, date, {
-          beds: {
-            R1: buildBedOccupant('ep-mut-31', {
-              patientName: 'Paciente Mutable 31',
-              rut: '44.444.444-4',
-              admissionDate: '2026-08-29',
-            }),
-          },
-        });
-      }
-    }
+    // P1-I: Seed full August (days 3..30 conforme, day 31 mutable pending), then edit day 31 directly.
+    seedFullMonth(env, '2026-08', 'ep-h-1', {
+      from: 3,
+      to: 30,
+      observedAt: '2026-08-03T18:00:00.000Z',
+    });
+    seedSingleBedDay(env, '2026-08-31', 'ep-mut-31', {
+      patientName: 'Paciente Mutable 31',
+      rut: '44.444.444-4',
+      admissionDate: '2026-08-29',
+    });
     await readControlMonth(env.hospital, '2026-08', new Date('2026-09-05T19:00:00.000Z'));
-    // Mutate day 31 dailyRecord WITHOUT touching cudyrMonths/2026-08 -> indicator MUST NOT accept stale ready!
     putDailyRecord(env, '2026-08-31', { lastUpdated: '2026-09-06T12:00:00.000Z' });
     const indicatorAfterMutate = await readIndicatorSummary(
       env.hospital,
@@ -117,48 +103,29 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
     );
     expect(indicatorAfterMutate.months['2026-08'].state).toBe('missing');
 
-    // P2-A: Fresh clock on retry — capture arrives 1s after attempt 0 started!
+    // P2-A: Fresh clock on retry — capture arrives 1s after attempt 0 started.
     const envClock = createControllableHospital();
-    putDailyRecord(envClock, '2026-08-01', {
-      beds: {
-        R1: buildBedOccupant('ep-clock-1', {
-          patientName: 'Paciente Reloj',
-          rut: '55.555.555-5',
-          admissionDate: '2026-07-30',
-        }),
-      },
+    seedSingleBedDay(envClock, '2026-08-01', 'ep-clock-1', {
+      patientName: 'Paciente Reloj',
+      rut: '55.555.555-5',
+      admissionDate: '2026-07-30',
     });
     let currentMs = Date.parse('2026-08-03T18:00:00.000Z');
     envClock.setBeforeNextTx(async () => {
-      // 1 second after attempt 0 started, an empty complete capture is archived & bumps monthGuard.
       const receivedAt = new Date(currentMs + 1000).toISOString();
       currentMs += 2000;
-      putCudyrCapture(envClock, 'cap-clock-1', {
+      putCompleteCapture(envClock, 'cap-clock-1', {
         censusDate: '2026-08-02',
-        observationIds: [],
-        receivedAt,
+        clinicalEpisodeId: 'ep-clock-1',
+        observedAt: receivedAt,
+        runId: 'run-clock',
+        captureId: 'cap-clock-group-01',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-clock',
-        capture: {
-          id: 'cap-clock-group-01',
-          clinicalEpisodeId: 'ep-clock-1',
-          sourceRunId: 'run-clock',
-          observedAt: receivedAt,
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 0,
-        },
       });
-      await envClock.hospital.firestore.runTransaction(async (tx: unknown) => {
-        const monthMap = await readMonthIndicesForDatesInTx(tx, envClock.hospital, ['2026-08-01']);
-        applyDirtyMarksToMonthsInTx(tx, monthMap, {
-          dates: ['2026-08-01'],
-          kind: 'archive-cudyr',
-          operationId: 'run-clock',
-          onlyMutable: true,
-        });
+      await markDatesDirty(envClock, ['2026-08-01'], {
+        kind: 'archive-cudyr',
+        operationId: 'run-clock',
+        onlyMutable: true,
       });
     });
     const clockResult = await readControlMonth(
@@ -171,75 +138,45 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
 
   it('uses live movements of an edited conforme D+1 neighbor matching a clean rebuild while keeping D+1 frozen (R3-01)', async () => {
     const env = createControllableHospital();
-    // D01 mutable/pending (no capture yet); D02 already conforme!
-    putDailyRecord(env, '2026-08-01', {
-      beds: {
-        R1: buildBedOccupant('ep-r301', {
-          patientName: 'Paciente D1',
-          admissionDate: '2026-07-30',
-        }),
-      },
+    seedSingleBedDay(env, '2026-08-01', 'ep-r301', {
+      patientName: 'Paciente D1',
+      admissionDate: '2026-07-30',
     });
     seedDay(env, '2026-08-02', 'ep-other-d2', 'C2', '2026-08-04T18:00:00.000Z');
-    const now = new Date('2026-08-04T19:00:00.000Z');
-    const initial = await readControlMonth(env.hospital, '2026-08', now);
+    const initial = await readControlMonth(
+      env.hospital,
+      '2026-08',
+      new Date('2026-08-04T19:00:00.000Z')
+    );
     expect(initial.days['2026-08-01'].state).toBe('pending');
     expect(initial.days['2026-08-01'].eligible).toBe(1);
     expect(initial.days['2026-08-02'].state).toBe('conforme');
-    const d2RevBefore = initial.days['2026-08-02'].revision;
-    const d2FpBefore = initial.days['2026-08-02'].fingerprint;
+    const { revision: d2RevBefore, fingerprint: d2FpBefore } = initial.days['2026-08-02'];
 
-    // Now add a 00:30 discharge for ep-r301 into D02's dailyRecord AND complete D01 capture!
-    const d2Orig = env.docs.get('hospitals/hanga_roa/dailyRecords/2026-08-02')!.data;
-    env.put('hospitals/hanga_roa/dailyRecords/2026-08-02', {
-      ...d2Orig,
-      lastUpdated: '2026-08-04T20:00:00.000Z',
-      discharges: [
-        {
-          id: 'dis-r301',
-          bedId: 'R1',
-          bedName: 'R1',
-          patientName: 'Paciente D1',
-          rut: '11.111.111-1',
-          time: '00:30',
-          movementDate: '2026-08-02',
-          clinicalEpisodeId: 'ep-r301',
-        },
-      ],
-    });
-    putCudyrCapture(env, 'cap-r301', {
+    setSingleDischarge(
+      env,
+      '2026-08-02',
+      'ep-r301',
+      '2026-08-02',
+      '00:30',
+      { id: 'dis-r301', patientName: 'Paciente D1' },
+      '2026-08-04T20:00:00.000Z'
+    );
+    putCompleteCapture(env, 'cap-r301', {
       censusDate: '2026-08-02',
-      observationIds: [],
-      receivedAt: '2026-08-04T20:01:00.000Z',
+      clinicalEpisodeId: 'ep-r301',
+      observedAt: '2026-08-04T20:01:00.000Z',
+      runId: 'run-r301',
+      captureId: 'cap-r301-group',
       receivedBy: 'nurse@example.com',
-      verifiedRunId: 'run-r301',
-      capture: {
-        id: 'cap-r301-group',
-        clinicalEpisodeId: 'ep-r301',
-        sourceRunId: 'run-r301',
-        observedAt: '2026-08-04T20:01:00.000Z',
-        status: 'observed',
-        metadataStatus: 'complete',
-        part: 0,
-        totalParts: 1,
-        totalEvaluations: 0,
-      },
     });
 
-    const incremental = await readControlMonth(
-      env.hospital,
-      '2026-08',
-      new Date('2026-08-04T20:10:00.000Z')
-    );
-    const clean = await readControlMonth(
-      env.cloneCleanSources().hospital,
-      '2026-08',
-      new Date('2026-08-04T20:10:00.000Z')
-    );
+    const nowAfter = new Date('2026-08-04T20:10:00.000Z');
+    const incremental = await readControlMonth(env.hospital, '2026-08', nowAfter);
+    const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', nowAfter);
     expect(incremental.days['2026-08-01'].eligible).toBe(0);
     expect(clean.days['2026-08-01'].eligible).toBe(0);
     expect(incremental.days['2026-08-01'].state).toBe('conforme');
-    // D02 stays strictly frozen at its original conforme revision & fingerprint!
     expect(incremental.days['2026-08-02'].revision).toBe(d2RevBefore);
     expect(incremental.days['2026-08-02'].fingerprint).toBe(d2FpBefore);
   });
@@ -247,32 +184,12 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
   it('invalidates continuity-reconstructed D02 when anchor D01 is excluded, matching clean rebuild (R3-03)', async () => {
     const env = createControllableHospital();
     const ep = 'ep-r303-cont';
-    const makeAnchor = (date: string) => ({
-      date,
-      lastUpdated: `${date}T23:00:00.000Z`,
-      beds: {
-        H1C1: buildBedOccupant(ep, {
-          bedId: 'H1C1',
-          patientName: 'Paciente Continuidad',
-          admissionDate: '2026-07-28',
-        }),
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
+    seedEpisodeAcrossDays(env, ['2026-08-01', '2026-08-03'], ep, {
+      bedId: 'H1C1',
+      patientName: 'Paciente Continuidad',
+      admissionDate: '2026-07-28',
     });
-    env.put('hospitals/hanga_roa/dailyRecords/2026-08-01', makeAnchor('2026-08-01'));
-    // D02 intentionally missing (`sin_censo`), reconstructed via documentary context + continuity!
-    env.put('hospitals/hanga_roa/dailyRecords/2026-08-03', makeAnchor('2026-08-03'));
-    env.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-08', {
-      schemaVersion: 1,
-      month: '2026-08',
-      revision: 1,
-      verification: 'reviewed_documentary_context',
-      updatedAt: '2026-08-05T10:00:00.000Z',
-      reviewedBy: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      files: [],
-      entries: [],
+    putTestVerifiedContext(env, '2026-08', {
       reconstructedDays: [
         {
           date: '2026-08-02',
@@ -282,26 +199,16 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
       ],
     });
     const now = new Date('2026-08-05T19:00:00.000Z');
-    const before = await readControlMonth(env.hospital, '2026-08', now);
-    expect(before.days['2026-08-02'].eligible).toBe(1);
+    expect((await readControlMonth(env.hospital, '2026-08', now)).days['2026-08-02'].eligible).toBe(
+      1
+    );
 
-    // Exclude anchor D01 (`not_hospitalized`) -> MUST invalidate continuity-dependent D02!
-    await saveCudyrExclusion({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        kind: 'save-daily-exclusion',
-        schemaVersion: 1,
-        confirmed: true,
-        date: '2026-08-01',
-        clinicalEpisodeId: ep,
-        expectedRevision: 0,
-        operationId: '00000000-0000-4000-8000-000000000303',
-        reason: 'not_hospitalized',
-        note: 'Paciente no hospitalizado el 01-08',
-      },
+    await saveTestExclusion(env, {
+      date: '2026-08-01',
+      clinicalEpisodeId: ep,
+      operationId: '00000000-0000-4000-8000-000000000303',
+      reason: 'not_hospitalized',
+      note: 'Paciente no hospitalizado el 01-08',
     });
 
     const afterIncremental = await readControlMonth(env.hospital, '2026-08', now);
@@ -312,404 +219,198 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
 
   it('aborts and retries when an annulment arrives mid-prepare on a conforme+dirty day (R3-04)', async () => {
     const env = createControllableHospital();
-    seedDay(env, '2026-08-01', 'ep-r304', 'C2', '2026-08-03T18:00:00.000Z');
     const now = new Date('2026-08-04T19:00:00.000Z');
+    seedDay(env, '2026-08-01', 'ep-r304', 'C2', '2026-08-03T18:00:00.000Z');
     const initial = await readControlMonth(env.hospital, '2026-08', now);
     expect(initial.days['2026-08-01'].state).toBe('conforme');
     expect(initial.days['2026-08-01'].categorized).toBe(1);
 
-    // Exclude then undo exclusion so 2026-08-01 enters the `conforme + dirty` state!
-    await saveCudyrExclusion({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        kind: 'save-daily-exclusion',
-        schemaVersion: 1,
-        confirmed: true,
-        date: '2026-08-01',
-        clinicalEpisodeId: 'ep-r304',
-        expectedRevision: 0,
-        operationId: '00000000-0000-4000-8000-000000030401',
-        reason: 'under_eight_hours',
-        note: 'Exclusión temporal',
-      },
+    await saveTestExclusion(env, {
+      date: '2026-08-01',
+      clinicalEpisodeId: 'ep-r304',
+      operationId: '00000000-0000-4000-8000-000000030401',
+      reason: 'under_eight_hours',
+      note: 'Exclusión temporal',
     });
     await readControlMonth(env.hospital, '2026-08', now);
-    await saveCudyrExclusion({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        kind: 'save-daily-exclusion',
-        schemaVersion: 1,
-        confirmed: true,
-        date: '2026-08-01',
-        clinicalEpisodeId: 'ep-r304',
-        expectedRevision: 1,
-        operationId: '00000000-0000-4000-8000-000000030402',
-        reason: null,
-        note: 'Deshacer exclusión',
-      },
+    await saveTestExclusion(env, {
+      date: '2026-08-01',
+      clinicalEpisodeId: 'ep-r304',
+      expectedRevision: 1,
+      operationId: '00000000-0000-4000-8000-000000030402',
+      reason: null,
+      note: 'Deshacer exclusión',
     });
 
-    // Pause right before publish tx and inject an `onlyMutable: true` annulment for the same day!
     env.setBeforeNextTx(async () => {
-      putCudyrObservation(env, 'obs-2026-08-01-del', {
+      putTestObservation(env, 'obs-2026-08-01-del', {
         eventKey: 'ev-2026-08-01',
         censusDate: '2026-08-01',
-        firstCapturedAt: '2026-08-04T19:01:00.000Z',
-        firstCapturedBy: 'nurse@example.com',
-        firstCaptureRunId: 'run-annul',
-        evaluation: {
-          clinicalEpisodeId: 'ep-r304',
-          sourceEvaluationId: 'src-2026-08-01',
-          source: 'gestion_camas',
-          recordedAt: '2026-08-01T23:15:00-06:00',
-          category: 'C2',
-          author: 'Enfermera Prueba',
-          isDeleted: true,
-        },
+        clinicalEpisodeId: 'ep-r304',
+        sourceEvaluationId: 'src-2026-08-01',
+        recordedAt: '2026-08-01T23:15:00-06:00',
+        capturedAt: '2026-08-04T19:01:00.000Z',
+        capturedBy: 'nurse@example.com',
+        runId: 'run-annul',
+        author: 'Enfermera Prueba',
+        isDeleted: true,
       });
-      await env.hospital.firestore.runTransaction(async (tx: unknown) => {
-        const monthMap = await readMonthIndicesForDatesInTx(tx, env.hospital, ['2026-08-01']);
-        applyDirtyMarksToMonthsInTx(tx, monthMap, {
-          dates: ['2026-08-01'],
-          kind: 'archive-cudyr',
-          operationId: 'run-annul',
-          onlyMutable: true,
-          now: '2026-08-04T19:01:00.000Z',
-        });
+      await markDatesDirty(env, ['2026-08-01'], {
+        kind: 'archive-cudyr',
+        operationId: 'run-annul',
+        onlyMutable: true,
+        now: '2026-08-04T19:01:00.000Z',
       });
     });
 
-    const afterRace = await readControlMonth(
-      env.hospital,
-      '2026-08',
-      new Date('2026-08-04T19:05:00.000Z')
-    );
-    const clean = await readControlMonth(
-      env.cloneCleanSources().hospital,
-      '2026-08',
-      new Date('2026-08-04T19:05:00.000Z')
-    );
+    const nowAfter = new Date('2026-08-04T19:05:00.000Z');
+    const afterRace = await readControlMonth(env.hospital, '2026-08', nowAfter);
+    const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', nowAfter);
     expect(afterRace.days['2026-08-01'].categorized).toBe(0);
     expect(clean.days['2026-08-01'].categorized).toBe(0);
   });
 
   it('detects tampered context.dailyMovements (R3-05) and missing/contradictory evidence across all collections on full read and approval (R3-06)', async () => {
     const env = createControllableHospital();
-    for (let d = 1; d <= 30; d += 1) {
-      const date = `2026-09-${String(d).padStart(2, '0')}`;
-      seedDay(env, date, 'ep-r305', 'C2', '2026-10-05T18:00:00.000Z');
-    }
-    const octSup = {
-      ...supplementRequest(),
+    const now = new Date('2026-10-05T19:00:00.000Z');
+    seedFullMonth(env, '2026-09', 'ep-r305');
+    const savedSup = await saveTestSupplement(env, {
       operationId: '00000000-0000-4000-8000-000000030601',
-      capture: {
-        source: 'extension_monthly_report' as const,
-        observedAt: '2026-10-05T18:00:00Z',
-      },
-    };
-    const savedSup = await saveCudyrSupplement({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: octSup,
     });
 
-    const base = await readFullMonth(env.hospital, '2026-09', new Date('2026-10-05T19:00:00.000Z'));
+    const base = await readFullMonth(env.hospital, '2026-09', now);
     expect(base.readIncomplete).toBe(false);
-    const days = Array.from({ length: 30 }, (_, i) => {
-      const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-      return {
-        date,
-        revision: base.days[date].revision,
-        fingerprint: base.days[date].fingerprint,
+    const days = extractApprovalDays(base);
+    const tryApprove = (operationId: string) =>
+      approveMonthV3InTx(env, {
+        month: '2026-09',
+        days,
+        expectedMonthRevision: base.revision,
+        reason: 'Prueba de integridad completa de contexto y evidencia.',
+        operationId,
+      });
+
+    // R3-05: Alter ONLY context.dailyMovements inside compressed revision doc of 2026-09-02.
+    const rev2Path = dayRevisionPath('2026-09', '2026-09-02', base.days['2026-09-02'].revision);
+    const origRev2 = env.docs.get(rev2Path)!.data;
+    tamperDayRevisionPayload(env, '2026-09', '2026-09-02', base.days['2026-09-02'].revision, d => {
+      d.context = {
+        ...((d.context as Record<string, unknown>) || {}),
+        dailyMovements: [
+          {
+            id: 'tampered-dis',
+            section: 'discharges',
+            censusDate: '2026-09-02',
+            movementDate: '2026-09-02',
+            time: '00:30',
+            bedId: 'R1',
+            clinicalEpisodeId: 'ep-r305',
+          },
+        ],
       };
     });
-    const tryApprove = (opId: string) =>
-      env.hospital.firestore.runTransaction((tx: unknown) =>
-        approveCudyrMonthV3InTx({
-          tx,
-          hospital: env.hospital,
-          input: {
-            month: '2026-09',
-            days,
-            policyVersion: 3,
-            expectedRevision: 0,
-            expectedMonthRevision: base.revision,
-            reason: 'Prueba de integridad completa de contexto y evidencia.',
-            operationId: opId,
-          },
-          reviewRef: env.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-          auditRef: env.hospital
-            .collection('cudyrVerifiedContexts')
-            .doc('2026-09')
-            .collection('revisions')
-            .doc(opId.padEnd(64, '0').slice(0, 64)),
-          requestHash: '2'.repeat(64),
-          actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-          now: '2026-10-05T20:00:00.000Z',
-        })
-      );
-
-    // R3-05: Alter ONLY `context.dailyMovements` inside compressed revision doc of 2026-09-02!
-    const rev2Path = `hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-02_r${base.days['2026-09-02'].revision}`;
-    const origRev2 = env.docs.get(rev2Path)!.data;
-    const decoded2 = JSON.parse(gunzipSync(origRev2.payload as Buffer).toString('utf8'));
-    decoded2.context = {
-      ...(decoded2.context || {}),
-      dailyMovements: [
-        {
-          id: 'tampered-dis',
-          section: 'discharges',
-          censusDate: '2026-09-02',
-          movementDate: '2026-09-02',
-          time: '00:30',
-          bedId: 'R1',
-          clinicalEpisodeId: 'ep-r305',
-        },
-      ],
-    };
-    env.put(rev2Path, {
-      ...origRev2,
-      payload: gzipSync(Buffer.from(JSON.stringify(decoded2), 'utf8')),
+    await expect(readFullMonth(env.hospital, '2026-09', now)).rejects.toMatchObject({
+      code: 'data-loss',
     });
-    await expect(
-      readFullMonth(env.hospital, '2026-09', new Date('2026-10-05T19:00:00.000Z'))
-    ).rejects.toMatchObject({ code: 'data-loss' });
     await expect(tryApprove('op-r305-tamper-ctx')).rejects.toMatchObject({ code: 'data-loss' });
     env.put(rev2Path, origRev2);
 
-    // R3-06 Variant A: Delete referenced supplement -> full read marks incomplete AND approval fails closed!
-    const supPath = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup.id}`;
-    const origSup = env.docs.get(supPath)!.data;
-    env.del(supPath);
-    const fullMissingSup = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(fullMissingSup.readIncomplete).toBe(true);
+    // R3-06 Variant A: Delete referenced supplement.
+    const origSup = env.docs.get(savedSup.path)!.data;
+    env.del(savedSup.path);
+    expect((await readFullMonth(env.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApprove('op-r306-missing-sup')).rejects.toMatchObject({ code: 'data-loss' });
-    env.put(supPath, origSup);
+    env.put(savedSup.path, origSup);
 
-    // R3-06 Variant B: Delete referenced observation -> full read marks incomplete AND approval fails closed!
-    const obsPath = 'hospitals/hanga_roa/cudyrHistory/obs-2026-09-01';
+    // R3-06 Variant B: Delete referenced observation.
+    const obsPath = observationPath('obs-2026-09-01');
     const origObs = env.docs.get(obsPath)!.data;
     env.del(obsPath);
-    const fullMissingObs = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(fullMissingObs.readIncomplete).toBe(true);
+    expect((await readFullMonth(env.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApprove('op-r306-missing-obs')).rejects.toMatchObject({ code: 'data-loss' });
     env.put(obsPath, origObs);
 
-    // R3-06 Variant C: Mutate observation category C2 -> A1 keeping same ID -> full read incomplete AND approval fails closed!
-    env.put(obsPath, {
-      ...origObs,
-      evaluation: {
-        ...(origObs.evaluation as Record<string, unknown>),
-        category: 'A1',
-      },
+    // R3-06 Variant C: Mutate observation category C2 -> A1 keeping same ID.
+    tamperDoc(env, obsPath, doc => {
+      (doc.evaluation as Record<string, unknown>).category = 'A1';
     });
-    const fullMutatedObs = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(fullMutatedObs.readIncomplete).toBe(true);
+    expect((await readFullMonth(env.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApprove('op-r306-mutated-obs')).rejects.toMatchObject({ code: 'data-loss' });
   });
 
   it('prevents v3 approval from displacing a v2 official report active via unchangedFollowingMorning (R3-09) and passes fresh clock through indicator refresh (extra P2-A)', async () => {
     const env = createControllableHospital();
-    for (let d = 1; d <= 30; d += 1) {
-      seedDay(
-        env,
-        `2026-09-${String(d).padStart(2, '0')}`,
-        'ep-r309',
-        'C2',
-        '2026-10-05T18:00:00.000Z'
-      );
-    }
+    seedFullMonth(env, '2026-09', 'ep-r309');
     const base = await readControlMonth(
       env.hospital,
       '2026-09',
       new Date('2026-10-05T19:00:00.000Z')
     );
-    const days = Array.from({ length: 30 }, (_, i) => {
-      const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-      return {
-        date,
-        revision: base.days[date].revision,
-        fingerprint: base.days[date].fingerprint,
-      };
-    });
+    const days = extractApprovalDays(base);
 
-    // Persist first October supplement BEFORE saving v2 official report.
-    const sup1 = {
-      ...supplementRequest(),
+    await saveTestSupplement(env, {
       operationId: '00000000-0000-4000-8000-000000030901',
-      capture: {
-        source: 'extension_monthly_report' as const,
-        observedAt: '2026-10-05T17:00:00Z',
-      },
-    };
-    const savedSup1 = await saveCudyrSupplement({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: sup1,
-    });
-    const sup1Path = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup1.id}`;
-    env.put(sup1Path, {
-      ...env.docs.get(sup1Path)!.data,
+      observedAt: '2026-10-05T17:00:00Z',
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    const v2SourceVersion = await sourceVersion(env.hospital, '2026-09', []);
-    env.put('hospitals/hanga_roa/cudyrOfficialReports/2026-09', {
-      schemaVersion: 1,
-      policyVersion: 2,
-      month: '2026-09',
-      sourceVersion: v2SourceVersion,
-      version: 'a'.repeat(64),
-      savedAt: '2026-10-06T00:00:00.000Z',
+    await buildTestV2OfficialReport(env, '2026-09', {
       episodes: [],
-      encoding: 'gzip-base64',
-      report: gzipSync(Buffer.from(JSON.stringify({ rows: [], coverage: [] }), 'utf8')).toString(
-        'base64'
-      ),
+      versionOverride: 'a'.repeat(64),
+      savedAt: '2026-10-06T00:00:00.000Z',
+      tamperedPayload: { rows: [], coverage: [] },
     });
-
-    // Add a second October supplement AFTER savedAt with identical Oct 01 morning column!
-    const sup2Base = supplementRequest();
-    const sup2Report = {
-      ...sup2Base.report,
-      patients: [
-        ...sup2Base.report.patients,
+    await saveTestSupplement(env, {
+      operationId: '00000000-0000-4000-8000-000000030902',
+      fileName: 'synthetic-v2.xls',
+      observedAt: '2026-10-07T17:00:00Z',
+      importedAt: '2026-10-07T18:00:00.000Z',
+      extraPatients: [
         {
-          ...sup2Base.report.patients[0]!,
-          sourceRow: 6,
-          ordinal: 2,
           patientName: 'Paciente Nuevo Oct',
           document: 'ID-TEST-2',
-          days: Array.from({ length: 31 }, (_, i) => ({
-            sourceDay: i + 1,
-            sourceColumn: i + 12,
-            sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-            originalValue: i === 4 ? 'B1' : '',
-            category: i === 4 ? 'B1' : null,
-            state: i === 4 ? ('category' as const) : ('blank' as const),
-          })),
+          cells: { '2026-10-05': 'B1' },
         },
       ],
-    };
-    const sup2 = {
-      ...sup2Base,
-      operationId: '00000000-0000-4000-8000-000000030902',
-      file: { name: 'synthetic-v2.xls', base64: supplementBytes(sup2Report) },
-      report: sup2Report,
-      capture: {
-        source: 'extension_monthly_report' as const,
-        observedAt: '2026-10-07T17:00:00Z',
-      },
-    };
-    const savedSup2 = await saveCudyrSupplement({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: sup2,
-    });
-    const sup2Path = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup2.id}`;
-    env.put(sup2Path, {
-      ...env.docs.get(sup2Path)!.data,
-      importedAt: '2026-10-07T18:00:00.000Z',
     });
 
-    // readOfficialReport recognizes v2 as active via unchangedFollowingMorning -> v3 approval MUST reject!
-    const v2Read = await readOfficialReport(env.hospital, { month: '2026-09' });
-    expect(v2Read.state).toBe('ready');
-    const latestIndex = env.docs.get('hospitals/hanga_roa/cudyrMonths/2026-09')!.data as {
-      revision: number;
-    };
+    expect((await readOfficialReport(env.hospital, { month: '2026-09' })).state).toBe('ready');
     await expect(
-      env.hospital.firestore.runTransaction((tx: unknown) =>
-        approveCudyrMonthV3InTx({
-          tx,
-          hospital: env.hospital,
-          input: {
-            month: '2026-09',
-            days,
-            policyVersion: 3,
-            expectedRevision: 0,
-            expectedMonthRevision: latestIndex.revision,
-            reason: 'No debe desplazar v2 vigente por primera mañana sin cambios.',
-            operationId: 'op-r309-block-v3-001',
-          },
-          reviewRef: env.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-          auditRef: env.hospital
-            .collection('cudyrVerifiedContexts')
-            .doc('2026-09')
-            .collection('revisions')
-            .doc('9'.repeat(64)),
-          requestHash: '8'.repeat(64),
-          actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-          now: '2026-10-08T19:00:00.000Z',
-        })
-      )
+      approveMonthV3InTx(env, {
+        month: '2026-09',
+        days,
+        expectedMonthRevision: getMonthIndex(env, '2026-09').revision,
+        reason: 'No debe desplazar v2 vigente por primera mañana sin cambios.',
+        operationId: 'op-r309-block-v3-001',
+        auditId: '9'.repeat(64),
+        requestHash: '8'.repeat(64),
+        now: '2026-10-08T19:00:00.000Z',
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
 
-    // Extra P2-A: Indicator refresh retries with a fresh clock when capture arrives during conflict!
+    // Extra P2-A: Indicator refresh retries with a fresh clock when capture arrives during conflict.
     const envInd = createControllableHospital();
-    putDailyRecord(envInd, '2026-08-01', {
-      beds: {
-        R1: buildBedOccupant('ep-ind-clock', {
-          patientName: 'Paciente Indicador',
-          rut: '66.666.666-6',
-          admissionDate: '2026-07-30',
-        }),
-      },
+    seedSingleBedDay(envInd, '2026-08-01', 'ep-ind-clock', {
+      patientName: 'Paciente Indicador',
+      rut: '66.666.666-6',
+      admissionDate: '2026-07-30',
     });
     putDailyRecord(envInd, '2026-08-02');
     let indMs = Date.parse('2026-08-03T18:00:00.000Z');
     envInd.setBeforeNextTx(async () => {
       const receivedAt = new Date(indMs + 1000).toISOString();
       indMs += 2000;
-      putCudyrCapture(envInd, 'cap-ind-clock', {
+      putCompleteCapture(envInd, 'cap-ind-clock', {
         censusDate: '2026-08-02',
-        observationIds: [],
-        receivedAt,
+        clinicalEpisodeId: 'ep-ind-clock',
+        observedAt: receivedAt,
+        runId: 'run-ind-clock',
+        captureId: 'cap-ind-clock-grp',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-ind-clock',
-        capture: {
-          id: 'cap-ind-clock-grp',
-          clinicalEpisodeId: 'ep-ind-clock',
-          sourceRunId: 'run-ind-clock',
-          observedAt: receivedAt,
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 0,
-        },
       });
-      await envInd.hospital.firestore.runTransaction(async (tx: unknown) => {
-        const monthMap = await readMonthIndicesForDatesInTx(tx, envInd.hospital, ['2026-08-01']);
-        applyDirtyMarksToMonthsInTx(tx, monthMap, {
-          dates: ['2026-08-01'],
-          kind: 'archive-cudyr',
-          operationId: 'run-ind-clock',
-          onlyMutable: true,
-        });
+      await markDatesDirty(envInd, ['2026-08-01'], {
+        kind: 'archive-cudyr',
+        operationId: 'run-ind-clock',
+        onlyMutable: true,
       });
     });
     const indSummary = await readIndicatorSummary(
@@ -722,54 +423,20 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
   });
 
   it('invalidates first-night recovery when D+1 anchor is excluded (R4-01) and flags cross-month documentary conflict after prior month conforme (R4-02 Half B)', async () => {
-    // R4-01: First night 2026-10-01 recovered from census 2026-10-02 + Oct XLS cell 2026-10-02!
     const env = createControllableHospital();
     const ep = 'ep-r401-first-night';
     putDailyRecord(env, '2026-10-01');
-    putDailyRecord(env, '2026-10-02', {
-      beds: {
-        R1: buildBedOccupant(ep, {
-          patientName: 'Paciente Primera Noche',
-          admissionDate: '2026-10-01',
-          admissionTime: '10:00',
-        }),
-      },
+    seedSingleBedDay(env, '2026-10-02', ep, {
+      patientName: 'Paciente Primera Noche',
+      admissionDate: '2026-10-01',
+      admissionTime: '10:00',
     });
-    const supBase = supplementRequest();
-    const supReport = {
-      ...supBase.report,
-      patients: [
-        {
-          ...supBase.report.patients[0]!,
-          patientName: 'Paciente Primera Noche',
-          document: '11111111-1',
-          days: Array.from({ length: 31 }, (_, i) => ({
-            sourceDay: i + 1,
-            sourceColumn: i + 12,
-            sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-            originalValue: i === 1 ? 'C2' : '',
-            category: i === 1 ? 'C2' : null,
-            state: i === 1 ? ('category' as const) : ('blank' as const),
-          })),
-        },
-      ],
-    };
-    const savedR401Sup = await saveCudyrSupplement({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        ...supBase,
-        operationId: '00000000-0000-4000-8000-000000040101',
-        file: { name: 'r401.xls', base64: supplementBytes(supReport) },
-        report: supReport,
-        capture: { source: 'extension_monthly_report', observedAt: '2026-10-05T18:00:00Z' },
-      },
-    });
-    const r401SupPath = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedR401Sup.id}`;
-    env.put(r401SupPath, {
-      ...env.docs.get(r401SupPath)!.data,
+    await saveTestSupplement(env, {
+      operationId: '00000000-0000-4000-8000-000000040101',
+      fileName: 'r401.xls',
+      patientName: 'Paciente Primera Noche',
+      document: '11111111-1',
+      cells: { '2026-10-02': 'C2' },
       importedAt: '2026-10-05T18:00:00.000Z',
     });
     const now = new Date('2026-10-05T19:00:00.000Z');
@@ -778,23 +445,12 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
     expect(before.days['2026-10-01'].categorized).toBe(1);
     expect(before.days['2026-10-01'].state).toBe('conforme');
 
-    // Exclude anchor 2026-10-02 (`not_hospitalized`) -> 2026-10-01 MUST recalculate to match clean rebuild!
-    await saveCudyrExclusion({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        kind: 'save-daily-exclusion',
-        schemaVersion: 1,
-        confirmed: true,
-        date: '2026-10-02',
-        clinicalEpisodeId: ep,
-        expectedRevision: 0,
-        operationId: '00000000-0000-4000-8000-000000040102',
-        reason: 'not_hospitalized',
-        note: 'Exclusión de ancla de primera noche',
-      },
+    await saveTestExclusion(env, {
+      date: '2026-10-02',
+      clinicalEpisodeId: ep,
+      operationId: '00000000-0000-4000-8000-000000040102',
+      reason: 'not_hospitalized',
+      note: 'Exclusión de ancla de primera noche',
     });
     const afterInc = await readControlMonth(env.hospital, '2026-10', now);
     const afterClean = await readControlMonth(env.cloneCleanSources().hospital, '2026-10', now);
@@ -802,100 +458,42 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
     expect(afterClean.days['2026-10-01'].eligible).toBe(0);
     expect(afterInc.days['2026-10-01'].state).toBe(afterClean.days['2026-10-01'].state);
 
-    // R4-02 Half B: Sep 30 materialized `conforme` via Oct 01 XLS (no time), THEN Oct 01 20:15 arrives!
+    // R4-02 Half B: Sep 30 materialized conforme via Oct 01 XLS, then Oct 01 20:15 obs arrives.
     const envCross = createControllableHospital();
     const epCross = 'ep-r402-cross';
-    const mkCrossRecord = (date: string) => ({
-      date,
-      lastUpdated: `${date}T23:00:00.000Z`,
-      beds: {
-        R1: buildBedOccupant(epCross, {
-          patientName: 'Paciente Frontera Conflicto',
-          admissionDate: '2026-09-28',
-        }),
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
+    seedEpisodeAcrossDays(envCross, ['2026-09-30', '2026-10-01'], epCross, {
+      patientName: 'Paciente Frontera Conflicto',
+      admissionDate: '2026-09-28',
     });
-    envCross.put('hospitals/hanga_roa/dailyRecords/2026-09-30', mkCrossRecord('2026-09-30'));
-    envCross.put('hospitals/hanga_roa/dailyRecords/2026-10-01', mkCrossRecord('2026-10-01'));
-    const octSupBase = supplementRequest();
-    const octSupReport = {
-      ...octSupBase.report,
-      patients: [
-        {
-          ...octSupBase.report.patients[0]!,
-          patientName: 'Paciente Frontera Conflicto',
-          document: '11111111-1',
-          days: Array.from({ length: 31 }, (_, i) => ({
-            sourceDay: i + 1,
-            sourceColumn: i + 12,
-            sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-            originalValue: i === 0 ? 'C2' : '',
-            category: i === 0 ? 'C2' : null,
-            state: i === 0 ? ('category' as const) : ('blank' as const),
-          })),
-        },
-      ],
-    };
-    const savedR402Sup = await saveCudyrSupplement({
-      hospital: envCross.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        envCross.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        ...octSupBase,
-        operationId: '00000000-0000-4000-8000-000000040201',
-        file: { name: 'r402-oct.xls', base64: supplementBytes(octSupReport) },
-        report: octSupReport,
-        capture: { source: 'extension_monthly_report', observedAt: '2026-10-05T18:00:00Z' },
-      },
-    });
-    const r402SupPath = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedR402Sup.id}`;
-    envCross.put(r402SupPath, {
-      ...envCross.docs.get(r402SupPath)!.data,
+    await saveTestSupplement(envCross, {
+      operationId: '00000000-0000-4000-8000-000000040201',
+      fileName: 'r402-oct.xls',
+      patientName: 'Paciente Frontera Conflicto',
+      document: '11111111-1',
+      cells: { '2026-10-01': 'C2' },
       importedAt: '2026-10-05T18:00:00.000Z',
     });
-    // 1. Materialize September FIRST -> 2026-09-30 becomes `conforme` with C2 from Oct 01 XLS!
-    const sep = await readControlMonth(
-      envCross.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
+    const sep = await readControlMonth(envCross.hospital, '2026-09', now);
     expect(sep.days['2026-09-30'].state).toBe('conforme');
     expect(sep.days['2026-09-30'].categorized).toBe(1);
     const sep30Rev = sep.days['2026-09-30'].revision;
 
-    // 2. Now Oct 01 20:15 evening observation arrives AFTER Sep 30 is already conforme!
-    putCudyrObservation(envCross, 'obs-oct01-late-eve', {
-      eventKey: 'ev-oct01-late-eve',
+    putTestObservation(envCross, 'obs-oct01-late-eve', {
       censusDate: '2026-10-01',
-      firstCapturedAt: '2026-10-06T10:00:00.000Z',
-      firstCapturedBy: 'nurse@example.com',
-      firstCaptureRunId: 'run-late',
-      evaluation: {
-        clinicalEpisodeId: epCross,
-        source: 'gestion_camas',
-        sourceEvaluationId: 'src-oct01-late',
-        category: 'C2',
-        recordedAt: '2026-10-01T20:15:00-05:00',
-        author: 'Enf Turno',
-      },
+      clinicalEpisodeId: epCross,
+      sourceEvaluationId: 'src-oct01-late',
+      recordedAt: '2026-10-01T20:15:00-05:00',
+      capturedAt: '2026-10-06T10:00:00.000Z',
+      capturedBy: 'nurse@example.com',
+      runId: 'run-late',
+      author: 'Enf Turno',
     });
     const oct = await readControlMonth(
       envCross.hospital,
       '2026-10',
       new Date('2026-10-06T19:00:00.000Z')
     );
-    // Sep 30 stays immutable, while Oct 01 flags cross-month conflict (`pending / identity_conflict`, `categorized: 0`, `approvable: false`)!
-    expect(
-      (
-        envCross.docs.get('hospitals/hanga_roa/cudyrMonths/2026-09')!.data as {
-          days: Record<string, { revision: number }>;
-        }
-      ).days['2026-09-30'].revision
-    ).toBe(sep30Rev);
+    expect(getMonthIndex(envCross, '2026-09').days['2026-09-30']?.revision).toBe(sep30Rev);
     expect(oct.days['2026-10-01'].categorized).toBe(0);
     expect(oct.days['2026-10-01'].state).toBe('pending');
     expect(oct.days['2026-10-01'].reason).toBe('identity_conflict');
@@ -904,240 +502,120 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
 
   it('rejects altered capture metadataStatus, stripped observation fields (R4-03), and deleted nextDayObservations (R4-04) on full read and approval', async () => {
     const env = createControllableHospital();
-    for (let d = 1; d <= 30; d += 1) {
-      seedDay(
-        env,
-        `2026-09-${String(d).padStart(2, '0')}`,
-        'ep-r403',
-        'C2',
-        '2026-10-05T18:00:00.000Z'
-      );
-    }
-    // Add an Oct 01 nextDayObservation referenced by Sep 30 (R4-04)!
-    putCudyrObservation(env, 'obs-2026-10-01-next', {
-      eventKey: 'ev-2026-10-01-next',
+    const now = new Date('2026-10-05T19:00:00.000Z');
+    seedFullMonth(env, '2026-09', 'ep-r403');
+    putTestObservation(env, 'obs-2026-10-01-next', {
       censusDate: '2026-10-01',
-      firstCapturedAt: '2026-10-02T10:00:00.000Z',
-      firstCapturedBy: 'nurse@example.com',
-      firstCaptureRunId: 'run-next',
-      evaluation: {
-        clinicalEpisodeId: 'ep-r403',
-        source: 'gestion_camas',
-        sourceEvaluationId: 'src-next-oct1',
-        category: 'C2',
-        recordedAt: '2026-10-01T20:15:00-05:00',
-        author: 'Enf',
-      },
+      clinicalEpisodeId: 'ep-r403',
+      sourceEvaluationId: 'src-next-oct1',
+      recordedAt: '2026-10-01T20:15:00-05:00',
+      capturedAt: '2026-10-02T10:00:00.000Z',
+      capturedBy: 'nurse@example.com',
+      runId: 'run-next',
     });
-    const base = await readFullMonth(env.hospital, '2026-09', new Date('2026-10-05T19:00:00.000Z'));
+    const base = await readFullMonth(env.hospital, '2026-09', now);
     expect(base.readIncomplete).toBe(false);
-    const days = Array.from({ length: 30 }, (_, i) => {
-      const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-      return {
-        date,
-        revision: base.days[date].revision,
-        fingerprint: base.days[date].fingerprint,
-      };
-    });
-    const tryApprove = (opId: string) =>
-      env.hospital.firestore.runTransaction((tx: unknown) =>
-        approveCudyrMonthV3InTx({
-          tx,
-          hospital: env.hospital,
-          input: {
-            month: '2026-09',
-            days,
-            policyVersion: 3,
-            expectedRevision: 0,
-            expectedMonthRevision: base.revision,
-            reason: 'Prueba de digest de evidencia R4-03 y R4-04.',
-            operationId: opId,
-          },
-          reviewRef: env.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-          auditRef: env.hospital
-            .collection('cudyrVerifiedContexts')
-            .doc('2026-09')
-            .collection('revisions')
-            .doc(opId.padEnd(64, '0').slice(0, 64)),
-          requestHash: '3'.repeat(64),
-          actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-          now: '2026-10-05T20:00:00.000Z',
-        })
-      );
+    const days = extractApprovalDays(base);
+    const tryApprove = (operationId: string) =>
+      approveMonthV3InTx(env, {
+        month: '2026-09',
+        days,
+        expectedMonthRevision: base.revision,
+        reason: 'Prueba de digest de evidencia R4-03 y R4-04.',
+        operationId,
+        requestHash: '3'.repeat(64),
+      });
 
-    // R4-03 Variant 1: Mutate capture `metadataStatus` complete -> partial!
-    const capPath = 'hospitals/hanga_roa/cudyrCaptures/cap-2026-09-01';
+    // R4-03 Variant 1: Mutate capture metadataStatus complete -> partial.
+    const capPath = capturePath('cap-2026-09-01');
     const origCap = env.docs.get(capPath)!.data;
-    env.put(capPath, {
-      ...origCap,
-      capture: { ...(origCap.capture as Record<string, unknown>), metadataStatus: 'partial' },
+    tamperDoc(env, capPath, doc => {
+      (doc.capture as Record<string, unknown>).metadataStatus = 'partial';
     });
-    const fullCapMut = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(fullCapMut.readIncomplete).toBe(true);
+    expect((await readFullMonth(env.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApprove('op-r403-cap-partial')).rejects.toMatchObject({ code: 'data-loss' });
     env.put(capPath, origCap);
 
-    // R4-03 Variant 2: Strip `recordedAt` and `sourceEvaluationId` from persisted observation!
-    const obsPath = 'hospitals/hanga_roa/cudyrHistory/obs-2026-09-01';
+    // R4-03 Variant 2: Strip recordedAt and sourceEvaluationId from persisted observation.
+    const obsPath = observationPath('obs-2026-09-01');
     const origObs = env.docs.get(obsPath)!.data;
-    const strippedEval = { ...(origObs.evaluation as Record<string, unknown>) };
-    delete strippedEval.recordedAt;
-    delete strippedEval.sourceEvaluationId;
-    env.put(obsPath, { ...origObs, evaluation: strippedEval });
-    const fullObsStrip = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(fullObsStrip.readIncomplete).toBe(true);
+    tamperDoc(env, obsPath, doc => {
+      const ev = doc.evaluation as Record<string, unknown>;
+      delete ev.recordedAt;
+      delete ev.sourceEvaluationId;
+    });
+    expect((await readFullMonth(env.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApprove('op-r403-obs-strip')).rejects.toMatchObject({ code: 'data-loss' });
     env.put(obsPath, origObs);
 
-    // R4-04: Delete nextDayObservation (`2026-10-01`) referenced by Sep 30!
-    const nextObsPath = 'hospitals/hanga_roa/cudyrHistory/obs-2026-10-01-next';
-    env.del(nextObsPath);
-    const fullMissingNext = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(fullMissingNext.readIncomplete).toBe(true);
+    // R4-04: Delete nextDayObservation (2026-10-01) referenced by Sep 30.
+    env.del(observationPath('obs-2026-10-01-next'));
+    expect((await readFullMonth(env.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApprove('op-r404-missing-next')).rejects.toMatchObject({ code: 'data-loss' });
   });
 
   it('invalidates prior month via capture sourcePlacements during first materialization (R4-05) and propagates earlier discharges to sibling mutable days (R4-06)', async () => {
-    // R4-05: First materialization of August paused mid-prepare while a Sept 02 capture with 0
-    // evaluations and a CMA sourcePlacement covering Aug 30 commits via real archive handler!
     const env = createControllableHospital();
     const ep = 'ep-r405-cma';
-    const policy = {
-      schemaVersion: 2,
-      mode: 'preview',
-      clinicalBatchMode: 'enforced',
-      revision: 1,
+    const cmaBed = {
+      R1: buildBedOccupant(ep, { patientName: 'Paciente CMA Retro', admissionDate: '2026-08-29' }),
     };
-    env.put('hospitals/hanga_roa/settings/rayenImportPolicy', policy);
-    putDailyRecord(env, '2026-08-30', {
-      beds: {
-        R1: buildBedOccupant(ep, {
-          patientName: 'Paciente CMA Retro',
-          admissionDate: '2026-08-29',
-        }),
-      },
-    });
-    putDailyRecord(env, '2026-09-02', {
-      lastUpdated: '2026-09-02T19:00:00.000Z',
-      rayenSync: { runId: 'run-r405', at: '2026-09-02T19:00:00.000Z', status: 'applied' },
-      rayenSyncHistory: [{ id: 'run-r405', sourceDate: '2026-09-02', status: 'applied', policy }],
-      beds: {
-        R1: buildBedOccupant(ep, {
-          patientName: 'Paciente CMA Retro',
-          admissionDate: '2026-08-29',
-        }),
-      },
-    });
-    const fns = createCudyrHistoryFunctions({
-      firestore: env.hospital.firestore,
-      resolveRoleForEmail: async () => 'nurse_hospital',
-      hasCallableClinicalAccess: async () => true,
-    });
+    putDailyRecord(env, '2026-08-30', { beds: cmaBed });
+    setupRayenSyncRecord(env, '2026-09-02', 'run-r405', { beds: cmaBed });
     env.setBeforeNextTx(async () => {
-      await fns.archiveCudyrHistorySantiago.run({
-        data: {
-          schemaVersion: 1,
-          authorityDate: '2026-09-02',
-          runId: 'run-r405',
-          evaluations: [],
-          capture: {
-            id: 'cap-r405-group-0001',
+      await archiveTestHistoryCapture(env, {
+        authorityDate: '2026-09-02',
+        runId: 'run-r405',
+        clinicalEpisodeId: ep,
+        observedAt: '2026-09-02T19:00:00.000Z',
+        captureId: 'cap-r405-group-0001',
+        sourcePlacements: [
+          {
             clinicalEpisodeId: ep,
-            sourceRunId: 'run-r405',
-            observedAt: '2026-09-02T19:00:00.000Z',
-            status: 'not_observed',
-            metadataStatus: 'complete',
-            part: 0,
-            totalParts: 1,
-            totalEvaluations: 0,
-            sourcePlacements: [
-              {
-                clinicalEpisodeId: ep,
-                sourceMappingId: 'map-cma-1',
-                sourceBedId: 'CMA1',
-                sourceBedLabel: 'CMA 1',
-                sourceDepartmentId: 'dep-cma',
-                sourceDepartmentLabel: 'CMA',
-                sourceVersion: 'v1',
-                sourceStartAt: '2026-08-30T15:00:00-06:00',
-                sourceEndAt: '2026-08-31T08:00:00-06:00',
-                currentAssignment: false,
-                isDeleted: false,
-                bedId: 'CMA1',
-                modality: 'cma',
-              },
-            ],
+            sourceMappingId: 'map-cma-1',
+            sourceBedId: 'CMA1',
+            sourceBedLabel: 'CMA 1',
+            sourceDepartmentId: 'dep-cma',
+            sourceDepartmentLabel: 'CMA',
+            sourceVersion: 'v1',
+            sourceStartAt: '2026-08-30T15:00:00-06:00',
+            sourceEndAt: '2026-08-31T08:00:00-06:00',
+            currentAssignment: false,
+            isDeleted: false,
+            bedId: 'CMA1',
+            modality: 'cma',
           },
-        },
-        auth: { uid: 'u1', token: { email: 'n@example.com', name: 'Nurse' } },
+        ],
       });
     });
-    const augResult = await readControlMonth(
-      env.hospital,
-      '2026-08',
-      new Date('2026-09-03T19:00:00.000Z')
-    );
-    const augClean = await readControlMonth(
-      env.cloneCleanSources().hospital,
-      '2026-08',
-      new Date('2026-09-03T19:00:00.000Z')
-    );
+    const nowSep3 = new Date('2026-09-03T19:00:00.000Z');
+    const augResult = await readControlMonth(env.hospital, '2026-08', nowSep3);
+    const augClean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', nowSep3);
     expect(augResult.days['2026-08-30'].eligible).toBe(0);
     expect(augClean.days['2026-08-30'].eligible).toBe(0);
 
-    // R4-06: Two pending days share an episode; adding a 17:15 discharge on D01 MUST invalidate D02!
+    // R4-06: Two pending days share an episode; adding a 17:15 discharge on D01 invalidates D02.
     const envDis = createControllableHospital();
     const epDis = 'ep-r406-dis';
-    const mkPendingRec = (date: string) => ({
-      date,
-      lastUpdated: `${date}T23:00:00.000Z`,
-      beds: {
-        R1: buildBedOccupant(epDis, {
-          patientName: 'Paciente Alta D1',
-          rut: '22.222.222-2',
-          admissionDate: '2026-07-28',
-        }),
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
+    seedEpisodeAcrossDays(envDis, ['2026-08-01', '2026-08-02'], epDis, {
+      patientName: 'Paciente Alta D1',
+      rut: '22.222.222-2',
+      admissionDate: '2026-07-28',
     });
-    envDis.put('hospitals/hanga_roa/dailyRecords/2026-08-01', mkPendingRec('2026-08-01'));
-    envDis.put('hospitals/hanga_roa/dailyRecords/2026-08-02', mkPendingRec('2026-08-02'));
     const nowDis = new Date('2026-08-04T19:00:00.000Z');
     const initDis = await readControlMonth(envDis.hospital, '2026-08', nowDis);
     expect(initDis.days['2026-08-01'].eligible).toBe(1);
     expect(initDis.days['2026-08-02'].eligible).toBe(1);
 
-    // Add 17:15 discharge to D01 ONLY (D02 dailyRecord untouched!)
-    envDis.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-      ...mkPendingRec('2026-08-01'),
-      lastUpdated: '2026-08-04T20:00:00.000Z',
-      discharges: [
-        {
-          id: 'dis-d1-1715',
-          bedId: 'R1',
-          bedName: 'R1',
-          patientName: 'Paciente Alta D1',
-          rut: '22.222.222-2',
-          time: '17:15',
-          movementDate: '2026-08-01',
-          clinicalEpisodeId: epDis,
-        },
-      ],
-    });
+    setSingleDischarge(
+      envDis,
+      '2026-08-01',
+      epDis,
+      '2026-08-01',
+      '17:15',
+      { id: 'dis-d1-1715', patientName: 'Paciente Alta D1', rut: '22.222.222-2' },
+      '2026-08-04T20:00:00.000Z'
+    );
     const afterDis = await readControlMonth(envDis.hospital, '2026-08', nowDis);
     const cleanDis = await readControlMonth(envDis.cloneCleanSources().hospital, '2026-08', nowDis);
     expect(afterDis.days['2026-08-02'].eligible).toBe(0);
@@ -1146,73 +624,32 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
   });
 
   it('clears per-day v3 approvals on subsequent v2 approval (R4-10), checks mutable continuity anchors in indicator (R4-11), and guards frozen anchor TOCTOU (R4-12)', async () => {
-    // R4-10: Approve September under v3, then commit a valid v2 approval -> 0 days retain v3 `approved`!
     const envV2 = createControllableHospital();
-    for (let d = 1; d <= 30; d += 1) {
-      seedDay(
-        envV2,
-        `2026-09-${String(d).padStart(2, '0')}`,
-        'ep-r410',
-        'C2',
-        '2026-10-05T18:00:00.000Z'
-      );
-    }
+    seedFullMonth(envV2, '2026-09', 'ep-r410');
     const baseV3 = await readControlMonth(
       envV2.hospital,
       '2026-09',
       new Date('2026-10-05T19:00:00.000Z')
     );
-    const v3Days = Array.from({ length: 30 }, (_, i) => {
-      const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-      return {
-        date,
-        revision: baseV3.days[date].revision,
-        fingerprint: baseV3.days[date].fingerprint,
-      };
+    await approveMonthV3InTx(envV2, {
+      month: '2026-09',
+      days: extractApprovalDays(baseV3),
+      expectedMonthRevision: baseV3.revision,
+      reason: 'Cierre v3 inicial para probar transición coherente.',
+      operationId: 'op-r410-v3-initial-01',
+      auditId: '7'.repeat(64),
+      requestHash: '6'.repeat(64),
     });
-    await envV2.hospital.firestore.runTransaction((tx: unknown) =>
-      approveCudyrMonthV3InTx({
-        tx,
-        hospital: envV2.hospital,
-        input: {
-          month: '2026-09',
-          days: v3Days,
-          policyVersion: 3,
-          expectedRevision: 0,
-          expectedMonthRevision: baseV3.revision,
-          reason: 'Cierre v3 inicial para probar transición coherente.',
-          operationId: 'op-r410-v3-initial-01',
-        },
-        reviewRef: envV2.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-        auditRef: envV2.hospital
-          .collection('cudyrVerifiedContexts')
-          .doc('2026-09')
-          .collection('revisions')
-          .doc('7'.repeat(64)),
-        requestHash: '6'.repeat(64),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        now: '2026-10-05T20:00:00.000Z',
-      })
-    );
-    await saveCudyrCensusApproval({
-      hospital: envV2.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        envV2.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        schemaVersion: 1,
-        action: 'approve_census',
-        confirmed: true,
-        policyVersion: 2,
-        month: '2026-09',
-        expectedRevision: 1,
-        operationId: 'op-r410-v2-subsequent1',
-        reason: 'Aprobación v2 posterior que debe limpiar marcas v3.',
-        days: Array.from({ length: 30 }, (_, i) => ({
-          date: `2026-09-${String(i + 1).padStart(2, '0')}`,
-          fingerprint: 'f'.repeat(64),
-        })),
-      },
+    await saveTestCensusApproval(envV2, {
+      month: '2026-09',
+      policyVersion: 2,
+      expectedRevision: 1,
+      operationId: 'op-r410-v2-subsequent1',
+      reason: 'Aprobación v2 posterior que debe limpiar marcas v3.',
+      days: Array.from({ length: 30 }, (_, i) => ({
+        date: `2026-09-${String(i + 1).padStart(2, '0')}`,
+        fingerprint: 'f'.repeat(64),
+      })),
     });
     const afterV2 = await readControlMonth(
       envV2.hospital,
@@ -1224,31 +661,17 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
       Object.values(afterV2.days as Record<string, { approved?: unknown }>).every(d => !d.approved)
     ).toBe(true);
 
-    // R4-11: Continuity D01..D04 where D04 is today (open/mutable); mutating D04 invalidates indicator!
+    // R4-11: Continuity D01..D04 where D04 is open/mutable; mutating D04 invalidates indicator.
     const envInd = createControllableHospital();
-    const epInd = 'ep-r411-cont';
-    const mkAnchorRec = (date: string) => ({
-      date,
-      lastUpdated: `${date}T23:00:00.000Z`,
-      beds: {
-        H1C1: buildBedOccupant(epInd, {
-          bedId: 'H1C1',
-          patientName: 'Paciente Ancla D4',
-          admissionDate: '2026-07-28',
-        }),
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
+    seedEpisodeAcrossDays(envInd, ['2026-08-01', '2026-08-04'], 'ep-r411-cont', {
+      bedId: 'H1C1',
+      patientName: 'Paciente Ancla D4',
+      admissionDate: '2026-07-28',
     });
-    envInd.put('hospitals/hanga_roa/dailyRecords/2026-08-01', mkAnchorRec('2026-08-01'));
-    // D02 & D03 missing -> reconstructed by continuity between D01 & D04!
-    envInd.put('hospitals/hanga_roa/dailyRecords/2026-08-04', mkAnchorRec('2026-08-04'));
-    const nowR411 = new Date('2026-08-04T19:00:00.000Z'); // today = 08-04, yesterday = 08-03
+    const nowR411 = new Date('2026-08-04T19:00:00.000Z');
     const initR411 = await readControlMonth(envInd.hospital, '2026-08', nowR411);
     expect(initR411.days['2026-08-02'].eligible).toBe(1);
     expect(initR411.days['2026-08-03'].eligible).toBe(1);
-    // Remove patient from D04 (today!) directly in Firestore -> indicator MUST refresh and return 1 eligible (D01 only)!
     putDailyRecord(envInd, '2026-08-04', { lastUpdated: '2026-08-04T19:30:00.000Z' });
     const indR411 = await readIndicatorSummary(
       envInd.hospital,
@@ -1263,32 +686,18 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
     expect(indR411.months['2026-08'].eligible).toBe(cleanInd.months['2026-08'].eligible);
     expect(indR411.months['2026-08'].eligible).toBe(1);
 
-    // R4-12: Mutating mutable anchor D01 between initial stamp check and publish tx of D02 aborts & retries!
+    // R4-12: Mutating mutable anchor D01 between initial stamp check and publish tx of D02 aborts & retries.
     const envToctou = createControllableHospital();
-    const epToctou = 'ep-r412-toctou';
-    const mkT = (date: string) => ({
-      date,
-      lastUpdated: `${date}T23:00:00.000Z`,
-      beds: {
-        H1C1: buildBedOccupant(epToctou, {
-          bedId: 'H1C1',
-          patientName: 'Paciente TOCTOU',
-          admissionDate: '2026-07-28',
-        }),
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
+    seedEpisodeAcrossDays(envToctou, ['2026-08-01', '2026-08-03'], 'ep-r412-toctou', {
+      bedId: 'H1C1',
+      patientName: 'Paciente TOCTOU',
+      admissionDate: '2026-07-28',
     });
-    envToctou.put('hospitals/hanga_roa/dailyRecords/2026-08-01', mkT('2026-08-01'));
-    envToctou.put('hospitals/hanga_roa/dailyRecords/2026-08-03', mkT('2026-08-03'));
     const nowT = new Date('2026-08-05T19:00:00.000Z');
     await readControlMonth(envToctou.hospital, '2026-08', nowT);
-    // Mark ONLY D02 dirty so D01 stays frozen on initial check; then mutate D01 right before publish tx!
-    const tIdx = envToctou.docs.get('hospitals/hanga_roa/cudyrMonths/2026-08')!.data as {
-      days: Record<string, Record<string, unknown>>;
-    };
-    tIdx.days['2026-08-02'].dirty = { kind: 'manual', operationId: 'op-t', at: nowT.toISOString() };
+    patchMonthDay(envToctou, '2026-08', '2026-08-02', {
+      dirty: { kind: 'manual', operationId: 'op-t', at: nowT.toISOString() },
+    });
     envToctou.setBeforeNextTx(async () => {
       putDailyRecord(envToctou, '2026-08-01', { lastUpdated: '2026-08-05T19:10:00.000Z' });
     });
@@ -1299,58 +708,20 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
   });
 
   it('catches discordant-category cross-month conflicts (R5-01), intra-month conflicts (R5-02), and clears conflict when predecessor is revised (R5-12)', async () => {
-    // R5-01 & R5-12: Sep 30 conforme with Oct 01 XLS C2, then Oct 01 receives 20:15 observation B2!
     const env = createControllableHospital();
     const ep = 'ep-r501-discord';
-    const mkRec = (date: string) => ({
-      date,
-      lastUpdated: `${date}T23:00:00.000Z`,
-      beds: {
-        R1: buildBedOccupant(ep, {
-          patientName: 'Paciente Discordante',
-          admissionDate: '2026-09-28',
-        }),
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
+    seedEpisodeAcrossDays(env, ['2026-09-30', '2026-10-01'], ep, {
+      patientName: 'Paciente Discordante',
+      admissionDate: '2026-09-28',
     });
-    env.put('hospitals/hanga_roa/dailyRecords/2026-09-30', mkRec('2026-09-30'));
-    env.put('hospitals/hanga_roa/dailyRecords/2026-10-01', mkRec('2026-10-01'));
-    const octSupBase = supplementRequest();
-    const octSupReport = {
-      ...octSupBase.report,
-      patients: [
-        {
-          ...octSupBase.report.patients[0]!,
-          patientName: 'Paciente Discordante',
-          document: '11111111-1',
-          days: Array.from({ length: 31 }, (_, i) => ({
-            sourceDay: i + 1,
-            sourceColumn: i + 12,
-            sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-            originalValue: i === 0 ? 'C2' : '',
-            category: i === 0 ? 'C2' : null,
-            state: i === 0 ? ('category' as const) : ('blank' as const),
-          })),
-        },
-      ],
-    };
-    const savedSup = await saveCudyrSupplement({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        ...octSupBase,
-        operationId: '00000000-0000-4000-8000-000000050101',
-        file: { name: 'r501-oct.xls', base64: supplementBytes(octSupReport) },
-        report: octSupReport,
-        capture: { source: 'extension_monthly_report', observedAt: '2026-10-05T18:00:00Z' },
-      },
+    await saveTestSupplement(env, {
+      operationId: '00000000-0000-4000-8000-000000050101',
+      fileName: 'r501-oct.xls',
+      patientName: 'Paciente Discordante',
+      document: '11111111-1',
+      cells: { '2026-10-01': 'C2' },
+      importedAt: '2026-10-05T18:00:00.000Z',
     });
-    const supPath = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup.id}`;
-    env.put(supPath, { ...env.docs.get(supPath)!.data, importedAt: '2026-10-05T18:00:00.000Z' });
 
     const sep = await readControlMonth(
       env.hospital,
@@ -1360,107 +731,52 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
     expect(sep.days['2026-09-30'].state).toBe('conforme');
     expect(sep.days['2026-09-30'].categorized).toBe(1);
 
-    // Oct 01 receives 20:15 evening observation with DISCORDANT category B2 (XLS has C2 -> monthly replacement clears recordedAt!)
-    putCudyrObservation(env, 'obs-oct01-b2', {
-      eventKey: 'ev-oct01-b2',
+    putTestObservation(env, 'obs-oct01-b2', {
       censusDate: '2026-10-01',
-      firstCapturedAt: '2026-10-06T10:00:00.000Z',
-      firstCapturedBy: 'nurse@example.com',
-      firstCaptureRunId: 'run-b2',
-      evaluation: {
-        clinicalEpisodeId: ep,
-        source: 'gestion_camas',
-        sourceEvaluationId: 'src-oct01-b2',
-        category: 'B2',
-        recordedAt: '2026-10-01T20:15:00-05:00',
-        author: 'Enf',
-      },
+      clinicalEpisodeId: ep,
+      category: 'B2',
+      sourceEvaluationId: 'src-oct01-b2',
+      recordedAt: '2026-10-01T20:15:00-05:00',
+      capturedAt: '2026-10-06T10:00:00.000Z',
+      capturedBy: 'nurse@example.com',
+      runId: 'run-b2',
     });
-    const octConflict = await readControlMonth(
-      env.hospital,
-      '2026-10',
-      new Date('2026-10-06T19:00:00.000Z')
-    );
+    const nowOct6 = new Date('2026-10-06T19:00:00.000Z');
+    const octConflict = await readControlMonth(env.hospital, '2026-10', nowOct6);
     expect(octConflict.days['2026-10-01'].categorized).toBe(0);
     expect(octConflict.days['2026-10-01'].state).toBe('pending');
     expect(octConflict.days['2026-10-01'].reason).toBe('identity_conflict');
 
-    // R5-12: Resolve Sep 30 via exclusion -> re-reading Sep & Oct MUST automatically clear Oct 01 conflict!
-    await saveCudyrExclusion({
-      hospital: env.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        env.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        kind: 'save-daily-exclusion',
-        schemaVersion: 1,
-        confirmed: true,
-        date: '2026-09-30',
-        clinicalEpisodeId: ep,
-        expectedRevision: 0,
-        operationId: '00000000-0000-4000-8000-000000051201',
-        reason: 'not_hospitalized',
-        note: 'Resolver atribución previa del 30-09',
-      },
+    // R5-12: Resolve Sep 30 via exclusion -> Oct 01 conflict clears automatically.
+    await saveTestExclusion(env, {
+      date: '2026-09-30',
+      clinicalEpisodeId: ep,
+      operationId: '00000000-0000-4000-8000-000000051201',
+      reason: 'not_hospitalized',
+      note: 'Resolver atribución previa del 30-09',
     });
-    await readControlMonth(env.hospital, '2026-09', new Date('2026-10-06T19:00:00.000Z'));
-    const octResolved = await readControlMonth(
-      env.hospital,
-      '2026-10',
-      new Date('2026-10-06T19:00:00.000Z')
-    );
+    await readControlMonth(env.hospital, '2026-09', nowOct6);
+    const octResolved = await readControlMonth(env.hospital, '2026-10', nowOct6);
     expect(octResolved.days['2026-10-01'].state).toBe('conforme');
     expect(octResolved.days['2026-10-01'].categorized).toBe(1);
     expect(octResolved.days['2026-10-01'].approvable).toBe(true);
 
-    // R5-02: Intra-month consecutive nights (01/10 conforme via 02/10 XLS while 02/10 open -> 02/10 gets 20:15 obs!)
+    // R5-02: Intra-month consecutive nights (01/10 conforme via 02/10 XLS while 02/10 open -> 02/10 gets 20:15 obs).
     const envIntra = createControllableHospital();
     const epIntra = 'ep-r502-intra';
-    envIntra.put('hospitals/hanga_roa/dailyRecords/2026-10-01', {
-      ...mkRec('2026-10-01'),
-      beds: { R1: { ...mkRec('2026-10-01').beds.R1, clinicalEpisodeId: epIntra } },
+    seedEpisodeAcrossDays(envIntra, ['2026-10-01', '2026-10-02'], epIntra, {
+      patientName: 'Paciente Discordante',
+      admissionDate: '2026-09-28',
     });
-    envIntra.put('hospitals/hanga_roa/dailyRecords/2026-10-02', {
-      ...mkRec('2026-10-02'),
-      beds: { R1: { ...mkRec('2026-10-02').beds.R1, clinicalEpisodeId: epIntra } },
-    });
-    const intraSupReport = {
-      ...octSupBase.report,
-      patients: [
-        {
-          ...octSupBase.report.patients[0]!,
-          patientName: 'Paciente Discordante',
-          document: '11111111-1',
-          days: Array.from({ length: 31 }, (_, i) => ({
-            sourceDay: i + 1,
-            sourceColumn: i + 12,
-            sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-            originalValue: i === 1 ? 'C2' : '',
-            category: i === 1 ? 'C2' : null,
-            state: i === 1 ? ('category' as const) : ('blank' as const),
-          })),
-        },
-      ],
-    };
-    const savedIntra = await saveCudyrSupplement({
-      hospital: envIntra.hospital,
-      runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-        envIntra.hospital.firestore.runTransaction(fn),
-      actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-      data: {
-        ...octSupBase,
-        operationId: '00000000-0000-4000-8000-000000050201',
-        file: { name: 'r502-oct.xls', base64: supplementBytes(intraSupReport) },
-        report: intraSupReport,
-        capture: { source: 'extension_monthly_report', observedAt: '2026-10-02T19:00:00Z' },
-      },
-    });
-    const intraSupPath = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedIntra.id}`;
-    envIntra.put(intraSupPath, {
-      ...envIntra.docs.get(intraSupPath)!.data,
+    await saveTestSupplement(envIntra, {
+      operationId: '00000000-0000-4000-8000-000000050201',
+      fileName: 'r502-oct.xls',
+      patientName: 'Paciente Discordante',
+      document: '11111111-1',
+      cells: { '2026-10-02': 'C2' },
+      observedAt: '2026-10-02T19:00:00Z',
       importedAt: '2026-10-02T19:00:00.000Z',
     });
-    // At 2026-10-02T19:30Z: 01/10 is closed (conforme with C2 from 02/10 XLS), 02/10 is still open!
     const day1Settled = await readControlMonth(
       envIntra.hospital,
       '2026-10',
@@ -1470,21 +786,14 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
     expect(day1Settled.days['2026-10-01'].categorized).toBe(1);
     expect(day1Settled.days['2026-10-02'].state).toBe('open');
 
-    // Now 02/10 receives a 20:15 evening observation and closes -> 01/10 stays frozen, 02/10 flags conflict (total 1, NOT 2)!
-    putCudyrObservation(envIntra, 'obs-oct02-eve', {
-      eventKey: 'ev-oct02-eve',
+    putTestObservation(envIntra, 'obs-oct02-eve', {
       censusDate: '2026-10-02',
-      firstCapturedAt: '2026-10-03T18:00:00.000Z',
-      firstCapturedBy: 'nurse@example.com',
-      firstCaptureRunId: 'run-oct02',
-      evaluation: {
-        clinicalEpisodeId: epIntra,
-        source: 'gestion_camas',
-        sourceEvaluationId: 'src-oct02-eve',
-        category: 'C2',
-        recordedAt: '2026-10-02T20:15:00-05:00',
-        author: 'Enf',
-      },
+      clinicalEpisodeId: epIntra,
+      sourceEvaluationId: 'src-oct02-eve',
+      recordedAt: '2026-10-02T20:15:00-05:00',
+      capturedAt: '2026-10-03T18:00:00.000Z',
+      capturedBy: 'nurse@example.com',
+      runId: 'run-oct02',
     });
     const afterDay2 = await readControlMonth(
       envIntra.hospital,
@@ -1499,28 +808,17 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
 
   it('catches altered capture receivedAt (R5-03), cross-day digest override (R5-04), and deleted foreign-episode nextDayObservation matched by RUT (R5-05)', async () => {
     const env = createControllableHospital();
-    for (let d = 1; d <= 29; d += 1) {
-      seedDay(
-        env,
-        `2026-09-${String(d).padStart(2, '0')}`,
-        'ep-r503',
-        'C2',
-        '2026-10-05T18:00:00.000Z'
-      );
-    }
-    // Day 30 starts pending (no capture yet) so we can test R5-04 rematerialization!
-    putDailyRecord(env, '2026-09-30', {
-      beds: {
-        R1: buildBedOccupant('ep-r503', { patientName: 'Paciente Concurrencia' }),
-      },
-    });
-    // R5-05: Foreign episode on Oct 01 with SAME RUT in captureContexts!
-    putCudyrObservation(env, 'obs-oct01-foreign-ep', {
-      eventKey: 'ev-oct01-foreign-ep',
+    const now = new Date('2026-10-05T19:00:00.000Z');
+    seedFullMonth(env, '2026-09', 'ep-r503', { to: 29 });
+    seedSingleBedDay(env, '2026-09-30', 'ep-r503', { patientName: 'Paciente Concurrencia' });
+    putTestObservation(env, 'obs-oct01-foreign-ep', {
       censusDate: '2026-10-01',
-      firstCapturedAt: '2026-10-02T10:00:00.000Z',
-      firstCapturedBy: 'nurse@example.com',
-      firstCaptureRunId: 'run-f',
+      clinicalEpisodeId: 'ep-different-stay',
+      sourceEvaluationId: 'src-foreign-ep',
+      recordedAt: '2026-10-01T20:15:00-05:00',
+      capturedAt: '2026-10-02T10:00:00.000Z',
+      capturedBy: 'nurse@example.com',
+      runId: 'run-f',
       captureContexts: [
         {
           clinicalEpisodeId: 'ep-different-stay',
@@ -1530,189 +828,76 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
           rut: '11.111.111-1',
         },
       ],
-      evaluation: {
-        clinicalEpisodeId: 'ep-different-stay',
-        source: 'gestion_camas',
-        sourceEvaluationId: 'src-foreign-ep',
-        category: 'C2',
-        recordedAt: '2026-10-01T20:15:00-05:00',
-        author: 'Enf',
-      },
     });
+    await readControlMonth(env.hospital, '2026-09', now);
 
-    await readControlMonth(env.hospital, '2026-09', new Date('2026-10-05T19:00:00.000Z'));
-
-    // R5-04: Tamper day 1 capture `metadataStatus` BEFORE day 30 completes and rematerializes!
-    const cap1Path = 'hospitals/hanga_roa/cudyrCaptures/cap-2026-09-01';
+    // R5-04: Tamper day 1 capture metadataStatus BEFORE day 30 completes and rematerializes.
+    const cap1Path = capturePath('cap-2026-09-01');
     const origCap1 = env.docs.get(cap1Path)!.data;
-    env.put(cap1Path, {
-      ...origCap1,
-      capture: { ...(origCap1.capture as Record<string, unknown>), metadataStatus: 'partial' },
+    tamperDoc(env, cap1Path, doc => {
+      (doc.capture as Record<string, unknown>).metadataStatus = 'partial';
     });
-    // Now complete day 30 so day 30 rematerializes and hashes the ALREADY-tampered cap-2026-09-01!
     seedDay(env, '2026-09-30', 'ep-r503', 'C2', '2026-10-05T18:00:00.000Z');
-    const afterDay30 = await readFullMonth(
-      env.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
+    const afterDay30 = await readFullMonth(env.hospital, '2026-09', now);
     expect(afterDay30.readIncomplete).toBe(true);
-    const days = Array.from({ length: 30 }, (_, i) => {
-      const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-      return {
-        date,
-        revision: afterDay30.days[date].revision,
-        fingerprint: afterDay30.days[date].fingerprint,
-      };
-    });
-    const tryApprove = (opId: string) =>
-      env.hospital.firestore.runTransaction((tx: unknown) =>
-        approveCudyrMonthV3InTx({
-          tx,
-          hospital: env.hospital,
-          input: {
-            month: '2026-09',
-            days,
-            policyVersion: 3,
-            expectedRevision: 0,
-            expectedMonthRevision: afterDay30.revision,
-            reason: 'Prueba de integridad R5-03, R5-04 y R5-05.',
-            operationId: opId,
-          },
-          reviewRef: env.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-          auditRef: env.hospital
-            .collection('cudyrVerifiedContexts')
-            .doc('2026-09')
-            .collection('revisions')
-            .doc(opId.padEnd(64, '0').slice(0, 64)),
-          requestHash: '4'.repeat(64),
-          actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-          now: '2026-10-05T20:00:00.000Z',
-        })
-      );
-    // R5-04: Approval MUST fail closed with `data-loss` because day 1 & day 30 disagree on cap1 digest!
-    await expect(tryApprove('op-r504-disagree')).rejects.toMatchObject({ code: 'data-loss' });
+    await expect(
+      approveMonthV3InTx(env, {
+        month: '2026-09',
+        days: extractApprovalDays(afterDay30),
+        expectedMonthRevision: afterDay30.revision,
+        reason: 'Prueba de integridad R5-03, R5-04 y R5-05.',
+        operationId: 'op-r504-disagree',
+        requestHash: '4'.repeat(64),
+      })
+    ).rejects.toMatchObject({ code: 'data-loss' });
 
-    // Clean fresh month to test R5-03 (receivedAt) and R5-05 (foreign-episode nextDayObs deletion)!
+    // Clean fresh month for R5-03 (receivedAt) and R5-05 (foreign-episode nextDayObs deletion).
     const envClean = env.cloneCleanSources();
     envClean.put(cap1Path, origCap1);
-    const cleanFull = await readFullMonth(
-      envClean.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
+    const cleanFull = await readFullMonth(envClean.hospital, '2026-09', now);
     expect(cleanFull.readIncomplete).toBe(false);
-    const cleanDays = Array.from({ length: 30 }, (_, i) => {
-      const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-      return {
-        date,
-        revision: cleanFull.days[date].revision,
-        fingerprint: cleanFull.days[date].fingerprint,
-      };
-    });
-    const tryApproveClean = (opId: string) =>
-      envClean.hospital.firestore.runTransaction((tx: unknown) =>
-        approveCudyrMonthV3InTx({
-          tx,
-          hospital: envClean.hospital,
-          input: {
-            month: '2026-09',
-            days: cleanDays,
-            policyVersion: 3,
-            expectedRevision: 0,
-            expectedMonthRevision: cleanFull.revision,
-            reason: 'Prueba de integridad R5-03 y R5-05.',
-            operationId: opId,
-          },
-          reviewRef: envClean.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-          auditRef: envClean.hospital
-            .collection('cudyrVerifiedContexts')
-            .doc('2026-09')
-            .collection('revisions')
-            .doc(opId.padEnd(64, '0').slice(0, 64)),
-          requestHash: '5'.repeat(64),
-          actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-          now: '2026-10-05T20:00:00.000Z',
-        })
-      );
+    const tryApproveClean = (operationId: string) =>
+      approveMonthV3InTx(envClean, {
+        month: '2026-09',
+        days: extractApprovalDays(cleanFull),
+        expectedMonthRevision: cleanFull.revision,
+        reason: 'Prueba de integridad R5-03 y R5-05.',
+        operationId,
+        requestHash: '5'.repeat(64),
+      });
 
-    // R5-03: Alter ONLY `receivedAt` on cap-2026-09-01 to before cutoff!
-    envClean.put(cap1Path, { ...origCap1, receivedAt: '2026-09-02T10:00:00.000Z' });
-    const afterRecvMut = await readFullMonth(
-      envClean.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(afterRecvMut.readIncomplete).toBe(true);
+    tamperDoc(envClean, cap1Path, { receivedAt: '2026-09-02T10:00:00.000Z' });
+    expect((await readFullMonth(envClean.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApproveClean('op-r503-recv')).rejects.toMatchObject({ code: 'data-loss' });
     envClean.put(cap1Path, origCap1);
 
-    // R5-05: Delete foreign-episode nextDayObservation matched only by RUT!
-    envClean.del('hospitals/hanga_roa/cudyrHistory/obs-oct01-foreign-ep');
-    const afterForeignDel = await readFullMonth(
-      envClean.hospital,
-      '2026-09',
-      new Date('2026-10-05T19:00:00.000Z')
-    );
-    expect(afterForeignDel.readIncomplete).toBe(true);
+    envClean.del(observationPath('obs-oct01-foreign-ep'));
+    expect((await readFullMonth(envClean.hospital, '2026-09', now)).readIncomplete).toBe(true);
     await expect(tryApproveClean('op-r505-foreign')).rejects.toMatchObject({ code: 'data-loss' });
   });
 
   describe('Round 5 continuity, Pass B promotion and TOCTOU invariants', () => {
     it('reconciles conforme first-night dependsOnRevisions on benign anchor closure (R5-06)', async () => {
-      // R5-06: First night 2026-10-01 recovered conforme while 2026-10-02 is open -> then 02..31 close cleanly!
-      const env06 = createControllableHospital();
-      const ep06 = 'ep-r506-fn';
-      putDailyRecord(env06, '2026-10-01');
-      putDailyRecord(env06, '2026-10-02', {
-        beds: {
-          R1: buildBedOccupant(ep06, {
-            patientName: 'Paciente R506',
-            admissionDate: '2026-10-01',
-            admissionTime: '10:00',
-          }),
-        },
+      const env = createControllableHospital();
+      const ep = 'ep-r506-fn';
+      putDailyRecord(env, '2026-10-01');
+      seedSingleBedDay(env, '2026-10-02', ep, {
+        patientName: 'Paciente R506',
+        admissionDate: '2026-10-01',
+        admissionTime: '10:00',
       });
-      const sup06Base = supplementRequest();
-      const sup06Report = {
-        ...sup06Base.report,
-        patients: [
-          {
-            ...sup06Base.report.patients[0]!,
-            patientName: 'Paciente R506',
-            document: '11111111-1',
-            days: Array.from({ length: 31 }, (_, i) => ({
-              sourceDay: i + 1,
-              sourceColumn: i + 12,
-              sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-              originalValue: i === 1 ? 'C2' : '',
-              category: i === 1 ? 'C2' : null,
-              state: i === 1 ? ('category' as const) : ('blank' as const),
-            })),
-          },
-        ],
-      };
-      const savedSup06 = await saveCudyrSupplement({
-        hospital: env06.hospital,
-        runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-          env06.hospital.firestore.runTransaction(fn),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        data: {
-          ...sup06Base,
-          operationId: '00000000-0000-4000-8000-000000050601',
-          file: { name: 'r506.xls', base64: supplementBytes(sup06Report) },
-          report: sup06Report,
-          capture: { source: 'extension_monthly_report', observedAt: '2026-10-02T19:00:00Z' },
-        },
-      });
-      const sup06Path = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup06.id}`;
-      env06.put(sup06Path, {
-        ...env06.docs.get(sup06Path)!.data,
+      await saveTestSupplement(env, {
+        operationId: '00000000-0000-4000-8000-000000050601',
+        fileName: 'r506.xls',
+        patientName: 'Paciente R506',
+        document: '11111111-1',
+        cells: { '2026-10-02': 'C2' },
+        observedAt: '2026-10-02T19:00:00Z',
         importedAt: '2026-10-02T19:00:00.000Z',
       });
-      // At 2026-10-02T19:30Z: 01/10 is conforme (rev 1), 02/10 is open (rev 1)!
+
       const step1 = await readControlMonth(
-        env06.hospital,
+        env.hospital,
         '2026-10',
         new Date('2026-10-02T19:30:00.000Z')
       );
@@ -1720,1000 +905,471 @@ describe('cudyrMonthStore: continuidad entre noches, evidencia y conflictos entr
       expect(step1.days['2026-10-01'].revision).toBe(1);
       expect(step1.days['2026-10-02'].state).toBe('open');
 
-      // Now close 02/10 cleanly (complete capture/obs) and fill days 03..31 as empty conforme!
-      putCudyrObservation(env06, 'obs-2026-10-02', {
-        eventKey: 'ev-2026-10-02',
+      seedEpisodeObsAndCapture(env, {
+        suffix: '2026-10-02',
         censusDate: '2026-10-02',
-        firstCapturedAt: '2026-10-03T18:00:00.000Z',
-        firstCapturedBy: 'nurse@example.com',
-        firstCaptureRunId: 'run-02',
-        evaluation: {
-          clinicalEpisodeId: ep06,
-          source: 'gestion_camas',
-          sourceEvaluationId: 'src-02',
-          category: 'C2',
-          recordedAt: '2026-10-03T01:00:00-05:00',
-          author: 'Enf',
-        },
-      });
-      putCudyrCapture(env06, 'cap-2026-10-02', {
-        censusDate: '2026-10-02',
-        observationIds: ['obs-2026-10-02'],
-        receivedAt: '2026-10-04T18:00:00.000Z',
+        clinicalEpisodeId: ep,
+        recordedAt: '2026-10-03T01:00:00-05:00',
+        observedAt: '2026-10-04T18:00:00.000Z',
+        capturedAt: '2026-10-03T18:00:00.000Z',
+        runId: 'run-02',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-02',
-        capture: {
-          id: 'cap-2026-10-02-grp',
-          clinicalEpisodeId: ep06,
-          sourceRunId: 'run-02',
-          observedAt: '2026-10-04T18:00:00.000Z',
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 1,
-        },
       });
-      for (let d = 3; d <= 31; d += 1) {
-        const date = `2026-10-${String(d).padStart(2, '0')}`;
-        putDailyRecord(env06, date);
-      }
-      const fullOct = await readControlMonth(
-        env06.hospital,
-        '2026-10',
-        new Date('2026-11-05T19:00:00.000Z')
-      );
-      // Day 1 stays clinically immutable at revision 1 while reconciling dependsOnRevisions!
+      seedEmptyMonthDays(env, '2026-10', { from: 3 });
+
+      const nowNov = new Date('2026-11-05T19:00:00.000Z');
+      const fullOct = await readControlMonth(env.hospital, '2026-10', nowNov);
       expect(fullOct.days['2026-10-01'].revision).toBe(1);
       expect(fullOct.days['2026-10-02'].state).toBe('conforme');
-      const indNov = await readIndicatorSummary(
-        env06.hospital,
-        { throughMonth: '2026-11' },
-        new Date('2026-11-05T19:00:00.000Z')
-      );
+      const indNov = await readIndicatorSummary(env.hospital, { throughMonth: '2026-11' }, nowNov);
       expect(indNov.months['2026-10'].state).toBe('ready');
-      const octApproval = (await env06.hospital.firestore.runTransaction((tx: unknown) =>
-        approveCudyrMonthV3InTx({
-          tx,
-          hospital: env06.hospital,
-          input: {
-            month: '2026-10',
-            days: Array.from({ length: 31 }, (_, i) => {
-              const date = `2026-10-${String(i + 1).padStart(2, '0')}`;
-              return {
-                date,
-                revision: fullOct.days[date].revision,
-                fingerprint: fullOct.days[date].fingerprint,
-              };
-            }),
-            policyVersion: 3,
-            expectedRevision: 0,
-            expectedMonthRevision: fullOct.revision,
-            reason: 'Cierre oficial octubre tras cierre benigno de ancla 02/10.',
-            operationId: 'op-r506-approve-oct',
-          },
-          reviewRef: env06.hospital.collection('cudyrVerifiedContexts').doc('2026-10'),
-          auditRef: env06.hospital
-            .collection('cudyrVerifiedContexts')
-            .doc('2026-10')
-            .collection('revisions')
-            .doc('1'.repeat(64)),
-          requestHash: '2'.repeat(64),
-          actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-          now: '2026-11-05T20:00:00.000Z',
-        })
-      )) as { persisted: boolean };
+
+      const octApproval = await approveMonthV3InTx<{ persisted: boolean }>(env, {
+        month: '2026-10',
+        days: extractApprovalDays(fullOct),
+        expectedMonthRevision: fullOct.revision,
+        reason: 'Cierre oficial octubre tras cierre benigno de ancla 02/10.',
+        operationId: 'op-r506-approve-oct',
+        auditId: '1'.repeat(64),
+        now: '2026-11-05T20:00:00.000Z',
+      });
       expect(octApproval.persisted).toBe(true);
     });
 
     it('loads D+1 neighbor for Pass B promoted days when an earlier mutable day gains a discharge (R5-07)', async () => {
-      // R5-07: Pass B promotes 2026-08-31 when mutable 2026-08-29 gains a discharge for ep; MUST still load 2026-09-01 neighbor!
-      const env07 = createControllableHospital();
-      const ep07 = 'ep-r507-prom';
-      const otherBed29 = {
-        R2: {
-          bedId: 'R2',
-          patientName: 'Paciente Otro 29',
-          rut: '44.444.444-4',
-          documentType: 'RUT',
-          clinicalEpisodeId: 'ep-r507-other',
-          bedMode: 'Cama',
-          admissionDate: '2026-08-28',
-          admissionTime: '08:00',
-        },
-      };
-      putDailyRecord(env07, '2026-08-29', { beds: otherBed29 });
-      putDailyRecord(env07, '2026-08-31', {
-        beds: {
-          R1: buildBedOccupant(ep07, {
-            patientName: 'Paciente R507',
-            rut: '33.333.333-3',
-            admissionDate: '2026-08-28',
-          }),
-        },
+      const env = createControllableHospital();
+      const ep = 'ep-r507-prom';
+      seedSingleBedDay(env, '2026-08-29', 'ep-r507-other', {
+        bedId: 'R2',
+        patientName: 'Paciente Otro 29',
+        rut: '44.444.444-4',
+        admissionDate: '2026-08-28',
       });
-      putDailyRecord(env07, '2026-09-01', {
-        lastUpdated: '2026-09-01T19:00:00.000Z',
-        discharges: [
-          {
-            id: 'dis-sep1-1100',
-            bedId: 'R1',
-            bedName: 'R1',
-            patientName: 'Paciente R507',
-            rut: '33.333.333-3',
-            time: '11:00',
-            movementDate: '2026-09-01',
-            clinicalEpisodeId: ep07,
-          },
-        ],
+      seedSingleBedDay(env, '2026-08-31', ep, {
+        patientName: 'Paciente R507',
+        rut: '33.333.333-3',
+        admissionDate: '2026-08-28',
       });
-      const now07 = new Date('2026-09-03T19:00:00.000Z');
-      await readControlMonth(env07.hospital, '2026-08', now07);
-      // Now add a contradictory earlier discharge on 2026-08-29 (where ep07 wasn't previously in episodeKeys)!
-      putDailyRecord(env07, '2026-08-29', {
-        lastUpdated: '2026-09-03T20:00:00.000Z',
-        beds: otherBed29,
-        discharges: [
-          {
-            id: 'dis-aug29-1400',
-            bedId: 'R1',
-            bedName: 'R1',
-            patientName: 'Paciente R507',
-            rut: '33.333.333-3',
-            time: '14:00',
-            movementDate: '2026-08-29',
-            clinicalEpisodeId: ep07,
-          },
-        ],
-      });
-      const inc07 = await readControlMonth(env07.hospital, '2026-08', now07);
-      const clean07 = await readControlMonth(env07.cloneCleanSources().hospital, '2026-08', now07);
-      // Both discharges seen -> contradictory dates -> `review: 1`, `state: 'pending'` (exact parity with clean)!
-      expect(inc07.days['2026-08-31'].review).toBe(1);
-      expect(clean07.days['2026-08-31'].review).toBe(1);
-      expect(inc07.days['2026-08-31'].state).toBe('pending');
+      setSingleDischarge(
+        env,
+        '2026-09-01',
+        ep,
+        '2026-09-01',
+        '11:00',
+        { id: 'dis-sep1-1100', patientName: 'Paciente R507', rut: '33.333.333-3' },
+        '2026-09-01T19:00:00.000Z'
+      );
+      const now = new Date('2026-09-03T19:00:00.000Z');
+      await readControlMonth(env.hospital, '2026-08', now);
+
+      setSingleDischarge(
+        env,
+        '2026-08-29',
+        ep,
+        '2026-08-29',
+        '14:00',
+        { id: 'dis-aug29-1400', patientName: 'Paciente R507', rut: '33.333.333-3' },
+        '2026-09-03T20:00:00.000Z'
+      );
+      const inc = await readControlMonth(env.hospital, '2026-08', now);
+      const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', now);
+      expect(inc.days['2026-08-31'].review).toBe(1);
+      expect(clean.days['2026-08-31'].review).toBe(1);
+      expect(inc.days['2026-08-31'].state).toBe('pending');
     });
 
     it('propagates a late discharge on conforme D01 to mutable D02 while keeping D01 frozen (R5-08)', async () => {
-      // R5-08: Conforme D01 edited to add 17:15 discharge reaches mutable D02 while D01 stays frozen!
-      const env08 = createControllableHospital();
-      seedDay(env08, '2026-08-01', 'ep-r508', 'C2', '2026-08-03T18:00:00.000Z');
-      putDailyRecord(env08, '2026-08-02', {
-        beds: {
-          R1: buildBedOccupant('ep-r508', { patientName: 'Paciente Concurrencia' }),
-        },
-      });
-      const now08 = new Date('2026-08-04T19:00:00.000Z');
-      const init08 = await readControlMonth(env08.hospital, '2026-08', now08);
-      expect(init08.days['2026-08-01'].state).toBe('conforme');
-      expect(init08.days['2026-08-02'].state).toBe('pending');
-      expect(init08.days['2026-08-02'].eligible).toBe(1);
-      const d1Rev08 = init08.days['2026-08-01'].revision;
-      const d1Orig08 = env08.docs.get('hospitals/hanga_roa/dailyRecords/2026-08-01')!.data;
-      env08.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-        ...d1Orig08,
-        lastUpdated: '2026-08-04T20:00:00.000Z',
-        discharges: [
-          {
-            id: 'dis-r508-1715',
-            bedId: 'R1',
-            bedName: 'R1',
-            patientName: 'Paciente Concurrencia',
-            rut: '11.111.111-1',
-            time: '17:15',
-            movementDate: '2026-08-01',
-            clinicalEpisodeId: 'ep-r508',
-          },
-        ],
-      });
-      const inc08 = await readControlMonth(env08.hospital, '2026-08', now08);
-      const clean08 = await readControlMonth(env08.cloneCleanSources().hospital, '2026-08', now08);
-      expect(inc08.days['2026-08-01'].revision).toBe(d1Rev08);
-      expect(inc08.days['2026-08-02'].eligible).toBe(0);
-      expect(clean08.days['2026-08-02'].eligible).toBe(0);
-      expect(inc08.days['2026-08-02'].state).toBe('conforme');
+      const env = createControllableHospital();
+      const now = new Date('2026-08-04T19:00:00.000Z');
+      seedDay(env, '2026-08-01', 'ep-r508', 'C2', '2026-08-03T18:00:00.000Z');
+      seedSingleBedDay(env, '2026-08-02', 'ep-r508', { patientName: 'Paciente Concurrencia' });
+      const init = await readControlMonth(env.hospital, '2026-08', now);
+      expect(init.days['2026-08-01'].state).toBe('conforme');
+      expect(init.days['2026-08-02'].state).toBe('pending');
+      expect(init.days['2026-08-02'].eligible).toBe(1);
+      const d1Rev = init.days['2026-08-01'].revision;
+
+      setSingleDischarge(
+        env,
+        '2026-08-01',
+        'ep-r508',
+        '2026-08-01',
+        '17:15',
+        { id: 'dis-r508-1715', patientName: 'Paciente Concurrencia' },
+        '2026-08-04T20:00:00.000Z'
+      );
+      const inc = await readControlMonth(env.hospital, '2026-08', now);
+      const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', now);
+      expect(inc.days['2026-08-01'].revision).toBe(d1Rev);
+      expect(inc.days['2026-08-02'].eligible).toBe(0);
+      expect(clean.days['2026-08-02'].eligible).toBe(0);
+      expect(inc.days['2026-08-02'].state).toBe('conforme');
     });
 
     it('closes TOCTOU when a mutable continuity anchor is also D+1 of a dirty continuity day (R5-13)', async () => {
-      // R5-13: Mutable anchor D03 is ALSO D+1 of dirty continuity day D02 and changes mid-prepare!
-      const env13 = createControllableHospital();
-      const ep13 = 'ep-r513';
-      const mkRec13 = (date: string) => ({
-        date,
-        lastUpdated: `${date}T23:00:00.000Z`,
-        beds: {
-          H1C1: buildBedOccupant(ep13, {
-            bedId: 'H1C1',
-            patientName: 'Paciente R513',
-            admissionDate: '2026-07-28',
-          }),
-        },
-        discharges: [],
-        transfers: [],
-        cma: [],
+      const env = createControllableHospital();
+      seedEpisodeAcrossDays(env, ['2026-08-01', '2026-08-03'], 'ep-r513', {
+        bedId: 'H1C1',
+        patientName: 'Paciente R513',
+        admissionDate: '2026-07-28',
       });
-      env13.put('hospitals/hanga_roa/dailyRecords/2026-08-01', mkRec13('2026-08-01'));
-      env13.put('hospitals/hanga_roa/dailyRecords/2026-08-03', mkRec13('2026-08-03'));
-      const now13 = new Date('2026-08-05T19:00:00.000Z');
-      await readControlMonth(env13.hospital, '2026-08', now13);
-      const idx13 = env13.docs.get('hospitals/hanga_roa/cudyrMonths/2026-08')!.data as {
-        days: Record<string, Record<string, unknown>>;
-      };
-      idx13.days['2026-08-02'].dirty = {
-        kind: 'manual',
-        operationId: 'op-13',
-        at: now13.toISOString(),
-      };
-      // Intercept getAll on dailyRecords/2026-08-03 (after initial metadata read, before full read) to mutate D03!
-      let mutated13 = false;
-      const origGetAll = env13.hospital.firestore.getAll;
-      env13.hospital.firestore.getAll = async (...args: unknown[]) => {
-        const last = args[args.length - 1];
-        const isFieldMask = Boolean(last && typeof last === 'object' && 'fieldMask' in last);
-        if (
-          !isFieldMask &&
-          !mutated13 &&
-          args.some(r => (r as { path?: string })?.path?.endsWith('/dailyRecords/2026-08-03'))
-        ) {
-          mutated13 = true;
-          putDailyRecord(env13, '2026-08-03', { lastUpdated: '2026-08-05T19:20:00.000Z' });
+      const now = new Date('2026-08-05T19:00:00.000Z');
+      await readControlMonth(env.hospital, '2026-08', now);
+      patchMonthDay(env, '2026-08', '2026-08-02', {
+        dirty: { kind: 'manual', operationId: 'op-13', at: now.toISOString() },
+      });
+      onDailyRecordFullRead(env, '2026-08-03', count => {
+        if (count === 1) {
+          putDailyRecord(env, '2026-08-03', { lastUpdated: '2026-08-05T19:20:00.000Z' });
         }
-        return origGetAll(...args);
-      };
-      const inc13 = await readControlMonth(env13.hospital, '2026-08', now13);
-      const clean13 = await readControlMonth(env13.cloneCleanSources().hospital, '2026-08', now13);
-      expect(inc13.days['2026-08-02'].eligible).toBe(0);
-      expect(clean13.days['2026-08-02'].eligible).toBe(0);
+      });
+      const inc = await readControlMonth(env.hospital, '2026-08', now);
+      const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', now);
+      expect(inc.days['2026-08-02'].eligible).toBe(0);
+      expect(clean.days['2026-08-02'].eligible).toBe(0);
     });
   });
 
   describe('Round 6 transaction, Pass B promotion and continuity invariants', () => {
     it('prevents orphan tx.create when D02 mutates between metadata check and reconcile (R6-01)', async () => {
-      // R6-01: In R5-06 scenario, mutate D02 lastUpdated between metadata check and full read!
-      const env01 = createControllableHospital();
-      const ep01 = 'ep-r601-orphan';
-      putDailyRecord(env01, '2026-10-01');
-      const d02Base = {
-        date: '2026-10-02',
-        lastUpdated: '2026-10-02T23:00:00.000Z',
-        beds: {
-          R1: buildBedOccupant(ep01, {
-            patientName: 'Paciente R601',
-            admissionDate: '2026-10-01',
-            admissionTime: '10:00',
-          }),
-        },
-        discharges: [],
-        transfers: [],
-        cma: [],
-      };
-      env01.put('hospitals/hanga_roa/dailyRecords/2026-10-02', d02Base);
-      const sup01Base = supplementRequest();
-      const sup01Report = {
-        ...sup01Base.report,
-        patients: [
-          {
-            ...sup01Base.report.patients[0]!,
-            patientName: 'Paciente R601',
-            document: '11111111-1',
-            days: Array.from({ length: 31 }, (_, i) => ({
-              sourceDay: i + 1,
-              sourceColumn: i + 12,
-              sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-              originalValue: i === 1 ? 'C2' : '',
-              category: i === 1 ? 'C2' : null,
-              state: i === 1 ? ('category' as const) : ('blank' as const),
-            })),
-          },
-        ],
-      };
-      const savedSup01 = await saveCudyrSupplement({
-        hospital: env01.hospital,
-        runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-          env01.hospital.firestore.runTransaction(fn),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        data: {
-          ...sup01Base,
-          operationId: '00000000-0000-4000-8000-000000060101',
-          file: { name: 'r601.xls', base64: supplementBytes(sup01Report) },
-          report: sup01Report,
-          capture: { source: 'extension_monthly_report', observedAt: '2026-10-02T19:00:00Z' },
-        },
+      const env = createControllableHospital();
+      const ep = 'ep-r601-orphan';
+      putDailyRecord(env, '2026-10-01');
+      seedSingleBedDay(env, '2026-10-02', ep, {
+        patientName: 'Paciente R601',
+        admissionDate: '2026-10-01',
+        admissionTime: '10:00',
       });
-      const sup01Path = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup01.id}`;
-      env01.put(sup01Path, {
-        ...env01.docs.get(sup01Path)!.data,
+      await saveTestSupplement(env, {
+        operationId: '00000000-0000-4000-8000-000000060101',
+        fileName: 'r601.xls',
+        patientName: 'Paciente R601',
+        document: '11111111-1',
+        cells: { '2026-10-02': 'C2' },
+        observedAt: '2026-10-02T19:00:00Z',
         importedAt: '2026-10-02T19:00:00.000Z',
       });
-      await readControlMonth(env01.hospital, '2026-10', new Date('2026-10-02T19:30:00.000Z'));
-      // Close D02 cleanly and inject a mid-prepare lastUpdated bump on D02 right after metadata read!
-      putCudyrObservation(env01, 'obs-r601-02', {
-        eventKey: 'ev-r601-02',
+      await readControlMonth(env.hospital, '2026-10', new Date('2026-10-02T19:30:00.000Z'));
+
+      seedEpisodeObsAndCapture(env, {
+        suffix: 'r601-02',
         censusDate: '2026-10-02',
-        firstCapturedAt: '2026-10-03T18:00:00.000Z',
-        firstCapturedBy: 'nurse@example.com',
-        firstCaptureRunId: 'run-r601',
-        evaluation: {
-          clinicalEpisodeId: ep01,
-          source: 'gestion_camas',
-          sourceEvaluationId: 'src-r601-02',
-          category: 'C2',
-          recordedAt: '2026-10-03T01:00:00-05:00',
-          author: 'Enf',
-        },
-      });
-      putCudyrCapture(env01, 'cap-r601-02', {
-        censusDate: '2026-10-02',
-        observationIds: ['obs-r601-02'],
-        receivedAt: '2026-10-04T18:00:00.000Z',
+        clinicalEpisodeId: ep,
+        recordedAt: '2026-10-03T01:00:00-05:00',
+        observedAt: '2026-10-04T18:00:00.000Z',
+        capturedAt: '2026-10-03T18:00:00.000Z',
+        runId: 'run-r601',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-r601',
-        capture: {
-          id: 'cap-r601-02-grp1',
-          clinicalEpisodeId: ep01,
-          sourceRunId: 'run-r601',
-          observedAt: '2026-10-04T18:00:00.000Z',
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 1,
-        },
       });
-      let bumped01 = false;
-      const origGetAll01 = env01.hospital.firestore.getAll;
-      env01.hospital.firestore.getAll = async (...args: unknown[]) => {
-        const last = args[args.length - 1];
-        const isFieldMask = Boolean(last && typeof last === 'object' && 'fieldMask' in last);
-        if (
-          !isFieldMask &&
-          !bumped01 &&
-          args.some(r => (r as { path?: string })?.path?.endsWith('/dailyRecords/2026-10-02'))
-        ) {
-          bumped01 = true;
-          env01.put('hospitals/hanga_roa/dailyRecords/2026-10-02', {
-            ...d02Base,
-            lastUpdated: '2026-10-03T05:00:00.000Z',
-          });
+      onDailyRecordFullRead(env, '2026-10-02', count => {
+        if (count === 1) {
+          patchDailyRecord(env, '2026-10-02', { lastUpdated: '2026-10-03T05:00:00.000Z' });
         }
-        return origGetAll01(...args);
-      };
-      const res01 = await readControlMonth(
-        env01.hospital,
+      });
+      const res = await readControlMonth(
+        env.hospital,
         '2026-10',
         new Date('2026-10-05T19:00:00.000Z')
       );
-      // Retries cleanly with ZERO ALREADY_EXISTS orphan revision errors!
-      expect(res01.days['2026-10-02'].state).toBe('conforme');
-      expect(res01.days['2026-10-01'].state).toBe('conforme');
+      expect(res.days['2026-10-02'].state).toBe('conforme');
+      expect(res.days['2026-10-01'].state).toBe('conforme');
     });
 
     it('purges stale Pass-A movements on Pass-B promotion when D30 discharge is removed mid-flight (R6-02)', async () => {
-      // R6-02: Pass B TOCTOU — D30 loaded as D29 liveNeighbor then promoted; delete D30's discharge right before Pass B full read!
-      const env02 = createControllableHospital();
-      const ep02 = 'ep-r602-passb';
-      const otherBed02 = {
-        R2: {
-          bedId: 'R2',
-          patientName: 'Otro R602',
-          rut: '44.444.444-4',
-          documentType: 'RUT',
-          clinicalEpisodeId: 'ep-r602-other',
-          bedMode: 'Cama',
-          admissionDate: '2026-08-25',
-          admissionTime: '08:00',
+      const env = createControllableHospital();
+      const ep = 'ep-r602-passb';
+      seedSingleBedDay(env, '2026-08-29', 'ep-r602-other', {
+        bedId: 'R2',
+        patientName: 'Otro R602',
+        rut: '44.444.444-4',
+        admissionDate: '2026-08-25',
+      });
+      putDailyRecord(env, '2026-08-30', {
+        beds: {
+          R1: buildBedOccupant(ep, {
+            patientName: 'Paciente R602',
+            rut: '22.222.222-2',
+            admissionDate: '2026-08-25',
+          }),
+          R3: buildBedOccupant('ep-r602-other-30', {
+            bedId: 'R3',
+            patientName: 'Otro R602 D30',
+            rut: '55.555.555-5',
+            admissionDate: '2026-08-25',
+          }),
         },
-      };
-      const d30Bed = {
-        R1: {
-          bedId: 'R1',
-          patientName: 'Paciente R602',
-          rut: '22.222.222-2',
-          documentType: 'RUT',
-          clinicalEpisodeId: ep02,
-          bedMode: 'Cama',
-          admissionDate: '2026-08-25',
-          admissionTime: '08:00',
-        },
-      };
-      const otherBed30 = {
-        R3: {
-          bedId: 'R3',
-          patientName: 'Otro R602 D30',
-          rut: '55.555.555-5',
-          documentType: 'RUT',
-          clinicalEpisodeId: 'ep-r602-other-30',
-          bedMode: 'Cama',
-          admissionDate: '2026-08-25',
-          admissionTime: '08:00',
-        },
-      };
-      putDailyRecord(env02, '2026-08-29', { beds: otherBed02 });
-      // D30 has its own independent pending bed (otherBed30) so D29 and D30 do NOT share episodes
-      // initially — D30 loads as D29's liveNeighbor in Pass A, then gets promoted in Pass B!
-      putDailyRecord(env02, '2026-08-30', {
-        beds: { ...d30Bed, ...otherBed30 },
         discharges: [
-          {
+          buildDischarge(ep, '2026-08-30', '15:00', {
             id: 'dis-r602-30',
-            bedId: 'R1',
-            bedName: 'R1',
             patientName: 'Paciente R602',
             rut: '22.222.222-2',
-            time: '15:00',
-            movementDate: '2026-08-30',
-            clinicalEpisodeId: ep02,
-          },
+          }),
         ],
       });
-      const now02 = new Date('2026-09-02T19:00:00.000Z');
-      await readControlMonth(env02.hospital, '2026-08', now02);
-      // Add discharge on D29 for ep02 -> Pass A reads D29 + D30(liveNeighbor), then Pass B promotes D30!
-      putDailyRecord(env02, '2026-08-29', {
-        lastUpdated: '2026-09-02T20:00:00.000Z',
-        beds: otherBed02,
-        discharges: [
-          {
-            id: 'dis-r602-29',
-            bedId: 'R1',
-            bedName: 'R1',
-            patientName: 'Paciente R602',
-            rut: '22.222.222-2',
-            time: '14:00',
-            movementDate: '2026-08-29',
-            clinicalEpisodeId: ep02,
-          },
-        ],
-      });
-      let d30FullReads = 0;
-      const origGetAll02 = env02.hospital.firestore.getAll;
-      env02.hospital.firestore.getAll = async (...args: unknown[]) => {
-        const last = args[args.length - 1];
-        const isFieldMask = Boolean(last && typeof last === 'object' && 'fieldMask' in last);
-        if (
-          !isFieldMask &&
-          args.some(r => (r as { path?: string })?.path?.endsWith('/dailyRecords/2026-08-30'))
-        ) {
-          d30FullReads += 1;
-          if (d30FullReads === 2) {
-            // Delete D30's discharge right before Pass B reads D30 as promoted target!
-            putDailyRecord(env02, '2026-08-30', {
-              lastUpdated: '2026-09-02T20:05:00.000Z',
-              beds: { ...d30Bed, ...otherBed30 },
-            });
-          }
+      const now = new Date('2026-09-02T19:00:00.000Z');
+      await readControlMonth(env.hospital, '2026-08', now);
+
+      setSingleDischarge(
+        env,
+        '2026-08-29',
+        ep,
+        '2026-08-29',
+        '14:00',
+        { id: 'dis-r602-29', patientName: 'Paciente R602', rut: '22.222.222-2' },
+        '2026-09-02T20:00:00.000Z'
+      );
+      onDailyRecordFullRead(env, '2026-08-30', count => {
+        if (count === 2) {
+          setDayDischarges(env, '2026-08-30', [], '2026-09-02T20:05:00.000Z');
         }
-        return origGetAll02(...args);
-      };
-      const inc02 = await readControlMonth(env02.hospital, '2026-08', now02);
-      const clean02 = await readControlMonth(env02.cloneCleanSources().hospital, '2026-08', now02);
-      // D30 MUST NOT retain the deleted Pass-A discharge -> 0 review (excluded by D29 discharge alone)!
-      expect(inc02.days['2026-08-30'].review).toBe(0);
-      expect(clean02.days['2026-08-30'].review).toBe(0);
-      expect(inc02.days['2026-08-30'].excluded).toBe(clean02.days['2026-08-30'].excluded);
+      });
+      const inc = await readControlMonth(env.hospital, '2026-08', now);
+      const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', now);
+      expect(inc.days['2026-08-30'].review).toBe(0);
+      expect(clean.days['2026-08-30'].review).toBe(0);
+      expect(inc.days['2026-08-30'].excluded).toBe(clean.days['2026-08-30'].excluded);
     });
 
     it('loads newly discovered frozen sibling days when sin_censo D02 gains a census for an existing episode (R6-03)', async () => {
-      // R6-03: D01 conforme + D02 sin_censo -> then D02 gets census with same ep + capture AND D01 gets 17:15 discharge!
-      const env03 = createControllableHospital();
-      const ep03 = 'ep-r603-newep';
-      seedDay(env03, '2026-08-01', ep03, 'C2', '2026-08-04T18:00:00.000Z');
-      const now03 = new Date('2026-08-05T19:00:00.000Z');
-      await readControlMonth(env03.hospital, '2026-08', now03);
-      // Now add D02 with ep03 + complete capture/obs AND add 17:15 discharge on frozen conforme D01!
-      seedDay(env03, '2026-08-02', ep03, 'C2', '2026-08-04T18:00:00.000Z');
-      const d01Old03 = env03.docs.get('hospitals/hanga_roa/dailyRecords/2026-08-01')!.data;
-      env03.put('hospitals/hanga_roa/dailyRecords/2026-08-01', {
-        ...d01Old03,
-        lastUpdated: '2026-08-05T20:00:00.000Z',
-        discharges: [
-          {
-            id: 'dis-r603-01',
-            bedId: 'H1C1',
-            bedName: 'H1C1',
-            patientName: 'Paciente Concurrencia',
-            rut: '11.111.111-1',
-            time: '17:15',
-            movementDate: '2026-08-01',
-            clinicalEpisodeId: ep03,
-          },
-        ],
-      });
-      const inc03 = await readControlMonth(env03.hospital, '2026-08', now03);
-      const clean03 = await readControlMonth(env03.cloneCleanSources().hospital, '2026-08', now03);
-      expect(inc03.days['2026-08-01'].eligible).toBe(1); // frozen conforme D01 immutable
-      expect(inc03.days['2026-08-02'].eligible).toBe(0); // D02 discovers D01 sibling & excludes!
-      expect(inc03.days['2026-08-02'].excluded).toBe(1);
-      expect(clean03.days['2026-08-02'].eligible).toBe(0);
+      const env = createControllableHospital();
+      const ep = 'ep-r603-newep';
+      const now = new Date('2026-08-05T19:00:00.000Z');
+      seedDay(env, '2026-08-01', ep, 'C2', '2026-08-04T18:00:00.000Z');
+      await readControlMonth(env.hospital, '2026-08', now);
+
+      seedDay(env, '2026-08-02', ep, 'C2', '2026-08-04T18:00:00.000Z');
+      setSingleDischarge(
+        env,
+        '2026-08-01',
+        ep,
+        '2026-08-01',
+        '17:15',
+        { id: 'dis-r603-01', bedId: 'H1C1', bedName: 'H1C1', patientName: 'Paciente Concurrencia' },
+        '2026-08-05T20:00:00.000Z'
+      );
+      const inc = await readControlMonth(env.hospital, '2026-08', now);
+      const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-08', now);
+      expect(inc.days['2026-08-01'].eligible).toBe(1);
+      expect(inc.days['2026-08-02'].eligible).toBe(0);
+      expect(inc.days['2026-08-02'].excluded).toBe(1);
+      expect(clean.days['2026-08-02'].eligible).toBe(0);
     });
 
     it('evaluates continuity anchors with live movements and validates episodeSourceStamps in approval tx (R6-04, R6-05)', async () => {
-      // R6-04 & R6-05: D01 & D03 conforme, D02 reconstructed via continuity -> add 17:15 discharge on D01!
-      const env04 = createControllableHospital();
-      const ep04 = 'ep-r604-cont';
-      seedDay(env04, '2026-09-01', ep04, 'C2', '2026-09-05T18:00:00.000Z');
-      seedDay(env04, '2026-09-03', ep04, 'C2', '2026-09-05T18:00:00.000Z');
-      // Seed empty days 04..30 so the month is approvable once D02 is reconstructed!
-      for (let d = 4; d <= 30; d += 1) {
-        const date = `2026-09-${String(d).padStart(2, '0')}`;
-        putDailyRecord(env04, date);
-      }
-      const ctxBytes04 = Buffer.from(JSON.stringify({ ok: true }));
-      const ctxHash04 = createHash('sha256').update(ctxBytes04).digest('hex');
-      env04.put(`hospitals/hanga_roa/cudyrContextEvidence/${ctxHash04}`, {
-        name: 'ev.json',
-        base64: ctxBytes04.toString('base64'),
-        sha256: ctxHash04,
-        byteLength: ctxBytes04.length,
-      });
-      env04.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-09', {
-        schemaVersion: 1,
-        month: '2026-09',
-        revision: 1,
-        verification: 'reviewed_documentary_context',
+      const env = createControllableHospital();
+      const ep = 'ep-r604-cont';
+      seedDay(env, '2026-09-01', ep, 'C2', '2026-09-05T18:00:00.000Z');
+      seedDay(env, '2026-09-03', ep, 'C2', '2026-09-05T18:00:00.000Z');
+      seedEmptyMonthDays(env, '2026-09', { from: 4 });
+      const ev = putTestContextEvidence(env, { ok: true });
+      putTestVerifiedContext(env, '2026-09', {
         updatedAt: '2026-10-05T10:00:00.000Z',
-        reviewedBy: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        files: [{ name: 'ev.json', sha256: ctxHash04, byteLength: ctxBytes04.length }],
-        entries: [],
+        files: [{ name: ev.name, sha256: ev.sha256, byteLength: ev.byteLength }],
         reconstructedDays: [
           {
             date: '2026-09-02',
             reason: 'Reconstrucción documental de prueba entre D01 y D03.',
-            evidenceHashes: [ctxHash04],
+            evidenceHashes: [ev.sha256],
           },
         ],
       });
-      // Also give D02 a valid observation & capture so D02 is approvable before D01 is mutated!
-      putCudyrObservation(env04, 'obs-r604-02', {
-        eventKey: 'ev-r604-02',
+      seedEpisodeObsAndCapture(env, {
+        suffix: 'r604-02',
         censusDate: '2026-09-02',
-        firstCapturedAt: '2026-09-04T18:00:00.000Z',
-        firstCapturedBy: 'nurse@example.com',
-        firstCaptureRunId: 'run-r604',
-        evaluation: {
-          clinicalEpisodeId: ep04,
-          source: 'gestion_camas',
-          sourceEvaluationId: 'src-r604-02',
-          category: 'C2',
-          recordedAt: '2026-09-03T01:00:00-05:00',
-          author: 'Enf',
-        },
-      });
-      putCudyrCapture(env04, 'cap-r604-02', {
-        censusDate: '2026-09-02',
-        observationIds: ['obs-r604-02'],
-        receivedAt: '2026-09-04T18:00:00.000Z',
+        clinicalEpisodeId: ep,
+        recordedAt: '2026-09-03T01:00:00-05:00',
+        observedAt: '2026-09-04T18:00:00.000Z',
+        runId: 'run-r604',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-r604',
-        capture: {
-          id: 'cap-r604-02-grp1',
-          clinicalEpisodeId: ep04,
-          sourceRunId: 'run-r604',
-          observedAt: '2026-09-04T18:00:00.000Z',
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 1,
-        },
       });
-      const now04 = new Date('2026-10-05T19:00:00.000Z');
-      const before04 = await readControlMonth(env04.hospital, '2026-09', now04);
-      expect(before04.days['2026-09-02'].eligible).toBe(1);
-      expect(before04.days['2026-09-02'].approvable).toBe(true);
+      const now = new Date('2026-10-05T19:00:00.000Z');
+      const before = await readControlMonth(env.hospital, '2026-09', now);
+      expect(before.days['2026-09-02'].eligible).toBe(1);
+      expect(before.days['2026-09-02'].approvable).toBe(true);
 
-      // Mutate D01 to add a 17:15 discharge!
-      const d01Old04 = env04.docs.get('hospitals/hanga_roa/dailyRecords/2026-09-01')!.data;
-      env04.put('hospitals/hanga_roa/dailyRecords/2026-09-01', {
-        ...d01Old04,
-        lastUpdated: '2026-10-05T19:10:00.000Z',
-        discharges: [
-          {
-            id: 'dis-r604-01',
-            bedId: 'H1C1',
-            bedName: 'H1C1',
-            patientName: 'Paciente Concurrencia',
-            rut: '11.111.111-1',
-            time: '17:15',
-            movementDate: '2026-09-01',
-            clinicalEpisodeId: ep04,
-          },
-        ],
-      });
-      // R6-05: Approving IMMEDIATELY without reloading MUST abort because D02's episodeSourceStamps[D01] drifted!
+      setSingleDischarge(
+        env,
+        '2026-09-01',
+        ep,
+        '2026-09-01',
+        '17:15',
+        { id: 'dis-r604-01', bedId: 'H1C1', bedName: 'H1C1', patientName: 'Paciente Concurrencia' },
+        '2026-10-05T19:10:00.000Z'
+      );
       await expect(
-        env04.hospital.firestore.runTransaction((tx: unknown) =>
-          approveCudyrMonthV3InTx({
-            tx,
-            hospital: env04.hospital,
-            input: {
-              month: '2026-09',
-              days: Array.from({ length: 30 }, (_, i) => {
-                const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-                return {
-                  date,
-                  revision: before04.days[date].revision,
-                  fingerprint: before04.days[date].fingerprint,
-                };
-              }),
-              policyVersion: 3,
-              expectedRevision: 1,
-              expectedMonthRevision: before04.revision,
-              reason: 'Intento de cierre tras alta en D01 sin recargar.',
-              operationId: 'op-r605-stale-approve',
-            },
-            reviewRef: env04.hospital.collection('cudyrVerifiedContexts').doc('2026-09'),
-            auditRef: env04.hospital
-              .collection('cudyrVerifiedContexts')
-              .doc('2026-09')
-              .collection('revisions')
-              .doc('3'.repeat(64)),
-            requestHash: '4'.repeat(64),
-            actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-            now: '2026-10-05T19:15:00.000Z',
-          })
-        )
+        approveMonthV3InTx(env, {
+          month: '2026-09',
+          days: extractApprovalDays(before),
+          expectedRevision: 1,
+          expectedMonthRevision: before.revision,
+          reason: 'Intento de cierre tras alta en D01 sin recargar.',
+          operationId: 'op-r605-stale-approve',
+          auditId: '3'.repeat(64),
+          requestHash: '4'.repeat(64),
+          now: '2026-10-05T19:15:00.000Z',
+        })
       ).rejects.toMatchObject({ code: 'aborted' });
 
-      // R6-04: Reloading now evaluates continuity anchor D01 with live movements -> D02 drops to 0 eligible (exact match with clean)!
-      const after04 = await readControlMonth(env04.hospital, '2026-09', now04);
-      const clean04 = await readControlMonth(env04.cloneCleanSources().hospital, '2026-09', now04);
-      expect(after04.days['2026-09-02'].eligible).toBe(0);
-      expect(clean04.days['2026-09-02'].eligible).toBe(0);
+      const after = await readControlMonth(env.hospital, '2026-09', now);
+      const clean = await readControlMonth(env.cloneCleanSources().hospital, '2026-09', now);
+      expect(after.days['2026-09-02'].eligible).toBe(0);
+      expect(clean.days['2026-09-02'].eligible).toBe(0);
     });
   });
 
   describe('Round 6 cross-month conflict and backing evidence invariants', () => {
-    const buildR6OctSupplement = () => {
-      const sup06Base = supplementRequest();
-      const sup06Report = {
-        ...sup06Base.report,
-        patients: [
-          {
-            ...sup06Base.report.patients[0]!,
-            patientName: 'Paciente R606V3',
-            document: '11111111-1',
-            days: Array.from({ length: 31 }, (_, i) => ({
-              sourceDay: i + 1,
-              sourceColumn: i + 12,
-              sourceDate: `2026-10-${String(i + 1).padStart(2, '0')}`,
-              originalValue: i === 0 ? 'C2' : '',
-              category: i === 0 ? 'C2' : null,
-              state: i === 0 ? ('category' as const) : ('blank' as const),
-            })),
-          },
-        ],
-      };
-      return { sup06Base, sup06Report };
-    };
-
     it('detects cross-month conflict against Policy v2 official report and aligns archiveState (R6-06, R6-15)', async () => {
-      // R6-06 (Policy v2 predecessor) + R6-15 (archiveState must be pending on identity_conflict)!
-      const env06 = createControllableHospital();
-      const ep06 = 'ep-r606-v2';
-      const dOct01Rec = {
-        date: '2026-10-01',
-        lastUpdated: '2026-10-01T23:00:00.000Z',
-        beds: {
-          R1: buildBedOccupant(ep06, { patientName: 'Paciente R606', admissionDate: '2026-09-25' }),
-        },
-        discharges: [],
-        transfers: [],
-        cma: [],
-      };
-      env06.put('hospitals/hanga_roa/dailyRecords/2026-10-01', dOct01Rec);
-      // Seed a valid Policy v2 official report for 2026-09 claiming XLS col 2026-10-01 C2 on 2026-09-30!
-      const v2PayloadObj = {
-        schemaVersion: 1,
-        from: '2026-09-01',
-        to: '2026-09-30',
-        generatedAt: '2026-10-02T18:00:00.000Z',
+      const env = createControllableHospital();
+      const ep = 'ep-r606-v2';
+      seedSingleBedDay(env, '2026-10-01', ep, {
+        patientName: 'Paciente R606',
+        admissionDate: '2026-09-25',
+      });
+      await buildTestV2OfficialReport(env, '2026-09', {
+        encoding: 'gzip-json',
         rows: [
           {
             date: '2026-09-30',
-            clinicalEpisodeId: ep06,
+            clinicalEpisodeId: ep,
             rut: '11.111.111-1',
             monthlyEvidence: { sourceDate: '2026-10-01', state: 'found', category: 'C2' },
             evaluation: { category: 'C2', source: 'Eloísa · informe mensual' },
           },
         ],
-        coverage: [],
-        observations: [],
-        captures: [],
-        corrections: [],
-        dischargeAudit: [],
-        issues: [],
-      };
-      const v2Packed = gzipSync(Buffer.from(JSON.stringify(v2PayloadObj), 'utf8')).toString(
-        'base64'
-      );
-      const v2SrcVer = await sourceVersion(env06.hospital, '2026-09');
-      const v2RealVer = createHash('sha256')
-        .update(JSON.stringify([v2SrcVer, v2PayloadObj]))
-        .digest('hex');
-      env06.put('hospitals/hanga_roa/cudyrOfficialReports/2026-09', {
-        schemaVersion: 1,
-        policyVersion: 2,
-        month: '2026-09',
-        version: v2RealVer,
-        sourceVersion: v2SrcVer,
-        savedAt: '2026-10-02T18:00:00.000Z',
-        encoding: 'gzip-json',
-        report: v2Packed,
       });
-      // Add discordant evening B2 observation at 20:15 on 2026-10-01 + XLS C2 on col 2026-10-01!
-      putCudyrObservation(env06, 'obs-r606-b2', {
-        eventKey: 'ev-r606-b2',
+      seedEpisodeObsAndCapture(env, {
+        suffix: 'r606-b2',
         censusDate: '2026-10-01',
-        firstCapturedAt: '2026-10-03T18:00:00.000Z',
-        firstCapturedBy: 'nurse@example.com',
-        firstCaptureRunId: 'run-r606',
-        evaluation: {
-          clinicalEpisodeId: ep06,
-          source: 'gestion_camas',
-          sourceEvaluationId: 'src-r606-b2',
-          category: 'B2',
-          recordedAt: '2026-10-01T20:15:00-05:00',
-          author: 'Enf',
-        },
-      });
-      putCudyrCapture(env06, 'cap-r606', {
-        censusDate: '2026-10-01',
-        observationIds: ['obs-r606-b2'],
-        receivedAt: '2026-10-03T18:00:00.000Z',
+        clinicalEpisodeId: ep,
+        category: 'B2',
+        recordedAt: '2026-10-01T20:15:00-05:00',
+        observedAt: '2026-10-03T18:00:00.000Z',
+        runId: 'run-r606',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-r606',
-        capture: {
-          id: 'cap-r606-grp00001',
-          clinicalEpisodeId: ep06,
-          sourceRunId: 'run-r606',
-          observedAt: '2026-10-03T18:00:00.000Z',
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 1,
-        },
       });
+
       const octFromV2 = await readControlMonth(
-        env06.hospital,
+        env.hospital,
         '2026-10',
         new Date('2026-10-05T19:00:00.000Z')
       );
-      // R6-06 + R6-15: 2026-10-01 MUST be flagged identity_conflict AND archiveState='pending' (never 'complete')!
       expect(octFromV2.days['2026-10-01'].state).toBe('pending');
       expect(octFromV2.days['2026-10-01'].reason).toBe('identity_conflict');
       expect(octFromV2.days['2026-10-01'].archiveState).toBe('pending');
     });
 
     it('detects missing v3 predecessor revision and refreshes cross-month conflict in indicator summary (R6-06, R6-14)', async () => {
-      // R6-06 (missing v3 predecessor rev) + R6-14 (cross-month indicator summary refresh)!
-      const env06v3 = createControllableHospital();
-      const ep06v3 = 'ep-r606-v3';
-      putDailyRecord(env06v3, '2026-09-30', {
-        beds: {
-          R1: buildBedOccupant(ep06v3, {
-            patientName: 'Paciente R606V3',
-            admissionDate: '2026-09-25',
-          }),
-        },
+      const env = createControllableHospital();
+      const ep = 'ep-r606-v3';
+      seedEpisodeAcrossDays(env, ['2026-09-30', '2026-10-01'], ep, {
+        patientName: 'Paciente R606V3',
+        admissionDate: '2026-09-25',
       });
-      putDailyRecord(env06v3, '2026-10-01', {
-        beds: {
-          R1: buildBedOccupant(ep06v3, {
-            patientName: 'Paciente R606V3',
-            admissionDate: '2026-09-25',
-          }),
-        },
-      });
-      const { sup06Base, sup06Report } = buildR6OctSupplement();
-      const savedSup06v3 = await saveCudyrSupplement({
-        hospital: env06v3.hospital,
-        runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-          env06v3.hospital.firestore.runTransaction(fn),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        data: {
-          ...sup06Base,
-          operationId: '00000000-0000-4000-8000-000000060601',
-          file: { name: 'r606.xls', base64: supplementBytes(sup06Report) },
-          report: sup06Report,
-          capture: { source: 'extension_monthly_report', observedAt: '2026-10-03T18:00:00Z' },
-        },
-      });
-      const sup06v3Path = `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup06v3.id}`;
-      env06v3.put(sup06v3Path, {
-        ...env06v3.docs.get(sup06v3Path)!.data,
+      await saveTestSupplement(env, {
+        operationId: '00000000-0000-4000-8000-000000060601',
+        fileName: 'r606.xls',
+        patientName: 'Paciente R606V3',
+        document: '11111111-1',
+        cells: { '2026-10-01': 'C2' },
+        observedAt: '2026-10-03T18:00:00Z',
         importedAt: '2026-10-03T18:00:00.000Z',
       });
-      const now06v3 = new Date('2026-10-05T19:00:00.000Z');
-      await readControlMonth(env06v3.hospital, '2026-09', now06v3);
-      // Add evening obs on 2026-10-01
-      putCudyrObservation(env06v3, 'obs-r606v3', {
-        eventKey: 'ev-r606v3',
+      const now = new Date('2026-10-05T19:00:00.000Z');
+      await readControlMonth(env.hospital, '2026-09', now);
+      seedEpisodeObsAndCapture(env, {
+        suffix: 'r606v3',
         censusDate: '2026-10-01',
-        firstCapturedAt: '2026-10-03T18:00:00.000Z',
-        firstCapturedBy: 'nurse@example.com',
-        firstCaptureRunId: 'run-r606v3',
-        evaluation: {
-          clinicalEpisodeId: ep06v3,
-          source: 'gestion_camas',
-          sourceEvaluationId: 'src-r606v3',
-          category: 'C2',
-          recordedAt: '2026-10-01T20:15:00-05:00',
-          author: 'Enf',
-        },
-      });
-      putCudyrCapture(env06v3, 'cap-r606v3', {
-        censusDate: '2026-10-01',
-        observationIds: ['obs-r606v3'],
-        receivedAt: '2026-10-03T18:00:00.000Z',
+        clinicalEpisodeId: ep,
+        recordedAt: '2026-10-01T20:15:00-05:00',
+        observedAt: '2026-10-03T18:00:00.000Z',
+        runId: 'run-r606v3',
         receivedBy: 'nurse@example.com',
-        verifiedRunId: 'run-r606v3',
-        capture: {
-          id: 'cap-r606v3-grp0001',
-          clinicalEpisodeId: ep06v3,
-          sourceRunId: 'run-r606v3',
-          observedAt: '2026-10-03T18:00:00.000Z',
-          status: 'observed',
-          metadataStatus: 'complete',
-          part: 0,
-          totalParts: 1,
-          totalEvaluations: 1,
-        },
       });
-      // First test deleting ONLY 2026-09-30_r1 while keeping 2026-09 index -> MUST fail closed with `data-loss`!
-      const savedRevSep30 = env06v3.docs.get(
-        'hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-30_r1'
-      )!.data;
-      env06v3.del('hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-30_r1');
-      await expect(readControlMonth(env06v3.hospital, '2026-10', now06v3)).rejects.toMatchObject({
+
+      const sep30RevPath = dayRevisionPath('2026-09', '2026-09-30', 1);
+      const savedRevSep30 = env.docs.get(sep30RevPath)!.data;
+      env.del(sep30RevPath);
+      await expect(readControlMonth(env.hospital, '2026-10', now)).rejects.toMatchObject({
         code: 'data-loss',
       });
-      // Restore 2026-09-30_r1 -> October detects conflict, then exclude 2026-09-30 & reload September -> indicator for October MUST immediately see 1/1 (R6-14)!
-      env06v3.put('hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-30_r1', savedRevSep30);
-      const octConflicted = await readControlMonth(env06v3.hospital, '2026-10', now06v3);
+
+      env.put(sep30RevPath, savedRevSep30);
+      const octConflicted = await readControlMonth(env.hospital, '2026-10', now);
       expect(octConflicted.days['2026-10-01'].reason).toBe('identity_conflict');
       expect(octConflicted.days['2026-10-01'].archiveState).toBe('pending');
-      await saveCudyrExclusion({
-        hospital: env06v3.hospital,
-        runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-          env06v3.hospital.firestore.runTransaction(fn),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        data: {
-          kind: 'save-daily-exclusion',
-          schemaVersion: 1,
-          confirmed: true,
-          date: '2026-09-30',
-          clinicalEpisodeId: ep06v3,
-          expectedRevision: 0,
-          reason: 'not_hospitalized',
-          note: 'Exclusión de prueba para resolver R6-14 en octubre.',
-          operationId: '00000000-0000-4000-8000-000000061401',
-        },
+
+      await saveTestExclusion(env, {
+        date: '2026-09-30',
+        clinicalEpisodeId: ep,
+        reason: 'not_hospitalized',
+        note: 'Exclusión de prueba para resolver R6-14 en octubre.',
+        operationId: '00000000-0000-4000-8000-000000061401',
       });
-      await readControlMonth(env06v3.hospital, '2026-09', now06v3);
-      const indOct14 = await readIndicatorSummary(
-        env06v3.hospital,
-        { throughMonth: '2026-10' },
-        now06v3
-      );
-      expect(indOct14.months['2026-10'].state).toBe('ready');
-      expect(indOct14.months['2026-10'].categorized).toBe(1);
+      await readControlMonth(env.hospital, '2026-09', now);
+      const indOct = await readIndicatorSummary(env.hospital, { throughMonth: '2026-10' }, now);
+      expect(indOct.months['2026-10'].state).toBe('ready');
+      expect(indOct.months['2026-10'].categorized).toBe(1);
     });
 
     it('verifies backing binary supplement/evidence files and exported audit fields in full read (R6-07, R6-08)', async () => {
-      // R6-07 (missing cudyrSupplementFiles & cudyrContextEvidence) + R6-08 (tampered exported audit fields)!
-      const env07 = createControllableHospital();
-      const { sup06Base, sup06Report } = buildR6OctSupplement();
-      const ep07 = 'ep-r607-aud';
-      seedDay(env07, '2026-10-01', ep07, 'C2', '2026-10-04T18:00:00.000Z');
-      const savedSup07 = await saveCudyrSupplement({
-        hospital: env07.hospital,
-        runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-          env07.hospital.firestore.runTransaction(fn),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        data: {
-          ...sup06Base,
-          operationId: '00000000-0000-4000-8000-000000060701',
-          file: { name: 'r607.xls', base64: supplementBytes(sup06Report) },
-          report: sup06Report,
-          capture: { source: 'extension_monthly_report', observedAt: '2026-10-03T18:00:00Z' },
-        },
-      });
-      const sup07Doc = env07.docs.get(
-        `hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup07.id}`
-      )!.data as { file: { sha256: string } };
-      env07.put(`hospitals/hanga_roa/cudyrMonthlySupplements/${savedSup07.id}`, {
-        ...sup07Doc,
+      const env = createControllableHospital();
+      const ep = 'ep-r607-aud';
+      seedDay(env, '2026-10-01', ep, 'C2', '2026-10-04T18:00:00.000Z');
+      const savedSup = await saveTestSupplement(env, {
+        operationId: '00000000-0000-4000-8000-000000060701',
+        fileName: 'r607.xls',
+        patientName: 'Paciente R606V3',
+        document: '11111111-1',
+        cells: { '2026-10-01': 'C2' },
+        observedAt: '2026-10-03T18:00:00Z',
         importedAt: '2026-10-03T18:00:00.000Z',
       });
-      const ctxBytes07 = Buffer.from(JSON.stringify({ ctx: 'r607' }));
-      const ctxHash07 = createHash('sha256').update(ctxBytes07).digest('hex');
-      env07.put(`hospitals/hanga_roa/cudyrContextEvidence/${ctxHash07}`, {
-        name: 'ev07.json',
-        base64: ctxBytes07.toString('base64'),
-        sha256: ctxHash07,
-        byteLength: ctxBytes07.length,
-      });
-      env07.put('hospitals/hanga_roa/cudyrVerifiedContexts/2026-10', {
-        schemaVersion: 1,
-        month: '2026-10',
-        revision: 1,
-        verification: 'reviewed_documentary_context',
+      const suppFileSha = (savedSup.doc.file as { sha256: string }).sha256;
+      const ev = putTestContextEvidence(env, { ctx: 'r607' }, 'ev07.json');
+      putTestVerifiedContext(env, '2026-10', {
         updatedAt: '2026-10-04T10:00:00.000Z',
-        reviewedBy: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        files: [{ name: 'ev07.json', sha256: ctxHash07, byteLength: ctxBytes07.length }],
-        entries: [],
+        files: [{ name: ev.name, sha256: ev.sha256, byteLength: ev.byteLength }],
         reconstructedDays: [
           {
             date: '2026-10-02',
             reason: 'Reconstrucción documental de prueba para verificar cudyrContextEvidence.',
-            evidenceHashes: [ctxHash07],
+            evidenceHashes: [ev.sha256],
           },
         ],
       });
-      // Also add a real discharge correction with previousDischarge so R6-08 covers it!
-      await saveDischargeCorrection({
-        hospital: env07.hospital,
-        runTransaction: (fn: (tx: unknown) => Promise<unknown>) =>
-          env07.hospital.firestore.runTransaction(fn),
-        actor: { uid: 'u1', email: 'n@example.com', name: 'Nurse', role: 'nurse_hospital' },
-        data: {
-          kind: 'correct-discharge',
-          schemaVersion: 1,
-          confirmed: true,
-          clinicalEpisodeId: ep07,
-          authorityDate: '2026-10-01',
-          actualDischarge: { date: '2026-10-02', time: '14:00', timeZone: 'Pacific/Easter' },
-          reason: 'Corrección de alta real para verificar digest de auditoría R6-08.',
-          expectedRevision: 0,
-          operationId: '00000000-0000-4000-8000-000000060801',
-        },
+      await saveTestDischargeCorrection(env, {
+        clinicalEpisodeId: ep,
+        authorityDate: '2026-10-01',
+        actualDischarge: { date: '2026-10-02', time: '14:00' },
+        reason: 'Corrección de alta real para verificar digest de auditoría R6-08.',
+        operationId: '00000000-0000-4000-8000-000000060801',
       });
-      const now07 = new Date('2026-10-05T19:00:00.000Z');
-      const cleanFull07 = await readFullMonth(env07.hospital, '2026-10', now07);
-      expect(cleanFull07.readIncomplete).toBe(false);
 
-      // R6-07a: Remove ONLY `cudyrSupplementFiles/{sha256}` -> `full` MUST report readIncomplete=true!
-      const suppFilePath = `hospitals/hanga_roa/cudyrSupplementFiles/${sup07Doc.file.sha256}`;
-      const savedSuppFile = env07.docs.get(suppFilePath)!.data;
-      env07.del(suppFilePath);
-      const missingSuppFile = await readFullMonth(env07.hospital, '2026-10', now07);
-      expect(missingSuppFile.readIncomplete).toBe(true);
-      env07.put(suppFilePath, savedSuppFile);
+      const now = new Date('2026-10-05T19:00:00.000Z');
+      expect((await readFullMonth(env.hospital, '2026-10', now)).readIncomplete).toBe(false);
 
-      // R6-07b: Remove ONLY `cudyrContextEvidence/{hash}` -> `full` MUST report readIncomplete=true!
-      const ctxFilePath = `hospitals/hanga_roa/cudyrContextEvidence/${ctxHash07}`;
-      const savedCtxFile = env07.docs.get(ctxFilePath)!.data;
-      env07.del(ctxFilePath);
-      const missingCtxFile = await readFullMonth(env07.hospital, '2026-10', now07);
-      expect(missingCtxFile.readIncomplete).toBe(true);
-      env07.put(ctxFilePath, savedCtxFile);
+      const assertTamperCausesIncomplete = async (path: string, mutate: () => void) => {
+        const saved = env.docs.get(path)!.data;
+        mutate();
+        expect((await readFullMonth(env.hospital, '2026-10', now)).readIncomplete).toBe(true);
+        env.put(path, saved);
+      };
 
-      // R6-08a: Mutate `firstCapturedBy` on observation -> `full` MUST report readIncomplete=true!
-      const obsPath07 = 'hospitals/hanga_roa/cudyrHistory/obs-2026-10-01';
-      const savedObs07 = env07.docs.get(obsPath07)!.data;
-      env07.put(obsPath07, { ...savedObs07, firstCapturedBy: 'tampered@example.com' });
-      expect((await readFullMonth(env07.hospital, '2026-10', now07)).readIncomplete).toBe(true);
-      env07.put(obsPath07, savedObs07);
-
-      // R6-08b: Mutate `receivedBy` on capture -> `full` MUST report readIncomplete=true!
-      const capPath07 = 'hospitals/hanga_roa/cudyrCaptures/cap-2026-10-01';
-      const savedCap07 = env07.docs.get(capPath07)!.data;
-      env07.put(capPath07, { ...savedCap07, receivedBy: 'tampered@example.com' });
-      expect((await readFullMonth(env07.hospital, '2026-10', now07)).readIncomplete).toBe(true);
-      env07.put(capPath07, savedCap07);
-
-      // R6-08c: Mutate `previousDischarge` on discharge correction -> `full` MUST report readIncomplete=true!
-      const corrKey07 = [...env07.docs.keys()].find(k =>
-        k.includes('/cudyrDischargeCorrections/')
-      )!;
-      const savedCorr07 = env07.docs.get(corrKey07)!.data;
-      env07.put(corrKey07, {
-        ...savedCorr07,
-        previousDischarge: { date: '2026-10-01', time: '09:00' },
-      });
-      expect((await readFullMonth(env07.hospital, '2026-10', now07)).readIncomplete).toBe(true);
+      const suppFilePath = `${HOSPITAL_PATH}/cudyrSupplementFiles/${suppFileSha}`;
+      await assertTamperCausesIncomplete(suppFilePath, () => env.del(suppFilePath));
+      await assertTamperCausesIncomplete(ev.path, () => env.del(ev.path));
+      await assertTamperCausesIncomplete(observationPath('obs-2026-10-01'), () =>
+        tamperDoc(env, observationPath('obs-2026-10-01'), {
+          firstCapturedBy: 'tampered@example.com',
+        })
+      );
+      await assertTamperCausesIncomplete(capturePath('cap-2026-10-01'), () =>
+        tamperDoc(env, capturePath('cap-2026-10-01'), { receivedBy: 'tampered@example.com' })
+      );
+      const corrPath = findDocPath(env, '/cudyrDischargeCorrections/');
+      await assertTamperCausesIncomplete(corrPath, () =>
+        tamperDoc(env, corrPath, { previousDischarge: { date: '2026-10-01', time: '09:00' } })
+      );
     });
   });
 });

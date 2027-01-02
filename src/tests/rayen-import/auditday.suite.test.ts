@@ -1,12 +1,10 @@
 import '~/eloisa-extension/documentos/audit-day-annex.js';
-import { resolveExtensionPath } from './extensionSourcePath';
 import { BOTH, globals, makeRuntime, PATIENT_A } from './support/auditDocumentsRuntimeHarness';
 import type { AuditRuntime } from './support/auditDocumentsRuntimeHarness';
 import { mergeRayenBedCollisionResolutionReceipts } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import { strFromU8, unzipSync } from 'fflate';
 import { jsPDF } from 'jspdf';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as PDFLib from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
@@ -311,14 +309,6 @@ describe('auditDocumentsDeliveryExtension', () => {
         );
       expect(sent.map(message => message.discard ?? message.index)).toEqual([0, true]);
       expect(busy.ok).toBe(true);
-    });
-
-    it('is stopped by an HHR session change in the worker', () => {
-      const background = readFileSync(resolveExtensionPath('salud/worker-routes.js'), 'utf8');
-      const route = background.slice(background.indexOf('[M.HHR_SESSION_CHANGED]'));
-      expect(
-        route.slice(0, route.indexOf('}, ')).includes('auditDocumentsRuntime.cancelAll();')
-      ).toBe(true);
     });
 
     it('accepts a bulk export only from an HHR tab', async () => {

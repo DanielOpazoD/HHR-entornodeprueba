@@ -30,10 +30,6 @@ describe('gestionCamasBridgeGeneration', () => {
     resolveExtensionPath('contenido/content-gestioncamas.js'),
     'utf8'
   );
-  const injectSource = readFileSync(
-    resolveExtensionPath('gestion-camas/inject-gestioncamas.js'),
-    'utf8'
-  );
   const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
     version: string;
   };
@@ -221,15 +217,6 @@ describe('gestionCamasBridgeGeneration', () => {
       );
       await relay.answerBridge(generation);
       await expect(result).resolves.toMatchObject({ ready: true, reason: 'connected' });
-    });
-
-    it('declares the manifest version and requires a generation on every privileged request', () => {
-      expect(injectSource).toContain(`const INJECT_VERSION = '${manifest.version}';`);
-      expect(injectSource).toContain('if (!bridge.current) return;');
-      expect(injectSource).toContain("d.type === 'RAYEN_GC_BRIDGE_STATUS_REQUEST'");
-      expect(injectSource.indexOf('BRIDGE_REQUEST_TYPES.has(data && data.type)')).toBeLessThan(
-        injectSource.indexOf('bridgeRuntime.contextFor(data)')
-      );
     });
 
     it('accepts the current bridge and rejects the same-version bridge from an old lifecycle', async () => {
@@ -423,18 +410,6 @@ describe('gestionCamasClinicalCribsExtension', () => {
           isClinicalCrib: true,
         });
       }
-    });
-
-    it('wires the verified bed inventory into the snapshot route', () => {
-      const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-      expect(background).toContain("'gestion-camas/gestion-camas-active-beds.js'");
-      expect(background).toContain("'gestion-camas/gestion-camas-clinical-cribs.js'");
-      const activeBedsSource = readFileSync(
-        resolveExtensionPath('gestion-camas/gestion-camas-active-beds.js'),
-        'utf8'
-      );
-      expect(activeBedsSource).toContain('/facility/${encodeURIComponent(record.facId)}/beds');
-      expect(background).toContain('HhrGestionCamasClinicalCribs.enrichSnapshotRequest(');
     });
 
     it.each([

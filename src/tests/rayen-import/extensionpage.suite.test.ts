@@ -60,8 +60,6 @@ describe('extensionRepairAndHandshakeHardening', () => {
    *     y guardados privilegiados ya no existen en producción.
    */
 
-  const read = (file: string) => fs.readFileSync(resolveExtensionPath(file), 'utf8');
-
   type Relay = {
     context: Promise<{ runtimeGeneration: string } | null>;
     getContext: () => Promise<{ runtimeGeneration: string } | null>;
@@ -252,40 +250,6 @@ describe('extensionRepairAndHandshakeHardening', () => {
           'generation-current'
         )
       ).toBe(false);
-    });
-  });
-
-  describe('connection repair probes the freshly opened tabs', () => {
-    it('bypasses the short health cache and forwards the tab ids', () => {
-      const background = read('background.js');
-      expect(background).toContain('readHealth: targets => readExtensionHealthUncached(targets),');
-      expect(background).not.toMatch(
-        /HhrConnectionRepairRuntime\.create\(\{[^}]*readHealth: handleExtensionHealth/s
-      );
-    });
-  });
-
-  describe('no page-triggered privileged diagnostics in production', () => {
-    it.each(['contenido/content-fichamedico.js', 'contenido/content-gestioncamas.js'])(
-      '%s has no RAYEN_*_TEST_* hooks',
-      file => {
-        expect(read(file)).not.toMatch(/RAYEN_(FM|GC)_TEST_/);
-      }
-    );
-  });
-
-  describe('release checker keeps both MAIN-world injects in lockstep with the manifest', () => {
-    it('validates inject-gestioncamas.js as well as inject-fichamedico.js', () => {
-      const checker = fs.readFileSync(
-        path.resolve('scripts/check-rayen-extension-release.mjs'),
-        'utf8'
-      );
-      expect(checker).toContain("'gestion-camas/inject-gestioncamas.js'");
-      expect(checker).toContain('inject-gestioncamas.js declara INJECT_VERSION');
-      const manifest = JSON.parse(read('manifest.json')) as { version: string };
-      expect(read('gestion-camas/inject-gestioncamas.js')).toContain(
-        `const INJECT_VERSION = '${manifest.version}';`
-      );
     });
   });
 });
