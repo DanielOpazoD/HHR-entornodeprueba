@@ -15,11 +15,15 @@ vi.mock('@/components/ui/lazyWithRetry', async () => {
   return createLazyWithRetryBypass();
 });
 
+import React from 'react';
 import { AppContent } from '@/components/layout/AppContent';
-import { useCensusContext } from '@/context/CensusContext';
+import { CensusProvider } from '@/context/CensusContext';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { UIContext } from '@/context/UIContext';
 import { useExportManager } from '@/hooks/useExportManager';
 import { createAuthRender } from '@/tests/support/authTestContext';
-import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 
 export const mockDateStrip = vi.fn();
 export const mockNavbar = vi.fn();
@@ -38,30 +42,30 @@ vi.mock('@/components/layout/DateStrip', () => ({
   },
 }));
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => null,
-  useDailyRecordRecordReader: () => () => null,
-  useOptionalDailyRecordBeds: () => undefined,
-  useDailyRecordSync: () => ({
-    syncStatus: 'idle',
-    hasSaveException: false,
-    lastSyncTime: null,
-  }),
-  useDailyRecordSyncStateReader: () => () => ({
-    syncStatus: 'idle' as const,
-    hasSaveException: false,
-    lastSyncTime: null,
-  }),
-}));
-
-vi.mock('@/context/CensusContext', () => ({
-  useCensusContext: vi.fn(),
-}));
-
 vi.unmock('@/context/AuthContext');
 
 let auth = createShellAuthMock();
-const render = createAuthRender(() => auth, createUIWrapper(createTestUIValue()));
+const shellCensusContext = createShellCensusContextMock({
+  dateNav: createShellDateNavMock({
+    currentDateString: '2024-01-01',
+    selectedYear: 2024,
+    selectedMonth: 1,
+    selectedDay: 1,
+    existingDaysInMonth: [],
+  }),
+});
+const shellDailyRecord = createCensusTestDailyRecordValue({ record: null });
+const shellUiValue = createTestUIValue();
+
+const AppContentTestWrapper = ({ children }: { children: React.ReactNode }) => (
+  <UIContext.Provider value={shellUiValue}>
+    <CensusProvider value={shellCensusContext}>
+      <DailyRecordProvider value={shellDailyRecord}>{children}</DailyRecordProvider>
+    </CensusProvider>
+  </UIContext.Provider>
+);
+
+const render = createAuthRender(() => auth, AppContentTestWrapper);
 
 vi.mock('@/hooks/useExportManager', () => ({
   useExportManager: vi.fn(),
@@ -71,15 +75,6 @@ beforeAll(flushLazyBypassComponents);
 
 describe('AppContent', () => {
   const mockUI = createShellUiMock();
-  const mockCensusContext = createShellCensusContextMock({
-    dateNav: createShellDateNavMock({
-      currentDateString: '2024-01-01',
-      selectedYear: 2024,
-      selectedMonth: 1,
-      selectedDay: 1,
-      existingDaysInMonth: [],
-    }),
-  });
   const mockAuth = createShellAuthMock({
     currentUser: {
       uid: 'synthetic-uid',
@@ -91,7 +86,6 @@ describe('AppContent', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useCensusContext).mockReturnValue(mockCensusContext);
     auth = mockAuth;
     vi.mocked(useExportManager).mockReturnValue(createShellExportManagerMock());
   });

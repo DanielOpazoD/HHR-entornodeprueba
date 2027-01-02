@@ -6,9 +6,6 @@ import { GlobalPatientSearchModal } from '@/features/census/components/global-se
 import { PatientDatabaseManager } from '@/features/admin/components/internal/PatientDatabaseManager';
 
 const { getDocs, startAfter } = vi.hoisted(() => ({ getDocs: vi.fn(), startAfter: vi.fn() }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: () => ({}), ready: Promise.resolve() },
-}));
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(),
   getDoc: vi.fn(async () => ({ exists: () => false })),

@@ -14,9 +14,6 @@ import {
 } from '@/features/census/email/services/emailRecipientListService';
 
 const tx = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: () => ({}) },
-}));
 vi.mock('firebase/firestore', () => ({
   doc: (_: unknown, collection: string, id: string) => collection + '/' + id,
   runTransaction: (_: unknown, run: (t: typeof tx) => unknown) => run(tx),

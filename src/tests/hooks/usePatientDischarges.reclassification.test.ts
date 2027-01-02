@@ -1,33 +1,33 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@/context/AuditContext');
+
 import type {
   ApplyDailyRecordPatch,
   PersistDailyRecord,
 } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { useAuditContext } from '@/context/AuditContext';
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import type { PatientData } from '@/types/domain/patient';
 import { DataFactory } from '@/tests/factories/DataFactory';
-
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: vi.fn(),
-}));
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
 describe('usePatientDischarges reclassification', () => {
   let mockRecord: DailyRecord;
   let mockSaveAndUpdate: PersistDailyRecord;
   let mockPatchRecord: ApplyDailyRecordPatch;
   const mockLogEvent = vi.fn();
+  const renderHook = createAuditRenderHook(
+    createTestAuditValue({
+      logEvent: mockLogEvent,
+      userId: 'auditor@hospital.cl',
+    })
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useAuditContext).mockReturnValue({
-      logEvent: mockLogEvent,
-      logPatientDischarge: vi.fn(),
-      userId: 'auditor@hospital.cl',
-    } as unknown as ReturnType<typeof useAuditContext>);
     mockSaveAndUpdate = vi.fn().mockResolvedValue(undefined) as PersistDailyRecord;
     mockPatchRecord = vi.fn().mockResolvedValue(undefined) as ApplyDailyRecordPatch;
     mockRecord = DataFactory.createMockDailyRecord('2024-12-28', {

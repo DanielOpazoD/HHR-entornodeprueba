@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FirebaseApp } from 'firebase/app';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import {
   fetchDicomInstance,
   fetchDicomStudy,
@@ -12,11 +14,6 @@ import {
 
 vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: async () => ({ Authorization: 'Bearer synthetic-id-token' }),
-}));
-vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
-  defaultFirebaseConfigRuntimeAdapter: {
-    getOptionalApp: () => ({ options: { projectId: 'demo-hhr-radiology' } }),
-  },
 }));
 
 const SANTIAGO =
@@ -40,7 +37,16 @@ const santiagoMock = (handler: (init: RequestInit) => Promise<Response>) =>
 const tooLargeMessage =
   /^No se pudo traer completa esta imagen \(31,0 MB\)\. .*«MMRAD».*Universitas/;
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getOptionalApp').mockReturnValue({
+    options: { projectId: 'demo-hhr-radiology' },
+  } as unknown as FirebaseApp);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('direct MMRAD DICOM study and instance requests via Santiago', () => {
   it('fetches study metadata directly from mmradDicomSantiago', async () => {

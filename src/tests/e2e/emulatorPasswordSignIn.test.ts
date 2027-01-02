@@ -1,20 +1,24 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 
 const runtime = vi.hoisted(() => ({
   auth: { emulatorConfig: null as null | { protocol: string; host: string; port: number } },
   signIn: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('firebase/auth', () => ({ signInWithEmailAndPassword: runtime.signIn }));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { auth: runtime.auth, ready: Promise.resolve(), getCurrentUser: () => null },
-}));
 
 import { signInWithEmulatorPassword } from '../../../e2e/fixtures/emulatorPasswordSignIn';
 
 describe('e2e emulator password sign-in fixture', () => {
+  beforeEach(() => {
+    vi.spyOn(defaultAuthRuntime, 'auth', 'get').mockReturnValue(runtime.auth as never);
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue(null);
+  });
+
   afterEach(() => {
     runtime.auth.emulatorConfig = null;
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each([

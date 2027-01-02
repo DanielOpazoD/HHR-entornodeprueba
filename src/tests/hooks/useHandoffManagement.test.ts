@@ -1,18 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
-const mockNotifyError = vi.fn();
-const auditContextMocks = vi.hoisted(() => ({
-  logHandoffNovedadesModified: vi.fn(),
-}));
-
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({
-    logHandoffNovedadesModified: auditContextMocks.logHandoffNovedadesModified,
-    userId: 'test-user',
-  }),
-}));
+vi.unmock('@/context/AuditContext');
 
 vi.mock('@/features/handoff/services/attributionService', () => ({
   getAttributedAuthors: vi.fn().mockReturnValue(''),
@@ -20,13 +9,26 @@ vi.mock('@/features/handoff/services/attributionService', () => ({
 
 import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 import { DailyRecordFreshnessGateError } from '@/hooks/controllers/dailyRecordFreshnessGateController';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 type Actions = ReturnType<typeof useHandoffManagement>;
 
-const renderHook = createUIRenderHook(createTestUIValue({ error: mockNotifyError }));
+const mockNotifyError = vi.fn();
+const auditContextMocks = {
+  logHandoffNovedadesModified: vi.fn(),
+};
+
+const renderHook = createAuditRenderHook(
+  createTestAuditValue({
+    logHandoffNovedadesModified: auditContextMocks.logHandoffNovedadesModified,
+    userId: 'test-user',
+  }),
+  createUIWrapper(createTestUIValue({ error: mockNotifyError }))
+);
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 

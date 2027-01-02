@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Firestore } from 'firebase/firestore';
 
 import { getExportPasswordsPath } from '@/constants/firestorePaths';
+import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
+import { exportPasswordLogger } from '@/features/admin/services/securityLoggers';
 import {
   getStoredPasswords,
   type ExportPasswordRecord,
@@ -12,7 +15,6 @@ const firestoreMocks = vi.hoisted(() => ({
   orderBy: vi.fn(),
   limit: vi.fn(),
   getDocs: vi.fn(),
-  getDb: vi.fn(() => 'db'),
 }));
 
 const loggerMocks = vi.hoisted(() => ({
@@ -27,23 +29,21 @@ vi.mock('firebase/firestore', () => ({
   getDocs: firestoreMocks.getDocs,
 }));
 
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: firestoreMocks.getDb },
-}));
-
-vi.mock('@/features/admin/services/securityLoggers', () => ({
-  exportPasswordLogger: loggerMocks,
-}));
-
 describe('exportPasswordService', () => {
   const exportPasswordsPath = getExportPasswordsPath();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(defaultFirestoreServiceRuntime, 'getDb').mockReturnValue('db' as unknown as Firestore);
+    vi.spyOn(exportPasswordLogger, 'error').mockImplementation(loggerMocks.error);
     firestoreMocks.collection.mockReturnValue('collection-ref');
     firestoreMocks.orderBy.mockReturnValue('order-by');
     firestoreMocks.limit.mockReturnValue('limit');
     firestoreMocks.query.mockReturnValue('query-ref');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('reads stored passwords from the historical collection', async () => {

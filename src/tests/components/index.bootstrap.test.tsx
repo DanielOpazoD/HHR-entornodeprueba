@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockReconcileBootstrapRuntime,
@@ -104,14 +104,6 @@ vi.mock('@/services/firebase-runtime/firebaseStartupDiagnostics', () => ({
   mountFirebaseConfigWarning: (...args: unknown[]) => mockMountFirebaseConfigWarning(...args),
 }));
 
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock({
-    error: mockBootLoggerError,
-    info: mockBootLoggerInfo,
-  });
-});
-
 vi.mock('@/App', () => ({
   default: () => <div data-testid="mock-app">Mock App</div>,
 }));
@@ -123,9 +115,17 @@ const flushBootstrapWork = async () => {
 };
 
 describe('index bootstrap entrypoint', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
     vi.clearAllMocks();
+
+    const { logger } = await import('@/services/utils/loggerService');
+    vi.spyOn(logger, 'info').mockImplementation((...args: unknown[]) => {
+      mockBootLoggerInfo(...args);
+    });
+    vi.spyOn(logger, 'error').mockImplementation((...args: unknown[]) => {
+      mockBootLoggerError(...args);
+    });
 
     document.body.innerHTML = '<div id="root"></div>';
 
@@ -174,6 +174,10 @@ describe('index bootstrap entrypoint', () => {
       },
       writable: true,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('throws immediately when the root mount point is missing', async () => {
@@ -325,7 +329,11 @@ describe('index bootstrap entrypoint', () => {
     await import('@/index');
     await flushBootstrapWork();
 
-    expect(mockBootLoggerInfo).toHaveBeenCalledWith('Rendering application');
+    expect(mockBootLoggerInfo).toHaveBeenCalledWith(
+      'Bootstrap',
+      'Rendering application',
+      undefined
+    );
     const { default: App } = await import('@/App');
     const { CensusTools } = await import('@/app-shell/runtime/CensusTools');
     await waitFor(() => {
@@ -378,7 +386,11 @@ describe('index bootstrap entrypoint', () => {
     await import('@/index');
     await flushBootstrapWork();
 
-    expect(mockBootLoggerError).toHaveBeenCalledWith('Firebase initialization failed', failure);
+    expect(mockBootLoggerError).toHaveBeenCalledWith(
+      'Bootstrap',
+      'Firebase initialization failed',
+      failure
+    );
     expect(mockMountFirebaseConfigWarning).toHaveBeenCalledWith('Firebase startup failed');
     expect(mockDetachBootstrapRuntimeErrorListeners).toHaveBeenCalledTimes(1);
   });

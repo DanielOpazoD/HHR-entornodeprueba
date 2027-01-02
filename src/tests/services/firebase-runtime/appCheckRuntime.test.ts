@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirebaseApp } from 'firebase/app';
+import { firebaseBootstrapLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 
 const mocks = vi.hoisted(() => ({
   initializeAppCheck: vi.fn(),
@@ -30,14 +31,6 @@ vi.mock('firebase/app-check', () => ({
   },
 }));
 
-vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
-  firebaseBootstrapLogger: {
-    info: mocks.loggerInfo,
-    warn: mocks.loggerWarn,
-    error: vi.fn(),
-  },
-}));
-
 import {
   ensureFirebaseAppCheckReady,
   preloadRecaptchaScript,
@@ -54,6 +47,9 @@ const makeApp = (): FirebaseApp => ({ name: '[DEFAULT]', options: {} }) as unkno
 describe('appCheckRuntime – ensureFirebaseAppCheckReady', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(firebaseBootstrapLogger, 'info').mockImplementation(mocks.loggerInfo);
+    vi.spyOn(firebaseBootstrapLogger, 'warn').mockImplementation(mocks.loggerWarn);
+    vi.spyOn(firebaseBootstrapLogger, 'error').mockImplementation(() => {});
     mocks.reCaptchaV3Calls.length = 0;
     mocks.reCaptchaEnterpriseCalls.length = 0;
     vi.stubEnv('VITE_E2E_MODE', '');
@@ -70,6 +66,7 @@ describe('appCheckRuntime – ensureFirebaseAppCheckReady', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     delete (globalThis as TestRecaptchaGlobal).FIREBASE_APPCHECK_DEBUG_TOKEN;
     delete (globalThis as TestRecaptchaGlobal).grecaptcha;
     document.querySelectorAll('script[src*="recaptcha"]').forEach(el => el.remove());

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import {
   PharmacyDisposalTool,
   PharmacyReturnTool,
@@ -8,6 +10,7 @@ import {
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import { pharmacyProfileStorageKey } from '@/features/clinical-library/components/tools/pharmacy/pharmacyProfessionalProfile';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 import type { UserRole } from '@/types/authRoleTypes';
 
 const { auth, generate, readIdentity } = vi.hoisted(() => ({
@@ -22,19 +25,15 @@ const { auth, generate, readIdentity } = vi.hoisted(() => ({
   generate: vi.fn(),
   readIdentity: vi.fn(),
 }));
+const DailyRecordWrapper = ({ children }: { children: React.ReactNode }) => (
+  <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: null })}>
+    {children}
+  </DailyRecordProvider>
+);
 vi.unmock('@/context/AuthContext');
-const render = createAuthRender(() => createTestAuthValue(auth));
+const render = createAuthRender(() => createTestAuthValue(auth), DailyRecordWrapper);
 vi.mock('@/features/clinical-library/services/pharmacyActPdf', () => ({
   generatePharmacyActPdf: generate,
-}));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => null,
-  useDailyRecordMeta: () => ({
-    date: undefined,
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: [],
-  }),
-  useDailyRecordRecord: () => null,
 }));
 vi.mock('@/services/user-profile/sessionProfessionalIdentity', () => ({
   readSessionProfessionalIdentity: readIdentity,

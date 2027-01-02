@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirebaseApp } from 'firebase/app';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
+import * as firebaseEnvironmentPolicy from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
+import { firebaseLazyServicesLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 
 // ── Mocks ────────────────────────────────────────────────────────────
 
@@ -20,14 +22,6 @@ vi.mock('firebase/storage', () => ({
 vi.mock('firebase/functions', () => ({
   getFunctions: getFunctionsMock,
   connectFunctionsEmulator: connectFunctionsEmulatorMock,
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseEnvironmentPolicy', () => ({
-  parseEmulatorHost: parseEmulatorHostMock,
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
-  firebaseLazyServicesLogger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
 import {
@@ -50,9 +44,17 @@ const setDevMode = (isDev: boolean) => {
 describe('firebaseLazyServices', () => {
   const savedEnv = { ...import.meta.env };
 
+  let loggerWarnSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     Object.assign(import.meta.env, savedEnv);
+    vi.spyOn(firebaseEnvironmentPolicy, 'parseEmulatorHost').mockImplementation(
+      parseEmulatorHostMock
+    );
+    loggerWarnSpy = vi.spyOn(firebaseLazyServicesLogger, 'warn').mockImplementation(() => {});
+    vi.spyOn(firebaseLazyServicesLogger, 'info').mockImplementation(() => {});
+    vi.spyOn(firebaseLazyServicesLogger, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -198,14 +200,10 @@ describe('firebaseLazyServices', () => {
       (import.meta.env as Record<string, string>).VITE_FUNCTIONS_EMULATOR_HOST = 'bad-host';
       parseEmulatorHostMock.mockReturnValue(null);
 
-      const { firebaseLazyServicesLogger } = vi.mocked(
-        await import('@/services/firebase-runtime/firebaseRuntimeLoggers')
-      );
-
       const state = createFirebaseLazyServicesState();
       const fns = await resolveFunctionsInstance(mockApp, state);
 
-      expect(firebaseLazyServicesLogger.warn).toHaveBeenCalledWith(
+      expect(loggerWarnSpy).toHaveBeenCalledWith(
         '[FirebaseConfig] Invalid functions emulator host:',
         'bad-host'
       );

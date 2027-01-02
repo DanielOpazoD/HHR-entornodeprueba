@@ -3,6 +3,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useMinsalStats } from '@/features/analytics/hooks/useMinsalStats';
+import {
+  getFunctionsInstance,
+  getRegionalFunctionsInstance,
+} from '@/services/firebase-runtime/firebaseConfig';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import {
   createQueryClientTestWrapper,
@@ -17,7 +21,6 @@ const mockCalculateMinsalStats = vi.fn();
 const mockFilterRecordsByDateRange = vi.fn();
 const mockGetDateRangeFromPreset = vi.fn();
 const mockCallable = vi.fn();
-const mockGetFunctionsInstance = vi.fn();
 const mockFetchReclassifications = vi.fn();
 const mockSaveReclassification = vi.fn();
 
@@ -30,11 +33,6 @@ vi.mock('@/features/analytics/services/minsalStatsCalculator', () => ({
   calculateMinsalStats: (...args: unknown[]) => mockCalculateMinsalStats(...args),
   filterRecordsByDateRange: (...args: unknown[]) => mockFilterRecordsByDateRange(...args),
   getDateRangeFromPreset: (...args: unknown[]) => mockGetDateRangeFromPreset(...args),
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  getFunctionsInstance: (...args: unknown[]) => mockGetFunctionsInstance(...args),
-  getRegionalFunctionsInstance: (...args: unknown[]) => mockGetFunctionsInstance(...args),
 }));
 
 vi.mock('firebase/functions', () => ({
@@ -93,7 +91,8 @@ describe('useMinsalStats', () => {
       startDate: '2026-03-01',
       endDate: '2026-03-31',
     });
-    mockGetFunctionsInstance.mockResolvedValue({});
+    vi.mocked(getFunctionsInstance).mockResolvedValue({} as never);
+    vi.mocked(getRegionalFunctionsInstance).mockResolvedValue({} as never);
     mockFetchReclassifications.mockResolvedValue([]);
     mockSaveReclassification.mockResolvedValue(undefined);
     mockFilterRecordsByDateRange.mockImplementation(

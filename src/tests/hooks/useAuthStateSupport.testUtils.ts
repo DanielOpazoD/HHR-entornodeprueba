@@ -1,10 +1,16 @@
+import { defaultAuditPort } from '@/application/ports/auditPort';
+import { authStateLogger } from '@/hooks/hookLoggers';
+import { useResolvedAuthBootstrap } from '@/hooks/useAuthStateSupport';
+import * as authBootstrapState from '@/services/auth/authBootstrapState';
+import * as authFallback from '@/services/auth/authFallback';
+import * as authLogoutState from '@/services/auth/authLogoutState';
+import * as operationalTelemetryOutcomeRecorder from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { useState } from 'react';
 import type { ComponentType, PropsWithChildren } from 'react';
 import type { AuthSessionState } from '@/types/authSessionTypes';
-import { useResolvedAuthBootstrap } from '@/hooks/useAuthStateSupport';
 
 const mockWarn = vi.fn();
 const mockInfo = vi.fn();
@@ -18,54 +24,56 @@ const mockHasActiveFirebaseSession = vi.fn();
 const mockRecordOperationalOutcome = vi.fn();
 const mockRecordOperationalTelemetry = vi.fn();
 
-vi.mock('@/services/utils/loggerService', () => ({
-  logger: {
-    child: () => ({
-      warn: (...args: unknown[]) => mockWarn(...args),
-      info: (...args: unknown[]) => mockInfo(...args),
-    }),
-  },
-}));
+const spies: Array<ReturnType<typeof vi.spyOn>> = [];
 
-vi.mock('@/services/auth/authBootstrapState', () => ({
-  clearAuthBootstrapPending: () => mockClearAuthBootstrapPending(),
-  getAuthBootstrapPendingAgeMs: () => mockGetAuthBootstrapPendingAgeMs(),
-  isAuthBootstrapPending: () => mockIsAuthBootstrapPending(),
-  restoreAuthBootstrapReturnTo: () => mockRestoreAuthBootstrapReturnTo(),
-}));
-
-vi.mock('@/services/auth/authLogoutState', () => ({
-  beginPendingLogout: () => () => undefined,
-  clearRecentManualLogout: () => mockClearRecentManualLogout(),
-  hasRecentManualLogout: () => mockHasRecentManualLogout(),
-  markRecentManualLogout: vi.fn(),
-  waitForPendingLogout: async () => undefined,
-}));
-
-vi.mock('@/services/auth/authFallback', () => ({
-  hasActiveFirebaseSession: () => mockHasActiveFirebaseSession(),
-}));
-
-vi.mock('@/application/ports/auditPort', () => ({
-  defaultAuditPort: {
-    logUserLogout: vi.fn(),
-  },
-}));
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalOutcome: (...args: unknown[]) => mockRecordOperationalOutcome(...args),
-}));
-let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
-  telemetryRecorderSpy = vi
-    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
-    .mockImplementation(((...args: unknown[]) =>
-      mockRecordOperationalTelemetry(
-        ...args
-      )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry);
+  spies.push(
+    vi.spyOn(authStateLogger, 'warn').mockImplementation((...args: unknown[]) => mockWarn(...args)),
+    vi.spyOn(authStateLogger, 'info').mockImplementation((...args: unknown[]) => mockInfo(...args)),
+    vi
+      .spyOn(authBootstrapState, 'clearAuthBootstrapPending')
+      .mockImplementation(() => mockClearAuthBootstrapPending()),
+    vi
+      .spyOn(authBootstrapState, 'getAuthBootstrapPendingAgeMs')
+      .mockImplementation(() => mockGetAuthBootstrapPendingAgeMs()),
+    vi
+      .spyOn(authBootstrapState, 'isAuthBootstrapPending')
+      .mockImplementation(() => mockIsAuthBootstrapPending()),
+    vi
+      .spyOn(authBootstrapState, 'restoreAuthBootstrapReturnTo')
+      .mockImplementation(() => mockRestoreAuthBootstrapReturnTo()),
+    vi.spyOn(authLogoutState, 'beginPendingLogout').mockImplementation(() => () => undefined),
+    vi
+      .spyOn(authLogoutState, 'clearRecentManualLogout')
+      .mockImplementation(() => mockClearRecentManualLogout()),
+    vi
+      .spyOn(authLogoutState, 'hasRecentManualLogout')
+      .mockImplementation(() => mockHasRecentManualLogout()),
+    vi.spyOn(authLogoutState, 'markRecentManualLogout').mockImplementation(() => {}),
+    vi.spyOn(authLogoutState, 'waitForPendingLogout').mockResolvedValue(undefined),
+    vi
+      .spyOn(authFallback, 'hasActiveFirebaseSession')
+      .mockImplementation(() => mockHasActiveFirebaseSession()),
+    vi.spyOn(defaultAuditPort, 'logUserLogout').mockResolvedValue(undefined),
+    vi
+      .spyOn(operationalTelemetryOutcomeRecorder, 'recordOperationalOutcome')
+      .mockImplementation(((...args: unknown[]) =>
+        mockRecordOperationalOutcome(
+          ...args
+        )) as typeof operationalTelemetryOutcomeRecorder.recordOperationalOutcome),
+    vi
+      .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+      .mockImplementation(((...args: unknown[]) =>
+        mockRecordOperationalTelemetry(
+          ...args
+        )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry)
+  );
 });
+
 afterEach(() => {
-  telemetryRecorderSpy?.mockRestore();
+  while (spies.length > 0) {
+    spies.pop()?.mockRestore();
+  }
 });
 
 type ResolvedAuthBootstrapOptions = Parameters<typeof useResolvedAuthBootstrap>[0];

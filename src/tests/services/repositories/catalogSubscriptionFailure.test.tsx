@@ -5,19 +5,14 @@ import { act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
+import * as useEloisaStaffModule from '@/hooks/useEloisaStaff';
+import * as sessionPermissionStormDetector from '@/services/auth/sessionPermissionStormDetector';
 vi.mock(
   '@/services/storage/firestore',
   async () => import('@/services/storage/firestore/firestoreCatalogService')
 );
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: () => ({}), ready: Promise.resolve() },
-}));
-vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => [] }));
 vi.unmock('@/context/AuthContext');
 const renderHook = createAuthRenderHook(createTestAuthValue({ remoteSyncStatus: 'ready' }));
-vi.mock('@/services/auth/sessionPermissionStormDetector', () => ({
-  reportBasicReadPermissionDenied: vi.fn(),
-}));
 
 import { onSnapshot, doc, setDoc, runTransaction } from 'firebase/firestore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -50,6 +45,10 @@ const stops: (() => void)[] = [];
 
 beforeEach(async () => {
   listeners.clear();
+  vi.spyOn(useEloisaStaffModule, 'useEloisaStaff').mockReturnValue([]);
+  vi.spyOn(sessionPermissionStormDetector, 'reportBasicReadPermissionDenied').mockImplementation(
+    () => {}
+  );
   vi.mocked(runTransaction).mockImplementation(async (_db, update) =>
     update({
       get: async () => ({ exists: () => true, data: () => ({ list: professionals }) }),

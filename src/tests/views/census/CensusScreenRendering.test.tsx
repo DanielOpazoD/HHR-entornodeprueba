@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { memo } from 'react';
-import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { useCensusViewScreenModel } from '@/features/census/hooks/useCensusViewScreenModel';
 import { DataFactory } from '@/tests/factories/DataFactory';
-vi.mock('@/context', () => ({
-  useAuth: () => ({ isAuthenticated: true, remoteSyncStatus: 'ready' }),
-}));
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+
+vi.unmock('@/context/AuthContext');
+
+const render = createAuthRender(
+  createTestAuthValue({ isAuthenticated: true, remoteSyncStatus: 'ready' })
+);
 vi.mock('@/features/census/hooks/useCensusViewModel', () => ({
   useCensusViewModel: () => ({
     beds: {},

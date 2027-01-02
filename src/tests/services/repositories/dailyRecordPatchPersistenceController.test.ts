@@ -1,59 +1,26 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
+import * as patchUtils from '@/utils/patchUtils';
+import * as recordInvariants from '@/utils/recordInvariants';
+import * as clinicalDomainService from '@/services/repositories/dailyRecordClinicalDomainService';
+import * as metadataDomainService from '@/services/repositories/dailyRecordMetadataDomainService';
+import * as validationHelper from '@/services/repositories/helpers/validationHelper';
+import * as admissionDateWritePolicy from '@/services/repositories/dailyRecordAdmissionDateWritePolicy';
+import * as errorServiceModule from '@/services/utils/errorService';
 import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
-const {
-  applyPatchesMock,
-  normalizeDailyRecordInvariantsMock,
-  ensureDailyRecordDateTimestampMock,
-  isClinicalEventsOnlyDailyRecordPatchMock,
-  touchDailyRecordLastUpdatedMock,
-  validateAndSalvageRecordMock,
-  assertAdmissionDatePersistencePolicyMock,
-  logErrorMock,
-} = vi.hoisted(() => ({
-  applyPatchesMock: vi.fn(),
-  normalizeDailyRecordInvariantsMock: vi.fn(),
-  ensureDailyRecordDateTimestampMock: vi.fn(),
-  isClinicalEventsOnlyDailyRecordPatchMock: vi.fn(),
-  touchDailyRecordLastUpdatedMock: vi.fn(),
-  validateAndSalvageRecordMock: vi.fn(),
-  assertAdmissionDatePersistencePolicyMock: vi.fn(),
-  logErrorMock: vi.fn(),
-}));
-
-vi.mock('@/utils/patchUtils', () => ({
-  applyPatches: applyPatchesMock,
-}));
-
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: normalizeDailyRecordInvariantsMock,
-}));
-
-vi.mock('@/services/repositories/dailyRecordClinicalDomainService', () => ({
-  isClinicalEventsOnlyDailyRecordPatch: isClinicalEventsOnlyDailyRecordPatchMock,
-}));
-
-vi.mock('@/services/repositories/dailyRecordMetadataDomainService', () => ({
-  ensureDailyRecordDateTimestamp: ensureDailyRecordDateTimestampMock,
-  touchDailyRecordLastUpdated: touchDailyRecordLastUpdatedMock,
-}));
-
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: validateAndSalvageRecordMock,
-}));
-
-vi.mock('@/services/repositories/dailyRecordAdmissionDateWritePolicy', () => ({
-  assertAdmissionDatePersistencePolicy: assertAdmissionDatePersistencePolicyMock,
-}));
-
-vi.mock('@/services/utils/errorService', () => ({
-  logError: logErrorMock,
-}));
+const applyPatchesMock = vi.fn();
+const normalizeDailyRecordInvariantsMock = vi.fn();
+const ensureDailyRecordDateTimestampMock = vi.fn();
+const isClinicalEventsOnlyDailyRecordPatchMock = vi.fn();
+const touchDailyRecordLastUpdatedMock = vi.fn();
+const validateAndSalvageRecordMock = vi.fn();
+const assertAdmissionDatePersistencePolicyMock = vi.fn();
+const logErrorMock = vi.fn();
 
 describe('dailyRecordPatchPersistenceController', () => {
   const current = {
@@ -77,6 +44,30 @@ describe('dailyRecordPatchPersistenceController', () => {
     });
     validateAndSalvageRecordMock.mockImplementation((record: DailyRecord) => record);
     isClinicalEventsOnlyDailyRecordPatchMock.mockReturnValue(false);
+    vi.spyOn(patchUtils, 'applyPatches').mockImplementation(applyPatchesMock);
+    vi.spyOn(recordInvariants, 'normalizeDailyRecordInvariants').mockImplementation(
+      normalizeDailyRecordInvariantsMock
+    );
+    vi.spyOn(clinicalDomainService, 'isClinicalEventsOnlyDailyRecordPatch').mockImplementation(
+      isClinicalEventsOnlyDailyRecordPatchMock
+    );
+    vi.spyOn(metadataDomainService, 'ensureDailyRecordDateTimestamp').mockImplementation(
+      ensureDailyRecordDateTimestampMock
+    );
+    vi.spyOn(metadataDomainService, 'touchDailyRecordLastUpdated').mockImplementation(
+      touchDailyRecordLastUpdatedMock
+    );
+    vi.spyOn(validationHelper, 'validateAndSalvageRecord').mockImplementation(
+      validateAndSalvageRecordMock
+    );
+    vi.spyOn(admissionDateWritePolicy, 'assertAdmissionDatePersistencePolicy').mockImplementation(
+      assertAdmissionDatePersistencePolicyMock
+    );
+    vi.spyOn(errorServiceModule, 'logError').mockImplementation(logErrorMock);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('applies ordinary edits once without skipping validation or metadata', () => {

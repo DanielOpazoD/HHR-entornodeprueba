@@ -36,10 +36,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   sanitizeForFirestore: vi.fn((value: unknown) => value),
 }));
 
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: () => ({ kind: 'db' }) },
-}));
-
 import {
   clearOperationalTelemetryEvents,
   getOperationalTelemetryEvents,

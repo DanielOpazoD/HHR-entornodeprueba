@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenStaffingProposalReview } from '@/features/rayen-import/hooks/useRayenStaffingProposalReview';
+import * as eloisaStaffRegistry from '@/services/staff/eloisaStaffRegistry';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -14,7 +15,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/features/rayen-import/bridge/rayenImportBridge', () => ({
   requestHistoryScales: mocks.history,
 }));
-vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ registerEloisaStaff: mocks.register }));
 vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
   reportRayenStaffingOutcome: mocks.outcome,
 }));
@@ -55,8 +55,13 @@ const setup = (
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(eloisaStaffRegistry, 'registerEloisaStaff').mockImplementation(mocks.register);
   setSessionGeneration('session-a');
   mocks.history.mockResolvedValue({ events: [], nursingActivity: [] });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('staffing review ownership', () => {

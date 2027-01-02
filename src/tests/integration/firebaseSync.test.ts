@@ -8,22 +8,22 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
 
 // Mock Firebase modules
-// Create a proper Timestamp mock class for instanceof checks
-class MockTimestamp {
-  toDate() {
-    return new Date('2026-02-20T00:00:00.000Z');
-  }
-  static now() {
-    return new MockTimestamp();
-  }
-}
-
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
+  // Create a proper Timestamp mock class for instanceof checks
+  class MockTimestamp {
+    toDate() {
+      return new Date('2026-02-20T00:00:00.000Z');
+    }
+    static now() {
+      return new MockTimestamp();
+    }
+  }
   const setDocFn = vi.fn((_ref?: unknown, _data?: unknown) => Promise.resolve<void>(undefined));
   return {
     ...actual,
@@ -53,11 +53,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     ),
   };
 });
-const authority = vi.hoisted(() => ({ save: vi.fn() }));
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async original => ({
-  ...(await original<object>()),
-  saveDailyRecordWithClinicalAuthorityCallable: authority.save,
-}));
 
 // Test helpers
 const createMockRecord = (date: string): DailyRecord => ({
@@ -76,10 +71,15 @@ const createMockRecord = (date: string): DailyRecord => ({
 });
 
 describe('Firebase Sync Integration', () => {
+  let authoritySaveSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     // Clear localStorage
     localStorage.clear();
+    authoritySaveSpy = vi
+      .spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable')
+      .mockResolvedValue(undefined as never);
   });
 
   afterEach(() => {
@@ -95,8 +95,8 @@ describe('Firebase Sync Integration', () => {
       await saveRecordToFirestore(record);
 
       // The record the authority received
-      expect(authority.save).toHaveBeenCalled();
-      const savedData = authority.save.mock.calls[0][0].record;
+      expect(authoritySaveSpy).toHaveBeenCalled();
+      const savedData = authoritySaveSpy.mock.calls[0][0].record;
 
       // Verify nurse/TENS fields are included
       expect(savedData.nursesDayShift).toEqual(['Nurse A', 'Nurse B']);

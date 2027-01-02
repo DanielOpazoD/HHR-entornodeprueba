@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
 import { useAuthState } from '@/hooks/useAuthState';
 import * as authSession from '@/services/auth/authSession';
 import * as authFallback from '@/services/auth/authFallback';
 import * as authUseCases from '@/application/auth/authSessionUseCases';
+import * as authBroadcastChannel from '@/services/auth/authBroadcastChannel';
 import {
   clearSessionScopedClientState,
   reconcileAuthorizedSessionOwner,
@@ -43,20 +44,19 @@ vi.mock('@/services/session/sessionScopedStorageService', () => ({
   resolveSessionOwnerKey: (uid: string | null | undefined) => (uid ? `user:${uid}` : null),
 }));
 
-vi.mock('@/services/auth/authBroadcastChannel', () => ({
-  broadcastLogout: vi.fn(),
-  broadcastSessionActivity: vi.fn(),
-  onAuthChannelMessage: vi.fn((callback: (message: AuthChannelMessage) => void) => {
-    authChannelListeners.add(callback);
-    return () => {
-      authChannelListeners.delete(callback);
-    };
-  }),
-}));
-
 describe('useAuthState cross-tab logout', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.spyOn(authBroadcastChannel, 'broadcastLogout').mockImplementation(() => {});
+    vi.spyOn(authBroadcastChannel, 'broadcastSessionActivity').mockImplementation(() => {});
+    vi.spyOn(authBroadcastChannel, 'onAuthChannelMessage').mockImplementation(
+      (callback: (message: AuthChannelMessage) => void) => {
+        authChannelListeners.add(callback);
+        return () => {
+          authChannelListeners.delete(callback);
+        };
+      }
+    );
     vi.mocked(clearSessionScopedClientState).mockImplementation(async (_reason, close) => {
       await close?.();
     });
@@ -77,6 +77,10 @@ describe('useAuthState cross-tab logout', () => {
       data: null,
       issues: [],
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('does not readmit the initial observer echo, but still admits later permission changes', async () => {

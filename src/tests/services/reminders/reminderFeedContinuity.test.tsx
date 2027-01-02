@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
 import { ReminderBadge } from '@/features/reminders/components/ReminderBadge';
 import { ReminderModal } from '@/features/reminders/components/ReminderModal';
+import { ReminderReadService } from '@/features/reminders/services/ReminderReadService';
+import * as clinicalDayUtils from '@/utils/clinicalDayUtils';
 import type { Reminder } from '@/types/reminders';
 import {
   clearOperationalTelemetryEvents,
@@ -48,15 +50,6 @@ const render = createAuthRender(
     remoteSyncStatus: 'ready',
   })
 );
-vi.mock('@/utils/clinicalDayUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/clinicalDayUtils')>()),
-  getCurrentShift: () => mocks.shift,
-}));
-vi.mock('@/features/reminders/services/ReminderReadService', () => ({
-  ReminderReadService: {
-    getUserShiftReadState: vi.fn(async () => ({ status: 'read' })),
-  },
-}));
 const reminder: Reminder = {
   id: 'synthetic-reminder',
   title: 'Revisar equipo de prueba',
@@ -88,9 +81,15 @@ const emit = (reminders: Reminder[]) =>
   );
 
 describe('reminder feed continuity from Firestore listener to screen', () => {
+  let getUserShiftReadStateSpy: MockInstance<typeof ReminderReadService.getUserShiftReadState>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.shift = 'day';
+    vi.spyOn(clinicalDayUtils, 'getCurrentShift').mockImplementation(() => mocks.shift);
+    getUserShiftReadStateSpy = vi
+      .spyOn(ReminderReadService, 'getUserShiftReadState')
+      .mockResolvedValue({ status: 'read' });
     setSessionGeneration('test-reminder-feed', 'user:synthetic-user');
     clearOperationalTelemetryEvents();
   });
@@ -98,6 +97,7 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
   afterEach(() => {
     clearOperationalTelemetryEvents();
     setSessionGeneration(null);
+    vi.restoreAllMocks();
   });
 
   it.each([{ code: 'permission-denied' }, { code: 'unavailable' }])(
@@ -163,9 +163,7 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
       targetRoles: ['admin'],
     };
 
-    const { ReminderReadService } =
-      await import('@/features/reminders/services/ReminderReadService');
-    vi.mocked(ReminderReadService.getUserShiftReadState).mockResolvedValue({ status: 'unread' });
+    getUserShiftReadStateSpy.mockResolvedValue({ status: 'unread' });
 
     mount();
     emit([urgentReminder, otherRoleReminder]);
@@ -198,13 +196,9 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
         targetShifts: ['day', 'night'],
       };
 
-      const { ReminderReadService } =
-        await import('@/features/reminders/services/ReminderReadService');
-      vi.mocked(ReminderReadService.getUserShiftReadState).mockImplementation(
-        async (_reminderId, _userId, shift) => ({
-          status: shift === 'day' ? 'read' : 'unread',
-        })
-      );
+      getUserShiftReadStateSpy.mockImplementation(async (_reminderId, _userId, shift) => ({
+        status: shift === 'day' ? 'read' : 'unread',
+      }));
 
       // Remount during cached snapshot in the same shift must still recognize the cached read receipt (count 0).
       const firstMount = mount();

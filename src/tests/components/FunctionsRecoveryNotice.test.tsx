@@ -6,20 +6,19 @@ import {
   loadFunctionsModule,
   isFunctionsReloadRequired,
 } from '@/services/firebase-runtime/functionsModuleLoader';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
-
-const { getFunctions } = vi.hoisted(() => ({ getFunctions: vi.fn() }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { ready: Promise.resolve(), getFunctions },
-}));
 import FunctionsRecoveryNotice from '@/components/ui/FunctionsRecoveryNotice';
 
 const failImport = () => Promise.reject(new TypeError('Importing a module script failed.'));
+let getFunctions: ReturnType<typeof vi.spyOn>;
+
 beforeEach(() => {
-  getFunctions.mockReset();
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
-  getFunctions.mockImplementation(() => loadFunctionsModule(failImport));
+  getFunctions = vi
+    .spyOn(defaultFunctionsRuntime, 'getFunctions')
+    .mockImplementation(() => loadFunctionsModule(failImport) as never);
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
 });
 afterEach(async () => {
@@ -31,7 +30,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 it('warms while online at mount and after the online event, without invoking a callable', async () => {
-  getFunctions.mockImplementation(() => loadFunctionsModule());
+  getFunctions.mockImplementation(() => loadFunctionsModule() as never);
   render(<FunctionsRecoveryNotice />);
   await waitFor(() => expect(getFunctions).toHaveBeenCalledTimes(1));
   fireEvent.online(window);
@@ -40,7 +39,7 @@ it('warms while online at mount and after the online event, without invoking a c
 });
 it('does not import offline, then warms when the browser reports online', async () => {
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-  getFunctions.mockImplementation(() => loadFunctionsModule());
+  getFunctions.mockImplementation(() => loadFunctionsModule() as never);
   render(<FunctionsRecoveryNotice />);
   expect(getFunctions).not.toHaveBeenCalled();
   online.mockReturnValue(true);
@@ -73,7 +72,7 @@ it('clears recovery when the browser can import the same module after connectivi
   vi.mocked(fetch).mockResolvedValue({ ok: false } as Response);
   render(<FunctionsRecoveryNotice />);
   await waitFor(() => expect(isFunctionsReloadRequired()).toBe(true));
-  getFunctions.mockImplementation(() => loadFunctionsModule());
+  getFunctions.mockImplementation(() => loadFunctionsModule() as never);
   vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
   fireEvent.online(window);
   await waitFor(() => expect(isFunctionsReloadRequired()).toBe(false));
@@ -81,7 +80,7 @@ it('clears recovery when the browser can import the same module after connectivi
 });
 
 it('shows one truthful notice for rejected edits even when Functions recovers', async () => {
-  getFunctions.mockImplementation(() => loadFunctionsModule());
+  getFunctions.mockImplementation(() => loadFunctionsModule() as never);
   setModuleReloadRequired('save-write', true);
   render(<FunctionsRecoveryNotice />);
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('no quedó guardado'));

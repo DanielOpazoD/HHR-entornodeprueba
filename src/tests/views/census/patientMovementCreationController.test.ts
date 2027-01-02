@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { BEDS } from '@/constants/beds';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
@@ -8,6 +8,8 @@ import {
   resolveAddDischargeMovement,
   resolveAddTransferMovement,
 } from '@/features/census/controllers/patientMovementCreationController';
+import { patientMovementBrowserRuntime } from '@/features/census/controllers/patientMovementRuntimeController';
+import { logger } from '@/services/utils/loggerService';
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 
 const expectAvailableCensusBed = (patient: PatientData): void => {
@@ -318,6 +320,22 @@ describe('patientMovementCreationController', () => {
           clinicalEpisodeId: 'episode-budegutu',
         }),
       ]);
+    }
+  });
+});
+
+describe('patientMovementRuntimeController', () => {
+  it('registra el aviso de movimiento sin abrir una alerta del navegador', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    try {
+      patientMovementBrowserRuntime.alert('Aviso de prueba');
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        'PatientMovementRuntime',
+        'Aviso de prueba',
+        undefined
+      );
+    } finally {
+      warn.mockRestore();
     }
   });
 });

@@ -1,7 +1,8 @@
 import { beginPendingLogout } from '@/services/auth/authLogoutState';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { User } from 'firebase/auth';
+import type { Auth, User } from 'firebase/auth';
 import type { AuthSessionState } from '@/types/authSessionTypes';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 
 vi.unmock('@/services/auth/authSession');
 const runtime = vi.hoisted(() => ({
@@ -21,16 +22,6 @@ vi.mock('firebase/auth', () => ({
   signOut: runtime.signOut,
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => runtime.call }));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: Promise.resolve(),
-    auth: {},
-    getCurrentUser: () => runtime.currentUser,
-  },
-}));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getFunctions: async () => ({}) },
-}));
 vi.mock('@/services/auth/authClaimSyncService', () => ({
   ensureUserRoleClaim: vi.fn().mockResolvedValue(undefined),
   resetAuthClaimSyncSnapshot: vi.fn(),
@@ -78,11 +69,14 @@ describe('restored account-bound server confirmation', () => {
     clearRecentAuthRoleLookups();
     runtime.currentUser = user();
     runtime.call.mockResolvedValue({ data: { role: 'nurse_hospital' } });
+    vi.spyOn(defaultAuthRuntime, 'auth', 'get').mockReturnValue({} as unknown as Auth);
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(() => runtime.currentUser);
   });
   afterEach(() => {
     stop();
     clearRecentAuthRoleLookups();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('returns F5 admission before the server answers, then applies a changed role', async () => {

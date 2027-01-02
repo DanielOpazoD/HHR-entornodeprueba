@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rayenSourceStateLabel } from '@/features/rayen-import/components/RayenConnectionMonitor';
 import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQueueTelemetryController';
@@ -8,7 +8,11 @@ import {
   EMPTY_SYNC_QUEUE_STATS,
 } from '@/features/rayen-import/workflow/syncQueueMonitorController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
+import {
+  mocks,
+  resetRayenButton,
+  renderRayenButton as render,
+} from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
 const useSyncQueueMonitor = vi.hoisted(() => vi.fn());

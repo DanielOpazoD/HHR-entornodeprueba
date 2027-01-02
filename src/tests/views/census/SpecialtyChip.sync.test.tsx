@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyChip } from '@/features/census/components/patient-row/SpecialtyChip';
 import { useDailyRecordWriteStatus } from '@/features/census/hooks/useDailyRecordWriteStatus';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
+import * as clinicalTimeZone from '@/utils/clinicalTimeZone';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import {
   CensusTestHarness,
@@ -27,10 +28,6 @@ vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
 }));
 vi.mock('@/features/census/hooks/useDailyRecordFreshnessUi', () => ({
   useDailyRecordFreshnessUi: () => ({ isClinicalEditingBlocked: false }),
-}));
-vi.mock('@/utils/clinicalTimeZone', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/clinicalTimeZone')>()),
-  getClinicalCalendarDateISO: () => fixture.date,
 }));
 vi.mock('@/features/census/services/specialtyJevClient', () => ({
   loadSpecialtyRoundSetup: fixture.load,
@@ -94,6 +91,7 @@ const openTool = async (name: string) => {
 describe('specialty windows opened from a census chip during sync', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(clinicalTimeZone, 'getClinicalCalendarDateISO').mockReturnValue(fixture.date);
     fixture.load.mockResolvedValue({
       labels: { F23: 'Trastorno sintético' },
       policy: {
@@ -107,6 +105,10 @@ describe('specialty windows opened from a census chip during sync', () => {
     });
     fixture.assign.mockResolvedValue(undefined);
     fixture.saveRules.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it.each(['clinical_sync', 'structural_sync'] as const)(

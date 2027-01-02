@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import {
   reportObservation,
   reportCapture,
@@ -26,9 +27,6 @@ const render = createAuthRender(
     currentUser: createTestAuthUser({ uid: 'synthetic-editor' }),
   })
 );
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-editor' }) },
-}));
 vi.mock('@/features/cudyr/services/cudyrDischargeService', async importOriginal => {
   const actual =
     await importOriginal<typeof import('@/features/cudyr/services/cudyrDischargeService')>();
@@ -48,6 +46,15 @@ const props = {
   onSaved: vi.fn(),
 };
 describe('CUDYR report interactions', () => {
+  beforeEach(() => {
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+      uid: 'synthetic-editor',
+    } as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('keeps correction permissions consistent with the callable and a read-only screen', () => {
     for (const role of ['admin', 'nurse_hospital']) {
       expect(canCorrectCudyrDischarge({ role, readOnly: false })).toBe(true);

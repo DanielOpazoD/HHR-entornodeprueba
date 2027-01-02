@@ -4,6 +4,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -17,9 +18,6 @@ vi.mock('firebase/firestore', async original => ({
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: () => ({ id: 'synthetic-doc' }),
-}));
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
-  saveDailyRecordWithClinicalAuthorityCallable: callable,
 }));
 
 const date = '2026-11-01';
@@ -78,6 +76,9 @@ beforeEach(async () => {
   callable.mockImplementation(async ({ record }: { record: DailyRecord }) => ({
     recordState: { record, lastUpdated: record.lastUpdated, meta: {} },
   }));
+  vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+    callable
+  );
 });
 afterEach(() => vi.restoreAllMocks());
 

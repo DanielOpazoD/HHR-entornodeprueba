@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
+import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import {
   ClinicalLibraryVisibilityConflictError,
   buildLibraryVisibilityCacheKey,
@@ -25,19 +27,6 @@ const firestoreMocks = vi.hoisted(() => ({
 
 vi.mock('firebase/firestore', () => firestoreMocks);
 
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: {
-    ready: Promise.resolve(),
-    getDb: () => ({ __mockDb: true }),
-  },
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
-  defaultFirebaseConfigRuntimeAdapter: {
-    getOptionalApp: () => ({ options: { projectId: 'hhr-test-proj' } }),
-  },
-}));
-
 const ADMIN_ACTOR = {
   authorized: true,
   role: 'admin' as const,
@@ -55,6 +44,10 @@ describe('libraryVisibilityService', () => {
     window.localStorage.clear();
     resetClinicalLibraryVisibilityCacheRegistryForTests();
     vi.clearAllMocks();
+    vi.spyOn(defaultFirestoreServiceRuntime, 'getDb').mockReturnValue({ __mockDb: true } as never);
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getOptionalApp').mockReturnValue({
+      options: { projectId: 'hhr-test-proj' },
+    } as never);
     Object.defineProperty(window.navigator, 'onLine', {
       configurable: true,
       value: true,
@@ -64,6 +57,7 @@ describe('libraryVisibilityService', () => {
   afterEach(() => {
     window.localStorage.clear();
     resetClinicalLibraryVisibilityCacheRegistryForTests();
+    vi.restoreAllMocks();
   });
 
   it('persists only revision and validated IDs (zero PHI) in localStorage cache', () => {

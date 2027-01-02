@@ -1,19 +1,12 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
-  saveErrorLog: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: vi.fn().mockResolvedValue(true),
-}));
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
-import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
+import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import * as operationalTelemetryExternalAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
 import { reportCaughtRenderError } from '@/services/observability/renderCrashReporter';
 import {
   buildOperationalTelemetryAlert,
@@ -25,9 +18,11 @@ import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils'
 
 const PATIENT_TEXT = 'Paciente Juan Pérez 12.345.678-5';
 
+let dispatchExternalSpy: ReturnType<typeof vi.spyOn>;
+
 const mailForLastError = async () => {
-  await vi.waitFor(() => expect(dispatchOperationalTelemetryExternally).toHaveBeenCalled());
-  const sent = vi.mocked(dispatchOperationalTelemetryExternally).mock.calls.at(-1)![0];
+  await vi.waitFor(() => expect(dispatchExternalSpy).toHaveBeenCalled());
+  const sent = dispatchExternalSpy.mock.calls.at(-1)![0];
   const event = sanitizeOperationalTelemetryEvent(sent);
   expect(shouldAlertOperationalTelemetry(event)).toBe(true);
   return buildOperationalTelemetryAlert(event, 'HHR').body;
@@ -42,8 +37,16 @@ const rejectUnhandled = (reason: unknown) => {
 describe('an error-service alert says what failed without the message', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
+    dispatchExternalSpy = vi
+      .spyOn(operationalTelemetryExternalAdapter, 'dispatchOperationalTelemetryExternally')
+      .mockResolvedValue(true);
     // Touch the singleton so its window handlers are installed.
     expect(errorService).toBeDefined();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('names an unhandled Firestore rejection by source and class', async () => {
@@ -105,7 +108,7 @@ describe('an error-service alert says what failed without the message', () => {
     }
 
     const body = await mailForLastError();
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledTimes(1);
+    expect(dispatchExternalSpy).toHaveBeenCalledTimes(1);
     expect(body).toContain('- errorSource: render_crash');
     expect(body).toContain('- errorName: RangeError');
     expect(body).not.toContain('Juan');
@@ -133,7 +136,7 @@ describe('an error-service alert says what failed without the message', () => {
     }
 
     const sectionBody = await mailForLastError();
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledTimes(1);
+    expect(dispatchExternalSpy).toHaveBeenCalledTimes(1);
     expect(sectionBody).toContain('- errorSource: render_crash');
     expect(sectionBody).toContain('- errorName: TypeError');
     expect(sectionBody).not.toContain('Juan');
@@ -152,7 +155,7 @@ describe('an error-service alert says what failed without the message', () => {
     }
 
     const panelBody = await mailForLastError();
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledTimes(1);
+    expect(dispatchExternalSpy).toHaveBeenCalledTimes(1);
     expect(panelBody).toContain('- errorSource: render_crash');
     expect(panelBody).toContain('- errorName: ReferenceError');
     expect(panelBody).not.toContain('Juan');
@@ -179,7 +182,7 @@ describe('an error-service alert says what failed without the message', () => {
     }
 
     expect(logErrorSpy).not.toHaveBeenCalled();
-    expect(dispatchOperationalTelemetryExternally).not.toHaveBeenCalled();
+    expect(dispatchExternalSpy).not.toHaveBeenCalled();
     logErrorSpy.mockRestore();
   });
 
@@ -221,6 +224,6 @@ describe('an error-service alert says what failed without the message', () => {
     );
 
     await new Promise(resolve => setTimeout(resolve, 10));
-    expect(dispatchOperationalTelemetryExternally).not.toHaveBeenCalled();
+    expect(dispatchExternalSpy).not.toHaveBeenCalled();
   });
 });

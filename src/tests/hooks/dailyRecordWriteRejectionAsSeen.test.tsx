@@ -4,6 +4,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { UIContext } from '@/context/UIContext';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
+import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createTestUIValue } from '@/tests/support/uiTestContext';
 import {
   resolveDailyRecordSyncStatus,
@@ -16,7 +18,8 @@ import {
   flushDailyActionTimings,
   startDailyActionTiming,
 } from '@/services/observability/dailyActionTiming';
-import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
+import * as externalTelemetryAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import {
   clearSessionScopedClientState,
   reconcileAuthorizedSessionOwner,
@@ -78,10 +81,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   },
   defaultDailyRecordRepositoryPort: port,
 }));
-vi.mock('@/context/RepositoryContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
-  useRepositories: () => ({ dailyRecord: port }),
-}));
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
   executeSyncDailyRecord: vi.fn(async () => ({
     success: true,
@@ -98,15 +97,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
     await import('@/tests/services/repositories/dailyRecordWriteResultParityServer.test-support')
   ).scriptedFirestoreRecordQueries(importOriginal)
 );
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/services/observability/operationalTelemetryExternalAdapter')
-  >()),
-  dispatchOperationalTelemetryExternally: vi.fn(async () => undefined),
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },
-}));
 
 /**
  * W14-D1-1 — H1 and H3 as the person sees them (DISENO-AJUSTES.md, ajuste 5). The census hooks
@@ -147,11 +137,16 @@ const uiValue = createTestUIValue({
   warning: recordNotice('warning'),
   error: recordNotice('error'),
 });
+const repositoryContainer = createRepositoryContainer({
+  dailyRecord: port as unknown as DailyRecordRepositoryPort,
+});
 const wrap = (client: QueryClient) => {
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <UIContext.Provider value={uiValue}>
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    </UIContext.Provider>
+    <RepositoryProvider value={repositoryContainer}>
+      <UIContext.Provider value={uiValue}>
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      </UIContext.Provider>
+    </RepositoryProvider>
   );
   return Wrapper;
 };
@@ -159,9 +154,19 @@ const shownNote = (client: QueryClient) =>
   client.getQueryData<{ record: DailyRecord | null }>(getDailyRecordQueryKey(PARITY_DATE))?.record
     ?.handoffNovedadesNightShift;
 
+let dispatchTelemetrySpy: import('vitest').MockInstance<
+  typeof externalTelemetryAdapter.dispatchOperationalTelemetryExternally
+>;
+
 beforeEach(async () => {
   notices.length = 0;
   onlineManager.setOnline(true);
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+    uid: 'synthetic-parity-A',
+  } as never);
+  dispatchTelemetrySpy = vi
+    .spyOn(externalTelemetryAdapter, 'dispatchOperationalTelemetryExternally')
+    .mockResolvedValue(false);
   await resetParityWorld();
   // The repository behind the port is the shipped one; the census reads this computer's row.
   port.updatePartial.mockImplementation((date, patch, options) =>
@@ -261,7 +266,7 @@ describe('the census edit timing event (useDailyRecordSyncQuery.ts:263)', () => 
     server.answer = answer;
     flushDailyActionTimings();
     const stopTiming = startDailyActionTiming();
-    vi.mocked(dispatchOperationalTelemetryExternally).mockClear();
+    dispatchTelemetrySpy.mockClear();
     const client = newClient();
     const { result } = renderHook(() => useDailyRecordSyncQuery(PARITY_DATE, 'ready'), {
       wrapper: wrap(client),
@@ -272,9 +277,8 @@ describe('the census edit timing event (useDailyRecordSyncQuery.ts:263)', () => 
     });
     flushDailyActionTimings();
     stopTiming();
-    const editSummaries = vi
-      .mocked(dispatchOperationalTelemetryExternally)
-      .mock.calls.map(([event]) => event)
+    const editSummaries = dispatchTelemetrySpy.mock.calls
+      .map(([event]) => event)
       .filter(event => event.operation === 'census_edit_saved');
     expect(editSummaries).toHaveLength(1);
     expect(editSummaries[0].context).toMatchObject(counts);

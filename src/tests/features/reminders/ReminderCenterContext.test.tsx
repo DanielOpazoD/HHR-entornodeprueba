@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
 import { useReminderCenter } from '@/context/reminderCenterContextContract';
+import * as clinicalDayUtils from '@/utils/clinicalDayUtils';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
@@ -61,11 +62,6 @@ vi.mock('@/features/reminders/services/reminderErrorPolicy', () => ({
   resolveReminderAdminErrorMessage: vi.fn(() => 'No fue posible cargar avisos.'),
 }));
 
-vi.mock('@/utils/clinicalDayUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/clinicalDayUtils')>()),
-  getCurrentShift: () => mockShift,
-}));
-
 const reminder = {
   id: 'rem-1',
   title: 'Actualizar carro de paro',
@@ -101,6 +97,7 @@ describe('ReminderCenterProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockShift = 'day';
+    vi.spyOn(clinicalDayUtils, 'getCurrentShift').mockImplementation(() => mockShift);
     mockRemoteSyncStatus = 'ready';
     window.localStorage.clear();
     getUserShiftReadStateMock.mockResolvedValue({ status: 'unread' });
@@ -109,6 +106,10 @@ describe('ReminderCenterProvider', () => {
       callback([reminder]);
       return () => undefined;
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('expone avisos no leidos sin autoabrir el centro', async () => {

@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { FugaNotificationModal } from '@/features/census/components/FugaNotificationModal';
 import { FugaNotificationModalHost } from '@/features/census/components/FugaNotificationModalHost';
 import { openFugaNotificationModal } from '@/features/census/components/fugaNotificationHostStore';
 import { hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData } from '@/types/domain/movements';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const sendFugaNotificationMock = vi.fn();
 const confirmMock = vi.fn();
-const useDailyRecordRecordMock = vi.fn();
 
 vi.mock('@/features/census/services/fugaNotificationService', () => ({
   sendFugaNotification: (...args: unknown[]) => sendFugaNotificationMock(...args),
@@ -20,17 +24,16 @@ vi.mock('@/features/census/services/fugaNotificationService', () => ({
 vi.unmock('@/context/AuthContext');
 
 let auth = createTestAuthValue();
-const render = createAuthRender(
-  () => auth,
-  createUIWrapper(createTestUIValue({ confirm: confirmMock }))
+let currentRecord: DailyRecord | null = null;
+const UIWrapper = createUIWrapper(createTestUIValue({ confirm: confirmMock }));
+const ProvidersWrapper = ({ children }: { children: React.ReactNode }) => (
+  <UIWrapper>
+    <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: currentRecord })}>
+      {children}
+    </DailyRecordProvider>
+  </UIWrapper>
 );
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStaff: () => ({
-    nursesNightShift: ['Enf Uno', 'Enf Dos'],
-  }),
-  useDailyRecordRecord: () => useDailyRecordRecordMock(),
-}));
+const render = createAuthRender(() => auth, ProvidersWrapper);
 
 describe('FugaNotificationModal', () => {
   const baseDischarge = {
@@ -51,7 +54,9 @@ describe('FugaNotificationModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth = createTestAuthValue({ role: 'nurse_hospital' });
-    useDailyRecordRecordMock.mockReturnValue(null);
+    currentRecord = DataFactory.createMockDailyRecord('2026-03-31', {
+      nursesNightShift: ['Enf Uno', 'Enf Dos'],
+    });
     sendFugaNotificationMock.mockResolvedValue({ success: true, message: 'ok', gmailId: '1' });
     confirmMock.mockResolvedValue(true);
   });
@@ -341,8 +346,7 @@ describe('FugaNotificationModal', () => {
       specialty: 'Psiquiatría',
     };
 
-    useDailyRecordRecordMock.mockReturnValue({
-      date: '2026-03-31',
+    currentRecord = DataFactory.createMockDailyRecord('2026-03-31', {
       nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
       discharges: [patientA, patientB],
     });
@@ -357,8 +361,7 @@ describe('FugaNotificationModal', () => {
     fireEvent.change(noteFieldA, { target: { value: 'Borrador Paciente A' } });
 
     // Apply a same-day time correction to Patient A, then navigate to another day with different nurses.
-    useDailyRecordRecordMock.mockReturnValue({
-      date: '2026-03-31',
+    currentRecord = DataFactory.createMockDailyRecord('2026-03-31', {
       nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
       discharges: [{ ...patientA, time: '19:45' }, patientB],
     });
@@ -395,8 +398,7 @@ describe('FugaNotificationModal', () => {
     expect(screen.getAllByTestId('fuga-notification-minimized-dock')).toHaveLength(2);
 
     // Switch to another day with completely different night nurses.
-    useDailyRecordRecordMock.mockReturnValue({
-      date: '2026-03-30',
+    currentRecord = DataFactory.createMockDailyRecord('2026-03-30', {
       nursesNightShift: ['Enf Otro Día'],
       discharges: [],
     });
@@ -434,8 +436,7 @@ describe('FugaNotificationModal', () => {
     );
 
     // Return to day 31 where Patient B's discharge was reclassified from Fuga to Domicilio: sending is blocked.
-    useDailyRecordRecordMock.mockReturnValue({
-      date: '2026-03-31',
+    currentRecord = DataFactory.createMockDailyRecord('2026-03-31', {
       nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
       discharges: [{ ...patientB, dischargeType: 'Domicilio (Habitual)' }],
     });
@@ -449,8 +450,7 @@ describe('FugaNotificationModal', () => {
     expect(screen.getByRole('button', { name: /enviar notificación/i })).toBeDisabled();
 
     // Deleting the discharge altogether also blocks sending with the deletion warning.
-    useDailyRecordRecordMock.mockReturnValue({
-      date: '2026-03-31',
+    currentRecord = DataFactory.createMockDailyRecord('2026-03-31', {
       nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
       discharges: [],
     });

@@ -1,11 +1,15 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
-import { saveErrorLog } from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { buildRecentUserHealthEvents } from '@/hooks/controllers/systemHealthReporterController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { CreateSyncQueueEngineOptions } from '@/services/storage/sync/syncQueuePorts';
-vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({ saveErrorLog: vi.fn() }));
+
+let saveErrorLogSpy: MockInstance<typeof indexedDbErrorLogService.saveErrorLog>;
+beforeEach(() => {
+  saveErrorLogSpy = vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
+});
 const patient = (id: string) => ({
   patientName: `Paciente ${id}`,
   clinicalEpisodeId: id,
@@ -49,24 +53,21 @@ const runFailure = async (captured: SyncTask, stillOwned = true) => {
     baseRetryDelayMs: 1000,
     maxRetryDelayMs: 30000,
   };
-  vi.mocked(saveErrorLog).mockClear();
+  saveErrorLogSpy.mockClear();
   await createSyncQueueEngine(options as unknown as CreateSyncQueueEngineOptions).processQueue();
   expect(readCurrent).not.toHaveBeenCalled();
 };
 it('does not report a permanent failure after another tab claimed the send', async () => {
   await runFailure(task(), false);
   expect(
-    vi
-      .mocked(saveErrorLog)
-      .mock.calls.some(([item]) => item.message === 'Sync task permanently failed')
+    saveErrorLogSpy.mock.calls.some(([item]) => item.message === 'Sync task permanently failed')
   ).toBe(false);
 });
 const fail = async (captured: SyncTask) => {
   await runFailure(captured);
   const log = await vi.waitFor(() => {
-    const entry = vi
-      .mocked(saveErrorLog)
-      .mock.calls.map(([item]) => item)
+    const entry = saveErrorLogSpy.mock.calls
+      .map(([item]) => item)
       .find(item => item.message === 'Sync task permanently failed');
     expect(entry).toBeDefined();
     return entry!;
@@ -76,6 +77,7 @@ const fail = async (captured: SyncTask) => {
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 it('records captured episode A and bed without patientName despite current bed occupant B', async () => {
   const log = await fail(task());

@@ -1,7 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Firestore } from 'firebase/firestore';
+import type { Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
@@ -33,9 +35,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   getRecordDocRef: () => ({ id: 'synthetic-base-review' }),
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => mocks.invoke }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: async () => ({}) },
-}));
 
 const date = '2026-10-28';
 const baseTime = `${date}T10:00:00.000Z`;
@@ -121,6 +120,9 @@ const expectDurableReview = async (row: SyncTask, input: SyncTask) => {
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockResolvedValue(
+    {} as unknown as Functions
+  );
   localStorage.clear();
   // The tasks' owner is the person signed in: only they may revive their work.
   localStorage.setItem(SESSION_OWNER_KEY, owner);
@@ -130,6 +132,9 @@ beforeEach(async () => {
   mocks.transaction.mockImplementation(async (_db, callback) =>
     callback({ get: mocks.read, set: mocks.set })
   );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('opaque daily-record base review', () => {

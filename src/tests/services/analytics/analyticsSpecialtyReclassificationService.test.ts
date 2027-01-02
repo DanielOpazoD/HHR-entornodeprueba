@@ -1,21 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as e2eRuntime from '@/shared/runtime/e2eRuntime';
 
 const httpsCallableMock = vi.fn();
 let mockE2ERuntimeEnabled = true;
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: (...args: unknown[]) => httpsCallableMock(...args),
-}));
-
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: vi.fn().mockResolvedValue({ name: 'functions' }),
-  },
-}));
-
-vi.mock('@/shared/runtime/e2eRuntime', () => ({
-  isE2ERuntimeEnabled: () => mockE2ERuntimeEnabled,
 }));
 
 import {
@@ -27,10 +18,15 @@ describe('analyticsSpecialtyReclassificationService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockE2ERuntimeEnabled = true;
+    vi.spyOn(e2eRuntime, 'isE2ERuntimeEnabled').mockImplementation(() => mockE2ERuntimeEnabled);
     window.localStorage.clear();
     window.localStorage.setItem('hhr_e2e_capture_analytics_reclassifications', 'true');
     window.localStorage.setItem('hhr_e2e_analytics_reclassifications', '[]');
     window.localStorage.setItem('hhr_e2e_analytics_reclassification_calls', '[]');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('captures save and clear operations in E2E mode without calling Firebase Functions', async () => {

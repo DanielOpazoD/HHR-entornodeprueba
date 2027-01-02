@@ -1,27 +1,21 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from 'firebase/auth';
 import type { AuthUser } from '@/types/authRoleTypes';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { useNursingSessionMonitor } from '@/hooks/useNursingSessionMonitor';
 
 const state = vi.hoisted(() => ({
   current: null as User | null,
-  ready: Promise.resolve(),
   watch: vi.fn(),
   stop: vi.fn(),
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    get ready() {
-      return state.ready;
-    },
-    getCurrentUser: () => state.current,
-  },
 }));
 vi.mock('@/services/auth/nursingSessionMonitor', () => ({
   watchNursingSession: state.watch,
 }));
+
+const originalAuthReady = defaultAuthRuntime.ready;
 
 const nurse = (uid = 'hhrn_synthetic'): AuthUser => ({
   uid,
@@ -33,9 +27,15 @@ const nurse = (uid = 'hhrn_synthetic'): AuthUser => ({
 describe('individual session monitor uses the canonical logout lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    state.ready = Promise.resolve();
+    defaultAuthRuntime.ready = Promise.resolve();
     state.current = { uid: 'hhrn_synthetic' } as User;
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(() => state.current);
     state.watch.mockReturnValue(state.stop);
+  });
+
+  afterEach(() => {
+    defaultAuthRuntime.ready = originalAuthReady;
+    vi.restoreAllMocks();
   });
 
   it('routes revocation through automatic logout and detaches on unmount', async () => {
@@ -68,7 +68,7 @@ describe('individual session monitor uses the canonical logout lifecycle', () =>
 
   it('does not attach after unmount while initialization is pending', async () => {
     let resolveReady!: () => void;
-    state.ready = new Promise<void>(resolve => {
+    defaultAuthRuntime.ready = new Promise<void>(resolve => {
       resolveReady = resolve;
     });
     const logout = vi.fn().mockResolvedValue(undefined);

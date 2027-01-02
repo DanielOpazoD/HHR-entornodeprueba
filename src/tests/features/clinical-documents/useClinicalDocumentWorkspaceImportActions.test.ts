@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import React from 'react';
@@ -10,21 +10,23 @@ import { createClinicalDocumentDraft } from '@/features/clinical-documents/domai
 import { useClinicalDocumentWorkspaceDocumentActions } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceDocumentActions';
 import * as clinicalDocumentAiFileTextService from '@/features/clinical-documents/services/clinicalDocumentAiFileTextService';
 import * as clinicalDocumentAiImportService from '@/features/clinical-documents/services/clinicalDocumentAiImportService';
-import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import * as operationalTelemetryOutcomeRecorder from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import {
   clearOperationalTelemetryEvents,
   getOperationalTelemetryEvents,
 } from '@/services/observability/operationalTelemetryRecorder';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
 const auditContextMocks = vi.hoisted(() => ({
   logClinicalDocumentCreated: vi.fn(),
 }));
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({
+vi.unmock('@/context/AuditContext');
+const renderHook = createAuditRenderHook(
+  createTestAuditValue({
     logClinicalDocumentCreated: auditContextMocks.logClinicalDocumentCreated,
-  }),
-}));
+  })
+);
 
 vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', async () => {
   const actual = await vi.importActual<
@@ -43,10 +45,6 @@ vi.mock('@/features/clinical-documents/services/clinicalDocumentAiFileTextServic
 
 vi.mock('@/features/clinical-documents/services/clinicalDocumentAiImportService', () => ({
   transformClinicalDocumentAiImportText: vi.fn(),
-}));
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalOutcome: vi.fn(),
 }));
 
 const buildRecord = () =>
@@ -121,8 +119,14 @@ describe('useClinicalDocumentWorkspaceDocumentActions', () => {
       })
     );
 
+  let recordOperationalOutcomeSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    recordOperationalOutcomeSpy = vi.spyOn(
+      operationalTelemetryOutcomeRecorder,
+      'recordOperationalOutcome'
+    );
     setSessionGeneration('test-doc-import', 'user:u1');
     clearOperationalTelemetryEvents();
     setSelectedDocumentId = vi.fn();
@@ -133,6 +137,7 @@ describe('useClinicalDocumentWorkspaceDocumentActions', () => {
 
   afterEach(() => {
     setSessionGeneration(null);
+    vi.restoreAllMocks();
   });
 
   it('imports a clinical document json as a new draft through the create use case', async () => {
@@ -316,7 +321,7 @@ describe('useClinicalDocumentWorkspaceDocumentActions', () => {
       'Epicrisis traslado creada',
       'Se generó y guardó un borrador editable desde informe-traslado.pdf. Revísalo antes de firmar o exportar.'
     );
-    expect(recordOperationalOutcome).toHaveBeenCalledWith(
+    expect(recordOperationalOutcomeSpy).toHaveBeenCalledWith(
       'clinical_document',
       'import_clinical_document_ai',
       expect.objectContaining({ status: 'success' }),

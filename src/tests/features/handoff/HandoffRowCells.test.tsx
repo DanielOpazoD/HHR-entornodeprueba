@@ -7,6 +7,7 @@ import { HandoffPatientCell } from '@/features/handoff/components/HandoffPatient
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
 import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
 import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
+import * as clinicalStayDayUtils from '@/utils/clinicalStayDayUtils';
 
 vi.mock('@/domain/clinical-episode/clinicalEpisode', () => ({
   buildClinicalEpisodeKey: vi.fn(() => 'episode-key-1'),
@@ -35,13 +36,9 @@ vi.mock('@/features/wound-care/components/WoundCareModal', () => ({
   ),
 }));
 
-vi.mock('@/utils/clinicalStayDayUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/clinicalStayDayUtils')>()),
-  calculateDeviceDays: vi.fn(() => 4),
-}));
-
 describe('HandoffRow cell components', () => {
   beforeEach(() => {
+    vi.spyOn(clinicalStayDayUtils, 'calculateDeviceDays').mockReturnValue(4);
     resetActiveFeaturesPolicyStoreForTests({
       ...DEFAULT_ACTIVE_FEATURES_POLICY,
       features: {
@@ -54,6 +51,7 @@ describe('HandoffRow cell components', () => {
 
   afterEach(() => {
     resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+    vi.restoreAllMocks();
   });
 
   it('hides the audiovisual clinical record action by default when woundCare is hidden', () => {

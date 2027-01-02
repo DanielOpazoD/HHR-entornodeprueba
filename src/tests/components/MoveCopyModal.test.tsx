@@ -1,33 +1,41 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { createRepositoryContainer, RepositoryProvider } from '@/context/RepositoryContext';
 import { MoveCopyModal } from '@/features/census/components/movements/MoveCopyModal';
 import * as moveCopyModalController from '@/features/census/components/movements/moveCopyModalController';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-const mockedUseDailyRecordData = vi.fn();
 const mockedGetForDateWithMeta = vi.fn();
+let currentRecord: DailyRecord | null = null;
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
-}));
-
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({
-    dailyRecord: {
-      getForDateWithMeta: (...args: unknown[]) => mockedGetForDateWithMeta(...args),
-    },
+const repositoryContainer = createRepositoryContainer({
+  dailyRecord: createMockDailyRecordRepositoryPort({
+    getForDateWithMeta: (...args) => mockedGetForDateWithMeta(...args),
   }),
-}));
+});
+
+const MoveCopyProviders = ({ children }: { children: React.ReactNode }) => (
+  <RepositoryProvider value={repositoryContainer}>
+    <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: currentRecord })}>
+      {children}
+    </DailyRecordProvider>
+  </RepositoryProvider>
+);
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MoveCopyProviders });
 
 describe('MoveCopyModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockedUseDailyRecordData.mockReturnValue({
-      record: {
-        date: '2026-02-13',
-        activeExtraBeds: [],
-        beds: {},
-      },
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-13', {
+      activeExtraBeds: [],
+      beds: {},
     });
     mockedGetForDateWithMeta.mockResolvedValue({
       record: null,
@@ -367,12 +375,9 @@ describe('MoveCopyModal', () => {
     };
     const view = render(<MoveCopyModal {...props} />);
     expect(screen.getByRole('button', { name: /R2.*Libre/i })).toBeEnabled();
-    mockedUseDailyRecordData.mockReturnValue({
-      record: {
-        date: '2026-02-13',
-        activeExtraBeds: [],
-        beds: { R2: { patientName: 'Synthetic patient' } },
-      },
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-13', {
+      activeExtraBeds: [],
+      beds: { R2: DataFactory.createMockPatient('R2', { patientName: 'Synthetic patient' }) },
     });
     view.rerender(<MoveCopyModal {...props} />);
     expect(screen.getByRole('button', { name: /R2.*Ocupada/i })).toBeDisabled();
@@ -380,8 +385,9 @@ describe('MoveCopyModal', () => {
     expect(confirm).toBeDisabled();
     fireEvent.click(confirm);
     expect(onConfirm).not.toHaveBeenCalled();
-    mockedUseDailyRecordData.mockReturnValue({
-      record: { date: '2026-02-13', activeExtraBeds: [], beds: {} },
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-13', {
+      activeExtraBeds: [],
+      beds: {},
     });
     view.rerender(<MoveCopyModal {...props} />);
     expect(screen.getByRole('button', { name: /R2.*Libre/i })).toBeEnabled();
@@ -403,12 +409,9 @@ describe('MoveCopyModal', () => {
 
     const view = render(<MoveCopyModal {...baseProps} />);
 
-    mockedUseDailyRecordData.mockReturnValue({
-      record: {
-        date: '2026-02-13',
-        activeExtraBeds: [],
-        beds: { R2: { patientName: 'Paciente sintético' } },
-      },
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-13', {
+      activeExtraBeds: [],
+      beds: { R2: DataFactory.createMockPatient('R2', { patientName: 'Paciente sintético' }) },
     });
     view.rerender(<MoveCopyModal {...baseProps} />);
 

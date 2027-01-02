@@ -1,4 +1,6 @@
+import * as censusMasterWorkbook from '@/services/exporters/censusMasterWorkbook';
 import * as downloadBlobModule from '@/utils/downloadBlob';
+import * as excelValidation from '@/utils/excelValidation';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
@@ -16,22 +18,21 @@ vi.mock('@/services/storage/firestore', () => ({
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getRecordsForMonth: mocks.getRecordsForMonth,
 }));
-vi.mock('@/services/exporters/censusMasterWorkbook', () => ({
-  buildCensusMasterBinary: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
-  getCensusMasterFilename: () => 'Censo_2026-03-06.xlsx',
-}));
-vi.mock('@/utils/excelValidation', () => ({
-  validateExcelExport: () => ({ valid: true }),
-  XLSX_MIME_TYPE: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-}));
-let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+
 beforeEach(() => {
-  downloadBlobSpy = vi
-    .spyOn(downloadBlobModule, 'downloadBlob')
-    .mockImplementation(mocks.saveAs as typeof downloadBlobModule.downloadBlob);
+  vi.spyOn(censusMasterWorkbook, 'buildCensusMasterBinary').mockResolvedValue(
+    new Uint8Array([1, 2, 3])
+  );
+  vi.spyOn(censusMasterWorkbook, 'getCensusMasterFilename').mockReturnValue(
+    'Censo_2026-03-06.xlsx'
+  );
+  vi.spyOn(excelValidation, 'validateExcelExport').mockReturnValue({ valid: true });
+  vi.spyOn(downloadBlobModule, 'downloadBlob').mockImplementation(
+    mocks.saveAs as typeof downloadBlobModule.downloadBlob
+  );
 });
 afterEach(() => {
-  downloadBlobSpy?.mockRestore();
+  vi.restoreAllMocks();
 });
 
 import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExport';

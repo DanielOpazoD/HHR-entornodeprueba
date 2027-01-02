@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLabViewerAnalysis } from '@/features/laboratory/hooks/useLabViewerAnalysis';
+import * as browserClipboardRuntime from '@/shared/runtime/browserClipboardRuntime';
 import type { SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';
 
 const mocks = vi.hoisted(() => ({
@@ -23,7 +24,6 @@ vi.mock('@/features/laboratory/services/labUrinePdfService', () => ({
 vi.mock('@/features/laboratory/services/labFirestoreService', () => ({
   saveLabResults: mocks.save,
 }));
-vi.mock('@/shared/runtime/browserClipboardRuntime', () => ({ writeClipboardText: mocks.copy }));
 
 const exam: SyslabExamItem = {
   id: 'exam-a',
@@ -81,6 +81,11 @@ beforeEach(() => {
   mocks.micro.mockImplementation(async value => value);
   mocks.urine.mockImplementation(async value => value);
   mocks.save.mockResolvedValue(undefined);
+  vi.spyOn(browserClipboardRuntime, 'writeClipboardText').mockImplementation(mocks.copy);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('laboratory analysis request ownership', () => {

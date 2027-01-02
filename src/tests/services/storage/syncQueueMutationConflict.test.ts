@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 const { mockAuthorityCallable } = vi.hoisted(() => ({
   mockAuthorityCallable: vi.fn().mockResolvedValue(undefined),
@@ -21,11 +22,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
     sanitizeForFirestore: vi.fn(value => value),
   };
 });
-
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
-  saveDailyRecordWithClinicalAuthorityCallable: (...args: unknown[]) =>
-    mockAuthorityCallable(...args),
-}));
 
 import { getDoc, setDoc } from 'firebase/firestore';
 import { processSyncQueue } from '@/services/storage/sync';
@@ -74,12 +70,19 @@ describe('sync queue mutation conflicts', () => {
     mockAuthorityCallable.mockImplementation(async ({ record }: { record: DailyRecord }) => ({
       recordState: { record, lastUpdated: record.lastUpdated, meta: {} },
     }));
+    vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+      (...args) => mockAuthorityCallable(...args)
+    );
     vi.mocked(getDoc).mockResolvedValue({
       exists: () => false,
       data: () => undefined,
     } as Awaited<ReturnType<typeof getDoc>>);
     vi.mocked(setDoc).mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('keeps stale tasks in conflict when the remote mutation changed the same path', async () => {

@@ -1,18 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createHandleLogout,
   flushPendingAuditEventsBeforeSignOut,
 } from '@/hooks/useAuthStateSessionSupport';
 import { registerPendingAuditFlush } from '@/services/admin/auditPendingEvents';
 import { defaultAuditPort } from '@/application/ports/auditPort';
+import * as authBroadcastChannel from '@/services/auth/authBroadcastChannel';
 import { clearSessionScopedClientState } from '@/services/session/sessionScopedStorageService';
 import { waitForPendingLogout } from '@/services/auth/authLogoutState';
-
-vi.mock('@/application/ports/auditPort', () => ({
-  defaultAuditPort: { logUserLogout: vi.fn() },
-}));
-
-vi.mock('@/services/auth/authBroadcastChannel', () => ({ broadcastLogout: vi.fn() }));
 
 vi.mock('@/services/session/sessionScopedStorageService', () => ({
   clearSessionScopedClientState: vi.fn(async (_reason: string, close?: () => Promise<void>) => {
@@ -29,13 +24,21 @@ const USER = {
 };
 
 describe('createHandleLogout audit order', () => {
+  let logUserLogoutSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    logUserLogoutSpy = vi.spyOn(defaultAuditPort, 'logUserLogout').mockResolvedValue(undefined);
+    vi.spyOn(authBroadcastChannel, 'broadcastLogout').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('closes the audit connection before Firebase signs out', async () => {
     let finishAudit: () => void = () => undefined;
-    vi.mocked(defaultAuditPort.logUserLogout).mockReturnValue(
+    logUserLogoutSpy.mockReturnValue(
       new Promise<void>(resolve => {
         finishAudit = resolve;
       })
@@ -45,7 +48,7 @@ describe('createHandleLogout audit order', () => {
     const logout = createHandleLogout(USER as never, signOut, vi.fn())('automatic');
     // The audit module is loaded on demand at logout.
     await vi.waitFor(() =>
-      expect(defaultAuditPort.logUserLogout).toHaveBeenCalledWith(USER.email, 'automatic', USER.uid)
+      expect(logUserLogoutSpy).toHaveBeenCalledWith(USER.email, 'automatic', USER.uid)
     );
     expect(clearSessionScopedClientState).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
@@ -59,7 +62,7 @@ describe('createHandleLogout audit order', () => {
     vi.useFakeTimers();
     try {
       // e.g. the audit module is still downloading over a stalled network
-      vi.mocked(defaultAuditPort.logUserLogout).mockReturnValue(new Promise<void>(() => undefined));
+      logUserLogoutSpy.mockReturnValue(new Promise<void>(() => undefined));
       const signOut = vi.fn().mockResolvedValue(undefined);
 
       const logout = createHandleLogout(USER as never, signOut, vi.fn())('manual');
@@ -76,7 +79,7 @@ describe('createHandleLogout audit order', () => {
 
   it('keeps sign-ins on this tab waiting until the logout has finished', async () => {
     let finishAudit: () => void = () => undefined;
-    vi.mocked(defaultAuditPort.logUserLogout).mockReturnValue(
+    logUserLogoutSpy.mockReturnValue(
       new Promise<void>(resolve => {
         finishAudit = resolve;
       })
@@ -88,7 +91,7 @@ describe('createHandleLogout audit order', () => {
     const signIn = waitForPendingLogout().then(() => {
       signedOutFirst = signOut.mock.calls.length === 1;
     });
-    await vi.waitFor(() => expect(defaultAuditPort.logUserLogout).toHaveBeenCalled());
+    await vi.waitFor(() => expect(logUserLogoutSpy).toHaveBeenCalled());
     expect(signedOutFirst).toBeUndefined();
 
     finishAudit();
@@ -116,7 +119,7 @@ describe('createHandleLogout audit order', () => {
   });
 
   it('still signs out when the audit step fails', async () => {
-    vi.mocked(defaultAuditPort.logUserLogout).mockRejectedValue(new Error('offline'));
+    logUserLogoutSpy.mockRejectedValue(new Error('offline'));
     const signOut = vi.fn().mockResolvedValue(undefined);
 
     await createHandleLogout(USER as never, signOut, vi.fn())('manual');

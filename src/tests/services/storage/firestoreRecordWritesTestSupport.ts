@@ -1,4 +1,10 @@
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import type { Functions } from 'firebase/functions';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import * as operationalTelemetryOutcomeRecorder from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import { firestoreWriteLogger } from '@/services/storage/storageLoggers';
 
 const {
   firestoreWriteLoggerWarn,
@@ -12,13 +18,13 @@ const {
   mockServerTimestampToken: { _sentinel: 'serverTimestamp' },
 }));
 
-const { mockEnsureUserRoleClaim, mockResolveFirebaseUserRole, mockGetCurrentUser, mockAuthReady } =
-  vi.hoisted(() => ({
+const { mockEnsureUserRoleClaim, mockResolveFirebaseUserRole, mockGetCurrentUser } = vi.hoisted(
+  () => ({
     mockEnsureUserRoleClaim: vi.fn(),
     mockResolveFirebaseUserRole: vi.fn(),
     mockGetCurrentUser: vi.fn(),
-    mockAuthReady: Promise.resolve(),
-  }));
+  })
+);
 
 const { mockHttpsCallable, mockCallable, mockGetFunctions } = vi.hoisted(() => ({
   mockHttpsCallable: vi.fn(),
@@ -79,17 +85,6 @@ vi.mock('@/services/storage/firestore/firestoreWriteSupport', async () => ({
   updateRecordPartiallyAtomically: vi.fn(),
 }));
 
-vi.mock('@/services/storage/storageLoggers', () => ({
-  firestoreWriteLogger: {
-    warn: firestoreWriteLoggerWarn,
-    error: firestoreWriteLoggerError,
-  },
-}));
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: mockRecordTelemetry,
-}));
-
 vi.mock('@/services/auth/authClaimSyncService', () => ({
   ensureUserRoleClaim: (...args: unknown[]) => mockEnsureUserRoleClaim(...args),
 }));
@@ -98,19 +93,27 @@ vi.mock('@/services/auth/authAccessResolution', () => ({
   resolveFirebaseUserRole: (...args: unknown[]) => mockResolveFirebaseUserRole(...args),
 }));
 
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: mockAuthReady,
-    getCurrentUser: () => mockGetCurrentUser(),
-  },
-}));
+beforeEach(() => {
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(
+    () => mockGetCurrentUser() as User | null
+  );
+  vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(
+    () => mockGetFunctions() as Promise<Functions>
+  );
+  vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+    () => mockGetFunctions() as Promise<Functions>
+  );
+  vi.spyOn(firestoreWriteLogger, 'warn').mockImplementation(firestoreWriteLoggerWarn);
+  vi.spyOn(firestoreWriteLogger, 'error').mockImplementation(firestoreWriteLoggerError);
+  vi.spyOn(
+    operationalTelemetryOutcomeRecorder,
+    'recordOperationalErrorTelemetry'
+  ).mockImplementation(mockRecordTelemetry);
+});
 
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: () => mockGetFunctions(),
-    getRegionalFunctions: () => mockGetFunctions(),
-  },
-}));
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const occupiedSnapshot = () => ({
   exists: () => true,

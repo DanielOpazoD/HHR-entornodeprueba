@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { httpsCallable } from 'firebase/functions';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { httpsCallable, type Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 
 const getDocMock = vi.fn();
 const setDocMock = vi.fn();
@@ -10,12 +11,6 @@ vi.mock('@/services/storage/firestore', () => ({
   firestoreDb: {
     getDoc: (...args: unknown[]) => getDocMock(...args),
     setDoc: (...args: unknown[]) => setDocMock(...args),
-  },
-}));
-
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: (...args: unknown[]) => getFunctionsMock(...args),
   },
 }));
 
@@ -31,8 +26,15 @@ describe('roleService', () => {
     getDocMock.mockResolvedValue({});
     setDocMock.mockResolvedValue(undefined);
     getFunctionsMock.mockResolvedValue({ name: 'functions' });
+    vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(
+      () => getFunctionsMock() as Promise<Functions>
+    );
     callableMock.mockResolvedValue({ data: { success: true, message: 'synced' } });
     vi.mocked(httpsCallable).mockReturnValue(callableMock as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('returns only canonical roles from config/roles and ignores retired aliases without writing back', async () => {

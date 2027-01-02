@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyRoundEntry } from '@/features/census/components/specialty-round/SpecialtyRoundEntry';
+import * as clinicalTimeZone from '@/utils/clinicalTimeZone';
 import {
   CensusTestHarness,
   createCensusTestDailyRecordValue,
@@ -15,7 +16,6 @@ const role = vi.hoisted(() => ({ value: 'admin' as UserRole }));
 const candidates = vi.hoisted(() => ({ count: 1 }));
 vi.unmock('@/context/AuthContext');
 
-vi.mock('@/utils/clinicalTimeZone', () => ({ getClinicalCalendarDateISO: () => '2026-09-24' }));
 vi.mock('@/features/census/components/specialty-round/specialtyRoundModel', () => ({
   hasPendingSpecialty: () => candidates.count > 0,
 }));
@@ -41,6 +41,11 @@ describe('SpecialtyRoundEntry', () => {
   beforeEach(() => {
     role.value = 'admin';
     candidates.count = 1;
+    vi.spyOn(clinicalTimeZone, 'getClinicalCalendarDateISO').mockReturnValue('2026-09-24');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('offers the same admin actions as an icon and reports window lifetime', async () => {

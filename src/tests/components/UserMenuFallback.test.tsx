@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { UIProvider } from '@/context/UIContext';
+import { errorService } from '@/services/utils/errorService';
 
 vi.mock('@/components/layout/UserMenuPanel', () => {
   throw new Error('Synthetic unavailable menu resource');
 });
-vi.mock('@/services/utils/errorService', () => ({ errorService: { logError: vi.fn() } }));
 
 describe('logout remains available if the menu resource fails', () => {
+  beforeEach(() => {
+    vi.spyOn(errorService, 'logError').mockImplementation(() => {});
+  });
   afterEach(() => vi.restoreAllMocks());
   it('keeps the avatar and invokes the canonical logout callback without loading the menu', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});

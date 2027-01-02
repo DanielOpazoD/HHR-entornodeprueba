@@ -1,4 +1,5 @@
 import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import * as sessionPermissionStormDetector from '@/services/auth/sessionPermissionStormDetector';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const firestore = vi.hoisted(() => ({
@@ -19,24 +20,22 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordDocRef: vi.fn((date: string) => ({ kind: 'recordDocRef', date })),
   docToRecord: (data: Record<string, unknown>, date: string) => ({ ...data, date }),
 }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: () => ({ kind: 'db' }) },
-}));
 let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+let permissionStormSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   telemetryRecorderSpy = vi
     .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
     .mockImplementation(
       recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
     );
+  permissionStormSpy = vi
+    .spyOn(sessionPermissionStormDetector, 'reportBasicReadPermissionDenied')
+    .mockImplementation(reportBasicReadPermissionDenied);
 });
 afterEach(() => {
   telemetryRecorderSpy?.mockRestore();
+  permissionStormSpy?.mockRestore();
 });
-
-vi.mock('@/services/auth/sessionPermissionStormDetector', () => ({
-  reportBasicReadPermissionDenied,
-}));
 
 import {
   readClinicalDerivedDaySnapshot,

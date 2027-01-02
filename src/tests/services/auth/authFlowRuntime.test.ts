@@ -1,25 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as firebaseAuth from 'firebase/auth';
 import type { AuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import type { AuthUser } from '@/types/authRoleTypes';
-import {
-  authorizeCurrentFirebaseUser,
-  authorizeFirebaseUser,
-} from '@/services/auth/authAccessResolution';
-import { consumeE2EPopupMockUser } from '@/services/auth/authE2ERuntime';
+import * as authAccessResolution from '@/services/auth/authAccessResolution';
+import * as authBootstrapState from '@/services/auth/authBootstrapState';
+import * as authE2ERuntime from '@/services/auth/authE2ERuntime';
+import * as authPolicy from '@/services/auth/authPolicy';
+import * as authRedirectSupportController from '@/services/auth/authRedirectSupportController';
+import * as censusStartupPerf from '@/shared/runtime/censusStartupPerf';
 import { createCensusPerfModel } from '@/shared/runtime/censusPerfModel';
-
-const { mockRecordAuthPerfEvent } = vi.hoisted(() => ({ mockRecordAuthPerfEvent: vi.fn() }));
-vi.mock('@/shared/runtime/censusStartupPerf', () => ({
-  recordAuthPerfEvent: mockRecordAuthPerfEvent,
-}));
-vi.mock('@/services/auth/authE2ERuntime', () => ({
-  consumeE2EPopupDelayMs: vi.fn(() => 0),
-  consumeE2EPopupErrorCode: vi.fn(() => null),
-  consumeE2EPopupMockUser: vi.fn(() => null),
-  consumeE2ERedirectPendingUser: vi.fn(() => null),
-  readE2ERedirectMode: vi.fn(() => null),
-}));
 
 import { signInWithGoogle } from '@/services/auth/authGoogleFlow';
 import {
@@ -43,42 +32,6 @@ vi.mock('firebase/auth', () => ({
   ),
 }));
 
-vi.mock('@/services/auth/authAccessResolution', () => ({
-  authorizeCurrentFirebaseUser: vi.fn().mockResolvedValue(null),
-  authorizeFirebaseUser: vi.fn(async (user: { uid: string; email: string | null }) => ({
-    uid: user.uid,
-    email: user.email,
-    displayName: 'Injected User',
-    role: 'admin',
-  })),
-}));
-
-vi.mock('@/services/auth/authRedirectSupportController', async importOriginal => {
-  const actual =
-    await importOriginal<typeof import('@/services/auth/authRedirectSupportController')>();
-  return {
-    ...actual,
-    getAuthRedirectRuntimeSupport: vi.fn(() => ({
-      canUseRedirectAuth: true,
-      redirectDisabledReason: null,
-    })),
-  };
-});
-
-vi.mock('@/services/auth/authBootstrapState', () => ({
-  clearAuthBootstrapPending: vi.fn(),
-  isAuthBootstrapPending: vi.fn(() => false),
-  markAuthBootstrapPending: vi.fn(),
-}));
-
-vi.mock('@/services/auth/authPolicy', () => ({
-  resolveGeneralLoginAccessForEmail: vi.fn(async () => ({
-    allowed: true,
-    role: 'admin',
-    resolution: 'authorized',
-  })),
-}));
-
 const createAuthRuntime = (): AuthRuntime => {
   const auth = { currentUser: null } as firebaseAuth.Auth;
   return {
@@ -89,9 +42,61 @@ const createAuthRuntime = (): AuthRuntime => {
 };
 
 describe('auth runtime injection', () => {
+  let recordAuthPerfEventSpy: ReturnType<typeof vi.spyOn>;
+  let authorizeCurrentFirebaseUserSpy: ReturnType<typeof vi.spyOn>;
+  let authorizeFirebaseUserSpy: ReturnType<typeof vi.spyOn>;
+  let consumeE2EPopupMockUserSpy: ReturnType<typeof vi.spyOn>;
+  let isAuthBootstrapPendingSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRecordAuthPerfEvent.mockReset();
+    recordAuthPerfEventSpy = vi
+      .spyOn(censusStartupPerf, 'recordAuthPerfEvent')
+      .mockImplementation(() => {});
+    vi.spyOn(authE2ERuntime, 'consumeE2EPopupDelayMs').mockReturnValue(0);
+    vi.spyOn(authE2ERuntime, 'consumeE2EPopupErrorCode').mockReturnValue(null);
+    consumeE2EPopupMockUserSpy = vi
+      .spyOn(authE2ERuntime, 'consumeE2EPopupMockUser')
+      .mockReturnValue(null);
+    vi.spyOn(authE2ERuntime, 'consumeE2ERedirectPendingUser').mockReturnValue(null);
+    vi.spyOn(authE2ERuntime, 'readE2ERedirectMode').mockReturnValue(null);
+    authorizeCurrentFirebaseUserSpy = vi
+      .spyOn(authAccessResolution, 'authorizeCurrentFirebaseUser')
+      .mockResolvedValue(null);
+    authorizeFirebaseUserSpy = vi
+      .spyOn(authAccessResolution, 'authorizeFirebaseUser')
+      .mockImplementation(async (user: { uid: string; email: string | null }) => ({
+        uid: user.uid,
+        email: user.email,
+        displayName: 'Injected User',
+        role: 'admin',
+      }));
+    vi.spyOn(authRedirectSupportController, 'getAuthRedirectRuntimeSupport').mockReturnValue({
+      isLocalhostRuntime: false,
+      preferRedirectOnLocalhost: false,
+      canUseRedirectAuth: true,
+      supportLevel: 'ready',
+      redirectDisabledReason: null,
+      supportSummary: null,
+      supportAction: null,
+      recommendedFlowLabel: 'Ventana de Google',
+      authDomain: 'test.firebaseapp.com',
+      usesFirebaseHostedAuthDomain: true,
+    });
+    vi.spyOn(authBootstrapState, 'clearAuthBootstrapPending').mockImplementation(() => {});
+    isAuthBootstrapPendingSpy = vi
+      .spyOn(authBootstrapState, 'isAuthBootstrapPending')
+      .mockReturnValue(false);
+    vi.spyOn(authBootstrapState, 'markAuthBootstrapPending').mockImplementation(() => {});
+    vi.spyOn(authPolicy, 'resolveGeneralLoginAccessForEmail').mockResolvedValue({
+      allowed: true,
+      role: 'admin',
+      resolution: 'authorized',
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('uses the injected runtime for Google popup auth', async () => {
@@ -107,7 +112,7 @@ describe('auth runtime injection', () => {
       expect.anything(),
       firebaseAuth.browserPopupRedirectResolver
     );
-    expect(mockRecordAuthPerfEvent).not.toHaveBeenCalled();
+    expect(recordAuthPerfEventSpy).not.toHaveBeenCalled();
   });
 
   it.each(['popup', 'gis'] as const)(
@@ -123,7 +128,7 @@ describe('auth runtime injection', () => {
       });
       const id = model.begin(path === 'popup' ? 'app_button' : 'google_button');
       if (path === 'gis') model.receiveCredential();
-      mockRecordAuthPerfEvent.mockImplementation(model.auth);
+      recordAuthPerfEventSpy.mockImplementation(model.auth);
       let resolveFirebase!: (value: firebaseAuth.UserCredential) => void;
       let resolveRole!: (value: AuthUser) => void;
       const exchange = new Promise<firebaseAuth.UserCredential>(resolve => {
@@ -137,7 +142,7 @@ describe('auth runtime injection', () => {
           ? vi.mocked(firebaseAuth.signInWithPopup)
           : vi.mocked(firebaseAuth.signInWithCredential);
       exchangeMock.mockReturnValueOnce(exchange);
-      vi.mocked(authorizeFirebaseUser).mockReturnValueOnce(role);
+      authorizeFirebaseUserSpy.mockReturnValueOnce(role);
       const pending = signInWithGoogle({
         authRuntime: createAuthRuntime(),
         perfAttemptId: id,
@@ -146,13 +151,13 @@ describe('auth runtime injection', () => {
           : {}),
       });
       await vi.waitFor(() => expect(exchangeMock).toHaveBeenCalledOnce());
-      expect(mockRecordAuthPerfEvent).not.toHaveBeenCalled();
+      expect(recordAuthPerfEventSpy).not.toHaveBeenCalled();
       now = 20;
       resolveFirebase({
         user: { uid: 'user-1', email: 'sensitive@hospital.cl' },
       } as firebaseAuth.UserCredential);
-      await vi.waitFor(() => expect(authorizeFirebaseUser).toHaveBeenCalledOnce());
-      expect(mockRecordAuthPerfEvent.mock.calls).toEqual([
+      await vi.waitFor(() => expect(authorizeFirebaseUserSpy).toHaveBeenCalledOnce());
+      expect(recordAuthPerfEventSpy.mock.calls).toEqual([
         [id, 'credential_received'],
         [id, 'authenticated'],
       ]);
@@ -201,8 +206,8 @@ describe('auth runtime injection', () => {
             : {}),
         })
       ).rejects.toBeDefined();
-      expect(mockRecordAuthPerfEvent).not.toHaveBeenCalled();
-      expect(authorizeFirebaseUser).not.toHaveBeenCalled();
+      expect(recordAuthPerfEventSpy).not.toHaveBeenCalled();
+      expect(authorizeFirebaseUserSpy).not.toHaveBeenCalled();
     }
   );
 
@@ -215,20 +220,19 @@ describe('auth runtime injection', () => {
         displayName: 'Existing',
         role: 'admin',
       };
-      if (path === 'existing-session')
-        vi.mocked(authorizeCurrentFirebaseUser).mockResolvedValueOnce(user);
-      else vi.mocked(consumeE2EPopupMockUser).mockReturnValueOnce(user);
+      if (path === 'existing-session') authorizeCurrentFirebaseUserSpy.mockResolvedValueOnce(user);
+      else consumeE2EPopupMockUserSpy.mockReturnValueOnce(user);
       await expect(
         signInWithGoogle({ authRuntime: createAuthRuntime(), perfAttemptId: 'attempt-1' })
       ).resolves.toEqual(user);
       expect(firebaseAuth.signInWithPopup).not.toHaveBeenCalled();
       expect(firebaseAuth.signInWithCredential).not.toHaveBeenCalled();
-      expect(mockRecordAuthPerfEvent).not.toHaveBeenCalled();
+      expect(recordAuthPerfEventSpy).not.toHaveBeenCalled();
     }
   );
 
   it('does not let either metric write failure prevent role authorization and login', async () => {
-    mockRecordAuthPerfEvent.mockImplementation(() => {
+    recordAuthPerfEventSpy.mockImplementation(() => {
       throw new Error('audit unavailable');
     });
     vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValueOnce({
@@ -237,22 +241,22 @@ describe('auth runtime injection', () => {
     await expect(
       signInWithGoogle({ authRuntime: createAuthRuntime(), perfAttemptId: 'attempt-1' })
     ).resolves.toMatchObject({ uid: 'google-1', role: 'admin' });
-    expect(mockRecordAuthPerfEvent.mock.calls).toEqual([
+    expect(recordAuthPerfEventSpy.mock.calls).toEqual([
       ['attempt-1', 'credential_received'],
       ['attempt-1', 'authenticated'],
     ]);
-    expect(authorizeFirebaseUser).toHaveBeenCalledOnce();
+    expect(authorizeFirebaseUserSpy).toHaveBeenCalledOnce();
   });
 
   it('records authenticated but never authorized when role validation rejects', async () => {
     vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValueOnce({
       user: { uid: 'google-1', email: 'admin@hospital.cl' },
     } as firebaseAuth.UserCredential);
-    vi.mocked(authorizeFirebaseUser).mockRejectedValueOnce(new Error('no autorizado'));
+    authorizeFirebaseUserSpy.mockRejectedValueOnce(new Error('no autorizado'));
     await expect(
       signInWithGoogle({ authRuntime: createAuthRuntime(), perfAttemptId: 'attempt-1' })
     ).rejects.toThrow('no autorizado');
-    expect(mockRecordAuthPerfEvent.mock.calls).toEqual([
+    expect(recordAuthPerfEventSpy.mock.calls).toEqual([
       ['attempt-1', 'credential_received'],
       ['attempt-1', 'authenticated'],
     ]);
@@ -313,8 +317,7 @@ describe('auth runtime injection', () => {
 
   it('uses the injected runtime for redirect auth start and result handling', async () => {
     const authRuntime = createAuthRuntime();
-    const authBootstrapState = await import('@/services/auth/authBootstrapState');
-    vi.mocked(authBootstrapState.isAuthBootstrapPending).mockReturnValueOnce(true);
+    isAuthBootstrapPendingSpy.mockReturnValueOnce(true);
     vi.mocked(firebaseAuth.getRedirectResult).mockResolvedValue({
       user: { uid: 'redirect-1', email: 'admin@hospital.cl' },
     } as unknown as firebaseAuth.UserCredential);

@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getFunctionsMock = vi.fn();
 const httpsCallableMock = vi.fn();
-
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: (...args: unknown[]) => getFunctionsMock(...args),
-  },
-}));
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: (...args: unknown[]) => httpsCallableMock(...args),
@@ -25,7 +18,6 @@ import {
 describe('authRoleLookup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getFunctionsMock.mockResolvedValue({});
   });
 
   afterEach(() => {

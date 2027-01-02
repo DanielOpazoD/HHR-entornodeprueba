@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useSystemHealthReporter } from '@/hooks/admin/useSystemHealthReporter';
 import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
+import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
@@ -39,10 +40,6 @@ const renderHook = createAuthRenderHook(() =>
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ isMutating: () => 0 }),
 }));
-vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
-  getErrorLogs: mocks.errorLogs,
-  saveErrorLog: vi.fn(),
-}));
 vi.mock('@/services/admin/healthService', () => ({ reportUserHealth: mocks.report }));
 vi.mock('@/services/storage/sync', () => ({
   listRecentSyncQueueOperations: mocks.operations,
@@ -61,6 +58,14 @@ vi.mock('@/services/storage/sync', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  vi.spyOn(indexedDbErrorLogService, 'getErrorLogs').mockImplementation(
+    mocks.errorLogs as typeof indexedDbErrorLogService.getErrorLogs
+  );
+  vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 it('still reports known queue counts when the recent-operation read rejects', async () => {

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
+vi.unmock('@/context/AuditContext');
+
 import { jsPDF } from 'jspdf';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -8,15 +10,15 @@ import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordIn
 import { parseDailyRecordWithDefaults, safeParseDailyRecord } from '@/schemas/zodSafeParsers';
 import { addStaffAndChecklist, addNovedadesSection } from '@/services/pdf/handoffPdfLayoutSections';
 import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
-
-const notifyError = vi.hoisted(() => vi.fn());
-const renderHook = createUIRenderHook(createTestUIValue({ error: notifyError }));
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({ logHandoffNovedadesModified: vi.fn(), userId: 'synthetic-user' }),
-}));
-
 import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffViewScreenModel';
-import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
+
+const notifyError = vi.fn();
+const renderHook = createAuditRenderHook(
+  createTestAuditValue({ userId: 'synthetic-user' }),
+  createUIWrapper(createTestUIValue({ error: notifyError }))
+);
 
 const createDailyRecordFixture = (overrides: Partial<DailyRecord> = {}) =>
   DataFactory.createMockDailyRecord(overrides.date ?? '2026-10-29', overrides);

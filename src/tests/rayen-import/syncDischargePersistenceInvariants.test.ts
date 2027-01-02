@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEDS } from '@/constants/beds';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
@@ -6,9 +6,7 @@ import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusI
 import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
-import { logError } from '@/services/utils/errorService';
-
-vi.mock('@/services/utils/errorService', () => ({ logError: vi.fn() }));
+import * as errorServiceModule from '@/services/utils/errorService';
 
 const now = new Date('2026-11-11T18:00:00Z');
 const fixture = (scenario: string) => {
@@ -111,7 +109,16 @@ const fixture = (scenario: string) => {
   return { current, diff, context, bedId };
 };
 
-beforeEach(() => vi.clearAllMocks());
+let logErrorSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  logErrorSpy = vi.spyOn(errorServiceModule, 'logError').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('sync discharge persistence', () => {
   for (const scenario of ['simple', 'mother and newborn', 'same-day bed move', 'passport']) {
@@ -129,7 +136,7 @@ describe('sync discharge persistence', () => {
       }
       expect(Object.keys(legacy.beds).length).toBeLessThan(BEDS.length);
       expect(prepareDailyRecordForPersistence(legacy, current.date, current)).toEqual(saved);
-      expect(logError).toHaveBeenCalledWith(
+      expect(logErrorSpy).toHaveBeenCalledWith(
         'Invariant repair applied on save',
         undefined,
         expect.anything()
@@ -139,7 +146,7 @@ describe('sync discharge persistence', () => {
       const { current, diff, context } = fixture(scenario);
       const applied = applyCensusImportDiff(current, diff, context);
       prepareDailyRecordForPersistence(applied.record, current.date, current);
-      expect(logError).not.toHaveBeenCalled();
+      expect(logErrorSpy).not.toHaveBeenCalled();
     });
   }
   it('still reports a genuinely missing bed (producer mutation)', () => {
@@ -147,7 +154,7 @@ describe('sync discharge persistence', () => {
     const applied = applyCensusImportDiff(current, diff, context);
     delete applied.record.beds[bedId];
     prepareDailyRecordForPersistence(applied.record, current.date, current);
-    expect(logError).toHaveBeenCalledWith(
+    expect(logErrorSpy).toHaveBeenCalledWith(
       'Invariant repair applied on save',
       undefined,
       expect.objectContaining({ repairPaths: [`beds.${bedId}`] })

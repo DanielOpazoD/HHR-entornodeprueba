@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/layout/Navbar';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { UIProvider } from '@/context/UIContext';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { canUsePersonalSignature } from '@/shared/access/operationalAccessPolicy';
@@ -13,6 +15,7 @@ import {
   createTestAuthUser,
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 vi.unmock('@/context/AuthContext');
 
@@ -21,9 +24,16 @@ const userMenu = vi.hoisted(() => vi.fn<(props: { signatureUid?: string }) => nu
 
 vi.mock('@/components/layout/UserMenu', () => ({ UserMenu: userMenu }));
 vi.mock('@/components/layout/navbar/MoaHelpButton', () => ({ MoaHelpButton: moa }));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStatus: () => ({ syncStatus: 'saved', lastSyncTime: new Date() }),
-}));
+
+const savedDailyRecord = createCensusTestDailyRecordValue({
+  overrides: { syncStatus: 'saved', lastSyncTime: new Date() },
+});
+
+const NavbarProviders = ({ children }: { children: React.ReactNode }) => (
+  <UIProvider>
+    <DailyRecordProvider value={savedDailyRecord}>{children}</DailyRecordProvider>
+  </UIProvider>
+);
 
 const baseProps = {
   currentModule: 'CENSUS',
@@ -39,7 +49,7 @@ const authFor = (role: UserRole, uid: string) =>
   });
 
 const renderNavbarAs = (role: UserRole, uid: string) => {
-  const render = createAuthRender(authFor(role, uid), UIProvider);
+  const render = createAuthRender(authFor(role, uid), NavbarProviders);
   render(
     <Navbar
       {...baseProps}
@@ -62,7 +72,7 @@ afterEach(() => {
 });
 
 describe('Navbar sync status and Moa recovery', () => {
-  const renderAdmin = createAuthRender(createTestAuthValue({ role: 'admin' }), UIProvider);
+  const renderAdmin = createAuthRender(createTestAuthValue({ role: 'admin' }), NavbarProviders);
 
   it('muestra Sin red una sola vez y recupera Guardado en el mismo espacio al reconectar', () => {
     const { rerender } = renderAdmin(<Navbar {...baseProps} isFirebaseConnected={false} />);
