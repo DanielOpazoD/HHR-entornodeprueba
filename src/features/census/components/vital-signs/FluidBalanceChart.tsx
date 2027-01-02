@@ -49,9 +49,12 @@ export const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({
     : balanced
       ? stretches.flatMap(item => [item.intake ?? 0, -(item.output ?? 0)])
       : stretches.map(side);
-  // Each stretch against its own hours: an open one is not measured with a whole night.
+  // Each stretch against its own hours: an open one is not measured with a whole night, and one with
+  // volume from outside the hours read has nothing fair to be compared with.
   const expected = stretches.map(item =>
-    reference && item.urineHours ? reference.perHour * item.urineHours : null
+    reference && item.urineHours && item.ratedUrine === item.urine
+      ? reference.perHour * item.urineHours
+      : null
   );
   const high = Math.max(0, ...values, ...expected.map(value => value ?? 0));
   const low = Math.min(0, ...values);
@@ -114,7 +117,7 @@ export const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({
             tramo, ml
           </span>
         )}
-        {reference && (
+        {reference && expected.some(value => value !== null) && (
           <span>
             <i className="mr-1 inline-block w-3 border-t border-dashed border-slate-500 align-middle" />
             {reference.name}
