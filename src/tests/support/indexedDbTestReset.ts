@@ -1,9 +1,4 @@
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
-import {
-  ensureDbReady,
-  hospitalDB as db,
-  isDatabaseInFallbackMode,
-} from '@/services/storage/indexeddb/indexedDbCore';
+import { ensureDbReady, hospitalDB as db } from '@/services/storage/indexeddb/indexedDbCore';
 import { dispatchDailyRecordStoreChanged } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 
 /**
@@ -12,11 +7,6 @@ import { dispatchDailyRecordStoreChanged } from '@/services/storage/indexeddb/in
  */
 export const clearAllRecordsForTests = async (): Promise<void> => {
   await ensureDbReady();
-  if (isDatabaseInFallbackMode()) {
-    localPersistence.records.clear();
-    dispatchDailyRecordStoreChanged({ operation: 'clear' });
-    return;
-  }
   await db.dailyRecords.clear();
   dispatchDailyRecordStoreChanged({ operation: 'clear' });
 };

@@ -1,11 +1,6 @@
 import { CLINICAL_DRAFTS_KEY } from '@/services/storage/indexeddb/clinicalDraftStorage';
-import {
-  ensureDbReady,
-  hospitalDB,
-  isDatabaseInFallbackMode,
-} from '@/services/storage/indexeddb/indexedDbCore';
+import { ensureDbReady, hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { dispatchDailyRecordStoreChanged } from '@/services/storage/indexeddb/indexedDbRecordEvents';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import {
   CUDYR_ARCHIVE_RETENTION_TTL_MS,
@@ -37,29 +32,18 @@ const USER_SCOPED_SETTINGS_KEYS = [
 export const clearSessionDailyRecords = async (ownerKey: string | null): Promise<void> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      localPersistence.records.clear();
-      USER_SCOPED_SETTINGS_KEYS.forEach(key => localPersistence.settings.save(key, null));
-      await purgeExpiredCudyrArchiveTasks();
-      await markOwnedCudyrArchivesRetained(ownerKey);
-      await hospitalDB.transaction('rw', hospitalDB.auditLogs, hospitalDB.errorLogs, async () => {
+    await purgeExpiredCudyrArchiveTasks();
+    await markOwnedCudyrArchivesRetained(ownerKey);
+    await hospitalDB.transaction(
+      'rw',
+      [hospitalDB.dailyRecords, hospitalDB.auditLogs, hospitalDB.errorLogs, hospitalDB.settings],
+      async () => {
+        await hospitalDB.dailyRecords.clear();
         await hospitalDB.auditLogs.clear();
         await hospitalDB.errorLogs.clear();
-      });
-    } else {
-      await purgeExpiredCudyrArchiveTasks();
-      await markOwnedCudyrArchivesRetained(ownerKey);
-      await hospitalDB.transaction(
-        'rw',
-        [hospitalDB.dailyRecords, hospitalDB.auditLogs, hospitalDB.errorLogs, hospitalDB.settings],
-        async () => {
-          await hospitalDB.dailyRecords.clear();
-          await hospitalDB.auditLogs.clear();
-          await hospitalDB.errorLogs.clear();
-          await hospitalDB.settings.bulkDelete([...USER_SCOPED_SETTINGS_KEYS]);
-        }
-      );
-    }
+        await hospitalDB.settings.bulkDelete([...USER_SCOPED_SETTINGS_KEYS]);
+      }
+    );
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_clear_all_records', error, {
       code: 'indexeddb_clear_all_records_failed',

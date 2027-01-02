@@ -1,20 +1,15 @@
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 
 export const saveSettings = async (
   values: Record<string, unknown>
-): Promise<'indexeddb' | 'localStorage' | undefined> => {
+): Promise<'indexeddb' | 'fallback' | undefined> => {
   const entries = Object.entries(values).map(([id, value]) => ({ id, value }));
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      for (const { id, value } of entries) localPersistence.settings.save(id, value);
-      return 'localStorage';
-    }
     await db.transaction('rw', db.settings, () => db.settings.bulkPut(entries));
-    return 'indexeddb';
+    return isDatabaseInFallbackMode() ? 'fallback' : 'indexeddb';
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_setting', error, {
       code: 'indexeddb_save_setting_failed',
@@ -30,11 +25,6 @@ export const saveSettings = async (
 export const getSetting = async <T>(id: string, defaultValue: T): Promise<T> => {
   try {
     await ensureDbReady();
-
-    if (isDatabaseInFallbackMode()) {
-      return localPersistence.settings.get(id, defaultValue);
-    }
-
     const item = await db.settings.get(id);
     return item ? (item.value as T) : defaultValue;
   } catch (error: unknown) {

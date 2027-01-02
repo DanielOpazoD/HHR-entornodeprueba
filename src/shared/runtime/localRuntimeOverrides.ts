@@ -9,11 +9,13 @@ export const readLocalRecordOverride = (date: string): DailyRecord | null => {
   return window.__HHR_E2E_OVERRIDE__?.[date] || null;
 };
 
+const E2E_LOCAL_STORAGE_KEY = 'hanga_roa_hospital_data';
+
 export const readLocalStorageFallbackRecord = (date: string): DailyRecord | null => {
   if (!hasLocalRecordOverride()) return null;
   try {
     const records = JSON.parse(
-      window.localStorage.getItem('hanga_roa_hospital_data') ?? '{}'
+      window.localStorage.getItem(E2E_LOCAL_STORAGE_KEY) ?? '{}'
     ) as Record<string, DailyRecord> | null;
     return records?.[date] || null;
   } catch {
@@ -21,12 +23,16 @@ export const readLocalStorageFallbackRecord = (date: string): DailyRecord | null
   }
 };
 
-export const mirrorLocalRecordOverride = (
-  record: DailyRecord,
-  persistLocal: (value: DailyRecord) => void
-): void => {
+export const mirrorLocalRecordOverride = (record: DailyRecord): void => {
   if (!isE2ERuntimeEnabled() || !hasLocalRecordOverride()) return;
-  persistLocal(record);
+  try {
+    const raw = window.localStorage.getItem(E2E_LOCAL_STORAGE_KEY);
+    const records = raw ? (JSON.parse(raw) as Record<string, DailyRecord>) : {};
+    records[record.date] = record;
+    window.localStorage.setItem(E2E_LOCAL_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore storage errors in E2E override mirror.
+  }
   if (window.__HHR_E2E_OVERRIDE__) {
     window.__HHR_E2E_OVERRIDE__[record.date] = record;
   }

@@ -1,7 +1,11 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useIdleReady } from '@/hooks/useDeferredStartupReady';
-import { ensureDbReady, hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import {
+  ensureDbReady,
+  hospitalDB,
+  isDatabaseInFallbackMode,
+} from '@/services/storage/indexeddb/indexedDbCore';
 import { countStaffUsage, type StaffUsage } from '@/services/staff/staffUsage';
 import type { EloisaStaffIdentity } from '@/services/staff/eloisaStaffIdentity';
 import { collectRecordedStaffNames } from '@/services/staff/dailyRecordStaffing';
@@ -29,6 +33,7 @@ export const useStaffUsage = (identities: EloisaStaffIdentity[]): StaffUsage => 
     retry: false,
     queryFn: async () => {
       await ensureDbReady();
+      if (isDatabaseInFallbackMode()) return [];
       const snapshots: Array<{ nurses: string[]; tensDayShift: string[] }> = [];
       // Stream via Dexie cursor instead of materializing up to 90 full DailyRecords simultaneously.
       await hospitalDB.dailyRecords

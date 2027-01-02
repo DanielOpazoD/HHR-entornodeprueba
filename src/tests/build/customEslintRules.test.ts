@@ -98,7 +98,6 @@ describe('remote reads use the admission boundary', () => {
     "import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';",
     "import { createMockDatabase } from '@/services/storage/indexeddb/indexedDbMockFactory';",
     "import Dexie from 'dexie';",
-    "import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';",
     "import { saveRecordStrict as write } from '@/services/storage/indexeddb/indexedDbRecordService';",
     "import * as storage from '@/services/storage/indexeddb/indexedDbRecordService';",
     "export { HangaRoaDatabase } from '@/services/storage/indexeddb/indexedDbDatabase';",

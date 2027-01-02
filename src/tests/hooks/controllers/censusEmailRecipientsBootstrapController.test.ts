@@ -126,7 +126,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
     }
   );
 
-  it.each(['localStorage', undefined] as const)(
+  it.each(['fallback', undefined] as const)(
     'keeps the browser copy when migration ends in %s',
     async savedTo => {
       vi.mocked(getSetting).mockResolvedValueOnce(null).mockResolvedValueOnce(null);

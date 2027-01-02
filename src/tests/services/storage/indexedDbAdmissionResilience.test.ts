@@ -14,7 +14,6 @@ import {
   getErrorLogs,
   saveErrorLog,
 } from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import * as telemetryRecorder from '@/services/observability/operationalTelemetryRecorder';
 import {
   buildOperationalTelemetryAlert,
@@ -99,7 +98,7 @@ describe('indexedDbAdmissionResilience', () => {
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
-  it('admits confirmed records into localPersistence fallback without throwing or alerting telemetry', async () => {
+  it('admits confirmed records into in-memory fallback without throwing or alerting telemetry', async () => {
     const record = DataFactory.createMockDailyRecord(DATE);
     vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
     const telemetrySpy = vi.spyOn(telemetryRecorder, 'recordOperationalTelemetry');
@@ -109,7 +108,7 @@ describe('indexedDbAdmissionResilience', () => {
     ]);
 
     expect(results).toEqual([{ date: DATE, status: 'admitted', record }]);
-    expect(localPersistence.records.getForDate(DATE)).toEqual(record);
+    expect(await indexedDbCore.hospitalDB.dailyRecords.get(DATE)).toEqual(record);
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 

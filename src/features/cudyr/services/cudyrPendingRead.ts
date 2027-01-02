@@ -1,4 +1,8 @@
-import { ensureDbReady, hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import {
+  ensureDbReady,
+  hospitalDB,
+  isDatabaseInFallbackMode,
+} from '@/services/storage/indexeddb/indexedDbCore';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   previousCensusIsoDay,
@@ -77,6 +81,7 @@ export const readPendingCudyrEpisodes = async (): Promise<PendingCudyrEpisode[]>
   session.check();
   await ensureDbReady();
   session.check();
+  if (isDatabaseInFallbackMode()) return [];
   const rows = await hospitalDB.syncQueue
     .where('[ownerKey+type]')
     .equals([owner, 'ARCHIVE_CUDYR'])

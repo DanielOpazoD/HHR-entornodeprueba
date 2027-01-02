@@ -1,26 +1,31 @@
-import { createIndexedDbBackgroundRecoveryScheduler } from './indexedDbBackgroundRecoveryScheduler';
 import type { IndexedDbDatabaseLike } from './indexedDbContracts';
 import { HangaRoaDatabase } from './indexedDbDatabase';
+import { createMockDatabase } from './indexedDbMockFactory';
 import {
   attachIndexedDbWarningBindings,
+  createIndexedDbDatabaseOrFallback,
   getIndexedDbRecoveryBudgetSnapshot,
+  INDEXED_DB_OPEN_TIMEOUT_MS,
+  INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
+  MAX_BACKGROUND_RECOVERY_ATTEMPTS,
+  recordIndexedDbRecoveryFailure,
   recordIndexedDbRecoveryNotice,
+  recoverIndexedDbInitialOpenRuntimeFailure,
+  restoreIndexedDbFromMockFallback,
 } from './indexedDbRecovery';
 import {
   attachIndexedDbResumeWakeup,
   buildLocalPersistenceRuntimeSnapshot,
   isDatabaseInFallbackMode as readDatabaseFallbackMode,
+  openIndexedDbWithRetries,
   resolveIndexedDbOpenHealth,
+  resolveIndexedDbRecoveryDelay,
+  runIndexedDbOperationWithTimeout,
   setDatabaseFallbackMode,
   subscribeDatabaseFallbackMode as subscribeDatabaseFallbackModeState,
+  waitForIndexedDbOpenResolution,
   type LocalPersistenceRuntimeSnapshot,
 } from './indexedDbCoreSupport';
-import {
-  initializeIndexedDbDatabase,
-  runFreshOpenAttempt,
-  runMockFallbackRecovery,
-  runOpeningWaitFlow,
-} from './indexedDbCoreFlows';
 
 const INDEXED_DB_OPEN_HEALTH_TTL_MS = 30_000;
 
@@ -29,6 +34,8 @@ let isOpening = false;
 let inFlightOpenPromise: Promise<void> | null = null;
 let lastVerifiedOpenAt = 0;
 let lastVerifiedDb: IndexedDbDatabaseLike | null = null;
+let recoveryRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let backgroundRecoveryAttempts = 0;
 const emittedIndexedDbWarnings = new Set<string>();
 
 const setUsingMock = (nextValue: boolean) => {
@@ -40,11 +47,43 @@ const invalidateVerifiedOpenHealth = () => {
   lastVerifiedDb = null;
 };
 
-const backgroundRecoveryScheduler = createIndexedDbBackgroundRecoveryScheduler({
-  onRetry: () => {
+const resetBackgroundRecoveryTimer = () => {
+  backgroundRecoveryAttempts = 0;
+  if (recoveryRetryTimer) clearTimeout(recoveryRetryTimer);
+  recoveryRetryTimer = null;
+};
+
+const scheduleBackgroundRecoveryRetry = () => {
+  if (recoveryRetryTimer || typeof window === 'undefined') return;
+  if (backgroundRecoveryAttempts >= MAX_BACKGROUND_RECOVERY_ATTEMPTS) {
+    recordIndexedDbRecoveryNotice(
+      'indexeddb_recovery_stopped',
+      'Se detuvo la recuperacion en segundo plano de IndexedDB.',
+      { attempts: MAX_BACKGROUND_RECOVERY_ATTEMPTS, ...getIndexedDbRecoveryBudgetSnapshot() },
+      'recoverable'
+    );
+    return;
+  }
+  backgroundRecoveryAttempts += 1;
+  const scheduledDelayMs = resolveIndexedDbRecoveryDelay(
+    backgroundRecoveryAttempts,
+    INDEXED_DB_RECOVERY_RETRY_DELAYS_MS
+  );
+  recoveryRetryTimer = setTimeout(() => {
+    recoveryRetryTimer = null;
     void ensureDbReady({ allowRecoveryWhenMock: true });
-  },
-});
+  }, scheduledDelayMs);
+  recordIndexedDbRecoveryNotice(
+    'indexeddb_recovery_retry_scheduled',
+    'Se programo un nuevo intento de recuperacion de IndexedDB.',
+    {
+      attempt: backgroundRecoveryAttempts,
+      scheduledDelayMs,
+      ...getIndexedDbRecoveryBudgetSnapshot(),
+    },
+    'retryable'
+  );
+};
 
 const attachDatabaseEvents = (database: IndexedDbDatabaseLike) => {
   attachIndexedDbWarningBindings(
@@ -58,8 +97,9 @@ const attachDatabaseEvents = (database: IndexedDbDatabaseLike) => {
 };
 
 const initializeDatabase = () => {
-  const outcome = initializeIndexedDbDatabase({
+  const outcome = createIndexedDbDatabaseOrFallback({
     createDatabase: () => new HangaRoaDatabase(),
+    createMockDatabase,
     attachDatabaseEvents,
   });
 
@@ -68,7 +108,7 @@ const initializeDatabase = () => {
 };
 
 const resetIndexedDbRecoveryTracking = () => {
-  backgroundRecoveryScheduler.reset();
+  resetBackgroundRecoveryTimer();
   emittedIndexedDbWarnings.clear();
 };
 
@@ -78,7 +118,7 @@ attachIndexedDbResumeWakeup({
   isFallbackMode: () => readDatabaseFallbackMode(),
   onInvalidateHealth: invalidateVerifiedOpenHealth,
   onForegroundFallbackRecover: () => {
-    backgroundRecoveryScheduler.reset();
+    resetBackgroundRecoveryTimer();
     void ensureDbReady({ allowRecoveryWhenMock: true, forceHealthCheck: true });
   },
 });
@@ -99,10 +139,11 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
 
   if (readDatabaseFallbackMode()) {
     if (!allowRecoveryWhenMock) return;
-    const recoveryOutcome = runMockFallbackRecovery({
+    const recoveryOutcome = restoreIndexedDbFromMockFallback({
       currentDatabase: db,
       createDatabase: () => new HangaRoaDatabase(),
       attachDatabaseEvents,
+      recordRecoveryFailure: recordIndexedDbRecoveryFailure,
     });
 
     db = recoveryOutcome.database;
@@ -110,7 +151,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
 
     if (recoveryOutcome.fallbackMode) {
       invalidateVerifiedOpenHealth();
-      backgroundRecoveryScheduler.schedule();
+      scheduleBackgroundRecoveryRetry();
       return;
     }
     invalidateVerifiedOpenHealth();
@@ -142,13 +183,13 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
   }
 
   if (isOpening) {
-    const waitAction = await runOpeningWaitFlow({
+    const waitOutcome = await waitForIndexedDbOpenResolution({
       isOpening: () => isOpening,
       isDbOpen: () => db.isOpen(),
       isUsingMock: () => readDatabaseFallbackMode(),
       inFlightOpenPromise: inFlightOpenPromise ?? undefined,
     });
-    if (waitAction === 'fallback') {
+    if (waitOutcome === 'stalled') {
       recordIndexedDbRecoveryNotice(
         'indexeddb_open_stalled',
         'La apertura de IndexedDB excedio el tiempo esperado; se activo fallback.',
@@ -164,13 +205,27 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
   isOpening = true;
   const openTask = (async () => {
     try {
-      const openOutcome = await runFreshOpenAttempt({ database: db });
+      let openOutcome: { database: IndexedDbDatabaseLike; fallbackMode: boolean };
+      try {
+        await openIndexedDbWithRetries({
+          open: () =>
+            runIndexedDbOperationWithTimeout(
+              () => db.open(),
+              INDEXED_DB_OPEN_TIMEOUT_MS,
+              'IndexedDB open timeout'
+            ),
+          retryDelays: INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
+        });
+        openOutcome = { database: db, fallbackMode: false };
+      } catch (error: unknown) {
+        openOutcome = await recoverIndexedDbInitialOpenRuntimeFailure({ error, database: db });
+      }
 
       db = openOutcome.database;
       setUsingMock(openOutcome.fallbackMode);
       if (readDatabaseFallbackMode()) {
         invalidateVerifiedOpenHealth();
-        backgroundRecoveryScheduler.schedule();
+        scheduleBackgroundRecoveryRetry();
       } else {
         lastVerifiedDb = db;
         lastVerifiedOpenAt = Date.now();

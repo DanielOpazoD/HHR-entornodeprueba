@@ -6,17 +6,10 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 export type IndexedDbTransactionTableArg = string | { readonly name: string };
 
-export type IndexedDbModifyCallback<TItem> = (item: TItem, ctx: { value: TItem }) => void | boolean;
-
-export type IndexedDbModifySpec<TItem> = Partial<TItem> | IndexedDbModifyCallback<TItem>;
-
 export interface IndexedDbFilteredCollectionLike<TItem> {
   toArray(): Promise<TItem[]>;
-  count(): Promise<number>;
   limit(n: number): { toArray(): Promise<TItem[]> };
   delete(): Promise<number>;
-  modify(changeCallback: IndexedDbModifyCallback<TItem>): Promise<number>;
-  modify(changes: Partial<TItem>): Promise<number>;
 }
 
 export interface IndexedDbReverseCollectionLike<TItem> {
@@ -47,10 +40,6 @@ export interface IndexedDbWhereCollectionLike<TItem> {
   count(): Promise<number>;
   toArray(): Promise<TItem[]>;
   uniqueKeys(): Promise<IndexableTypeArray>;
-  sortBy(keyPath: string): Promise<TItem[]>;
-  delete(): Promise<number>;
-  modify(changeCallback: IndexedDbModifyCallback<TItem>): Promise<number>;
-  modify(changes: Partial<TItem>): Promise<number>;
   filter(predicate: (item: TItem) => boolean): IndexedDbFilteredCollectionLike<TItem>;
   reverse(): IndexedDbReverseCollectionLike<TItem>;
 }
@@ -58,7 +47,6 @@ export interface IndexedDbWhereCollectionLike<TItem> {
 export interface IndexedDbWhereClauseLike<TItem> {
   below(upperBound: IndexableType): { reverse(): { first(): Promise<TItem | undefined> } };
   equals(value: IndexableType): IndexedDbWhereCollectionLike<TItem>;
-  notEqual(value: IndexableType): IndexedDbWhereCollectionLike<TItem>;
   anyOf(values: ReadonlyArray<IndexableType>): IndexedDbWhereCollectionLike<TItem>;
   startsWith(prefix: string): IndexedDbWhereCollectionLike<TItem>;
   between(

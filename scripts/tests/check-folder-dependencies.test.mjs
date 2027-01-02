@@ -779,7 +779,6 @@ describe('one direction rule between the folders of src/', () => {
         'src/services/storage/firestore/firestoreServerDocumentRead.ts',
         'the Firestore REST reader',
       ],
-      ['src/services/storage/localpersistence/localPersistenceService.ts', 'the local backup'],
     ]) {
       it(`treats ${file} (${label}) as data`, () => {
         const alias = `@/${file.replace(/^src\//, '').replace(/\.ts$/, '')}`;

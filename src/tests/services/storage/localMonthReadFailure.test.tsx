@@ -11,7 +11,6 @@ import { fetchExistingDaysInMonth } from '@/services/repositories/recordQuerySer
 import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExport';
 import { useExistingDaysQuery } from '@/hooks/useExistingDaysQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 // Remote sync off for this file through the real runtime switch, not a module double.
@@ -83,9 +82,11 @@ describe('local monthly read failure reaches decisions', () => {
       nurses: [],
       activeExtraBeds: [],
     });
-    localPersistence.records.save(day('2026-04-02'));
-    localPersistence.records.save(day('2026-04-07'));
-    localPersistence.records.save(day('2026-05-01'));
+    await core.hospitalDB.dailyRecords.bulkPut([
+      day('2026-04-02'),
+      day('2026-04-07'),
+      day('2026-05-01'),
+    ]);
     expect((await getRecordsForMonth(2026, 4)).map(record => record.date)).toEqual([
       '2026-04-07',
       '2026-04-02',
