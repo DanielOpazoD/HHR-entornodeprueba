@@ -33,8 +33,6 @@ const SOURCE_LABELS: Record<string, string> = {
   health_snapshot: 'Estado',
 };
 
-const SYNTHETIC_LOCAL_ERROR_THRESHOLD = 10;
-
 export const STATUS_LABELS: Record<string, string> = {
   open: 'Abierto',
   recovered: 'Recuperado',
@@ -79,7 +77,7 @@ const buildSyntheticEvent = (
   metadata: Pick<UserHealthRecentEvent, 'module' | 'operation' | 'action' | 'route'> = {}
 ): UserHealthRecentEvent => ({
   id: `${user.uid}:${id}`,
-  source: category === 'sync_conflict' ? 'sync_conflict' : 'health_snapshot',
+  source: 'health_snapshot',
   category,
   severity,
   status: 'open',
@@ -89,72 +87,27 @@ const buildSyntheticEvent = (
 });
 
 const buildSyntheticHealthEvents = (user: UserHealthStatus): UserHealthRecentEvent[] => {
-  const events: UserHealthRecentEvent[] = [];
+  if (user.failedSyncTasks <= 0) return [];
   const knownEventTimestamp = user.recentEvents?.[0]?.timestamp;
   const syntheticTimestamp = user.latestOperationalIssueAt || knownEventTimestamp || user.lastSeen;
 
-  if ((user.conflictSyncTasks || 0) > 0) {
-    events.push(
-      buildSyntheticEvent(
-        user,
-        'sync-conflicts',
-        `${user.conflictSyncTasks} conflicto(s) de sincronización pendientes`,
-        'sync_conflict',
-        'critical',
-        syntheticTimestamp,
-        {
-          module: 'Sincronización local',
-          operation: 'outbox',
-          action: 'Resolver conflicto pendiente',
-          route: 'Módulo donde se generó la cola local',
-        }
-      )
-    );
-  }
-
-  if (user.failedSyncTasks > 0) {
-    events.push(
-      buildSyntheticEvent(
-        user,
-        'failed-sync',
-        `${user.failedSyncTasks} sincronización(es) fallidas`,
-        'sync',
-        'critical',
-        syntheticTimestamp,
-        {
-          module: 'Sincronización local',
-          operation:
-            user.latestOperationalOperation || user.operationalTopObservedOperation || 'outbox',
-          action: 'Reintentar sincronización',
-          route: 'Cola local del usuario',
-        }
-      )
-    );
-  }
-
-  if (
-    user.localErrorCount >= SYNTHETIC_LOCAL_ERROR_THRESHOLD &&
-    !(user.recentEvents || []).some(event => event.source === 'local_error')
-  ) {
-    events.push(
-      buildSyntheticEvent(
-        user,
-        'local-errors',
-        `${user.localErrorCount} error(es) locales acumulados sin detalle reciente`,
-        'local_error',
-        user.localErrorCount >= SYNTHETIC_LOCAL_ERROR_THRESHOLD ? 'critical' : 'warning',
-        syntheticTimestamp,
-        {
-          module: 'Navegador del usuario',
-          operation: 'contador_local_acumulado',
-          action: 'Limpiar usuario y monitorear si reaparece con detalle',
-          route: 'Contador local sin evento granular',
-        }
-      )
-    );
-  }
-
-  return events;
+  return [
+    buildSyntheticEvent(
+      user,
+      'failed-sync',
+      `${user.failedSyncTasks} respaldo(s) CUDYR fallidos`,
+      'sync',
+      'critical',
+      syntheticTimestamp,
+      {
+        module: 'Respaldo CUDYR',
+        operation:
+          user.latestOperationalOperation || user.operationalTopObservedOperation || 'outbox',
+        action: 'Revisar respaldo CUDYR pendiente',
+        route: 'Cola local de respaldos CUDYR',
+      }
+    ),
+  ];
 };
 
 export const buildSystemHealthIncidentRows = (user: UserHealthStatus): SystemHealthIncidentRow[] =>

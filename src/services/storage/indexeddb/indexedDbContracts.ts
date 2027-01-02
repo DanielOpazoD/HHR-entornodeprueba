@@ -8,8 +8,6 @@ export type IndexedDbTransactionTableArg = string | { readonly name: string };
 
 export interface IndexedDbFilteredCollectionLike<TItem> {
   toArray(): Promise<TItem[]>;
-  limit(n: number): { toArray(): Promise<TItem[]> };
-  delete(): Promise<number>;
 }
 
 export interface IndexedDbReverseCollectionLike<TItem> {

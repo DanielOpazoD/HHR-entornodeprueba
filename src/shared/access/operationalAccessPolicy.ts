@@ -277,7 +277,3 @@ export const canSetArbitraryAdmissionDate = (role: SupportedRole): boolean =>
   isAdmin(knownRole(role));
 
 export const canManageFugaNotification = (role: SupportedRole): boolean => isAdmin(knownRole(role));
-
-/** The local error log of every person on this browser, not only one's own. */
-export const canReadAllLocalDiagnostics = (role: SupportedRole): boolean =>
-  isAdmin(knownRole(role));

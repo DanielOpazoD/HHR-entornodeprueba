@@ -8,12 +8,7 @@ import type {
 
 export type SystemHealthDateRange = 'all' | 'day' | 'last24h' | 'last7d';
 export type SystemHealthSeverityFilter = 'all' | UserHealthEventSeverity | 'healthy';
-export type SystemHealthEventTypeFilter =
-  | 'all'
-  | 'sync'
-  | 'local_error'
-  | 'operational'
-  | 'sync_conflict';
+export type SystemHealthEventTypeFilter = 'all' | 'sync' | 'operational';
 
 export interface SystemHealthTriageFilters {
   searchTerm: string;

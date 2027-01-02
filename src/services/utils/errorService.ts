@@ -17,7 +17,6 @@ import { isChunkLoadError } from '@/utils/chunkLoadError';
 
 const BENIGN_SESSION_ABORT_ERROR_NAMES = new Set([
   'IndexedDbAdmissionSupersededError',
-  'ErrorLogSessionChangedError',
   'SyncSessionChangedError',
 ]);
 

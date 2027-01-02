@@ -10,11 +10,6 @@ import {
   saveRecordStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
-import {
-  clearErrorLogs,
-  getErrorLogs,
-  saveErrorLog,
-} from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import * as telemetryRecorder from '@/services/observability/operationalTelemetryRecorder';
 import {
   buildOperationalTelemetryAlert,
@@ -27,7 +22,6 @@ import {
   restoreIndexedDbAfterFallbackForTests,
 } from '@/tests/support/indexedDbTestReset';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { ErrorLog } from '@/services/utils/errorService';
 
 const DATE = '2026-12-07';
 
@@ -41,7 +35,6 @@ describe('indexedDbAdmissionResilience', () => {
   beforeEach(async () => {
     await clearAllRecordsForTests();
     await indexedDbCore.hospitalDB.syncQueue.clear();
-    await clearErrorLogs();
     localStorage.clear();
     localStorage.setItem(SESSION_OWNER_KEY, 'user:clinician-a');
     setSessionGeneration('user:clinician-a', 'user:clinician-a');
@@ -260,29 +253,5 @@ describe('indexedDbAdmissionResilience', () => {
       type: 'ARCHIVE_CUDYR',
       status: 'PENDING',
     });
-  });
-
-  it('does not emit indexeddb_get_error_logs telemetry when session changes mid-read', async () => {
-    await saveErrorLog({
-      id: 'err-1',
-      timestamp: '2026-12-08T01:00:00.000Z',
-      message: 'Synthetic local error',
-      severity: 'medium',
-    } as ErrorLog);
-
-    const telemetrySpy = vi.spyOn(telemetryRecorder, 'recordOperationalTelemetry');
-    const realOrderBy = indexedDbCore.hospitalDB.errorLogs.orderBy.bind(
-      indexedDbCore.hospitalDB.errorLogs
-    );
-    vi.spyOn(indexedDbCore.hospitalDB.errorLogs, 'orderBy').mockImplementation(index => {
-      localStorage.setItem(SESSION_OWNER_KEY, 'user:clinician-b');
-      setSessionGeneration('user:clinician-b', 'user:clinician-b');
-      return realOrderBy(index);
-    });
-
-    await expect(getErrorLogs(10)).rejects.toThrow(
-      'La sesión cambió durante la lectura de errores locales.'
-    );
-    expect(telemetrySpy).not.toHaveBeenCalled();
   });
 });

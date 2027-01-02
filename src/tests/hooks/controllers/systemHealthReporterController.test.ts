@@ -125,26 +125,16 @@ describe('systemHealthReporterController', () => {
     expect(status.appVersion).not.toContain('authority:');
   });
 
-  it('builds recent user health events with their operational context', () => {
+  it('builds recent user health events from non-success operational telemetry', () => {
     const events = buildRecentUserHealthEvents({
-      localErrors: [
-        {
-          id: 'err-1',
-          timestamp: '2026-05-21T14:02:00.000Z',
-          message: 'No se pudo guardar el censo diario',
-          severity: 'critical',
-          userId: 'u1',
-          userEmail: 'user@example.com',
-          url: 'https://hhr.local/censo?debug=true',
-          context: {
-            module: 'Censo diario',
-            action: 'Guardar dia',
-            patientName: 'Paciente Sintético',
-            rut: '11111111-1',
-          },
-        },
-      ],
       operationalEvents: [
+        {
+          category: 'sync',
+          status: 'success',
+          operation: 'firestore_write',
+          timestamp: '2026-05-21T14:04:00.000Z',
+          issues: [],
+        },
         {
           category: 'sync',
           status: 'failed',
@@ -155,12 +145,14 @@ describe('systemHealthReporterController', () => {
           context: {
             route: '/censo',
             button: 'Reintentar sincronizacion',
+            patientName: 'Paciente Sintético',
+            rut: '11111111-1',
           },
         },
       ],
     });
 
-    expect(events).toHaveLength(2);
+    expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       id: 'operational:sync:firestore_write:2026-05-21T14:03:00.000Z',
       source: 'operational',
@@ -171,117 +163,12 @@ describe('systemHealthReporterController', () => {
       action: 'Reintentar sincronizacion',
       route: '/censo',
     });
-    expect(events[1]).toMatchObject({
-      id: 'local_error:err-1',
-      source: 'local_error',
-      category: 'local_error',
-      severity: 'critical',
-      status: 'open',
-      message: 'No se pudo guardar el censo diario',
-      module: 'Censo diario',
-      action: 'Guardar dia',
-      route: '/censo',
-    });
     expect(JSON.stringify(events)).not.toContain('Paciente Sintético');
     expect(JSON.stringify(events)).not.toContain('11111111-1');
-  });
-
-  it('keeps sync truth selection successes visible for convergence monitoring', () => {
-    const events = buildRecentUserHealthEvents({
-      localErrors: [],
-      operationalEvents: [
-        {
-          category: 'sync',
-          status: 'success',
-          runtimeState: 'recoverable',
-          operation: 'sync_queue_truth_selected',
-          timestamp: '2026-05-21T14:05:00.000Z',
-          issues: [],
-          context: {
-            module: 'Censo diario',
-            action: 'Verdad clinica aceptada',
-            route: '/censo',
-            clinicalDate: '2026-05-21',
-            bedLabel: 'Cama R1',
-            patientName: 'Paciente Sintético',
-            rut: '11111111-1',
-            clientId: 'anon_a1b2c3',
-            tabId: 'anon_d4e5f6',
-          },
-        },
-      ],
-    });
-
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      id: 'operational:sync:sync_queue_truth_selected:2026-05-21T14:05:00.000Z',
-      source: 'operational',
-      category: 'sync',
-      severity: 'info',
-      status: 'recovered',
-      operation: 'sync_queue_truth_selected',
-      module: 'Censo diario',
-      action: 'Verdad clinica aceptada',
-      route: '/censo',
-      telemetryStatus: 'success',
-      runtimeState: 'recoverable',
-      contextSummary: [
-        'fecha clinica: 2026-05-21',
-        'cama: Cama R1',
-        'module: Censo diario',
-        'action: Verdad clinica aceptada',
-      ],
-    });
-    expect(JSON.stringify(events)).not.toContain('Paciente Sintético');
-    expect(JSON.stringify(events)).not.toContain('11111111-1');
-  });
-
-  it('infers actionable local error origin from route when module is missing', () => {
-    const events = buildRecentUserHealthEvents({
-      localErrors: [
-        {
-          id: 'err-route',
-          timestamp: '2026-05-21T14:02:00.000Z',
-          message: 'Error al guardar cama',
-          severity: 'high',
-          userId: 'u1',
-          userEmail: 'user@example.com',
-          url: 'https://hhr.local/censo?debug=true',
-          context: {
-            operation: 'daily_record_bed_patch_failed',
-            button: 'Guardar diagnostico',
-            clinicalDate: '2026-05-21',
-            bedLabel: 'Cama R1',
-            fieldLabel: 'Diagnostico',
-            patientName: 'Paciente Sintético',
-          },
-        },
-      ],
-      operationalEvents: [],
-    });
-
-    expect(events[0]).toMatchObject({
-      id: 'local_error:err-route',
-      source: 'local_error',
-      category: 'local_error',
-      severity: 'critical',
-      module: 'Censo diario',
-      operation: 'daily_record_bed_patch_failed',
-      action: 'Guardar diagnostico',
-      route: '/censo',
-      contextSummary: [
-        'fecha clinica: 2026-05-21',
-        'cama: Cama R1',
-        'campo: Diagnostico',
-        'button: Guardar diagnostico',
-      ],
-    });
-    expect(JSON.stringify(events)).not.toContain('Paciente Sintético');
   });
 
   it('keeps a broader default operational window for actionable health triage', () => {
     const events = buildRecentUserHealthEvents({
-      localErrors: [],
       operationalEvents: Array.from({ length: 12 }, (_, index) => ({
         category: 'sync' as const,
         status: 'failed' as const,
@@ -309,7 +196,6 @@ describe('systemHealthReporterController', () => {
 
   it('strips patient PHI while keeping non-PHI triage context for admin health triage', () => {
     const events = buildRecentUserHealthEvents({
-      localErrors: [],
       operationalEvents: [
         {
           category: 'daily_record',
