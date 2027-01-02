@@ -1,0 +1,388 @@
+// Plain day-field concurrency helpers (SAVE-02): value comparison, 3-way movement list merge,
+// and active movement lineage conflict detection.
+const { clonePlainValue, isPlainObject, readValueAtPath } = require('../runtime/plainValue');
+
+const MOVEMENT_FIELDS = new Set(['discharges', 'transfers', 'cma']);
+const MOVEMENT_CLASSIFICATION_BY_KEY = {
+  discharges: 'discharge',
+  transfers: 'transfer',
+  cma: 'cma',
+};
+const STAFFING_PATH =
+  /^(nurses|nurseName|nursesDayShift|nursesNightShift|tensDayShift|tensNightShift|staffingDetailsV1)(\.|$)/;
+const EMPTY_STRING_DEFAULT_PATHS = new Set([
+  'handoffNovedadesDayShift',
+  'handoffNovedadesNightShift',
+  'handoffNightChecklist.conteoNoControladosProximaFecha',
+]);
+const EMPTY_ARRAY_DEFAULT_PATHS = new Set([
+  'discharges',
+  'transfers',
+  'cma',
+  'activeExtraBeds',
+  'handoffNightReceives',
+  'rayenSyncHistory',
+  'rayenBedCollisionResolutions',
+]);
+const EMPTY_OBJECT_DEFAULT_PATHS = new Set([
+  'handoffSharedChecklist',
+  'handoffDayChecklist',
+  'handoffNightChecklist',
+]);
+
+/**
+ * @param {string} path
+ * @returns {boolean}
+ */
+const isBedTreePath = path =>
+  path === 'beds' ||
+  path.startsWith('beds.') ||
+  path === 'bedTypeOverrides' ||
+  path.startsWith('bedTypeOverrides.');
+
+/**
+ * @param {string} path
+ * @returns {boolean}
+ */
+const isStaffingPatchPath = path => STAFFING_PATH.test(path);
+
+/**
+ * @param {string} path
+ * @returns {boolean}
+ */
+const isMovementRootPath = path => MOVEMENT_FIELDS.has(path);
+
+/**
+ * @param {JsonRecord} patch
+ * @returns {boolean}
+ */
+const isMovementReclassificationPatch = patch => {
+  const roots = new Set(
+    Object.keys(patch)
+      .map(path => path.split('.')[0] || '')
+      .filter(root => MOVEMENT_FIELDS.has(root))
+  );
+  return roots.size >= 2;
+};
+
+/**
+ * Ordinary day-level patch eligible for per-field / per-movement-ID SAVE-02 reconciliation
+ * (excludes bed tree, staffing, and multi-list movement reclassifications).
+ *
+ * @param {JsonRecord} patch
+ * @returns {boolean}
+ */
+const isPlainDayFieldPatch = patch => {
+  const paths = Object.keys(patch);
+  if (paths.length === 0) return false;
+  if (paths.some(path => isBedTreePath(path) || isStaffingPatchPath(path))) return false;
+  return !isMovementReclassificationPatch(patch);
+};
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isJsonNullScalar = value =>
+  value === null || (typeof value === 'number' && !Number.isFinite(value));
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isOmittedInJsonObject = value =>
+  value === undefined || typeof value === 'function' || typeof value === 'symbol';
+
+/**
+ * @param {unknown} left
+ * @param {unknown} right
+ * @param {boolean} inArray
+ * @returns {boolean}
+ */
+const isComparableEqual = (left, right, inArray) => {
+  if (left === right) return true;
+
+  const leftIsNull = isJsonNullScalar(left) || (inArray && isOmittedInJsonObject(left));
+  const rightIsNull = isJsonNullScalar(right) || (inArray && isOmittedInJsonObject(right));
+  if (leftIsNull || rightIsNull) return leftIsNull && rightIsNull;
+
+  if (!inArray && isOmittedInJsonObject(left) && isOmittedInJsonObject(right)) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+    return false;
+  }
+
+  const leftIsArray = Array.isArray(left);
+  if (leftIsArray !== Array.isArray(right)) return false;
+  if (leftIsArray) {
+    const rightArr = /** @type {unknown[]} */ (right);
+    if (left.length !== rightArr.length) return false;
+    for (let i = 0; i < left.length; i += 1) {
+      if (!isComparableEqual(left[i], rightArr[i], true)) return false;
+    }
+    return true;
+  }
+
+  const leftObj = /** @type {JsonRecord} */ (left);
+  const rightObj = /** @type {JsonRecord} */ (right);
+  for (const key of Object.keys(leftObj)) {
+    const leftVal = leftObj[key];
+    if (isOmittedInJsonObject(leftVal)) continue;
+    if (!Object.prototype.propertyIsEnumerable.call(rightObj, key)) return false;
+    const rightVal = rightObj[key];
+    if (isOmittedInJsonObject(rightVal)) return false;
+    if (!isComparableEqual(leftVal, rightVal, false)) return false;
+  }
+  for (const key of Object.keys(rightObj)) {
+    if (isOmittedInJsonObject(rightObj[key])) continue;
+    if (
+      !Object.prototype.propertyIsEnumerable.call(leftObj, key) ||
+      isOmittedInJsonObject(leftObj[key])
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+/**
+ * Key order and omitted undefined object entries do not change a value.
+ *
+ * @param {unknown} left
+ * @param {unknown} right
+ * @returns {boolean}
+ */
+const hasSameComparableValue = (left, right) => isComparableEqual(left, right, false);
+
+/**
+ * Compare every requested patch path against raw stored values (before hydration defaults).
+ *
+ * @param {unknown} source
+ * @param {JsonRecord} patch
+ * @returns {boolean}
+ */
+const hasSameValuesAtPaths = (source, patch) => {
+  const entries = Object.entries(patch);
+  if (entries.length === 0) return false;
+  return entries.every(([path, expected]) =>
+    hasSameComparableValue(readValueAtPath(source, path), expected)
+  );
+};
+
+/**
+ * Whether `baseValue` matches an unset Firestore field via its hydrated empty default.
+ *
+ * @param {unknown} storedValue
+ * @param {unknown} baseValue
+ * @param {string} path
+ * @returns {boolean}
+ */
+const matchesBaseValue = (storedValue, baseValue, path) => {
+  if (hasSameComparableValue(storedValue, baseValue)) return true;
+  if (storedValue !== undefined && storedValue !== null) return false;
+  if (EMPTY_STRING_DEFAULT_PATHS.has(path) || path.startsWith('handoffSharedChecklist.')) {
+    return baseValue === '' || baseValue === undefined || baseValue === null;
+  }
+  if (EMPTY_ARRAY_DEFAULT_PATHS.has(path)) {
+    return (
+      (Array.isArray(baseValue) && baseValue.length === 0) ||
+      baseValue === undefined ||
+      baseValue === null
+    );
+  }
+  if (EMPTY_OBJECT_DEFAULT_PATHS.has(path)) {
+    return (
+      (isPlainObject(baseValue) && Object.keys(baseValue).length === 0) ||
+      baseValue === undefined ||
+      baseValue === null
+    );
+  }
+  if (path.startsWith('handoffDayChecklist.') || path.startsWith('handoffNightChecklist.')) {
+    return baseValue === false || baseValue === undefined || baseValue === null;
+  }
+  return false;
+};
+
+/**
+ * @param {unknown} raw
+ * @returns {Map<string, JsonRecord> | null}
+ */
+const indexMovementsByExplicitId = raw => {
+  const items = raw == null ? [] : Array.isArray(raw) ? raw : null;
+  if (!items) return null;
+  /** @type {Map<string, JsonRecord>} */
+  const byId = new Map();
+  for (const item of items) {
+    if (!isPlainObject(item) || !Object.prototype.hasOwnProperty.call(item, 'id')) {
+      return null;
+    }
+    const rawId = item.id;
+    const id =
+      typeof rawId === 'string'
+        ? rawId.trim()
+        : typeof rawId === 'number' && Number.isFinite(rawId)
+          ? String(rawId)
+          : '';
+    if (!id || byId.has(id)) return null;
+    byId.set(id, item);
+  }
+  return byId;
+};
+
+/**
+ * Three-way per-item reconciliation for movement lists (`discharges`, `transfers`, `cma`).
+ * Returns `null` when both writers changed the same movement ID differently or an ID is missing.
+ *
+ * @param {unknown} baseRaw
+ * @param {unknown} storedRaw
+ * @param {unknown} incomingRaw
+ * @returns {JsonRecord[] | null}
+ */
+const reconcileMovementListThreeWay = (baseRaw, storedRaw, incomingRaw) => {
+  const base = indexMovementsByExplicitId(baseRaw);
+  const stored = indexMovementsByExplicitId(storedRaw);
+  const incoming = indexMovementsByExplicitId(incomingRaw);
+  if (!base || !stored || !incoming) return null;
+
+  const unionOrder = new Set([...stored.keys(), ...incoming.keys()]);
+  /** @type {JsonRecord[]} */
+  const merged = [];
+  for (const id of unionOrder) {
+    const baseItem = base.get(id);
+    const storedItem = stored.get(id);
+    const incomingItem = incoming.get(id);
+    if (
+      hasSameComparableValue(incomingItem, baseItem) ||
+      hasSameComparableValue(storedItem, incomingItem)
+    ) {
+      if (storedItem !== undefined) merged.push(clonePlainValue(storedItem));
+    } else if (hasSameComparableValue(storedItem, baseItem)) {
+      if (incomingItem !== undefined) merged.push(clonePlainValue(incomingItem));
+    } else {
+      return null;
+    }
+  }
+  return merged;
+};
+
+/**
+ * Detects active (non-tombstoned) movements sharing a `movementProvenance.lineageId`
+ * across more than one movement classification (`discharge`, `transfer`, `cma`).
+ *
+ * @param {JsonRecord | null | undefined} record
+ * @returns {Array<{ lineageId: string, classifications: string[], movementIds: string[] }>}
+ */
+const findActiveMovementLineageConflicts = record => {
+  /** @type {Map<string, Array<{ classification: string, movementId: string }>>} */
+  const activeByLineage = new Map();
+
+  for (const [key, classification] of Object.entries(MOVEMENT_CLASSIFICATION_BY_KEY)) {
+    const rawList = record?.[key];
+    const movements = Array.isArray(rawList) ? rawList : [];
+    for (const item of movements) {
+      if (!isPlainObject(item)) continue;
+      if (String(item.deletedAt || '').trim()) continue;
+      const provenance = isPlainObject(item.movementProvenance) ? item.movementProvenance : null;
+      const lineageId = String(provenance?.lineageId || '').trim();
+      if (!lineageId) continue;
+      const entries = activeByLineage.get(lineageId) || [];
+      entries.push({
+        classification,
+        movementId: String(item.id || '').trim(),
+      });
+      activeByLineage.set(lineageId, entries);
+    }
+  }
+
+  /** @type {Array<{ lineageId: string, classifications: string[], movementIds: string[] }>} */
+  const conflicts = [];
+  for (const [lineageId, entries] of activeByLineage.entries()) {
+    const classifications = [...new Set(entries.map(entry => entry.classification))];
+    if (classifications.length <= 1) continue;
+    conflicts.push({
+      lineageId,
+      classifications,
+      movementIds: entries.map(entry => entry.movementId).filter(Boolean),
+    });
+  }
+  return conflicts;
+};
+
+/**
+ * Reconciles a stale-base plain day-field patch against the current stored document using
+ * client-supplied `baseValues`. Disjoint edits and non-conflicting per-ID movement edits merge;
+ * conflicting edits to the same field or movement ID fail closed.
+ *
+ * @param {{
+ *   remoteData: JsonRecord,
+ *   patch: JsonRecord,
+ *   baseValues: JsonRecord,
+ * }} params
+ * @returns {
+ *   | { kind: 'apply', resolvedPatch: JsonRecord }
+ *   | { kind: 'conflict', path: string, reason: 'field_changed_elsewhere' | 'movement_lineage_conflict' }
+ * }
+ */
+const resolvePlainDayFieldPatch = ({ remoteData, patch, baseValues }) => {
+  /** @type {JsonRecord} */
+  const resolvedPatch = { ...patch };
+  let mergedMovement = false;
+
+  for (const [path, incomingValue] of Object.entries(patch)) {
+    const storedValue = readValueAtPath(remoteData, path);
+    const hasBaseEntry = Object.prototype.hasOwnProperty.call(baseValues, path);
+    const baseValue = hasBaseEntry ? baseValues[path] : undefined;
+
+    if (
+      hasSameComparableValue(storedValue, incomingValue) ||
+      (hasBaseEntry && matchesBaseValue(storedValue, baseValue, path))
+    ) {
+      continue;
+    }
+
+    if (MOVEMENT_FIELDS.has(path) && hasBaseEntry) {
+      const mergedList = reconcileMovementListThreeWay(baseValue, storedValue, incomingValue);
+      if (!mergedList) {
+        return { kind: 'conflict', path, reason: 'field_changed_elsewhere' };
+      }
+      resolvedPatch[path] = mergedList;
+      mergedMovement = true;
+      continue;
+    }
+
+    return { kind: 'conflict', path, reason: 'field_changed_elsewhere' };
+  }
+
+  if (mergedMovement) {
+    const projected = {
+      discharges: Object.prototype.hasOwnProperty.call(resolvedPatch, 'discharges')
+        ? resolvedPatch.discharges
+        : remoteData.discharges,
+      transfers: Object.prototype.hasOwnProperty.call(resolvedPatch, 'transfers')
+        ? resolvedPatch.transfers
+        : remoteData.transfers,
+      cma: Object.prototype.hasOwnProperty.call(resolvedPatch, 'cma')
+        ? resolvedPatch.cma
+        : remoteData.cma,
+    };
+    if (findActiveMovementLineageConflicts(projected).length > 0) {
+      return { kind: 'conflict', path: 'movements', reason: 'movement_lineage_conflict' };
+    }
+  }
+
+  return { kind: 'apply', resolvedPatch };
+};
+
+module.exports = {
+  MOVEMENT_FIELDS,
+  STAFFING_PATH,
+  findActiveMovementLineageConflicts,
+  hasSameComparableValue,
+  hasSameValuesAtPaths,
+  isBedTreePath,
+  isMovementReclassificationPatch,
+  isMovementRootPath,
+  isPlainDayFieldPatch,
+  isStaffingPatchPath,
+  reconcileMovementListThreeWay,
+  resolvePlainDayFieldPatch,
+};
