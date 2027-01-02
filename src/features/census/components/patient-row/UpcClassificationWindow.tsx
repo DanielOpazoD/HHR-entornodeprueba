@@ -5,10 +5,13 @@ import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions'
 import { useDailyRecordBeds } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import type { PatientData } from '@/types/domain/patient';
 import type { UpcChecklistAuditActor, UpcRoundEvaluation } from '@/domain/upc/upcContracts';
+import { resolveUpcClassification } from '@/domain/upc/upcClassification';
 import { resolveUpcEpisodeIdentity } from '@/domain/upc/upcRoundSubject';
 import { useSingleFlightAsyncCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
-import { UpcBedCriteriaDraftPanel } from './UpcBedCriteriaDraftPanel';
+import { UpcChecklistPanel } from './UpcChecklistPanel';
+import { UpcEvaluationHistoryPanel } from './UpcEvaluationHistoryPanel';
 import { UpcClassificationRowItem } from './UpcClassificationRowItem';
 import {
   buildUpcClassificationRows,
@@ -19,6 +22,52 @@ import {
   type UpcClassificationRow,
   type UpcRowDraft,
 } from './upcClassificationWindowModel';
+
+interface UpcBedCriteriaDraftPanelProps {
+  row: UpcClassificationRow;
+  patient: PatientData;
+  criteria: { uci: string[]; uti: string[] };
+  readOnly: boolean;
+  saving?: boolean;
+  date: string;
+  onToggleUci: (id: string) => void;
+  onToggleUti: (id: string) => void;
+}
+
+/**
+ * Criteria editor of the day panel: the same checklist and history as the census, but the draft
+ * lives in the window and is signed once with «Confirmar cambios» — no nurse field or per-bed save.
+ */
+export const UpcBedCriteriaDraftPanel: React.FC<UpcBedCriteriaDraftPanelProps> = ({
+  row,
+  patient,
+  criteria,
+  readOnly,
+  saving = false,
+  date,
+  onToggleUci,
+  onToggleUti,
+}) => {
+  const uci = new Set(criteria.uci);
+  const uti = new Set(criteria.uti);
+
+  return (
+    <UpcChecklistPanel
+      bedId={row.bedName}
+      readOnly={readOnly}
+      saving={saving}
+      draftUci={uci}
+      draftUti={uti}
+      draftClassification={resolveUpcClassification({ uciCriteria: uci, utiCriteria: uti })}
+      hasDraftCriteria={uci.size > 0 || uti.size > 0}
+      uciAllowed={row.uciAllowed}
+      onToggleUci={onToggleUci}
+      onToggleUti={onToggleUti}
+      embedded
+      historyContent={<UpcEvaluationHistoryPanel patient={patient} date={date} />}
+    />
+  );
+};
 
 interface UpcClassificationWindowProps {
   currentDateString: string;

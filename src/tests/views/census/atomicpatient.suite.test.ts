@@ -1,5 +1,5 @@
 import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
-import { validateBedManagerReason } from '@/features/census/controllers/bedManagerModalController';
+import { validateBedManagerReason } from '@/features/census/components/BedBlockReasonEditor';
 import {
   buildDischargeErrorNotification,
   buildMoveOrCopyErrorNotification,

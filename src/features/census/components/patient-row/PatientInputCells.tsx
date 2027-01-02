@@ -10,7 +10,7 @@ import { useDailyRecordStability } from '@/context/DailyRecordContext';
 import {
   resolvePatientInputCellsLock,
   resolvePatientRutValidationError,
-} from '@/features/census/controllers/patientInputCellsController';
+} from '@/features/census/controllers/patientRowInputController';
 import {
   PatientInputClinicalSection,
   PatientInputFlagsSection,
@@ -18,7 +18,7 @@ import {
   PatientInputIdentitySection,
   PatientInputStatusSection,
 } from '@/features/census/components/patient-row/PatientInputCellSections';
-import type { PatientInputSectionSharedProps } from '@/features/census/components/patient-row/patientInputSectionContracts';
+import type { PatientInputSectionSharedProps } from '@/features/census/components/patient-row/inputCellTypes';
 import type { PatientInputCellsProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { PatientClinicalAccess } from '@/features/census/components/patient-row/PatientClinicalAccess';

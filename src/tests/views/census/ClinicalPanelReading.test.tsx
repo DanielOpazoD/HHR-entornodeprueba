@@ -10,11 +10,13 @@ import {
   IndicationDayCard,
 } from '@/features/census/components/patient-row/ClinicalPanelSections';
 import { ClinicalPanelHeading } from '@/features/census/components/patient-row/ClinicalPanelHeading';
-import { ClinicalPanelProfessionTabs } from '@/features/census/components/patient-row/ClinicalPanelProfessionTabs';
+import {
+  ClinicalPanelPrescriptionButton,
+  ClinicalPanelProfessionTabs,
+} from '@/features/census/components/patient-row/ClinicalPanelDrawerControls';
 import { ClinicalPanelUnavailable } from '@/features/census/components/patient-row/ClinicalPanelUnavailable';
 import { ClinicalPanelAntecedents } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
 import { ClinicalAntecedentDau } from '@/features/census/components/patient-row/ClinicalAntecedentDau';
-import { ClinicalPanelPrescriptionButton } from '@/features/census/components/patient-row/ClinicalPanelPrescriptionButton';
 import { PatientDocumentManagerButton } from '@/features/census/components/patient-row/PatientDocumentManagerButton';
 
 const { requestClinicalAction } = vi.hoisted(() => ({ requestClinicalAction: vi.fn() }));

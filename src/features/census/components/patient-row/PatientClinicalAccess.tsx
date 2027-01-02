@@ -9,7 +9,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 
 import { buildClinicalPanelKey } from '@/features/census/controllers/clinicalPanelNavigationController';
-import { resolvePatientClinicalTopics } from '@/features/census/controllers/patientClinicalTopicsController';
+import { resolvePatientClinicalTopics } from '@/features/census/controllers/clinicalExplorerController';
 import type { PatientClinicalAccessProps } from './patientRowContracts';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
 import { useActiveFeature } from '@/hooks/useActiveFeature';
@@ -21,9 +21,8 @@ import {
   PatientClinicalTopicSurfaces,
   usePatientClinicalTopicSurface,
 } from './PatientClinicalTopicSurfaces';
-import { CLINICAL_ACCESS_ICON_SRC } from './patientClinicalAccessIcons';
-import { preloadClinicalPanel } from './ClinicalPanelTrigger';
-import { openClinicalPanel } from './useActiveClinicalPanel';
+import { CLINICAL_ACCESS_ICON_SRC } from './clinicalAccessRadialGeometry';
+import { openClinicalPanel, preloadClinicalPanel } from './ClinicalPanelTrigger';
 
 /** The page nurses open for a patient in Eloísa: the episode in Ficha Médico's nurse list. */
 const buildEloisaNurseEncounterUrl = (episode: string): string =>

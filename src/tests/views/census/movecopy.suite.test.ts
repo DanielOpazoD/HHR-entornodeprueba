@@ -7,7 +7,7 @@ import {
   resolveMoveCopyBedOptions,
   resolveMoveCopySourceBedName,
 } from '@/features/census/components/movements/moveCopyModalController';
-import { resolveNameInputState } from '@/features/census/components/patient-row/nameInputController';
+import { resolveNameInputState } from '@/features/census/controllers/patientRowInputController';
 import {
   CLINICAL_ACTIONS,
   getVisibleUtilityActions,

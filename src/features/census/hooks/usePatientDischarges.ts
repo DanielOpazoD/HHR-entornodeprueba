@@ -11,7 +11,7 @@ import {
   resolveDeleteDischargeMovement,
   resolveUpdateDischargeMovement,
 } from '@/features/census/controllers/patientMovementMutationController';
-import { resolveApplyUndoDischargeRecord } from '@/features/census/controllers/patientMovementUndoMutationController';
+import { resolveApplyUndoDischargeRecord } from '@/features/census/controllers/patientMovementUndoController';
 import {
   patientMovementBrowserRuntime,
   type PatientMovementRuntime,

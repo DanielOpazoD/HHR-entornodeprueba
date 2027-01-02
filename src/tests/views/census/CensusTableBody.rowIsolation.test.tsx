@@ -46,7 +46,7 @@ vi.mock('@/features/census/components/EmptyBedRow', async () => {
 vi.mock('@/features/census/components/PatientRow', async () => {
   const { createElement, memo } = await import('react');
   const { usePatientRowBedConfigActions } =
-    await import('@/features/census/components/patient-row/usePatientRowBedConfigActions');
+    await import('@/features/census/components/patient-row/usePatientRowModel');
   return {
     PatientRow: memo(({ bed, data, getRecordLastUpdated }: PatientRowProps) => {
       const { removeClinicalCrib } = usePatientRowBedConfigActions({

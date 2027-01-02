@@ -15,7 +15,7 @@ import type {
   PatientInputFlagsSectionBindings,
   PatientInputFlowSectionBindings,
   PatientInputIdentitySectionBindings,
-} from '@/features/census/components/patient-row/patientInputSectionContracts';
+} from '@/features/census/components/patient-row/inputCellTypes';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 /**

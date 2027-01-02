@@ -1,14 +1,14 @@
 import type {
   PatientActionMenuIndicators,
-  PatientRowProps,
-} from '@/features/census/components/patient-row/patientRowContracts';
-import type {
   PatientRowBindings,
+  PatientRowProps,
   PatientRowRuntime,
-} from '@/features/census/components/patient-row/patientRowRuntimeContracts';
-import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
+} from '@/features/census/components/patient-row/patientRowContracts';
 import { resolvePatientRowIndicators } from '@/features/census/controllers/patientRowIndicatorsController';
-import { buildPatientMainRowViewState } from '@/features/census/controllers/patientRowMainViewController';
+import {
+  buildPatientMainRowViewState,
+  resolvePatientRowCapabilities,
+} from '@/features/census/controllers/patientRowMainViewController';
 import { canSetArbitraryAdmissionDate } from '@/shared/access/operationalAccessPolicy';
 
 type PatientRowBindingsInput = Omit<PatientRowProps, 'onAction' | 'getRecordLastUpdated'> & {

@@ -1,4 +1,7 @@
-import { buildPatientRowSaveScopeKey } from '@/features/census/controllers/patientRowInputController';
+import {
+  buildPatientRowSaveScopeKey,
+  resolveNameInputState,
+} from '@/features/census/controllers/patientRowInputController';
 /**
  * PatientIdentityCell - Celda única de identidad del paciente (rediseño censo 2026)
  *
@@ -38,7 +41,6 @@ import {
   handleExamOrderNameMouseDown,
   useIsExamOrderPatientSelected,
 } from '../exam-orders/examOrderSelectionStore';
-import { resolveNameInputState } from './nameInputController';
 import { SpecialtyChip } from './SpecialtyChip';
 import type { BaseCellProps, DebouncedTextHandler, PatientRowSaveResult } from './inputCellTypes';
 import type { PatientRowPatientPatch } from './patientRowContracts';

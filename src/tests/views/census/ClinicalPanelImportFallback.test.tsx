@@ -18,7 +18,7 @@ vi.mock('@/features/census/components/patient-row/ClinicalPanelDrawer', async ()
 });
 
 import { ClinicalPanelTrigger } from '@/features/census/components/patient-row/ClinicalPanelTrigger';
-import { CLINICAL_PANEL_WIDE_STORAGE_KEY } from '@/features/census/components/patient-row/clinicalPanelWidthPreference';
+import { CLINICAL_PANEL_WIDE_STORAGE_KEY } from '@/features/census/components/patient-row/ClinicalPanelHeading';
 import { FichaAccess } from '@/tests/views/census/clinicalPanelFichaAccess';
 
 describe('clinical panel deferred import', () => {

@@ -25,7 +25,7 @@ import {
   useClinicalDerivedDayRevision,
   useClinicalDerivedEpisodeGeneration,
 } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
-import type { PatientInputFlowSectionBindings } from '@/features/census/components/patient-row/patientInputSectionContracts';
+import type { PatientInputFlowSectionBindings } from '@/features/census/components/patient-row/inputCellTypes';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { splitEpisode } from '@/tests/factories/splitEpisode';
 // Warm the lazy modal and the read path so a loaded machine does not time the window out.

@@ -4,7 +4,7 @@ import { PatientRow } from '@/features/census/components/PatientRow';
 import {
   firstBottomMenuIndex,
   injectPendingClinicalCribCreateRows,
-} from '@/features/census/controllers/censusTableBodyController';
+} from '@/features/census/controllers/censusTableViewController';
 import type { CensusTableBodyProps } from '@/features/census/types/censusTableComponentContracts';
 import {
   usePendingClinicalCribCreates,

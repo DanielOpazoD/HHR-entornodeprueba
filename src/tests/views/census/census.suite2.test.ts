@@ -1,6 +1,7 @@
 import {
   buildDeleteCmaDialog,
   buildRestoreCmaDialog,
+  buildUndoCmaPatch,
   executeDeleteCmaController,
   executeUndoCmaController,
   NO_ORIGINAL_DATA_DIALOG,
@@ -14,7 +15,6 @@ import {
   CMA_TABLE_HEADERS,
   resolveCmaUndoButtonTitle,
 } from '@/features/census/controllers/censusMovementTableHeaders';
-import { buildUndoCmaPatch } from '@/features/census/controllers/cmaUndoPatchUseCase';
 import {
   buildCopyUnlockDescription,
   formatCopyUnlockCountdown,

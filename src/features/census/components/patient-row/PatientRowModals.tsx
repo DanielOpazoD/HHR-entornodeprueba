@@ -4,7 +4,7 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {
   resolvePatientRowDemographicsBinding,
   resolvePatientRowModalMountState,
-} from '@/features/census/controllers/patientRowModalRenderController';
+} from '@/features/census/controllers/patientRowMainViewController';
 import type { PatientRowModalsProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { hasMeaningfulDemographicSubset } from '@/features/census/components/demographics/utils';
 import { resolveExamRequestPatientIdentity } from '@/features/census/components/exam-request/examRequestPatientIdentity';

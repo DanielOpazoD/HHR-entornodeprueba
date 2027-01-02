@@ -2,7 +2,7 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import {
   resolvePatientInputCellsLock,
   resolvePatientRutValidationError,
-} from '@/features/census/controllers/patientInputCellsController';
+} from '@/features/census/controllers/patientRowInputController';
 import {
   resolveDeleteDischargeMovement,
   resolveDeleteTransferMovement,

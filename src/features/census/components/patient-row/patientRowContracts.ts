@@ -10,7 +10,10 @@ import type {
   MainPatientInputChangeHandlers,
   PatientInputChangeHandlers,
 } from '@/features/census/components/patient-row/inputCellTypes';
-import type { PatientMainRowViewState } from '@/features/census/controllers/patientRowMainViewController';
+import type {
+  PatientMainRowViewState,
+  PatientRowDerivedState,
+} from '@/features/census/controllers/patientRowMainViewController';
 
 /**
  * Owner contract for the patient-row subfeature.
@@ -252,4 +255,63 @@ export interface PatientRowProps {
   style?: CSSProperties;
   isPendingClear?: boolean;
   clinicalDocumentCount?: number;
+}
+
+export interface PatientRowUiState {
+  showDemographics: boolean;
+  showClinicalDocuments: boolean;
+  showExamRequest: boolean;
+  showImagingRequest: boolean;
+  showHistory: boolean;
+  openDemographics: () => void;
+  closeDemographics: () => void;
+  openClinicalDocuments: () => void;
+  closeClinicalDocuments: () => void;
+  openExamRequest: () => void;
+  closeExamRequest: () => void;
+  openImagingRequest: () => void;
+  closeImagingRequest: () => void;
+  openHistory: () => void;
+  closeHistory: () => void;
+}
+
+export interface PatientRowBedConfigActions {
+  toggleBedMode: () => Promise<void>;
+  toggleCompanionCrib: () => Promise<void>;
+  toggleClinicalCrib: () => void;
+  removeClinicalCrib: () => Promise<void>;
+}
+
+export interface PatientRowBedTypeToggleHandlers {
+  readonly onToggleBedType: () => void;
+  readonly onUpdateClinicalCrib: (action: 'remove') => void;
+  readonly onUpdateBlockedReason?: (reason: string) => void;
+  readonly onUnblockBed?: () => void;
+}
+
+export interface PatientRowModalSavers {
+  readonly onSaveDemographics: (fields: Partial<PatientData>) => void;
+  readonly onSaveCribDemographics: (fields: Partial<PatientData>) => void;
+  readonly onRevertEmptyDemographics: () => void;
+}
+
+export interface PatientRowInputHandlers {
+  readonly mainInputChangeHandlers: MainPatientInputChangeHandlers;
+  readonly cribInputChangeHandlers: ClinicalCribInputChangeHandlers;
+}
+
+export interface PatientRowRuntime {
+  readonly bedTypeToggles: PatientRowBedTypeToggleHandlers;
+  readonly rowState: PatientRowDerivedState;
+  readonly uiState: PatientRowUiState;
+  readonly handlers: PatientRowInputHandlers;
+  readonly modalSavers: PatientRowModalSavers;
+  readonly bedConfigActions: PatientRowBedConfigActions;
+  readonly handleAction: (action: PatientRowAction) => void;
+}
+
+export interface PatientRowBindings {
+  readonly mainRowProps: PatientMainRowViewProps;
+  readonly subRowProps: PatientSubRowViewProps;
+  readonly modalsProps: PatientRowModalsProps;
 }

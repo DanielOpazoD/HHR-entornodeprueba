@@ -10,7 +10,7 @@ import {
   buildRegisterContentProps,
   resolveCensusDayView,
   resolveCensusViewBranch,
-} from '@/features/census/controllers/censusViewController';
+} from '@/features/census/controllers/censusOperationalStateController';
 import { readPostDeployRecentRecordRefreshMarker } from '@/services/config/postDeployRecentRecordRefresh';
 import type { RenderCensusMedicalHandoffAction } from '../types/censusMedicalHandoffAction';
 

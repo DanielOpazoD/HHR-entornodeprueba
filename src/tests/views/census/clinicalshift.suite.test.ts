@@ -20,7 +20,7 @@ import {
   resolveDeliveryRouteTitle,
   resolveHasPersistedDeliveryRoute,
 } from '@/features/census/controllers/deliveryRoutePopoverController';
-import { getUndoMovementErrorMessage } from '@/features/census/controllers/patientMovementUndoErrorPresentation';
+import { getUndoMovementErrorMessage } from '@/features/census/controllers/patientMovementUndoController';
 import {
   buildDefaultFugaAutomaticMessage,
   normalizeRecipientList,

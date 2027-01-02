@@ -1,7 +1,7 @@
 import type {
   OverlayAnchorRect,
   VerticalPlacementPosition,
-} from '@/features/census/controllers/clinicalInitialBlockEditorPosition';
+} from '@/features/census/controllers/clinicalInitialBlockEditorController';
 
 export type DeviceMenuPosition = VerticalPlacementPosition;
 

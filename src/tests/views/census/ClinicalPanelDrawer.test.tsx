@@ -42,7 +42,7 @@ vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => {
 import { panelResult } from './clinicalPanelDrawer.fixture';
 
 import { ClinicalPanelDrawer } from '@/features/census/components/patient-row/ClinicalPanelDrawer';
-import { CLINICAL_PANEL_WIDE_STORAGE_KEY } from '@/features/census/components/patient-row/clinicalPanelWidthPreference';
+import { CLINICAL_PANEL_WIDE_STORAGE_KEY } from '@/features/census/components/patient-row/ClinicalPanelHeading';
 import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
 const ui = createCensusTestUIValue({ success: mocks.success, error: mocks.error });

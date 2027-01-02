@@ -1,7 +1,7 @@
 import {
   resolveApplyUndoDischargeRecord,
   resolveApplyUndoTransferRecord,
-} from '@/features/census/controllers/patientMovementUndoMutationController';
+} from '@/features/census/controllers/patientMovementUndoController';
 import { buildPatientActionSectionBinding } from '@/features/census/controllers/patientRowActionSectionBindingsController';
 
 import { DataFactory } from '@/tests/factories/DataFactory';

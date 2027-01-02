@@ -9,10 +9,6 @@ import { formatRut, hasNonRutLetter, isValidRut } from '@/utils/rutUtils';
 import { buildClearPatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
 import {
-  buildUndoCmaPatch,
-  resolveUndoCmaTargetError,
-} from '@/features/census/controllers/cmaUndoPatchUseCase';
-import {
   patientMovementBrowserRuntime,
   type PatientMovementRuntime,
 } from '@/features/census/controllers/patientMovementRuntimeController';
@@ -21,7 +17,11 @@ import {
   convertCmaToHomeDischargeRecord,
   convertCmaToTransferRecord,
 } from '@/features/census/controllers/movementTypeConversionPolicy';
-import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/censusCmaController';
+import {
+  buildCmaEpisodeMovementFields,
+  buildUndoCmaPatch,
+  resolveUndoCmaTargetError,
+} from '@/features/census/controllers/censusCmaController';
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { patientMovementRuntimeLogger } from '@/hooks/hookLoggers';
 import { usePatientMovementAudit } from '@/features/census/hooks/usePatientMovementAudit';

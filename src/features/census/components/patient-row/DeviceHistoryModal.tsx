@@ -3,13 +3,61 @@
  * Detailed history management for medical devices (VVP, CUP, CVC, etc.)
  */
 
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { Calendar, MapPin, History, AlertCircle, Trash2 } from 'lucide-react';
 import type { DeviceInstance, DeviceDetails } from '@/types/domain/devices';
 import { BaseModal as Modal } from '@/components/shared/BaseModal';
 import clsx from 'clsx';
-import { useDeviceHistoryEditor } from '@/features/census/components/patient-row/useDeviceHistoryEditor';
-import type { DeviceHistoryOwner } from '@/features/census/controllers/deviceHistoryController';
+import {
+  buildDeviceHistoryTimestamp,
+  buildInitialDeviceHistory,
+  removeDeviceHistoryRecord,
+  updateDeviceHistoryRecord,
+  type DeviceHistoryOwner,
+} from '@/features/census/controllers/deviceHistoryController';
+
+interface UseDeviceHistoryEditorParams {
+  history: DeviceInstance[];
+  currentDevices: string[];
+  deviceDetails: DeviceDetails;
+  owner?: DeviceHistoryOwner;
+  createId?: () => string;
+  now?: Date;
+}
+
+export const useDeviceHistoryEditor = ({
+  history,
+  currentDevices,
+  deviceDetails,
+  owner,
+  createId = () => crypto.randomUUID(),
+  now = new Date(),
+}: UseDeviceHistoryEditorParams) => {
+  const [localHistory, setLocalHistory] = useState<DeviceInstance[]>(() =>
+    buildInitialDeviceHistory({
+      history,
+      currentDevices,
+      deviceDetails,
+      owner,
+      timestamp: buildDeviceHistoryTimestamp({ now }),
+      createId,
+    })
+  );
+
+  const deleteRecord = useCallback((id: string) => {
+    setLocalHistory(prev => removeDeviceHistoryRecord(prev, id));
+  }, []);
+
+  const updateRecord = useCallback((id: string, updates: Partial<DeviceInstance>) => {
+    setLocalHistory(prev => updateDeviceHistoryRecord({ history: prev, id, updates }));
+  }, []);
+
+  return {
+    localHistory,
+    deleteRecord,
+    updateRecord,
+  };
+};
 
 interface DeviceHistoryModalProps {
   patientName: string;

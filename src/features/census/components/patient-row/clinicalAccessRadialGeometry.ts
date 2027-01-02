@@ -3,6 +3,14 @@
  * in a viewBox centred on 0,0. Angles are in degrees, clockwise from the right, as in SVG.
  */
 
+import rongorongoIcon from '@/assets/Rongorongo.png';
+
+/**
+ * The «Accesos» column's only Rapa Nui figure: a rongorongo tablet is the row's button and the
+ * clinical explorer at the centre of its ring. The topics around it keep the census's usual icons.
+ */
+export const CLINICAL_ACCESS_ICON_SRC = rongorongoIcon;
+
 export type ClinicalAccessSector = 'ficha' | 'laboratory' | 'imaging' | 'documents';
 
 export const RADIAL_VIEW_RADIUS = 92;

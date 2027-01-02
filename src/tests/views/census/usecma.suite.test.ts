@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { DISCHARGE_TYPE_OTHER } from '@/constants/clinicalMovementConstants';
 import { useDischargeModalForm } from '@/features/census/components/movements/useDischargeModalForm';
-import { useDeliveryRoutePopoverState } from '@/features/census/components/patient-row/useDeliveryRoutePopoverState';
-import { useDeviceHistoryEditor } from '@/features/census/components/patient-row/useDeviceHistoryEditor';
+import { useDeliveryRoutePopoverState } from '@/features/census/components/patient-row/DeliveryRoutePopover';
+import { useDeviceHistoryEditor } from '@/features/census/components/patient-row/DeviceHistoryModal';
 import { MOVEMENT_DATE_INVALID_ERROR } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActions';
 import { useConfirmedMovementAction } from '@/features/census/hooks/useConfirmedMovementAction';

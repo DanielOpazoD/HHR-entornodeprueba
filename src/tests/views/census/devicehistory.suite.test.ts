@@ -14,7 +14,7 @@ import {
   mapDischargeValidationErrors,
   shouldShowBabyStatus,
   shouldShowMotherStatus,
-} from '@/features/census/controllers/dischargeModalController';
+} from '@/features/census/components/movements/useDischargeModalForm';
 import {
   cleanInvalidEpisodeFromPreviousDay,
   describePreviousDayCleanup,
@@ -23,7 +23,7 @@ import {
   clearModalFieldErrors,
   hasModalFieldErrors,
   submitModalForm,
-} from '@/features/census/controllers/modalFormController';
+} from '@/features/census/hooks/useModalFormFlow';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DeviceDetails, DeviceInstance } from '@/types/domain/devices';

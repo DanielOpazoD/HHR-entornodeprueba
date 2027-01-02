@@ -4,11 +4,10 @@ import { buildPatientRowSaveScopeKey } from '@/features/census/controllers/patie
 import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import { DiagnosisCodeBadge } from './DiagnosisCodeBadge';
+import { DiagnosisCodeBadge } from './DiagnosisInput';
 import { Settings2, X } from 'lucide-react';
 
 import type { PatientInputChangeHandlers } from '@/features/census/components/patient-row/inputCellTypes';
-import { useObstetricPopover } from './useObstetricPopover';
 import {
   buildGinecobstetriciaTypePatch,
   isGinecobstetriciaSpecialty,
@@ -18,7 +17,7 @@ import {
 } from '@/shared/census/ginecobstetriciaClassification';
 import { ClinicalInitialBlockEditor } from './ClinicalInitialBlockEditor';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
-import { DeliveryRoutePopover } from './DeliveryRoutePopover';
+import { DeliveryRoutePopover, useObstetricPopover } from './DeliveryRoutePopover';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface ClinicalInitialBlockCellsProps {

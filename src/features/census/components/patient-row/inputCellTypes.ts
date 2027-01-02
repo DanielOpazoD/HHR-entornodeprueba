@@ -90,3 +90,38 @@ export interface ClinicalCribInputChangeHandlers extends Omit<
 > {
   multiple: (fields: PatientRowPatientPatch) => PatientRowSaveResult;
 }
+
+export interface PatientInputSectionSharedProps {
+  readonly data: PatientData;
+  readonly currentDateString: string;
+  readonly isNewAdmission?: boolean;
+  readonly isSubRow: boolean;
+  readonly isEmpty: boolean;
+  readonly isLocked: boolean;
+  readonly clinicalEditingDisabled?: boolean;
+}
+
+export interface PatientInputIdentitySectionBindings {
+  readonly shared: PatientInputSectionSharedProps;
+  readonly hasRutError: boolean;
+  readonly handleDebouncedText: DebouncedTextHandler;
+  readonly onDemo: () => void;
+  readonly onChange: PatientInputChangeHandlers;
+}
+
+export interface PatientInputClinicalSectionBindings {
+  readonly shared: PatientInputSectionSharedProps;
+  readonly handleDebouncedText: DebouncedTextHandler;
+  readonly onChange: PatientInputChangeHandlers;
+}
+
+export interface PatientInputFlowSectionBindings {
+  readonly shared: PatientInputSectionSharedProps;
+  readonly handleDebouncedText: DebouncedTextHandler;
+  readonly onChange: PatientInputChangeHandlers;
+}
+
+export interface PatientInputFlagsSectionBindings {
+  readonly shared: PatientInputSectionSharedProps;
+  readonly onChange: PatientInputChangeHandlers;
+}

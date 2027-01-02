@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { BedType } from '@/types/domain/beds';
 import { type BedDefinition } from '@/types/domain/beds';
-import { listCensusExamRequestCandidates } from '@/features/census/controllers/censusExamRequestController';
+import { listCensusExamRequestCandidates } from '@/features/census/components/exam-request/examRequestPatientIdentity';
 
 const bed = (id: string): BedDefinition => ({ id, name: id, type: BedType.UTI, isCuna: false });
 
