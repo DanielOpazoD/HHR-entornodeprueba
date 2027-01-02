@@ -10,6 +10,18 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 
+export class BackupImportLocalCopyStaleError extends Error {
+  readonly committedDates: string[];
+
+  constructor(committedDates: string[], cause?: unknown) {
+    super('El respaldo quedó guardado en el servidor, pero no se pudo actualizar la copia local.', {
+      cause,
+    });
+    this.name = 'BackupImportLocalCopyStaleError';
+    this.committedDates = committedDates;
+  }
+}
+
 /** Online-first backup import: locks affected dates and saves each record directly via server authority. */
 export const saveBackupImport = async (records: DailyRecord[], sourceDates: string[]) => {
   await ensureDbReady();
@@ -54,13 +66,15 @@ export const saveBackupImport = async (records: DailyRecord[], sourceDates: stri
           .slice(i)
           .map(remaining => remaining.date)
           .filter(remainingDate => !committedSet.has(remainingDate));
-        if (committedDates.length === 0 || remainingFailedDates.length === 0) {
+        if (committedDates.length === 0) {
           throw error;
+        }
+        if (remainingFailedDates.length === 0) {
+          throw new BackupImportLocalCopyStaleError(committedDates, error);
         }
         return remainingFailedDates;
       }
     }
-    check();
     return [];
   };
   return lock(0);

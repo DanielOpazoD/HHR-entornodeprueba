@@ -54,8 +54,9 @@ describe('saveBackupImport', () => {
   it('stops when the write left no local copy', async () => {
     mocks.saveDetailed.mockResolvedValue(confirmedResult(false));
 
-    await expect(saveBackupImport([day], [DATE])).rejects.toThrow(
-      'No fue posible guardar el respaldo.'
-    );
+    await expect(saveBackupImport([day], [DATE])).rejects.toMatchObject({
+      name: 'BackupImportLocalCopyStaleError',
+      committedDates: [DATE],
+    });
   });
 });

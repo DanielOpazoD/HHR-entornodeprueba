@@ -1,4 +1,7 @@
-import { saveBackupImport } from '@/services/repositories/dailyRecordBackupImportWriteService';
+import {
+  BackupImportLocalCopyStaleError,
+  saveBackupImport,
+} from '@/services/repositories/dailyRecordBackupImportWriteService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRecordForDateStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { hasStructuralRepairs, parseDailyRecordWithDefaultsReport } from '@/schemas/zodSchemas';
@@ -105,10 +108,31 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
       return restore.record;
     });
 
-    const pendingDates = await saveBackupImport(
-      restoredRecords,
-      Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
-    );
+    let pendingDates: string[];
+    try {
+      pendingDates = await saveBackupImport(
+        restoredRecords,
+        Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
+      );
+    } catch (error) {
+      if (error instanceof BackupImportLocalCopyStaleError) {
+        const committedSet = new Set(error.committedDates);
+        const committedIncompleteDates = clinicalDerivedIncompleteDates.filter(date =>
+          committedSet.has(date)
+        );
+        return {
+          success: true,
+          outcome: 'partial',
+          importedCount: error.committedDates.length,
+          repairedCount: error.committedDates.filter(date => repairedDates.has(date)).length,
+          skippedEntries,
+          ...(committedIncompleteDates.length > 0
+            ? { clinicalDerivedIncompleteDates: committedIncompleteDates }
+            : {}),
+        };
+      }
+      throw error;
+    }
     const pendingDateSet = new Set(pendingDates);
     const committedRecords = acceptedRecords.filter(record => !pendingDateSet.has(record.date));
     const committedRepairedCount = committedRecords.filter(record =>

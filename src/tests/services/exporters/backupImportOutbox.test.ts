@@ -165,6 +165,22 @@ describe('online-first JSON backup import', () => {
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
+  it('reports partial import with server-committed count when local cache mirror fails after confirmation', async () => {
+    vi.spyOn(hospitalDB.dailyRecords, 'put').mockRejectedValueOnce(
+      new DOMException('synthetic quota', 'QuotaExceededError')
+    );
+
+    const result = await importDataJSONDetailed(toFile([makeDay(dates[0])]));
+
+    expect(result).toMatchObject({
+      success: true,
+      outcome: 'partial',
+      importedCount: 1,
+      skippedEntries: [],
+    });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
   it('skips an older non-split backup entry when the local day already uses clinicalDerivedLayout', async () => {
     const splitLocal = makeDay(dates[0], {
       lastUpdated: `${dates[0]}T15:00:00.000Z`,
