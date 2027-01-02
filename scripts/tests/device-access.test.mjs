@@ -124,6 +124,11 @@ test('an enrolled key remains pending until approval and each challenge works on
   const enrollment = await call(start);
   assert.equal(enrollment.register, true);
   await assert.rejects(call({ action: 'register', challenge: 'wrong', ...key }));
+  delete record.enrollmentExpiresAt;
+  await assert.rejects(
+    call({ action: 'register', challenge: enrollment.options.challenge, ...key })
+  );
+  record.enrollmentExpiresAt = expiry;
   await call({ action: 'register', challenge: enrollment.options.challenge, ...key });
   assert.equal(grant, undefined);
   await assert.rejects(call(start));

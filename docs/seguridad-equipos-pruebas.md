@@ -2,6 +2,10 @@
 
 El sistema vincula la cuenta de Firebase, una salida IP autorizada y una credencial WebAuthn ES256. La clave privada permanece en el autenticador. La autorización se obtiene al iniciar o restaurar sesión. El permiso dura hasta 30 minutos y se limita a la vigencia de ambos registros. Al vencer, volver a verificar el equipo mediante un nuevo ingreso o recarga. Se conserva un único inicio activo por UID.
 
+## Integración con el control apagado
+
+Dejar `VITE_HHR_DEVICE_ACCESS` sin definir o en `false`, y `deviceMode` ausente o en `off`. Sin `HHR_DEVICE_ORIGIN` el endpoint devuelve 403 y no requiere el secreto al desplegar. El acceso habitual no invoca WebAuthn. El flujo de GitHub usa la variable de repositorio `HHR_DEVICE_ORIGIN` durante el descubrimiento y despliegue de Functions. Preparar el secreto antes de definir el origen.
+
 ## Configuración previa
 
 1. Definir `HHR_DEVICE_ORIGIN` en Netlify Functions y Firebase Functions con el origen HTTPS exacto de pruebas, sin barra final. Usar únicamente el dominio institucional seleccionado para el piloto. No habilitar orígenes de preview.

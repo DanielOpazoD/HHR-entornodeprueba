@@ -163,6 +163,7 @@ async function authorizeDevice(services, envelope, origin) {
       const challenge = record.challenge;
       if (
         !challenge ||
+        !Number.isSafeInteger(challenge.expiresAt) ||
         challenge.expiresAt <= now ||
         challenge.authTime !== authTime ||
         challenge.ip !== ip
@@ -171,6 +172,7 @@ async function authorizeDevice(services, envelope, origin) {
       if (payload.action === 'register' && challenge.register) {
         if (
           record.pending ||
+          !Number.isSafeInteger(record.enrollmentExpiresAt) ||
           record.enrollmentExpiresAt <= now ||
           registered.length >= 10 ||
           payload.challenge !== challenge.value
@@ -212,14 +214,15 @@ function createDeviceAccess(services) {
   return onRequest(
     {
       region: 'southamerica-west1',
-      secrets: ['HHR_DEVICE_BRIDGE_SECRET'],
+      // A fresh installation can deploy without provisioning the optional bridge.
+      ...(process.env.HHR_DEVICE_ORIGIN ? { secrets: ['HHR_DEVICE_BRIDGE_SECRET'] } : {}),
       maxInstances: 5,
       timeoutSeconds: 20,
     },
     async (request, response) => {
       response.setHeader('Cache-Control', 'private, no-store');
       try {
-        if (request.method !== 'POST') return reject();
+        if (request.method !== 'POST' || !process.env.HHR_DEVICE_ORIGIN) return reject();
         const envelope = readEnvelope(
           request.rawBody,
           request.get('X-HHR-Signature') ?? '',

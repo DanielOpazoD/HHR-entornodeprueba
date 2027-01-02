@@ -142,6 +142,27 @@ describe('Firebase Functions cold-start boundary', () => {
     }
   );
 
+  it.each(['', 'https://pilot.example.test'])(
+    'binds the optional device secret only for a configured origin "%s"',
+    origin => {
+      const probe = `
+        const { deviceAccessSantiago } = require('./functions/index.js');
+        const secrets = deviceAccessSantiago.__endpoint.secretEnvironmentVariables ?? [];
+        process.stdout.write(JSON.stringify(secrets.map(entry => entry.key)));
+      `;
+      const output = execFileSync(process.execPath, ['-e', probe], {
+        env: {
+          ...process.env,
+          GCLOUD_PROJECT: 'demo-hhr-login',
+          FUNCTION_TARGET: 'deviceAccessSantiago',
+          HHR_DEVICE_ORIGIN: origin,
+        },
+        encoding: 'utf8',
+      });
+      expect(JSON.parse(output)).toEqual(origin ? ['HHR_DEVICE_BRIDGE_SECRET'] : []);
+    }
+  );
+
   it('resolves every discovered Cloud Function export individually via FUNCTION_TARGET', () => {
     const root = process.cwd();
     const probe = [
