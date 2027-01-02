@@ -54,9 +54,13 @@ export const renderRayenButton = (
   ui: React.ReactElement,
   options?: Omit<RenderOptions, 'queries'>
 ) => {
-  const Inner = options?.wrapper ?? React.Fragment;
+  const Inner = options?.wrapper as React.ComponentType<{ children?: React.ReactNode }> | undefined;
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(RayenDailyRecordWrapper, null, React.createElement(Inner, null, children));
+    React.createElement(
+      RayenDailyRecordWrapper,
+      null,
+      Inner ? React.createElement(Inner, null, children) : children
+    );
   return render(ui, { ...options, wrapper: Wrapper });
 };
 
