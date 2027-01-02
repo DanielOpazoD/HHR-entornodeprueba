@@ -68,11 +68,6 @@ export const readDiuresisDraft = (
   return { at, ml };
 };
 
-export const diuresisDayOf = ({ at }: Pick<FluidBalanceRecord, 'at'>): string => {
-  // clinical-clock-allow instant-calendar-slice: a balance hour is the hospital wall clock anchored in UTC.
-  return new Date(at).toISOString().slice(0, 10);
-};
-
 /**
  * Both origins in one list, oldest first. What Eloísa also has at the same minute and with the same
  * volume counts once; something close to it is counted and returned apart, for a person to decide.

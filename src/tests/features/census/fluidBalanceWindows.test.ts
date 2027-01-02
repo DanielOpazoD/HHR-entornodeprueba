@@ -257,6 +257,68 @@ describe('fluid balance windows', () => {
       expect(describeUrineRate(at('2026-03-10T13:30:00Z'), 70).perHour).toBe('—');
     });
 
+    describe('with entries added in HHR', () => {
+      const added = (when: string, ml: number): FluidBalanceRecord => ({
+        ...record(when, ml, 'Diuresis', 'out'),
+        manualId: when,
+      });
+      const row = (item: ReturnType<typeof closed>['stretches'][number]) => [
+        item.name,
+        item.urine,
+        describeUrineRate(item, null).perHour,
+        item.state,
+      ];
+
+      it('keeps the rate of what was read when a later one is added', () => {
+        const read = record('2026-03-10T09:00', 480, 'Diuresis', 'out');
+        const until = { period: 24 as const, readUntil: Date.parse('2026-03-10T12:00:00Z') };
+        expect(closed({ ...until, records: [read] }).stretches.map(row)).toEqual([
+          ['10-03 Día', 480, '120', 'partial'],
+        ]);
+        const windows = closed({ ...until, records: [read, added('2026-03-11T02:00', 300)] });
+        expect(windows.stretches.map(row)).toEqual([
+          ['10-03 Día', 480, '120', 'partial'],
+          ['10-03 Noche', 300, '—', 'unread'],
+        ]);
+        expect(windows).toMatchObject({ urine: 780, ratedUrine: 480, urineHours: 4 });
+      });
+
+      it('shows those before the days read, and tells unread stretches from empty ones', () => {
+        const windows = closed({
+          period: 'all',
+          admissionDate: '2026-02-20',
+          windowStart: '2026-03-08',
+          records: [
+            added('2026-03-05T10:00', 200),
+            record('2026-03-09T09:00', 600, 'Diuresis', 'out'),
+          ],
+        });
+        expect(windows).toMatchObject({ urine: 800, cut: true });
+        expect(
+          foldEmptyStretches(windows.stretches).map(line => [line.length, ...row(line[0]!)])
+        ).toEqual([
+          [1, '05-03 Día', 200, '—', 'unread'],
+          [4, '05-03 Noche', null, '—', 'unread'],
+          [3, '07-03 Noche', null, '—', 'partial'],
+          [1, '09-03 Día', 600, '50', undefined],
+          [3, '09-03 Noche', null, '—', undefined],
+        ]);
+        expect(
+          closed({ period: 24, windowStart: '2026-03-08', records: windows.records })
+        ).toMatchObject({ content: 'empty' });
+      });
+
+      it('gives volumes and no rate when nothing was read', () => {
+        const windows = closed({
+          period: 'all',
+          windowStart: null,
+          records: [added('2026-03-09T10:00', 200), added('2026-03-10T10:00', 300)],
+        });
+        expect(windows).toMatchObject({ content: 'urine', urine: 500, urineHours: null });
+        expect(windows.stretches.every(item => item.state === 'unread')).toBe(true);
+      });
+    });
+
     it('names the last one and whether the day is still open', () => {
       const records = [urine('2026-03-09T09:00', 400), record('2026-03-10T09:00', 500)];
       const at = Date.parse('2026-03-09T09:00:00Z');

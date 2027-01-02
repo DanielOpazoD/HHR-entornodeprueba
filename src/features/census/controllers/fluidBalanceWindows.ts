@@ -36,13 +36,18 @@ export interface FluidStretch {
   intake: number | null;
   output: number | null;
   urine: number | null;
+  /** The part of `urine` inside what was read of Eloísa: only there its hours are known. */
+  ratedUrine: number | null;
   /** Hours the diuresis of this stretch was collected in; `null` when too few to speak of a rate. */
   urineHours: number | null;
   net: number;
   /** Net of this stretch and every earlier one of the period. */
   accumulated: number;
-  /** The period covers only part of it, or it has not finished yet. */
-  state?: 'partial' | 'ongoing';
+  /**
+   * The period or the reading covers only part of it, it has not finished yet, or nothing of it was
+   * read in Eloísa.
+   */
+  state?: 'partial' | 'ongoing' | 'unread';
 }
 
 interface FluidPeriodInput {
@@ -138,6 +143,7 @@ export interface FluidWindows {
   intake: number | null;
   output: number | null;
   urine: number | null;
+  ratedUrine: number | null;
   /** Hours of the days with diuresis recorded: a day without any record is not a day without urine. */
   urineHours: number | null;
   /** `null` unless both sides were recorded: one of them alone is not a balance. */
@@ -163,8 +169,8 @@ export const buildFluidWindows = ({
 }: FluidPeriodInput & {
   /** Oldest first. */
   records: readonly FluidBalanceRecord[];
-  /** First whole day that was read. */
-  windowStart: string;
+  /** First whole day read in Eloísa; `null` when nothing was. What was added in HHR is not cut by it. */
+  windowStart: string | null;
   grouping: FluidGrouping;
   dayHours: VitalsDayHours;
   /** Saved records are known only until this hospital moment: the periods count back from it. */
@@ -175,14 +181,20 @@ export const buildFluidWindows = ({
   const { iso, hhmm } = calendarStampInClinicalTimeZone(now);
   const current = Math.min(Date.parse(`${iso}T${hhmm}:00Z`), readUntil);
   const reference = Math.min(current, close);
-  const readFrom = midnight(windowStart);
+  const readFrom = windowStart === null ? Infinity : midnight(windowStart);
+  const isCovered = ({ at, manualId }: FluidBalanceRecord): boolean =>
+    !manualId || (at >= readFrom && at <= readUntil);
+  const firstManualFrom = (start: number): number =>
+    records.find(record => record.manualId && record.at >= start)?.at ?? Infinity;
 
   const firstDay = midnight(period === 'dates' ? dates.from : admissionDate);
   const lastDay = period === 'dates' && dates.to ? midnight(dates.to) + DAY_MS : reference;
   const hours =
     typeof period === 'number'
       ? period
-      : (Math.min(lastDay, reference) - Math.max(readFrom, firstDay || readFrom)) / HOUR_MS;
+      : (Math.min(lastDay, reference) -
+          Math.max(Math.min(readFrom, firstManualFrom(-Infinity)), firstDay || -Infinity)) /
+        HOUR_MS;
   const groupings = FLUID_GROUPINGS.map(option => option.value).filter(value =>
     value === 1 ? hours <= 24 : value === 6 ? hours <= 168 : value === 24 ? hours >= 48 : true
   );
@@ -201,7 +213,12 @@ export const buildFluidWindows = ({
   if (!Number.isFinite(from)) from = readFrom;
   const cut =
     from < readFrom || (period === 'all' && Number.isFinite(firstDay) && firstDay < readFrom);
-  from = Math.max(from, readFrom);
+  // Days not read in Eloísa stay out, except from the first one with something added in HHR.
+  const firstManual = firstManualFrom(from);
+  const shownFrom = Number.isFinite(firstManual)
+    ? Math.min(readFrom, stretchAt(firstManual, grouping, dayHours).start)
+    : readFrom;
+  from = Math.max(from, Number.isFinite(shownFrom) ? shownFrom : reference);
 
   // An hour typed slightly ahead of the clock stays in: no period may hide the latest entry.
   const inPeriod = records.filter(record => record.at >= from && record.at < to);
@@ -209,13 +226,16 @@ export const buildFluidWindows = ({
   const end = Math.max(clock, (inPeriod.at(-1)?.at ?? 0) + 1);
 
   // Diuresis counts from the period's start, or from the day or night in which its record began.
-  const firstUrine = inPeriod.find(record => record.isUrine)?.at;
+  const rated = inPeriod.filter(record => record.isUrine && isCovered(record));
+  const coverFrom = Math.max(from, readFrom);
+  const firstUrine = rated[0]?.at;
   const urineFrom =
-    firstUrine === undefined || records.some(record => record.isUrine && record.at < from)
-      ? from
-      : Math.max(from, stretchAt(firstUrine, 12, dayHours).start);
+    firstUrine === undefined ||
+    records.some(record => record.isUrine && isCovered(record) && record.at < coverFrom)
+      ? coverFrom
+      : Math.max(coverFrom, stretchAt(firstUrine, 12, dayHours).start);
   const hoursOfUrine = (start: number, until: number): number =>
-    inPeriod.some(record => record.isUrine && record.at >= start && record.at < until)
+    rated.some(record => record.at >= start && record.at < until)
       ? Math.max(0, Math.min(until, clock) - Math.max(start, urineFrom)) / HOUR_MS
       : 0;
   const enough = (found: number): number | null => (found >= 1 ? found : null);
@@ -240,18 +260,21 @@ export const buildFluidWindows = ({
       name,
       part,
       start,
+      ratedUrine: sum(within.filter(record => rated.includes(record))),
       records: within,
       urineHours: enough(hoursOfUrine(start, until)),
       net,
       accumulated,
       state:
-        start < from
-          ? 'partial'
-          : until <= end
-            ? undefined
-            : isOpen && to >= current
-              ? 'ongoing'
-              : 'partial',
+        until <= readFrom || start >= readUntil
+          ? 'unread'
+          : start < coverFrom
+            ? 'partial'
+            : until <= end && until <= readUntil
+              ? undefined
+              : isOpen && to >= current
+                ? 'ongoing'
+                : 'partial',
     });
     next = stretchAt(until, grouping, dayHours);
   }
@@ -279,22 +302,35 @@ export const buildFluidWindows = ({
       )
     ),
     records: inPeriod,
+    ratedUrine: sum(rated),
     urineHours: urine === null ? null : enough(urineHours),
     net: balanced ? intake - output : null,
     cut,
     isOpen,
     lastUrineAt:
-      records.filter(record => record.isUrine && record.at >= readFrom && record.at < close).at(-1)
-        ?.at ?? null,
+      records
+        .filter(
+          record =>
+            record.isUrine && (record.manualId || record.at >= readFrom) && record.at < close
+        )
+        .at(-1)?.at ?? null,
   };
 };
 
-/** Stretches as the table lists them: several in a row without records take a single line. */
+/**
+ * Stretches as the table lists them: several in a row without records take a single line, apart from
+ * the ones nobody read.
+ */
 export const foldEmptyStretches = (stretches: readonly FluidStretch[]): FluidStretch[][] => {
   const lines: FluidStretch[][] = [];
   for (const stretch of stretches) {
     const last = lines.at(-1);
-    if (last && !stretch.records.length && !last[0]!.records.length) last.push(stretch);
+    const isSame =
+      last &&
+      !stretch.records.length &&
+      !last[0]!.records.length &&
+      (stretch.state === 'unread') === (last[0]!.state === 'unread');
+    if (isSame) last.push(stretch);
     else lines.push([stretch]);
   }
   return lines;
@@ -314,11 +350,11 @@ const showRate = (value: number, digits: number): string =>
 
 /** Diuresis per hour, and per kilogram when the weight is known; `—` without enough hours. */
 export const describeUrineRate = (
-  { urine, urineHours }: Pick<FluidStretch, 'urine' | 'urineHours'>,
+  { ratedUrine, urineHours }: Pick<FluidStretch, 'ratedUrine' | 'urineHours'>,
   weightKg: number | null
 ): { perHour: string; perKg: string } => {
-  if (urine === null || urineHours === null) return { perHour: '—', perKg: '—' };
-  const perHour = urine / urineHours;
+  if (ratedUrine === null || urineHours === null) return { perHour: '—', perKg: '—' };
+  const perHour = ratedUrine / urineHours;
   return {
     perHour: showRate(perHour, 0),
     perKg: weightKg ? showRate(perHour / weightKg, perHour / weightKg < 0.1 ? 2 : 1) : '—',

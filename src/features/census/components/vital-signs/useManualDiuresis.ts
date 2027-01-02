@@ -4,6 +4,7 @@ import { AuthContext } from '@/context/AuthContext';
 import {
   addManualDiuresis,
   mergeManualDiuresis,
+  readSavedFluidBalance,
   voidManualDiuresis,
   type ManualDiuresis,
 } from '@/services/repositories/fluidBalanceArchive';
@@ -33,17 +34,33 @@ export const keepManualDiuresis = (encounterId: string, found: readonly ManualDi
 export const useManualDiuresis = (encounterId = '') => {
   const canEdit = canSaveFluidBalance(useContext(AuthContext)?.role) && Boolean(encounterId);
   const kept = useSyncExternalStore(subscribe, () => entries.get(encounterId) ?? NONE);
-  const keep = async (change: Promise<ManualDiuresis[]>) => {
+  /** The entry as it stays saved. A failed answer can hide a change that did arrive, so it looks. */
+  const apply = async (
+    id: string,
+    change: Promise<ManualDiuresis[]>,
+    isDone: (entry: ManualDiuresis) => boolean
+  ): Promise<ManualDiuresis> => {
     const isSameSession = sessionEpochGuard();
-    const found = await change;
-    if (isSameSession()) keepManualDiuresis(encounterId, found);
+    let failure: unknown;
+    const found = await change.catch(async (error: unknown) => {
+      failure = error;
+      const stored = await readSavedFluidBalance(encounterId).catch(() => null);
+      return stored?.manual ?? [];
+    });
+    if (!isSameSession()) throw new Error('La sesión cambió.');
+    keepManualDiuresis(encounterId, found);
+    const entry = found.find(item => item.id === id);
+    if (!entry || !isDone(entry)) throw failure ?? new Error('No se pudo confirmar.');
+    return entry;
   };
   return {
     entries: kept,
     canEdit,
-    /** Repeating it with the same `id` never saves it twice. */
+    /** Repeating it with the same `id` never saves it twice: the first one saved is returned. */
     add: (entry: Pick<ManualDiuresis, 'id' | 'at' | 'ml'>) =>
-      keep(addManualDiuresis(encounterId, entry)),
-    remove: (id: string) => keep(voidManualDiuresis(encounterId, id)),
+      apply(entry.id, addManualDiuresis(encounterId, entry), () => true),
+    remove: async (id: string): Promise<void> => {
+      await apply(id, voidManualDiuresis(encounterId, id), entry => entry.isVoided);
+    },
   };
 };

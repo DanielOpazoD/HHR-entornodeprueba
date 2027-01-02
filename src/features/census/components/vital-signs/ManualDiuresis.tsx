@@ -1,20 +1,32 @@
 /** Adding a diuresis by hand to «Balance», and taking off one added by mistake. */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { fluidDay, fluidHour, showMl } from '@/features/census/controllers/fluidBalanceWindows';
 import type { DiuresisDraft } from '@/features/census/controllers/manualDiuresis';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { FIELD, TextAction } from './vitalsUi';
 
+const SLOW_MS = 10_000;
+
 export const AddDiuresisForm: React.FC<{
   initial: DiuresisDraft;
   read: (draft: DiuresisDraft) => { at: number; ml: number } | { error: string };
-  onSave: (entry: { id: string; at: number; ml: number }) => Promise<void>;
+  /** Gives back what stays saved under that `id`. */
+  onSave: (entry: { id: string; at: number; ml: number }) => Promise<{ at: number; ml: number }>;
   onClose: () => void;
 }> = ({ initial, read, onSave, onClose }) => {
   const [draft, setDraft] = useState(initial);
   // Kept between attempts, so one that did arrive is not saved twice.
-  const [id] = useState(() => crypto.randomUUID());
+  const [id, setId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isSlow, setIsSlow] = useState(false);
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   const errorId = useId();
   const field = (name: keyof DiuresisDraft) => ({
     value: draft[name],
@@ -35,11 +47,28 @@ export const AddDiuresisForm: React.FC<{
     }
     setError('');
     setIsSaving(true);
+    const slow = setTimeout(() => setIsSlow(true), SLOW_MS);
     try {
-      await onSave({ id, ...entry });
-      onClose();
-    } catch {
-      setError('No se pudo guardar. Inténtalo de nuevo.');
+      const saved = await onSave({ id, ...entry });
+      if (!isOpen.current) return;
+      if (saved.at === entry.at && saved.ml === entry.ml) {
+        onClose();
+        return;
+      }
+      // An earlier attempt did arrive, with what was typed then.
+      setId(crypto.randomUUID());
+      setError(
+        `Ya se había guardado ${showMl(saved.ml)} ml el ${fluidDay(saved.at)} a las ${fluidHour(saved.at)}. Si está mal, quítala en la tabla.`
+      );
+    } catch (failure) {
+      setError(
+        (failure as { code?: unknown } | null)?.code === 'permission-denied'
+          ? 'Firebase no permite guardarla con tu perfil.'
+          : 'No se pudo confirmar que se guardó. Reintenta: no se guardará dos veces.'
+      );
+    } finally {
+      clearTimeout(slow);
+      setIsSlow(false);
       setIsSaving(false);
     }
   };
@@ -52,10 +81,10 @@ export const AddDiuresisForm: React.FC<{
         void submit();
       }}
       onKeyDown={event => {
-        if (event.key !== 'Escape' || isSaving) return;
+        if (event.key !== 'Escape') return;
         // Only the form closes, not the window.
         event.stopPropagation();
-        onClose();
+        if (!isSaving || isSlow) onClose();
       }}
     >
       <label className="inline-flex items-center gap-1">
@@ -90,10 +119,16 @@ export const AddDiuresisForm: React.FC<{
         <TextAction type="submit" disabled={isSaving}>
           {isSaving ? 'Guardando…' : 'Guardar'}
         </TextAction>
-        <TextAction disabled={isSaving} onClick={onClose}>
-          Cancelar
+        <TextAction disabled={isSaving && !isSlow} onClick={onClose}>
+          {isSlow ? 'Cerrar' : 'Cancelar'}
         </TextAction>
       </span>
+      {isSlow && (
+        <span role="status">
+          Firebase aún no responde. Si cierras, puede guardarse igual: revisa la tabla antes de
+          repetirla.
+        </span>
+      )}
       {error && (
         <span id={errorId} role="alert" className="text-amber-800">
           {error}

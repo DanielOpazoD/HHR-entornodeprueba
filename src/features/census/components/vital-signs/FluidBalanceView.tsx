@@ -1,6 +1,6 @@
 /** «Balance»: intakes and outputs of the period by stretch, read from Eloísa when it opens. */
 import React, { useEffect, useId, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Copy, Moon, Plus, Printer, RefreshCw, SlidersHorizontal, Sun } from 'lucide-react';
 import {
   balanceCloseOf,
   buildFluidWindows,
@@ -24,7 +24,6 @@ import type {
 } from '@/features/census/controllers/vitalsHistoryPeriod';
 import { describeVitalsAge } from '@/features/census/controllers/vitalsHistoryPeriod';
 import {
-  diuresisDayOf,
   joinManualDiuresis,
   newDiuresisDraft,
   readDiuresisDraft,
@@ -40,9 +39,12 @@ import { AddDiuresisForm, ManualMark } from './ManualDiuresis';
 import { usePatientWeight, type FluidBalanceState } from './useFluidBalance';
 import { useManualDiuresis } from './useManualDiuresis';
 import { buildFluidBalancePrintHtml } from './vitalsPrint';
-import { ChoiceButton, CopyButton, FeedbackButton, TextAction } from './vitalsUi';
+import { ChoiceButton, CopyButton, FeedbackButton, IconAction, TextAction } from './vitalsUi';
 
-const STATE_TEXT = { partial: 'parcial', ongoing: 'en curso' } as const;
+const STATE_TEXT = { partial: 'parcial', ongoing: 'en curso', unread: 'solo HHR' } as const;
+/** An empty stretch: nothing was recorded, or nobody read it. */
+const emptyText = (stretch: FluidStretch): string =>
+  stretch.state === 'unread' ? 'sin leer en Eloísa' : 'sin registros';
 const CONTENT_NAME: Record<FluidContent, string> = {
   balance: 'Balance hídrico',
   urine: 'Diuresis',
@@ -50,7 +52,6 @@ const CONTENT_NAME: Record<FluidContent, string> = {
   intake: 'Ingresos',
   empty: 'Balance hídrico',
 };
-const ACTION = 'rounded font-semibold text-[#005f5a] hover:underline [@media(pointer:coarse)]:h-11';
 
 const Choices = <T extends string | number>({
   label,
@@ -163,11 +164,13 @@ const StretchRow: React.FC<{
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const name = <StretchName stretch={stretch} repeatsDate={repeatsDate} />;
-  const state = !last && stretch.state && (
-    <small className="block text-[10.5px] text-slate-500 sm:ml-1 sm:inline">
-      {STATE_TEXT[stretch.state]}
-    </small>
-  );
+  const state = !last &&
+    stretch.state &&
+    (stretch.records.length > 0 || stretch.state !== 'unread') && (
+      <small className="block text-[10.5px] text-slate-500 sm:ml-1 sm:inline">
+        {STATE_TEXT[stretch.state]}
+      </small>
+    );
   if (stretch.records.length === 0) {
     return (
       <tr>
@@ -182,7 +185,7 @@ const StretchRow: React.FC<{
           {state}
         </th>
         <td colSpan={columns.length} className="!text-center text-[11px] text-slate-500">
-          sin registros
+          {emptyText(stretch)}
         </td>
       </tr>
     );
@@ -304,9 +307,8 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
   }, [missing, stopped, load, lookback]);
 
   const joined = joinManualDiuresis(state.phase === 'ready' ? state.records : [], manual.entries);
-  // A later day says nothing about until when this census is known.
   const close = balanceCloseOf(censusDate, dayHours);
-  const own = joined.records.filter(record => record.manualId && record.at < close);
+  const hasOwn = joined.records.some(record => record.manualId && record.at < close);
   const addForm = isAdding && (
     <AddDiuresisForm
       initial={newDiuresisDraft(censusDate, dayHours)}
@@ -314,26 +316,26 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
         readDiuresisDraft(draft, { censusDate, admissionDate, dayHours, records: joined.records })
       }
       onSave={async entry => {
-        await manual.add(entry);
-        setLastAdded(entry);
+        const saved = await manual.add(entry);
+        setLastAdded(saved);
+        return saved;
       }}
       onClose={() => setIsAdding(false)}
     />
   );
   const addAction = manual.canEdit && !isAdding && (
-    <TextAction
-      title="Se guarda en HHR; no se escribe en Eloísa"
+    <IconAction
+      label="Agregar diuresis"
+      icon={Plus}
+      title="Agregar diuresis: se guarda en HHR, no en Eloísa"
       onClick={() => {
         setLastAdded(null);
         setIsAdding(true);
       }}
-      className="shrink-0 leading-6"
-    >
-      Agregar diuresis
-    </TextAction>
+    />
   );
   // Without Eloísa and without any saved day, what was added in HHR is still shown.
-  const onlyOwn = state.phase === 'error' && own.length > 0;
+  const onlyOwn = state.phase === 'error' && hasOwn;
 
   if (state.phase !== 'ready' && !onlyOwn) {
     return (
@@ -383,16 +385,15 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
       ? state
       : {
           unread: 0,
-          windowStart: diuresisDayOf(own[0]!),
-          readUntil: own.at(-1)!.at,
+          windowStart: null,
+          readUntil: undefined,
         };
 
   const build = (records: FluidBalanceRecord[]) =>
     buildFluidWindows({
       records,
       windowStart: read.windowStart,
-      // What was added in HHR later than the last reading is known too.
-      readUntil: read.readUntil && Math.max(read.readUntil, own.at(-1)?.at ?? 0),
+      readUntil: read.readUntil,
       period,
       dates,
       censusDate,
@@ -479,7 +480,7 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
       `Hay balance leído desde el ${fluidDay(Date.parse(`${state.windowStart}T00:00:00Z`))}.`,
   ].filter((note): note is string => Boolean(note));
   const describe = (stretch: FluidStretch): string => {
-    if (!stretch.records.length) return `${stretch.name}: sin registros`;
+    if (!stretch.records.length) return `${stretch.name}: ${emptyText(stretch)}`;
     if (content === 'balance')
       return `${stretch.name}: ${showSignedMl(stretch.net)} · acumulado ${showSignedMl(stretch.accumulated)}`;
     return `${stretch.name}: ${columns
@@ -496,21 +497,21 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
   return (
     <div>
       {(records.length > 0 || addAction) && (
-        <div className="flex items-start justify-between gap-x-4 text-[11.5px] tabular-nums text-slate-500">
-          <span className="py-1 leading-tight">
+        <div className="flex items-center justify-between gap-x-4 text-[11.5px] tabular-nums text-slate-500">
+          <span className="leading-tight">
             {[lastUrine, manualText].filter(Boolean).join(' · ')}
           </span>
-          <span className="flex shrink-0 gap-x-4">
+          <span className="flex shrink-0 gap-x-1">
             {addAction}
             {records.length > 0 && (
-              <TextAction
+              <IconAction
+                label="Opciones"
+                icon={SlidersHorizontal}
                 aria-expanded={showOptions}
                 aria-controls={showOptions ? optionsId : undefined}
                 onClick={() => setShowOptions(value => !value)}
-                className="leading-6"
-              >
-                Opciones
-              </TextAction>
+                className={showOptions ? 'bg-slate-100 text-[#005f5a]' : undefined}
+              />
             )}
           </span>
         </div>
@@ -657,21 +658,33 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
         </>
       )}
       {onlyOwn && <FluidBalanceDetail balance={saved} censusDate={censusDate} />}
-      <footer className="mt-1.5 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11px] text-slate-500">
+      <footer className="mt-1.5 flex flex-wrap items-center justify-end gap-1 text-slate-500">
         {state.phase === 'ready' && state.reading ? (
-          <span role="status">Actualizando…</span>
+          <span
+            role="status"
+            title="Actualizando…"
+            className="inline-flex h-7 w-7 items-center justify-center"
+          >
+            <RefreshCw
+              size={16}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+            <span className="sr-only">Actualizando…</span>
+          </span>
         ) : (
-          <TextAction onClick={() => load(lookback)}>Actualizar</TextAction>
+          <IconAction label="Actualizar" icon={RefreshCw} onClick={() => load(lookback)} />
         )}
         {records.length > 0 && (
           <>
             <CopyButton
               label="Copiar resumen"
+              icon={Copy}
               text={`${name}, ${periodName}: ${summary}${manualText ? ` · ${manualText}` : ''}.`}
-              className={ACTION}
             />
             <FeedbackButton
               label="Imprimir"
+              icon={Printer}
               done="Imprimir"
               failed="No se pudo imprimir"
               action={() =>
@@ -685,7 +698,7 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
                     groups: byName,
                     notes: [...(manualText ? [`${manualText.replace('i', 'I')}.`] : []), ...notes],
                     rows: lines.map(([stretch, ...more]) => ({
-                      name: `${stretch!.name}${more.length ? ` a ${more.at(-1)!.name}` : ''}${!more.length && stretch!.state ? ` (${STATE_TEXT[stretch!.state]})` : ''}`,
+                      name: `${stretch!.name}${more.length ? ` a ${more.at(-1)!.name}` : ''}${stretch!.state === 'unread' && !stretch!.records.length ? ` (${emptyText(stretch!)})` : !more.length && stretch!.state ? ` (${STATE_TEXT[stretch!.state]})` : ''}`,
                       values: columns.map(column =>
                         stretch!.records.length || column.title === 'Acumulado'
                           ? column.value(stretch!)
@@ -695,7 +708,6 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
                   })
                 )
               }
-              className={ACTION}
             />
           </>
         )}

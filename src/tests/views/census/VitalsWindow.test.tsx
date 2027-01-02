@@ -710,7 +710,7 @@ describe('fluid balance read from Eloísa', () => {
         await screen.findByRole('button', { name: 'Actualizar' });
         vi.mocked(runTransaction).mockRejectedValueOnce(new Error('unavailable'));
         fill('2026-03-10', '16:00', '320');
-        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar');
         expect(total('Diuresis')).toBe('Diuresis250ml');
         press('Guardar');
         await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
@@ -764,13 +764,79 @@ describe('fluid balance read from Eloísa', () => {
         ).toBeVisible();
       });
 
+      it('finds out that a failed answer did save it, and never changes it in silence', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142066');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        const run = vi.mocked(runTransaction).getMockImplementation()!;
+        const arrivesButFails = async (...call: Parameters<typeof run>) => {
+          await run(...call);
+          throw new Error('unavailable');
+        };
+        // It arrived, the answer was lost and nothing could be read either.
+        vi.mocked(runTransaction).mockImplementationOnce(arrivesButFails as never);
+        vi.mocked(getDoc).mockRejectedValueOnce(new Error('offline'));
+        fill('2026-03-10', '16:00', '320');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar');
+        fireEvent.change(screen.getByRole('textbox', { name: /^Diuresis/ }), {
+          target: { value: '900' },
+        });
+        press('Guardar');
+        expect(
+          await screen.findByText(/^Ya se había guardado 320 ml el 10-03 a las 16:00\./)
+        ).toBeVisible();
+        expect(total('Diuresis')).toBe('Diuresis570ml');
+        press('Cancelar');
+        // The answer was lost again, but this time it can be read.
+        vi.mocked(runTransaction).mockImplementationOnce(arrivesButFails as never);
+        vi.mocked(getDoc).mockImplementation((async () => ({
+          exists: () => true,
+          data: () => ({ manual: { ...manual } }),
+        })) as never);
+        fill('2026-03-10', '17:00', '100');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis670ml'));
+        expect(screen.queryByRole('form', { name: 'Agregar diuresis' })).toBeNull();
+      });
+
+      it('says that Firebase is slow and still adds it when it answers', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142067');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        const run = vi.mocked(runTransaction).getMockImplementation()!;
+        let arrive: () => void = () => undefined;
+        vi.mocked(runTransaction).mockImplementationOnce((async (
+          ...call: Parameters<typeof run>
+        ) => {
+          await new Promise<void>(resolve => {
+            arrive = resolve;
+          });
+          return run(...call);
+        }) as never);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          fill('2026-03-10', '16:00', '320');
+          expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+          // The transaction starts before the clock moves.
+          await act(async () => undefined);
+          act(() => void vi.advanceTimersByTime(10_000));
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(screen.getByText(/^Firebase aún no responde/)).toBeVisible();
+        press('Cerrar');
+        expect(runTransaction).toHaveBeenCalledTimes(1);
+        expect(total('Diuresis')).toBe('Diuresis250ml');
+        await act(async () => arrive());
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
+      });
+
       it('never saves the hour shown before one typed wrong', async () => {
         answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
         openAs('nurse_hospital', '142065');
         await screen.findByRole('button', { name: 'Actualizar' });
         vi.mocked(runTransaction).mockRejectedValueOnce(new Error('unavailable'));
         fill('2026-03-10', '16:00', '320');
-        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar');
         vi.mocked(runTransaction).mockClear();
         fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '29:70' } });
         fireEvent.blur(screen.getByLabelText('Hora'));

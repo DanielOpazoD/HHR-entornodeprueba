@@ -7,7 +7,7 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { PatientFluidBalance } from '@/types/domain/patient';
 import { FluidBalanceDetail } from './FluidBalanceDetail';
-import { Activity } from 'lucide-react';
+import { Activity, Printer } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import {
@@ -258,7 +258,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       controller.signal
     );
   };
-  const actions = (className: string) =>
+  const actions = (className: string, icon?: typeof Printer) =>
     lastControl &&
     historyKnown &&
     view !== 'balance' && (
@@ -268,7 +268,8 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
         failed="No se pudo imprimir"
         title="Imprimir los controles del período"
         action={print}
-        className={buttonClassName('outline', 'sm', className)}
+        icon={icon}
+        className={icon ? className : buttonClassName('outline', 'sm', className)}
       />
     );
 
@@ -280,7 +281,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       icon={<Activity size={18} />}
       size="3xl"
       dataModule="census-vitals"
-      headerActions={actions('hidden sm:inline-flex')}
+      headerActions={actions('max-sm:!hidden', Printer)}
       bodyClassName="max-h-[75vh] px-5 py-4 sm:flex sm:max-h-[calc(100dvh-7rem)] sm:flex-col"
     >
       <div className="space-y-3 sm:flex sm:min-h-0 sm:flex-col">

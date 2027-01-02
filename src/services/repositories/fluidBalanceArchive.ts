@@ -19,7 +19,6 @@ import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 
 const DAY_MS = 86_400_000;
 const READ_TIMEOUT_MS = 5_000;
-const MANUAL_TIMEOUT_MS = 10_000;
 /** Eloísa closes its window at midnight on its own clock, up to six hours ahead of Rapa Nui. */
 const LAST_COMPLETE_HOUR = '18:00';
 
@@ -346,7 +345,8 @@ const changeManual = async (
       return parseManual({ ...manual, [id]: { ...manual[id], ...fields } });
     });
   };
-  const entries = await withTimeout(work(), MANUAL_TIMEOUT_MS, 'Firebase no respondió.');
+  // Without a time limit: giving it up would not stop it, and it could still be saved.
+  const entries = await work();
   session.check();
   return entries;
 };
