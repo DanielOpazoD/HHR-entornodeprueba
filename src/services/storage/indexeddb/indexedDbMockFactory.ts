@@ -7,7 +7,6 @@ import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContra
 import type {
   IndexedDbDatabaseLike,
   IndexedDbFilteredCollectionLike,
-  IndexedDbModifySpec,
   IndexedDbTableLike,
   IndexedDbTransactionTableArg,
   IndexedDbWhereCollectionLike,
@@ -61,39 +60,6 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
       compareValues(readField(a, keyPath), readField(b, keyPath))
     );
 
-  const deleteMatching = (predicate: (item: TItem) => boolean): Promise<number> => {
-    let removed = 0;
-    for (const [key, item] of store.entries()) {
-      if (predicate(item)) {
-        store.delete(key);
-        removed += 1;
-      }
-    }
-    return Promise.resolve(removed);
-  };
-
-  const modifyEntries = (
-    entries: Array<[TKey, TItem]>,
-    changes: IndexedDbModifySpec<TItem>
-  ): Promise<number> => {
-    let modified = 0;
-    for (const [key, item] of entries) {
-      if (typeof changes === 'function') {
-        const ctx = { value: item };
-        const result = changes(item, ctx);
-        if (result === false) {
-          store.delete(key);
-        } else if (ctx.value !== item) {
-          store.set(key, ctx.value);
-        }
-      } else {
-        Object.assign(item, changes);
-      }
-      modified += 1;
-    }
-    return Promise.resolve(modified);
-  };
-
   const buildFiltered = (
     getEntries: () => Array<[TKey, TItem]>,
     predicate: (item: TItem) => boolean
@@ -101,7 +67,6 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
     const matchedEntries = () => getEntries().filter(([, item]) => predicate(item));
     return {
       toArray: () => Promise.resolve(matchedEntries().map(([, item]) => item)),
-      count: () => Promise.resolve(matchedEntries().length),
       limit: (n: number) => ({
         toArray: () =>
           Promise.resolve(
@@ -110,9 +75,11 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
               .map(([, item]) => item)
           ),
       }),
-      delete: () =>
-        deleteMatching(item => matchedEntries().some(([, matched]) => matched === item)),
-      modify: (changes: IndexedDbModifySpec<TItem>) => modifyEntries(matchedEntries(), changes),
+      delete: () => {
+        const matched = matchedEntries();
+        for (const [key] of matched) store.delete(key);
+        return Promise.resolve(matched.length);
+      },
     };
   };
 
@@ -141,20 +108,6 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
       }
       return Promise.resolve(unique);
     },
-    sortBy: (sortKey: string) =>
-      Promise.resolve(
-        getEntries()
-          .map(([, item]) => item)
-          .sort((a, b) => compareValues(readField(a, sortKey), readField(b, sortKey)))
-      ),
-    delete: () => {
-      const entries = getEntries();
-      for (const [key] of entries) {
-        store.delete(key);
-      }
-      return Promise.resolve(entries.length);
-    },
-    modify: (changes: IndexedDbModifySpec<TItem>) => modifyEntries(getEntries(), changes),
     filter: (predicate: (item: TItem) => boolean) => buildFiltered(getEntries, predicate),
     reverse: () => {
       const reversed = () => [...getEntries()].reverse();
@@ -306,14 +259,6 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
           () =>
             Array.from(store.entries()).filter(
               ([, item]) => compareValues(readField(item, keyName), val) === 0
-            ),
-          keyName
-        ),
-      notEqual: (val: IndexableType) =>
-        buildWhereCollection(
-          () =>
-            Array.from(store.entries()).filter(
-              ([, item]) => compareValues(readField(item, keyName), val) !== 0
             ),
           keyName
         ),

@@ -1,5 +1,4 @@
 import { DailyRecord } from '@/types/domain/dailyRecord';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { buildMonthRecordPrefix } from '@/utils/dateCoreUtils';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
@@ -10,7 +9,6 @@ import {
   hasDailyRecordPatientData,
 } from './indexedDbRecordEvents';
 import {
-  admitsPointRead,
   inspectIndexedDbAdmission,
   syncLocalRecordOverrideMirror,
   type LocalRecordBase,
@@ -62,19 +60,12 @@ const buildLocalWriteFailure = (
 /** Process each local day as it arrives. A failed cursor rejects the entire scan. */
 export const visitLocalRecords = async (visit: (record: DailyRecord) => void): Promise<void> => {
   await ensureDbReady();
-  if (isDatabaseInFallbackMode()) {
-    Object.values(await localPersistence.records.getAll()).forEach(visit);
-    return;
-  }
   await db.dailyRecords.toCollection().each(visit);
 };
 
 export const getAllRecords = async (): Promise<Record<string, DailyRecord>> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      return localPersistence.records.getAll();
-    }
     const result: Record<string, DailyRecord> = {};
     for (const record of await db.dailyRecords.toArray()) result[record.date] = record;
     return result;
@@ -97,13 +88,6 @@ export const visitRecordsForMonth = async (
 ): Promise<void> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      const records = await localPersistence.records.getRecordsForMonth(year, month);
-      for (const record of records) {
-        if (!throughDate || record.date <= throughDate) visit(record);
-      }
-      return;
-    }
     const prefix = buildMonthRecordPrefix(year, month);
     const dates = db.dailyRecords.where('date');
     const range =
@@ -130,10 +114,6 @@ export const getRecordsForMonth = async (
 ): Promise<DailyRecord[]> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      const records = await localPersistence.records.getRecordsForMonth(year, month);
-      return throughDate ? records.filter(r => r.date <= throughDate) : records;
-    }
     const prefix = buildMonthRecordPrefix(year, month);
     const dates = db.dailyRecords.where('date');
     const range =
@@ -156,9 +136,7 @@ export const getRecordsForMonth = async (
 /** One indexed read for the dates reported by a batch save, even if far apart. */
 export const getRecordsForDates = async (dates: string[]): Promise<DailyRecord[]> => {
   await ensureDbReady();
-  if (!isDatabaseInFallbackMode()) return db.dailyRecords.where('date').anyOf(dates).toArray();
-  const records = localPersistence.records.getAll();
-  return dates.flatMap(date => records[date] ?? []);
+  return db.dailyRecords.where('date').anyOf(dates).toArray();
 };
 
 export const getRecordsRange = async (
@@ -167,10 +145,6 @@ export const getRecordsRange = async (
 ): Promise<DailyRecord[]> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      return localPersistence.records.getRecordsRange(startDate, endDate);
-    }
-
     return await db.dailyRecords.where('date').between(startDate, endDate, true, true).toArray();
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_records_range', error, {
@@ -188,7 +162,6 @@ export const getRecordsRange = async (
 export const getRecordForDateStrict = async (date: string): Promise<DailyRecord | null> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) return localPersistence.records.getForDate(date);
     return (await db.dailyRecords.get(date)) || null;
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_record_for_date', error, {
@@ -226,17 +199,7 @@ export const saveRecordStrict = async (
           store,
           dates: [record.date],
         } satisfies LocalRecordWriteResult;
-        if (isDatabaseInFallbackMode()) {
-          const stored = localPersistence.records.getForDate(record.date);
-          if (
-            options.preserveUnresolvedWrites &&
-            options.expectedBase &&
-            !admitsPointRead(options.expectedBase, stored, record)
-          ) {
-            return { ...result, superseded: { stored } };
-          }
-          localPersistence.records.save(record);
-        } else if (options.preserveUnresolvedWrites) {
+        if (options.preserveUnresolvedWrites) {
           const admission = await db.transaction('rw', db.dailyRecords, async () => {
             const admission = await inspectIndexedDbAdmission(
               record.date,
@@ -293,11 +256,6 @@ export const deleteRecordStrict = async (date: string): Promise<LocalRecordWrite
     return await runWithIndexedDbConnectionRecovery(
       async () => {
         const store = resolveActiveWriteStore();
-        if (isDatabaseInFallbackMode()) {
-          localPersistence.records.deleteForDate(date);
-          dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
-          return { ok: true, operation: 'delete', store, dates: [date] };
-        }
         await db.dailyRecords.delete(date);
         dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
         return { ok: true, operation: 'delete', store, dates: [date] };
@@ -334,9 +292,6 @@ export const deleteRecord = async (date: string): Promise<void> => {
 export const getAllDates = async (): Promise<string[]> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      return localPersistence.records.getAllDates();
-    }
     const records = await db.dailyRecords.orderBy('date').reverse().keys();
     return records as string[];
   } catch (error) {
@@ -353,9 +308,6 @@ export const getAllDates = async (): Promise<string[]> => {
 export const getPreviousDayRecord = async (currentDate: string): Promise<DailyRecord | null> => {
   try {
     await ensureDbReady();
-    if (isDatabaseInFallbackMode()) {
-      return localPersistence.records.getPreviousDayRecord(currentDate);
-    }
     const record = await db.dailyRecords.where('date').below(currentDate).reverse().first();
     return record || null;
   } catch (error) {

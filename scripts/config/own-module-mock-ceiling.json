@@ -13,7 +13,7 @@
     "src/tests/integration": 33,
     "src/tests/netlify": 2,
     "src/tests/rayen-import": 96,
-    "src/tests/services": 280,
+    "src/tests/services": 276,
     "src/tests/views": 201
   }
 }

@@ -2,8 +2,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import * as indexedDbCore from '@/services/storage/indexeddb/indexedDbCore';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import {
   captureLocalRecordBase,
   getRecordForDateStrict,
@@ -11,6 +9,10 @@ import {
   saveRecordStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import {
+  enterMemoryFallbackForTests,
+  restoreIndexedDbAfterFallbackForTests,
+} from '@/tests/support/indexedDbTestReset';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const date = '2026-10-29';
@@ -32,6 +34,7 @@ describe('atomic point read cache admission', () => {
   afterEach(async () => {
     window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, changed);
     vi.restoreAllMocks();
+    await restoreIndexedDbAfterFallbackForTests();
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
   });
@@ -106,20 +109,21 @@ describe('atomic point read cache admission', () => {
     await expect(getRecordForDateStrict(date)).rejects.toBe(failure);
   });
 
-  it('checks and preserves the synchronous fallback row when it changes during a read', async () => {
-    vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
-    localPersistence.records.save(record('BASE'));
+  it('checks and preserves the in-memory fallback row when it changes during a read', async () => {
+    await enterMemoryFallbackForTests();
+    expect(hospitalDB.dailyRecords.db).toBeUndefined();
+    await hospitalDB.dailyRecords.put(record('BASE'));
     const base = await captureLocalRecordBase(date);
     const latest = record('OTRA COPIA');
-    localPersistence.records.save(latest);
-    const storedLatest = localPersistence.records.getForDate(date);
+    await hospitalDB.dailyRecords.put(latest);
+    const storedLatest = await hospitalDB.dailyRecords.get(date);
     expect(
       await saveRecordStrict(record('REMOTO VIEJO'), {
         preserveUnresolvedWrites: true,
         expectedBase: base,
       })
     ).toMatchObject({ ok: true, store: 'fallback', superseded: { stored: storedLatest } });
-    expect(localPersistence.records.getForDate(date)).toEqual(storedLatest);
+    expect(await hospitalDB.dailyRecords.get(date)).toEqual(storedLatest);
     expect(changed).not.toHaveBeenCalled();
     const freshBase = await captureLocalRecordBase(date);
     expect(
@@ -128,7 +132,7 @@ describe('atomic point read cache admission', () => {
         expectedBase: freshBase,
       })
     ).not.toHaveProperty('superseded');
-    expect(localPersistence.records.getForDate(date)?.nursesDayShift).toEqual(['REMOTO NUEVO']);
+    expect((await hospitalDB.dailyRecords.get(date))?.nursesDayShift).toEqual(['REMOTO NUEVO']);
   });
 
   it('rejects a stale result that needs no hydration, without changing the row', async () => {

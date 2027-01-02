@@ -1,11 +1,10 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { mirrorLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
+import { ensureDbReady, hospitalDB as db } from './indexedDbCore';
 import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
 import {
   dispatchDailyRecordStoreChanged,
@@ -66,7 +65,7 @@ export type LocalRecordAdmissionResult = {
 );
 
 export const syncLocalRecordOverrideMirror = (record: DailyRecord): void => {
-  mirrorLocalRecordOverride(record, value => localPersistence.records.save(value));
+  mirrorLocalRecordOverride(record);
 };
 
 export const admitsPointRead = (
@@ -103,12 +102,6 @@ export const inspectLocalRecordAdmission = async (
   candidate: DailyRecord | null
 ): Promise<LocalRecordAdmission> => {
   await ensureDbReady();
-  if (isDatabaseInFallbackMode()) {
-    const stored = localPersistence.records.getForDate(date);
-    return admitsPointRead(expectedBase, stored, candidate)
-      ? { status: 'admitted', record: stored }
-      : { status: 'superseded', stored };
-  }
   return db.transaction('r', db.dailyRecords, () =>
     inspectIndexedDbAdmission(date, expectedBase, candidate)
   );
@@ -133,23 +126,6 @@ export const admitLocalRecords = async (
     occurrences = 0;
     if (!isBatchCurrent()) {
       throw new IndexedDbAdmissionSupersededError();
-    }
-    if (isDatabaseInFallbackMode()) {
-      return unique.map(({ record, expectedBase, remoteRecord, serverConfirmed }) => {
-        const stored = localPersistence.records.getForDate(record.date);
-        if (expectedBase && !admitsPointRead(expectedBase, stored, record)) {
-          return { date: record.date, status: 'superseded', record: stored };
-        }
-        if (serverConfirmed === false && stored) {
-          return { date: record.date, status: 'admitted', record: stored };
-        }
-        const selected = remoteRecord ? record : (stored ?? record);
-        if (!arePatchValuesDeepEqual(stored, selected)) {
-          localPersistence.records.save(selected);
-          changed.push(record.date);
-        }
-        return { date: record.date, status: 'admitted', record: selected };
-      });
     }
     return db.transaction('rw', db.dailyRecords, async () => {
       const storedRecords = await Promise.all(

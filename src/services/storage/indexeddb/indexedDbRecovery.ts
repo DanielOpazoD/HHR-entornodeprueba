@@ -251,20 +251,28 @@ export const restoreIndexedDbFromMockFallback = <Database extends IndexedDbDatab
   }
 };
 
-interface RecoverIndexedDbInitialOpenRuntimeFailureOptions<Database extends IndexedDbDatabaseLike> {
+interface RecoverIndexedDbInitialOpenRuntimeFailureOptions {
   error: unknown;
-  database: Database;
-  activateMockFallback?: () => Database;
+  database: IndexedDbDatabaseLike;
+  activateMockFallback?: () => IndexedDbDatabaseLike;
 }
 
-export const recoverIndexedDbInitialOpenRuntimeFailure = async <
-  Database extends IndexedDbDatabaseLike,
->({
+export const recoverIndexedDbInitialOpenRuntimeFailure = async ({
   error,
   database,
   activateMockFallback = () => {
-    assignIndexedDbMockTables(database, createMockDatabase());
-    return database;
+    const mock = createMockDatabase();
+    // Switch the entire database surface (tables + transaction/lifecycle methods) to the
+    // in-memory fallback so callers using either the returned instance or a cached reference
+    // never invoke Dexie's real `transaction()` on a database that failed to open.
+    assignIndexedDbMockTables(database, mock);
+    database.transaction = mock.transaction;
+    database.isOpen = mock.isOpen;
+    database.open = mock.open;
+    database.close = mock.close;
+    database.delete = mock.delete;
+    database.on = mock.on;
+    return mock;
   },
-}: RecoverIndexedDbInitialOpenRuntimeFailureOptions<Database>) =>
+}: RecoverIndexedDbInitialOpenRuntimeFailureOptions) =>
   recoverIndexedDbInitialOpenFailure({ error, activateMockFallback });

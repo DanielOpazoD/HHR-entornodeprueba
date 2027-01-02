@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as indexedDbCore from '@/services/storage/indexeddb/indexedDbCore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { CLINICAL_DRAFTS_KEY } from '@/services/storage/indexeddb/clinicalDraftStorage';
-import {
-  localPersistence,
-  STORAGE_KEY,
-} from '@/services/storage/localpersistence/localPersistenceService';
 import {
   clearSessionDailyRecords,
   RETAINED_SYNC_QUEUE_TTL_MS,
 } from '@/services/session/sessionSyncQueuePreservation';
+import {
+  enterMemoryFallbackForTests,
+  restoreIndexedDbAfterFallbackForTests,
+} from '@/tests/support/indexedDbTestReset';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
@@ -59,8 +58,9 @@ describe('individual session logout preserves ARCHIVE_CUDYR and clears read cach
     localStorage.clear();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await restoreIndexedDbAfterFallbackForTests();
     localStorage.clear();
   });
 
@@ -157,26 +157,20 @@ describe('individual session logout preserves ARCHIVE_CUDYR and clears read cach
     expect(await hospitalDB.settings.get('theme')).toEqual({ id: 'theme', value: 'light' });
   });
 
-  it('removes fallback patient days at logout even when the queue step fails', async () => {
-    vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ '2026-01-01': { date: '2026-01-01' } }));
-    vi.spyOn(hospitalDB, 'transaction').mockRejectedValueOnce(new Error('synthetic queue failure'));
-
-    await expect(clearSessionDailyRecords(owner)).rejects.toThrow('synthetic queue failure');
-
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-  });
-
-  it('changes nothing in the queue when fallback patient days cannot be removed', async () => {
-    vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
+  it('clears in-memory fallback patient days and settings on logout while retaining ARCHIVE_CUDYR', async () => {
+    await enterMemoryFallbackForTests();
+    expect(hospitalDB.dailyRecords.db).toBeUndefined();
+    await hospitalDB.dailyRecords.put(DataFactory.createMockDailyRecord('2026-01-01'));
+    await hospitalDB.settings.put({ id: CLINICAL_DRAFTS_KEY, value: { draft: 'secret' } });
     const id = await hospitalDB.syncQueue.add(archiveTask('own', owner));
-    const before = await hospitalDB.syncQueue.get(id);
-    vi.spyOn(localPersistence.records, 'clear').mockImplementationOnce(() => {
-      throw new Error('synthetic clear failure');
+
+    await clearSessionDailyRecords(owner);
+
+    expect(await hospitalDB.dailyRecords.count()).toBe(0);
+    expect(await hospitalDB.settings.get(CLINICAL_DRAFTS_KEY)).toBeUndefined();
+    expect(await hospitalDB.syncQueue.get(id)).toMatchObject({
+      status: 'PENDING',
+      ownerKey: owner,
     });
-
-    await expect(clearSessionDailyRecords(owner)).rejects.toThrow('synthetic clear failure');
-
-    expect(await hospitalDB.syncQueue.get(id)).toEqual(before);
   });
 });

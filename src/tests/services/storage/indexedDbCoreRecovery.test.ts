@@ -65,4 +65,32 @@ describe('indexedDbCoreRecovery', () => {
     expect(outcome.database).toBe(currentDatabase);
     expect(outcome.fallbackMode).toBe(true);
   });
+
+  it('replaces tables and transaction with the in-memory implementation on default runtime fallback', async () => {
+    const brokenTransaction = vi.fn(() => {
+      throw new Error('Dexie database failed to open');
+    });
+    const brokenDatabase = {
+      isOpen: () => false,
+      open: vi.fn(),
+      close: vi.fn(),
+      delete: vi.fn(),
+      on: vi.fn(),
+      transaction: brokenTransaction,
+    } as unknown as IndexedDbDatabaseLike;
+
+    const outcome = await recoverIndexedDbInitialOpenRuntimeFailure({
+      error: { name: 'UnknownError', message: 'backing store blocked' },
+      database: brokenDatabase,
+    });
+
+    expect(outcome.fallbackMode).toBe(true);
+    expect(outcome.database.isOpen()).toBe(true);
+    expect(outcome.database.dailyRecords.db).toBeUndefined();
+    await outcome.database.transaction('rw', outcome.database.settings, async () => {
+      await outcome.database.settings.bulkPut([{ id: 'k1', value: 'v1' }]);
+    });
+    expect(await outcome.database.settings.get('k1')).toEqual({ id: 'k1', value: 'v1' });
+    expect(brokenTransaction).not.toHaveBeenCalled();
+  });
 });

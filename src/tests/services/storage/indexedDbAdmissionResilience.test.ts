@@ -9,19 +9,23 @@ import {
   deleteRecordStrict,
   saveRecordStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
+import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import {
   clearErrorLogs,
   getErrorLogs,
   saveErrorLog,
 } from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import * as telemetryRecorder from '@/services/observability/operationalTelemetryRecorder';
 import {
   buildOperationalTelemetryAlert,
   shouldAlertOperationalTelemetry,
 } from '@/shared/observability/operationalTelemetryIngestPolicy';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
-import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
+import {
+  clearAllRecordsForTests,
+  enterMemoryFallbackForTests,
+  restoreIndexedDbAfterFallbackForTests,
+} from '@/tests/support/indexedDbTestReset';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { ErrorLog } from '@/services/utils/errorService';
 
@@ -45,9 +49,10 @@ describe('indexedDbAdmissionResilience', () => {
     vi.restoreAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+    await restoreIndexedDbAfterFallbackForTests();
   });
 
   it('rejects already-superseded observations without writing or alerting telemetry', async () => {
@@ -99,9 +104,10 @@ describe('indexedDbAdmissionResilience', () => {
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
-  it('admits confirmed records into localPersistence fallback without throwing or alerting telemetry', async () => {
+  it('admits confirmed records into in-memory fallback without throwing or alerting telemetry', async () => {
     const record = DataFactory.createMockDailyRecord(DATE);
-    vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
+    await enterMemoryFallbackForTests();
+    expect(indexedDbCore.hospitalDB.dailyRecords.db).toBeUndefined();
     const telemetrySpy = vi.spyOn(telemetryRecorder, 'recordOperationalTelemetry');
 
     const results = await admitLocalRecords([
@@ -109,7 +115,9 @@ describe('indexedDbAdmissionResilience', () => {
     ]);
 
     expect(results).toEqual([{ date: DATE, status: 'admitted', record }]);
-    expect(localPersistence.records.getForDate(DATE)).toEqual(record);
+    expect(await indexedDbCore.hospitalDB.dailyRecords.get(DATE)).toEqual(record);
+    expect(await saveSettings({ theme: 'dark' })).toBe('fallback');
+    expect(await getSetting('theme', 'light')).toBe('dark');
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
