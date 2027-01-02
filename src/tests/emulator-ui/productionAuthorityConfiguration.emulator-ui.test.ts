@@ -16,7 +16,6 @@ import { getTodayISO } from '@/utils/dateCoreUtils';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import * as writes from '@/services/storage/firestore/firestoreRecordWrites';
-import * as guards from '@/services/storage/firestore/firestoreWriteSupport';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
@@ -96,7 +95,7 @@ const baseRecord = () => ({
   meta: { revision: 1 },
 });
 
-type Route = 'authority' | 'transaction';
+type Route = 'authority';
 type Row = [label: string, route: Route, a: DailyRecordPatch, b: DailyRecordPatch, path: string];
 
 // Each row is two different values for the SAME field, written from the same base at once.
@@ -117,21 +116,21 @@ const serialized: Row[] = [
   ],
   [
     'staffing',
-    'transaction',
+    'authority',
     { nursesDayShift: ['ENFERMERA A', ''] },
     { nursesDayShift: ['ENFERMERA B', ''] },
     'nursesDayShift',
   ],
   [
     'nursing handoff novedades',
-    'transaction',
+    'authority',
     { handoffNovedadesDayShift: 'NOVEDAD A' },
     { handoffNovedadesDayShift: 'NOVEDAD B' },
     'handoffNovedadesDayShift',
   ],
   [
     'active extra beds',
-    'transaction',
+    'authority',
     { activeExtraBeds: ['BOX1'] },
     { activeExtraBeds: ['BOX2'] },
     'activeExtraBeds',
@@ -207,6 +206,7 @@ describe('daily record writes under the production authority', () => {
     vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
       async payload => {
         calls.patch++;
+        await transactionGate?.();
         try {
           return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
             data: payload,
@@ -230,12 +230,6 @@ describe('daily record writes under the production authority', () => {
         }
       }
     );
-    const atomic = guards.updateRecordPartiallyAtomically;
-    vi.spyOn(guards, 'updateRecordPartiallyAtomically').mockImplementation(async (...args) => {
-      calls.transaction++;
-      await transactionGate?.();
-      return atomic(...args);
-    });
   };
   let transactionGate: (() => Promise<void>) | undefined;
   /** Resolves for every caller once two have arrived. */
@@ -271,8 +265,7 @@ describe('daily record writes under the production authority', () => {
     holdWritesTogether();
     return Promise.allSettled([patch('A', a), patch('B', b)]);
   };
-  const routeOf = (): Route | 'direct' =>
-    calls.patch + calls.save > 0 ? 'authority' : calls.transaction > 0 ? 'transaction' : 'direct';
+  const routeOf = (): Route | 'direct' => (calls.patch + calls.save > 0 ? 'authority' : 'direct');
   /** Runs device B's queue until nothing is ready, as its browser would over the next minutes. */
   const settleQueue = async () => {
     let shift = 0;
@@ -401,7 +394,7 @@ describe('daily record writes under the production authority', () => {
       { handoffNovedadesDayShift: 'NOVEDAD A' },
       { activeExtraBeds: ['BOX2'] }
     );
-    expect(routeOf()).toBe('transaction');
+    expect(routeOf()).toBe('authority');
     expect(results.map(item => item.status)).toEqual(['fulfilled', 'fulfilled']);
     expect(await read()).toMatchObject({
       handoffNovedadesDayShift: 'NOVEDAD A',
@@ -623,7 +616,7 @@ describe('daily record writes under the production authority', () => {
     expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('B OFFLINE');
   });
 
-  it('saves an age edit through the queue when the normalizer repairs the local extra-bed list', async () => {
+  it('saves an age edit atomically through server authority even when the normalizer repairs the local extra-bed list', async () => {
     await configure();
     // A legacy local day lists R1 as an extra bed; the server already has the empty list.
     await hospitalDB.dailyRecords.put({ ...baseRecord(), activeExtraBeds: ['R1'] });
@@ -648,17 +641,14 @@ describe('daily record writes under the production authority', () => {
         const saved = await act(() =>
           hook.result.current.mutateAsync({ date, partial: { 'beds.R1.age': '52' } })
         );
-        // The repair rides with the bed edit, so the edit goes to the queue, silently.
-        expect(saved?.result?.state).toBe('local');
-        expect(saved?.result && shownNotice(saved.result)).toEqual([]);
+        // Server authority commits bed + day-level repair in a single atomic patch without queuing.
+        expect(saved?.result?.state).toBe('confirmed');
       } finally {
         hook.unmount();
         client.clear();
       }
     });
-    await actor('B', () => settleQueue());
-    // The queue saves the day through the authority, with the age and the repaired list.
-    expect(calls).toMatchObject({ patch: 0, save: 1, direct: 0 });
+    expect(calls).toMatchObject({ patch: 1, save: 0, direct: 0 });
     const server = await read();
     expect(server.beds.R1.age).toBe('52');
     expect(server.activeExtraBeds).toEqual([]);

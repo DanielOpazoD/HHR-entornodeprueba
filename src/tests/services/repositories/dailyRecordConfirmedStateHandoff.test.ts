@@ -2,7 +2,6 @@ import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { createDirectFirestoreWriteReceipt } from '@/services/storage/firestore/firestoreRecordWrites';
 
 const { saveToIndexedDBMock } = vi.hoisted(() => ({
   saveToIndexedDBMock: vi.fn(),
@@ -252,12 +251,15 @@ describe('daily record confirmed readback guard', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('adopts the committed-record receipt without reading the server back', async () => {
+  it('adopts the server recordState receipt without reading the server back', async () => {
     const readRemoteConfirmedRecord = vi.fn();
-    const receipt = createDirectFirestoreWriteReceipt(
-      committedRecord,
-      new Date(committedRecord.lastUpdated)
-    );
+    const receipt = {
+      recordState: {
+        lastUpdated: committedRecord.lastUpdated,
+        meta: {},
+        record: committedRecord,
+      },
+    };
 
     const { next: result, result: state } = await persistWithReadback(
       readRemoteConfirmedRecord,

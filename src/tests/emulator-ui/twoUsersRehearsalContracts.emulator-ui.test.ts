@@ -10,7 +10,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import * as writes from '@/services/storage/firestore/firestoreRecordWrites';
-import * as guards from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -330,7 +330,7 @@ describe('two independent SDK clients on one synthetic census', () => {
     expect(results.some(item => item.status === 'fulfilled')).toBe(true);
     for (const [index, result] of results.entries()) {
       if (result.status === 'rejected') {
-        expect(result.reason).toBeInstanceOf(guards.ConcurrencyError);
+        expect(result.reason).toBeInstanceOf(ConcurrencyError);
         await patch(index === 0 ? 'A' : 'B', index === 0 ? staffing : bed, await read());
       }
     }
@@ -354,7 +354,7 @@ describe('two independent SDK clients on one synthetic census', () => {
       } else {
         await patch('A', staffing);
         await expect(patch('B', { 'beds.R1.pathology': 'MEDICO' })).rejects.toBeInstanceOf(
-          guards.ConcurrencyError
+          ConcurrencyError
         );
         await patch('B', { 'beds.R1.pathology': 'MEDICO' }, await read());
       }
@@ -442,7 +442,7 @@ describe('two independent SDK clients on one synthetic census', () => {
         },
         afterDisjoint
       )
-    ).rejects.toBeInstanceOf(guards.ConcurrencyError);
+    ).rejects.toBeInstanceOf(ConcurrencyError);
 
     expect((await read()).discharges[0]).toMatchObject({
       id: 'dis-synthetic-1',

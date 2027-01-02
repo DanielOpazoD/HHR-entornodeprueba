@@ -52,7 +52,11 @@ import { DataRegressionError, VersionMismatchError } from '@/utils/integrityGuar
 import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/admissionDatePolicy';
 import type { SyncQueueEnqueueOptions } from '@/services/storage/sync/syncQueueEnqueuePolicy';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
-import { isMovementReclassificationPatch } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
+import {
+  isMovementField,
+  isMovementReclassificationPatch,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
+import { isDailyRecordBedTreePath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { runWithDailyRecordWriteLock } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 import {
@@ -378,6 +382,9 @@ const updatePartialDetailedWithinLock = async (
     mutationId: syncContract.mutationId,
   });
   const isReclassification = isMovementReclassificationPatch(command.patch);
+  const isAtomicBedMovement =
+    semanticChangedPaths.some(isMovementField) &&
+    semanticChangedPaths.some(isDailyRecordBedTreePath);
   const clinicalEventsOnlyPatch = isClinicalEventsOnlyDailyRecordPatch(command.patch);
   const remoteWriteOptions = buildGuardedDailyRecordRemoteWriteOptions({
     options,
@@ -470,6 +477,7 @@ const updatePartialDetailedWithinLock = async (
       requireConfirmedRecord: guardedCommandPolicy.requireConfirmedRecord,
       allowConflictAutoMerge:
         !isReclassification &&
+        !isAtomicBedMovement &&
         !options.specialtyIntent &&
         !options.requireAtomicCas &&
         !guardedCommandPolicy.requireAtomicCas,

@@ -12,7 +12,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import * as writes from '@/services/storage/firestore/firestoreRecordWrites';
-import * as guards from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -236,9 +236,9 @@ describe('two independent SDK clients on one synthetic census', () => {
     }
     expect((await read()).nursesDayShift).toEqual(['ENFERMERA BASE']);
     expect((await read()).beds.R1.pathology).toBe('MEDICO');
-    expect(failure).toBeInstanceOf(guards.ConcurrencyError);
+    expect(failure).toBeInstanceOf(ConcurrencyError);
     if (failure) {
-      expect(failure).toBeInstanceOf(guards.ConcurrencyError);
+      expect(failure).toBeInstanceOf(ConcurrencyError);
       const feedback = resolvePatchErrorFeedback(failure);
       render(
         <ToastRenderer

@@ -36,8 +36,8 @@ const buildRecord = (): DailyRecord => ({
   activeExtraBeds: [],
 });
 
-describe('bedManagementDispatchController · split de patches mezclados', () => {
-  it('splits a mixed clinical/structural multi-field update into two sequential commands', async () => {
+describe('bedManagementDispatchController · parches mezclados atómicos', () => {
+  it('sends a mixed clinical/structural multi-field update as one atomic command', async () => {
     const patchRecord = vi.fn<(patch: Record<string, unknown>) => Promise<void>>();
     patchRecord.mockResolvedValue(undefined);
     const action: BedAction = {
@@ -69,15 +69,11 @@ describe('bedManagementDispatchController · split de patches mezclados', () => 
     });
 
     expect(result).toBe(true);
-    // Con separación enforced el patch mezclado sería rechazado por la
-    // autoridad; el despacho lo divide: estructural primero, clínico después.
-    // El diff (Fase 2) poda los reenvíos idénticos del fixture (admissionDate
-    // y status no cambian), así que cada mitad queda mínima.
-    expect(patchRecord).toHaveBeenCalledTimes(2);
-    const [structuralPatch] = patchRecord.mock.calls[0];
-    const [clinicalPatch] = patchRecord.mock.calls[1];
-    expect(Object.keys(structuralPatch)).toEqual(['beds.R1.admissionTime']);
-    expect(clinicalPatch).toEqual({
+    // La autoridad del servidor acepta campos clínicos y estructurales de la misma cama en un
+    // único parche atómico; el diff poda los reenvíos idénticos (admissionDate y status).
+    expect(patchRecord).toHaveBeenCalledTimes(1);
+    expect(patchRecord).toHaveBeenCalledWith({
+      'beds.R1.admissionTime': '14:00',
       'beds.R1.pathology': 'Neumonía adquirida en la comunidad',
       'beds.R1.diagnosisManualOverride': true,
       'beds.R1.diagnosisManualOverrideBase': { pathology: 'Patologia' },

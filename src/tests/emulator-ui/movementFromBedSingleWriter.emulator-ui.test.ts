@@ -340,13 +340,13 @@ describe('a movement that frees a bed, saved by one person', () => {
   });
 
   it.each(['discharges', 'transfers', 'cma'] as const)(
-    '%s from a bed: one queue task saves the day, with no merge, conflict or notice',
+    '%s from a bed: commits atomically through server authority with no merge or conflict',
     async movement => {
       const base = await readRemote();
       const result = await write('B', movementPatch(movement, ANA, base), base);
 
-      expect(result).toMatchObject({ state: 'local', cause: 'queue_route' });
-      expect(shownNotices(result)).toEqual([]);
+      expect(result).toMatchObject({ state: 'confirmed' });
+      expect(shownNotices(result).join('\n')).not.toMatch(/integró/);
 
       await settleQueue('B');
       expect(createdOrigins).toEqual(['direct_queue']);

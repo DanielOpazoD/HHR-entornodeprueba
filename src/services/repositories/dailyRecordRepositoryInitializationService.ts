@@ -26,7 +26,7 @@ import {
 } from '@/services/repositories/contracts/dailyRecordResults';
 import { resolveRemoteGoldenPathReadResult } from './dailyRecordRemoteReadController';
 import { captureLocalRecordBase } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 export interface DailyRecordInitializationOptions {
   /** Automated preparation must never infer absence from a failed or cached read. */

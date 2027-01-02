@@ -8,7 +8,7 @@ import {
   isClinicalAuthorityBedScalarPath,
   isClinicalAuthorityCallablePatchPath,
 } from '@/services/storage/dailyRecordAuthorityContract';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import type {
   ClinicalCribCreateRequest,

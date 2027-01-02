@@ -17,7 +17,6 @@ import {
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { processSyncQueue } from '@/services/storage/sync';
 import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
 import { resolveAddDischargeMovement } from '@/features/census/controllers/patientMovementCreationController';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
@@ -221,8 +220,8 @@ describe('a census edit on its way when the session changes', () => {
       feedback: resolvePatchOutcomeFeedback(result),
     }));
   const writeNote = editField({ handoffNovedadesNightShift: 'NOTA SINTETICA DE P1' });
-  // «Dar de alta» as the census saves it: kept here and queued, then sent by the queue.
-  const dischargeThroughQueue = async (shown: DailyRecord) => {
+  // «Dar de alta» as the census saves it: atomic bed + movement patch through server authority.
+  const dischargeDirect = (shown: DailyRecord) => {
     const resolution = resolveAddDischargeMovement({
       record: shown,
       bedId: 'R1',
@@ -236,32 +235,13 @@ describe('a census edit on its way when the session changes', () => {
       createEmptyPatient,
     });
     if (!resolution.ok) throw new Error(`discharge not resolved: ${resolution.error.code}`);
-    // The network is slow only once the queue sends: the census routes a movement to the queue.
-    const slowOnceQueued = slowStep.next;
-    slowStep.next = undefined;
-    const result = await updatePartialDetailed(
-      date,
+    return editField(
       buildAtomicPatientMovementPatch({
         updatedRecord: resolution.value.updatedRecord,
         movementKey: 'discharges',
         sourceBedIds: ['R1'],
-      }),
-      { authoringSession: captureAuthoringSession(), baseRecord: shown }
-    );
-    expect(result).toMatchObject({ state: 'local', cause: 'queue_route' });
-    slowStep.next = slowOnceQueued;
-    // Past the short hold before a queued write's first attempt.
-    const now = Date.now;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + 60_000);
-    try {
-      await processSyncQueue();
-    } finally {
-      clock.mockRestore();
-    }
-    return {
-      state: result.state,
-      feedback: resolvePatchOutcomeFeedback(result),
-    };
+      })
+    )(shown);
   };
   const sends: Record<
     string,
@@ -275,8 +255,8 @@ describe('a census edit on its way when the session changes', () => {
       written?: string;
     }
   > = {
-    // A field edit: the read of the day before its transaction waits for the network.
-    'field edit': { held: { read: dayPath }, send: writeNote },
+    // A field edit: its call to the authority waits for the network.
+    'field edit': { held: 'authority', send: writeNote },
     // A bed edit: its call to the authority waits for the network.
     'bed edit through the authority': {
       held: 'authority',
@@ -287,10 +267,10 @@ describe('a census edit on its way when the session changes', () => {
     },
     // A full-day save, as in production: the call to the authority waits for the network.
     'full-day save through the authority': { held: 'authority', send: saveDay },
-    // «Dar de alta» sent by the queue: its call to the authority waits for the network.
-    '«Dar de alta» sent by the queue': {
+    // «Dar de alta» sent through the authority: its call to the authority waits for the network.
+    '«Dar de alta» through the authority': {
       held: 'authority',
-      send: dischargeThroughQueue,
+      send: dischargeDirect,
       field: discharged,
       base: '',
       written: 'John Doe',
@@ -300,6 +280,7 @@ describe('a census edit on its way when the session changes', () => {
   it.each(Object.keys(sends))(
     'does not publish a %s after its author’s session ended',
     async kind => {
+      slowStep.next = undefined;
       const { field = note, base = 'NOCHE BASE', written = 'NOTA SINTETICA DE P1' } = sends[kind];
       server.dispatched = 0;
       await env.clearFirestore();

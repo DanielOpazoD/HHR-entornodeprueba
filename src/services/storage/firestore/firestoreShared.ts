@@ -24,6 +24,18 @@ export const getRecordDocRef = (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
 ): DocumentReference => doc(getRecordsCollection(runtime), date);
 
+export const createDeletedRecordRef = (
+  date: string,
+  runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
+): DocumentReference =>
+  doc(
+    runtime.getDb(),
+    COLLECTIONS.HOSPITALS,
+    getActiveHospitalId(),
+    HOSPITAL_COLLECTIONS.DELETED_RECORDS,
+    `${date}_trash_${Date.now()}`
+  );
+
 const isFirestorePreservedValue = (value: unknown): boolean =>
   value instanceof Date ||
   (typeof Timestamp === 'function' && value instanceof Timestamp) ||

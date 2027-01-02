@@ -202,12 +202,10 @@ describe('useBedManagement patient updates', () => {
         });
       });
 
-      // Un guardado que mezcla campos estructurales y clínicos se divide en dos
-      // comandos secuenciales (la separación enforced rechaza el patch mezclado).
-      expect(mockPatchRecord).toHaveBeenNthCalledWith(1, {
+      // Un guardado que mezcla campos estructurales y clínicos viaja en un solo parche atómico.
+      expect(mockPatchRecord).toHaveBeenCalledTimes(1);
+      expect(mockPatchRecord).toHaveBeenCalledWith({
         'beds.R1.age': '50',
-      });
-      expect(mockPatchRecord).toHaveBeenNthCalledWith(2, {
         'beds.R1.pathology': 'New Diagnosis',
         'beds.R1.diagnosisManualOverride': true,
         'beds.R1.diagnosisManualOverrideBase': { pathology: patient.pathology },

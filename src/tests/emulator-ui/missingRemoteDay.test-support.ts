@@ -13,7 +13,6 @@ import { getTodayISO } from '@/utils/dateCoreUtils';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import * as writes from '@/services/storage/firestore/firestoreRecordWrites';
-import * as guards from '@/services/storage/firestore/firestoreWriteSupport';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -175,6 +174,18 @@ export const describeMissingRemoteDay = (
       vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
         async payload => {
           calls.patch++;
+          transport.attempts++;
+          if (transport.reject) {
+            throw authority.normalizeDailyRecordAuthorityError({
+              code: `functions/${transport.reject}`,
+              message: `Synthetic ${transport.reject}`,
+            });
+          }
+          if (transport.transactionFailures-- > 0) {
+            transport.transactionAttempts++;
+            throw { code: 'functions/unavailable', message: 'Synthetic transient backend error' };
+          }
+          transport.transactionAttempts++;
           try {
             return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
               data: payload,
@@ -198,11 +209,6 @@ export const describeMissingRemoteDay = (
           }
         }
       );
-      const atomic = guards.updateRecordPartiallyAtomically;
-      vi.spyOn(guards, 'updateRecordPartiallyAtomically').mockImplementation(async (...args) => {
-        calls.transaction++;
-        return atomic(...args);
-      });
     };
     const configure = async () => {
       await admin.doc(policyPath).set({

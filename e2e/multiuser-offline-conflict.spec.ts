@@ -304,7 +304,6 @@ const openSeededCensus = async (page: Page, remoteWriter = false) => {
     useRuntimeOverride: true,
     forceLocalOnlySync: !remoteWriter,
     seedRemoteAuthority: remoteWriter,
-    forceAuthorityCallable: remoteWriter,
   });
 
   // The auth surface can mount before Dexie creates its schema. Do not open a

@@ -8,7 +8,7 @@ import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 import {
   applyPendingExplicitCensusPatch,

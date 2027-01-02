@@ -73,16 +73,11 @@ vi.mock('@/services/utils/networkUtils', () => ({
 }));
 
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
+  createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
   docToRecord: vi.fn(),
   flattenObject: vi.fn((value: Record<string, unknown>) => value),
   getRecordDocRef: vi.fn((date: string) => ({ date })),
   sanitizeForFirestore: vi.fn((value: unknown) => value),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreWriteSupport', async () => ({
-  ConcurrencyError: (await import('@/services/storage/syncErrorCatalog')).ConcurrencyError,
-  createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-  updateRecordPartiallyAtomically: vi.fn(),
 }));
 
 vi.mock('@/services/auth/authClaimSyncService', () => ({

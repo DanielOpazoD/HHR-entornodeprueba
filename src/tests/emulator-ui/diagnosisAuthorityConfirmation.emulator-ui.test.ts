@@ -141,14 +141,17 @@ vi.mock('firebase/functions', () => ({
       patch?: Record<string, unknown>;
       record?: { beds?: Record<string, { pathology?: unknown }> };
     };
-    network.delivered.push(
-      structuredClone({
-        mutationId: sent.syncContract?.mutationId,
-        diagnosis: sent.patch?.['beds.R1.pathology'] ?? sent.record?.beds?.R1?.pathology,
-        change: sent.patch ?? sent.record,
-      })
-    );
     const uid = scope.getStore()?.uid;
+    // Track this computer's (P1's) transport calls; other computers' writes bypass P1's transport.
+    if (uid === 'synthetic-P1') {
+      network.delivered.push(
+        structuredClone({
+          mutationId: sent.syncContract?.mutationId,
+          diagnosis: sent.patch?.['beds.R1.pathology'] ?? sent.record?.beds?.R1?.pathology,
+          change: sent.patch ?? sent.record,
+        })
+      );
+    }
     let data: unknown;
     try {
       data = await network.api?.[name].run({
