@@ -88,7 +88,7 @@ async function authorizeDevice(services, envelope, origin) {
     { auth: { uid, token } },
     { bypassRolesCache: true }
   );
-  if (!GENERAL_LOGIN_ROLES.has(role)) reject();
+  if (!role || !GENERAL_LOGIN_ROLES.has(role)) reject();
 
   const db = services.firestore;
   const registry = db.doc('hhr_device_registry/' + uid);
