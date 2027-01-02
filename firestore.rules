@@ -922,6 +922,24 @@ service cloud.firestore {
         request.resource.data.markedBy == request.auth.uid;
       allow delete: if isAdmin();
     }
+    function isValidFluidBalance(data, encounterId) {
+      return data.keys().hasOnly(['encounterId', 'days', 'unread', 'readAt', 'weightKg', 'updatedAt', 'updatedBy']) &&
+        encounterId.matches('[0-9]{1,20}') &&
+        data.encounterId == encounterId &&
+        data.updatedAt == request.time &&
+        data.updatedBy == request.auth.uid &&
+        (!('days' in data) || (data.days is map && data.unread is int && data.unread >= 0 && data.readAt is timestamp)) &&
+        (!('weightKg' in data) || data.weightKg == null ||
+          (data.weightKg is number && data.weightKg >= 0.3 && data.weightKg <= 400));
+    }
+    // Permanent: a day already saved can be corrected, never taken out.
+    match /hospitals/{hospitalId}/fluidBalances/{encounterId} {
+      allow read: if canReadClinicalData();
+      allow create: if canEdit() && isValidFluidBalance(request.resource.data, encounterId);
+      allow update: if canEdit() && isValidFluidBalance(request.resource.data, encounterId) &&
+        request.resource.data.get('days', {}).keys().hasAll(resource.data.get('days', {}).keys());
+      allow delete: if false;
+    }
     match /hospitals/{hospitalId}/specialtyAiRequests/{requestId} {
       allow read, create, update, delete: if false;
     }

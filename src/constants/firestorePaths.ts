@@ -63,6 +63,8 @@ export const HOSPITAL_COLLECTIONS = {
   INVALID_CLINICAL_EPISODES: 'invalidClinicalEpisodes',
   /** Append-only documentary registry of Eloísa–HHR sync incidents and conflicts */
   SYNC_INCIDENTS: 'syncIncidents',
+  /** Permanent fluid balance of each stay, by Eloísa encounter and without patient identity */
+  FLUID_BALANCES: 'fluidBalances',
 } as const;
 
 // ============================================================================

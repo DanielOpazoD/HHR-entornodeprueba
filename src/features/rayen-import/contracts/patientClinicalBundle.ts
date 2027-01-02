@@ -65,6 +65,8 @@ export interface RayenClinicalAlertsResult extends ClinicalReadFailure {
 export interface RayenFluidBalanceResult extends ClinicalReadFailure {
   entries: unknown[];
   censusDate: string;
+  /** First whole day of the read; older extensions leave it out. */
+  windowStart?: string;
 }
 
 export interface RayenPatientClinicalBundle {

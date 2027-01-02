@@ -21,6 +21,19 @@ export const VITALS_PERIODS: ReadonlyArray<{ value: VitalsPeriod; label: string;
 
 export const DEFAULT_VITALS_PERIOD: VitalsPeriod = 168;
 
+/** The periods that fit in the stay; «Todo» already covers a shorter one. */
+export const vitalsPeriodsFor = (
+  rows: readonly VitalsHistoryRow[],
+  admissionDate: string | undefined,
+  reference: number
+): typeof VITALS_PERIODS => {
+  const admitted = Date.parse(`${admissionDate}T00:00:00Z`) || rows.at(-1)?.at;
+  const stay = admitted ? reference - admitted : Infinity;
+  return VITALS_PERIODS.filter(
+    ({ value }) => typeof value !== 'number' || value <= 24 || value * HOUR_MS <= stay
+  );
+};
+
 /** Inclusive calendar days, `YYYY-MM-DD`; an empty bound leaves that side open. */
 export interface VitalsDateRange {
   from: string;

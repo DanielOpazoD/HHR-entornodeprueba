@@ -63,7 +63,12 @@ describe('clinicalFillRunner.domains', () => {
           },
         ],
       });
-      await runClinicalFill(record(), DAY, d);
+      const archive = vi.fn();
+      await runClinicalFill(record(), DAY, { ...d, archiveFluidBalance: archive });
+      expect(archive).toHaveBeenCalledExactlyOnceWith(
+        '123456',
+        expect.objectContaining({ censusDate: DAY, entries: [expect.objectContaining({ id: 1 })] })
+      );
       expect(patches(d)).toEqual([
         { ...STORED, day: { intakeMl: 100, urineOutputMl: 0, records: 1 } },
       ]);

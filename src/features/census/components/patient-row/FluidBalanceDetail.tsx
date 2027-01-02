@@ -26,12 +26,17 @@ export const FluidBalanceDetail: React.FC<{
           records: balance.day.records + balance.night.records,
         }
       : balance[period];
+  // With diuresis alone there is no intake to set beside it; a day recorded in zero keeps both.
+  const hasIntake =
+    balance.day.intakeMl + balance.night.intakeMl > 0 ||
+    balance.day.urineOutputMl + balance.night.urineOutputMl === 0;
+  const title = hasIntake ? 'Ingresos y diuresis' : 'Diuresis';
   const format = (value: number) => value.toLocaleString('es-CL', { maximumFractionDigits: 2 });
   return (
-    <section aria-label="Ingresos y diuresis" className="rounded-lg border border-slate-200 p-3">
+    <section aria-label={title} className="rounded-lg border border-slate-200 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-slate-600">
-          Ingresos y diuresis · {balance.censusDate}
+          {title} · {balance.censusDate}
         </h3>
         <div role="group" aria-label="Período de balance" className="flex gap-1">
           {PERIODS.map(option => (
@@ -52,14 +57,16 @@ export const FluidBalanceDetail: React.FC<{
       </p>
       {selected.records === 0 ? (
         <p className="mt-2 text-xs text-slate-500">
-          Sin registros de ingresos o diuresis en este período.
+          Sin registros de {hasIntake ? 'ingresos o diuresis' : 'diuresis'} en este período.
         </p>
       ) : (
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-center text-sm tabular-nums">
-          <div>
-            <dt className="text-xs text-slate-500">Ingresos</dt>
-            <dd className="font-semibold">{format(selected.intakeMl)} ml</dd>
-          </div>
+        <dl className="mt-3 flex justify-around gap-3 text-center text-sm tabular-nums">
+          {hasIntake && (
+            <div>
+              <dt className="text-xs text-slate-500">Ingresos</dt>
+              <dd className="font-semibold">{format(selected.intakeMl)} ml</dd>
+            </div>
+          )}
           <div>
             <dt className="text-xs text-slate-500">Diuresis</dt>
             <dd className="font-semibold">{format(selected.urineOutputMl)} ml</dd>

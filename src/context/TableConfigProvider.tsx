@@ -9,8 +9,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   getDefaultConfig,
   getInitialTableConfig,
-  pickCensusSwitches,
-  type CensusSwitch,
+  pickCensusSettings,
+  type CensusSetting,
   type TableColumnConfig,
   type TableConfig,
 } from '@/services/storage/tableConfigDefaults';
@@ -38,12 +38,12 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const remoteEnabled = remoteSyncStatus === 'ready' && !remoteTableConfigDisabled;
   const localUpdateRef = useRef(false);
   const isSubscribedRef = useRef(false);
-  const confirmedSwitchesRef = useRef(pickCensusSwitches(config));
-  const switchRequestIdsRef = useRef<Partial<Record<CensusSwitch, number>>>({});
+  const confirmedSettingsRef = useRef(pickCensusSettings(config));
+  const settingRequestIdsRef = useRef<Partial<Record<CensusSetting, number>>>({});
 
   const receiveConfig = useCallback((next: TableConfig) => {
     if (!localUpdateRef.current) {
-      confirmedSwitchesRef.current = pickCensusSwitches(next);
+      confirmedSettingsRef.current = pickCensusSettings(next);
       setView(current => (current.pending ? current : { config: next, pending: false }));
     }
     localUpdateRef.current = false;
@@ -90,7 +90,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setView(current => (current.config === config ? { config, pending: false } : current));
       saveTableConfig(config)
         .then(() => {
-          confirmedSwitchesRef.current = pickCensusSwitches(config);
+          confirmedSettingsRef.current = pickCensusSettings(config);
         })
         .catch(error => {
           localUpdateRef.current = false;
@@ -126,43 +126,43 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [edit]
   );
 
-  const setCensusSwitch = useCallback(
-    async (key: CensusSwitch, visible: boolean): Promise<void> => {
-      const requestId = (switchRequestIdsRef.current[key] ?? 0) + 1;
-      switchRequestIdsRef.current[key] = requestId;
-      const nextConfig: TableConfig = { ...config, [key]: visible };
+  const setCensusSetting = useCallback(
+    async <K extends CensusSetting>(key: K, value: NonNullable<TableConfig[K]>): Promise<void> => {
+      const requestId = (settingRequestIdsRef.current[key] ?? 0) + 1;
+      settingRequestIdsRef.current[key] = requestId;
+      const nextConfig: TableConfig = { ...config, [key]: value };
       if (isSubscribedRef.current) {
         localUpdateRef.current = true;
       }
       setView({ config: nextConfig, pending: false });
       try {
         await saveTableConfig(nextConfig);
-        if (requestId === switchRequestIdsRef.current[key]) {
-          confirmedSwitchesRef.current = { ...confirmedSwitchesRef.current, [key]: visible };
+        if (requestId === settingRequestIdsRef.current[key]) {
+          confirmedSettingsRef.current = { ...confirmedSettingsRef.current, [key]: value };
         }
       } catch (error) {
         localUpdateRef.current = false;
-        if (requestId === switchRequestIdsRef.current[key]) {
-          const confirmedVisible = confirmedSwitchesRef.current[key];
+        if (requestId === settingRequestIdsRef.current[key]) {
+          const confirmed = confirmedSettingsRef.current[key];
           setView(current => ({
-            config: { ...current.config, [key]: confirmedVisible },
+            config: { ...current.config, [key]: confirmed },
             pending: false,
           }));
         }
-        tableConfigLogger.error('Failed to persist census switch', error);
+        tableConfigLogger.error('Failed to persist census setting', error);
         throw error;
       }
     },
     [config]
   );
 
-  // Column reset only affects layout dimensions; the global clinical switches stay as they were.
+  // Column reset only affects layout dimensions; the global clinical settings stay as they were.
   const resetToDefaults = useCallback(() => {
-    const newConfig: TableConfig = { ...getDefaultConfig(), ...pickCensusSwitches(config) };
+    const newConfig: TableConfig = { ...getDefaultConfig(), ...pickCensusSettings(config) };
     setView({ config: newConfig, pending: false });
     saveTableConfig(newConfig)
       .then(() => {
-        confirmedSwitchesRef.current = pickCensusSwitches(newConfig);
+        confirmedSettingsRef.current = pickCensusSettings(newConfig);
       })
       .catch(error => {
         tableConfigLogger.error('Failed to reset table config to defaults', error);
@@ -184,12 +184,12 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const importedConfig = await importTableConfig(file);
         const mergedConfig: TableConfig = {
           ...importedConfig,
-          ...pickCensusSwitches(config),
-          ...pickCensusSwitches(importedConfig),
+          ...pickCensusSettings(config),
+          ...pickCensusSettings(importedConfig),
         };
         setView({ config: mergedConfig, pending: false });
         await saveTableConfig(mergedConfig);
-        confirmedSwitchesRef.current = pickCensusSwitches(mergedConfig);
+        confirmedSettingsRef.current = pickCensusSettings(mergedConfig);
       } catch (error) {
         tableConfigLogger.error('Failed to import config', error);
         throw error;
@@ -214,7 +214,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEditMode,
       updateColumnWidth,
       updatePageMargin,
-      setCensusSwitch,
+      setCensusSetting,
       resetToDefaults,
       exportConfig,
       importConfig: handleImportConfig,
@@ -226,7 +226,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEditMode,
       updateColumnWidth,
       updatePageMargin,
-      setCensusSwitch,
+      setCensusSetting,
       resetToDefaults,
       exportConfig,
       handleImportConfig,

@@ -4,8 +4,10 @@ import type { VitalMeasure, VitalsHistoryRow } from '@/features/census/controlle
 import { summarizeVitals } from '@/features/census/controllers/vitalsHistoryPeriod';
 import {
   isInVitalsSegment,
+  showSegmentHours,
   VITALS_SPLITS,
   vitalsSegmentDay,
+  vitalsSegments,
   type VitalsSplit,
 } from '@/features/census/controllers/vitalsDaySegments';
 import {
@@ -13,6 +15,7 @@ import {
   showVitalRange,
   type VitalSignKey,
 } from '@/features/census/controllers/vitalsDisplay';
+import type { VitalsDayHours } from '@/services/storage/tableConfigDefaults';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { VitalsChart, type VitalsChartSign } from './VitalsChart';
 import { VitalValue } from './VitalsTable';
@@ -39,14 +42,14 @@ const SplitPicker: React.FC<{
   <div className="mb-1 mt-2 flex flex-wrap items-center justify-between gap-1.5">
     <h4 className="text-[12px] font-semibold text-slate-700">{title}</h4>
     <div role="group" aria-label="Horario" className="flex gap-0.5">
-      {(Object.keys(VITALS_SPLITS) as VitalsSplit[]).map(key => (
+      {VITALS_SPLITS.map(({ key, label }) => (
         <ChoiceButton
           key={key}
           selected={split === key}
           aria-pressed={split === key}
           onClick={() => onChange(key)}
         >
-          {VITALS_SPLITS[key].label}
+          {label}
         </ChoiceButton>
       ))}
     </div>
@@ -86,6 +89,8 @@ export const VitalsChartsView: React.FC<VitalsTrendProps & { focus: VitalSignKey
   );
 };
 
+type VitalsSplitProps = VitalsTrendProps & { dayHours: VitalsDayHours };
+
 const PRESSURE_MEASURES: ReadonlyArray<{ measure: VitalMeasure; label: string }> = [
   { measure: 'systolic', label: 'PAS' },
   { measure: 'diastolic', label: 'PAD' },
@@ -93,15 +98,21 @@ const PRESSURE_MEASURES: ReadonlyArray<{ measure: VitalMeasure; label: string }>
   { measure: 'fc', label: 'FC' },
 ];
 
-export const VitalsPressureView: React.FC<VitalsTrendProps> = ({ rows, span, colorsVisible }) => {
+export const VitalsPressureView: React.FC<VitalsSplitProps> = ({
+  rows,
+  span,
+  colorsVisible,
+  dayHours,
+}) => {
   const [host, width] = useElementWidth();
   const [cursor, setCursor] = useState<string | null>(null);
   const [split, setSplit] = useState<VitalsSplit>('shift');
   const chart = { rows, span, width, colorsVisible, cursor, onCursor: setCursor };
   const lines = [
     { key: 'all', label: 'Todo el período', hours: '', rows },
-    ...VITALS_SPLITS[split].segments.map(segment => ({
+    ...vitalsSegments(split, dayHours).map(segment => ({
       ...segment,
+      hours: showSegmentHours(segment),
       rows: rows.filter(row => isInVitalsSegment(row, segment)),
     })),
   ];
@@ -170,13 +181,18 @@ export const VitalsPressureView: React.FC<VitalsTrendProps> = ({ rows, span, col
   );
 };
 
-export const VitalsGlycemiaView: React.FC<VitalsTrendProps> = ({ rows, span, colorsVisible }) => {
+export const VitalsGlycemiaView: React.FC<VitalsSplitProps> = ({
+  rows,
+  span,
+  colorsVisible,
+  dayHours,
+}) => {
   const [host, width] = useElementWidth();
   const [cursor, setCursor] = useState<string | null>(null);
   const [split, setSplit] = useState<VitalsSplit>('shift');
-  const { segments } = VITALS_SPLITS[split];
+  const segments = vitalsSegments(split, dayHours);
   const measured = rows.filter(row => row.cells.hgt || row.cells.ins);
-  const days = [...new Set(measured.map(row => vitalsSegmentDay(row, split)))];
+  const days = [...new Set(measured.map(row => vitalsSegmentDay(row, segments)))];
   return (
     <div ref={host}>
       <VitalsChart
@@ -197,7 +213,7 @@ export const VitalsGlycemiaView: React.FC<VitalsTrendProps> = ({ rows, span, col
                   {segments.map(segment => (
                     <th key={segment.key} scope="col">
                       {segment.label}
-                      <small className={`block ${SMALL}`}>{segment.hours}</small>
+                      <small className={`block ${SMALL}`}>{showSegmentHours(segment)}</small>
                     </th>
                   ))}
                 </tr>
@@ -213,7 +229,8 @@ export const VitalsGlycemiaView: React.FC<VitalsTrendProps> = ({ rows, span, col
                       const found = measured
                         .filter(
                           row =>
-                            vitalsSegmentDay(row, split) === day && isInVitalsSegment(row, segment)
+                            vitalsSegmentDay(row, segments) === day &&
+                            isInVitalsSegment(row, segment)
                         )
                         .reverse();
                       return (

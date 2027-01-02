@@ -52,12 +52,15 @@ describe('vital signs sheet', () => {
     const balance = buildFluidBalancePrintHtml({
       patientName: 'Paciente Sintético',
       period: 'Últimos 7 días',
-      netLabel: 'Balance',
-      totals: [],
+      title: 'Diuresis',
+      totals: ['Diuresis 300 ml'],
+      columns: ['Diuresis'],
       rows: [],
       groups: [],
       notes: [],
     });
+    expect(balance).toContain('<h1>Diuresis</h1>');
+    expect(balance).not.toMatch(/Ingresos|Acumulado/);
     for (const sheet of [html(true), balance]) {
       expect(sheet).toContain('@page { margin: 12mm; }');
       expect(sheet).not.toMatch(/landscape;|portrait;|size:\s*letter|no reemplaza/);

@@ -28,10 +28,10 @@ describe('VitalSignsVisualRangesSettings', () => {
 
 describe('Configuración › Colores de alerta en signos vitales', () => {
   it('starts on and turns the colours off for every user through the shared configuration', () => {
-    const setCensusSwitch = vi.fn().mockResolvedValue(undefined);
+    const setCensusSetting = vi.fn().mockResolvedValue(undefined);
     render(
       <UIProvider>
-        <TableConfigContext.Provider value={createCensusTestTableConfigValue({ setCensusSwitch })}>
+        <TableConfigContext.Provider value={createCensusTestTableConfigValue({ setCensusSetting })}>
           <VitalSignsColorsSetting />
         </TableConfigContext.Provider>
       </UIProvider>
@@ -43,6 +43,6 @@ describe('Configuración › Colores de alerta en signos vitales', () => {
     expect(screen.getByText(/Los rangos no cambian/)).toBeInTheDocument();
 
     fireEvent.click(toggle);
-    expect(setCensusSwitch).toHaveBeenCalledWith('vitalColorsVisible', false);
+    expect(setCensusSetting).toHaveBeenCalledWith('vitalColorsVisible', false);
   });
 });

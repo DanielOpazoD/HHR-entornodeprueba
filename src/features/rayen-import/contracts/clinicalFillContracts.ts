@@ -86,6 +86,11 @@ export interface ClinicalFillDeps {
     fecha: string,
     options: { censusDate?: string; lookbackDays?: number }
   ) => Promise<import('./patientClinicalBundle').RayenPatientClinicalBundle | null>;
+  /** Keeps the balance entries of the stay. Never awaited: its failure does not touch the sync. */
+  archiveFluidBalance?: (
+    encId: string,
+    read: import('./patientClinicalBundle').RayenFluidBalanceResult
+  ) => void;
   /** One shared capture, resolved before CUDYR enrichment and historical writes. */
   fetchCudyrCategories: () => Promise<RayenCudyrCategoriesResponse>;
   /** Policy v3 dates already settled as `conforme` in Firebase: skip CUDYR reads/writes for them. */

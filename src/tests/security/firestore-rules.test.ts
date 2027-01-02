@@ -11,6 +11,7 @@ import { registerFirestoreRulesSuite } from './firestoreRulesTestHarness';
 import { registerClinicalDocumentIntegrityRules } from './firestoreRulesClinicalDocumentIntegrity';
 import { registerFirestoreRulesTemporalBoundaries } from './firestoreRulesTemporalBoundaries';
 import { registerInvalidClinicalEpisodeRules } from './firestoreRulesInvalidClinicalEpisodes';
+import { registerFluidBalanceRules } from './firestoreRulesFluidBalances';
 import { registerNurseTemplatesRules } from './firestoreRulesNurseTemplates';
 import { registerSyncIncidentsRules } from './firestoreRulesSyncIncidents';
 import { registerClinicalLibraryVisibilityRules } from './firestoreRulesClinicalLibraryVisibility';
@@ -48,6 +49,7 @@ registerFirestoreRulesSuite(harness => {
   registerFirestoreRulesIdentityGroups(harness);
   registerClinicalDocumentIntegrityRules(harness);
   registerInvalidClinicalEpisodeRules(harness);
+  registerFluidBalanceRules(harness);
   registerNurseTemplatesRules(harness);
   registerSyncIncidentsRules(harness);
   registerClinicalLibraryVisibilityRules(harness);

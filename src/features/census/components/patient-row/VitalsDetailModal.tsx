@@ -4,7 +4,7 @@
  * the census cell's severity tone. Informational only: nothing here is saved.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { PatientFluidBalance } from '@/types/domain/patient';
 import { FluidBalanceDetail } from './FluidBalanceDetail';
 import { Activity } from 'lucide-react';
@@ -20,13 +20,13 @@ import {
   DEFAULT_VITALS_PERIOD,
   filterVitalsPeriod,
   resolveVitalsReference,
+  vitalsPeriodsFor,
   type VitalsDateRange,
   type VitalsPeriod,
 } from '@/features/census/controllers/vitalsHistoryPeriod';
-import {
-  describeVitalsControl,
-  type VitalSignKey,
-} from '@/features/census/controllers/vitalsDisplay';
+import type { VitalSignKey } from '@/features/census/controllers/vitalsDisplay';
+import { resolveVitalsDayHours } from '@/features/census/controllers/vitalsDaySegments';
+import { TableConfigContext } from '@/context/TableConfigContext';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { resolveVitalSignsProfile } from '@/features/census/domain/vitalSignsProfileResolver';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
@@ -34,9 +34,9 @@ import { printHtmlDocument } from '@/features/census/services/printIframeDocumen
 import { VitalsSummaryStrip } from '../vital-signs/VitalsSummaryStrip';
 import { VitalsWorkspace, type VitalsView } from '../vital-signs/VitalsWorkspace';
 import { buildVitalsPrintHtml } from '../vital-signs/vitalsPrint';
-import { CopyButton, FeedbackButton } from '../vital-signs/vitalsUi';
+import { FeedbackButton } from '../vital-signs/vitalsUi';
 import { FluidBalanceView } from '../vital-signs/FluidBalanceView';
-import { useFluidBalance, useStayVitals } from '../vital-signs/useStayVitals';
+import { useFluidBalance } from '../vital-signs/useFluidBalance';
 
 /** Where a split day keeps this episode's vitals history (D10). */
 export interface ClinicalDerivedVitalsSource {
@@ -137,7 +137,7 @@ interface VitalsDetailModalProps {
   patientName: string;
   /** Identifies the patient on the printed sheet. */
   rut?: string;
-  /** Eloísa encounter and admission day: with both, the whole stay can be read on demand. */
+  /** Eloísa encounter and admission day, to read the fluid balance of the stay. */
   encounterId?: string;
   admissionDate?: string;
   vitals?: VitalSignsView;
@@ -202,10 +202,9 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   const documentHistory = useClinicalDerivedVitalsHistory(episodeDocument);
   const { storedHistory, notice } = resolveStoredHistory(documentHistory, vitalSignsHistory);
   const day = censusDate ?? episodeDocument?.date;
-  const stay = useStayVitals({ encounterId, admissionDate, censusDate: day });
   const balance = useFluidBalance({ encounterId, censusDate: day });
-  const stored = resolveVitalsDetailHistory(storedHistory, latestReading);
-  const history = stay.state.phase === 'ready' ? stay.state.records : stored;
+  const dayHours = resolveVitalsDayHours(useContext(TableConfigContext)?.config.vitalsDayHours);
+  const history = resolveVitalsDetailHistory(storedHistory, latestReading);
   const profileOf = (record: PatientVitalSigns): VitalSignsProfile => {
     if (birthDate) {
       return resolveVitalSignsProfile({ age, birthDate, referenceDate: record.recordedDate });
@@ -218,7 +217,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       : 'unknown';
   };
   const rows = newestFirst(buildVitalsHistory(history, profileOf));
-  const [period, setPeriod] = useState<VitalsPeriod>(DEFAULT_VITALS_PERIOD);
+  const [wantedPeriod, setPeriod] = useState<VitalsPeriod>(DEFAULT_VITALS_PERIOD);
   // Until someone edits a date, the range follows the history, which may still be loading.
   const [editedDates, setEditedDates] = useState<Partial<VitalsDateRange>>({});
   const [view, setView] = useState<VitalsView>('table');
@@ -231,6 +230,8 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
     to: editedDates.to ?? rows[0]?.recordedDate ?? '',
   };
   const reference = resolveVitalsReference(rows, day);
+  const periods = vitalsPeriodsFor(rows, admissionDate, reference);
+  const period = periods.some(({ value }) => value === wantedPeriod) ? wantedPeriod : 'all';
   const inPeriod = filterVitalsPeriod(rows, period, reference, dates);
   const historyKnown = notice !== 'loading' && notice !== 'unavailable';
   const [lastControl] = inPeriod;
@@ -241,11 +242,6 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       : period === 'all'
         ? undefined
         : `Últim${period === 168 ? 'os 7 días' : `as ${period} horas`}`;
-  const printedPeriod = (): string => {
-    if (measuredPeriod) return measuredPeriod;
-    if (stay.state.phase !== 'ready') return 'Todos los controles guardados en HHR';
-    return stay.state.complete ? 'Toda la estadía' : 'Estadía, puede faltar algún control';
-  };
   const print = async (): Promise<void> => {
     printing.current?.abort();
     const controller = new AbortController();
@@ -255,7 +251,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
         patientName,
         rut,
         age,
-        period: printedPeriod(),
+        period: measuredPeriod ?? 'Todos los controles guardados en HHR',
         rows: inPeriod,
         colorsVisible,
       }),
@@ -266,22 +262,14 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
     lastControl &&
     historyKnown &&
     view !== 'balance' && (
-      <>
-        <CopyButton
-          label="Copiar"
-          title={`Copiar el control del ${lastControl.when}`}
-          text={describeVitalsControl(lastControl)}
-          className={buttonClassName('outline', 'sm', className)}
-        />
-        <FeedbackButton
-          label="Imprimir"
-          done="Imprimir"
-          failed="No se pudo imprimir"
-          title="Imprimir los controles del período"
-          action={print}
-          className={buttonClassName('outline', 'sm', className)}
-        />
-      </>
+      <FeedbackButton
+        label="Imprimir"
+        done="Imprimir"
+        failed="No se pudo imprimir"
+        title="Imprimir los controles del período"
+        action={print}
+        className={buttonClassName('outline', 'sm', className)}
+      />
     );
 
   return (
@@ -296,12 +284,13 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       bodyClassName="max-h-[75vh] px-5 py-4 sm:flex sm:max-h-[calc(100dvh-7rem)] sm:flex-col"
     >
       <div className="space-y-3 sm:flex sm:min-h-0 sm:flex-col">
-        {rows.length > 0 ? (
+        {rows.length === 0 ? (
+          <FluidBalanceDetail balance={fluidBalance} censusDate={day} />
+        ) : view === 'balance' ? null : (
           <VitalsSummaryStrip
             rows={rows}
             censusDate={day}
             fluidBalance={fluidBalance}
-            colorsVisible={colorsVisible}
             onOpenSign={
               historyKnown
                 ? sign => {
@@ -312,8 +301,6 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
             }
             onOpenBalance={historyKnown && balance.available ? () => setView('balance') : undefined}
           />
-        ) : (
-          <FluidBalanceDetail balance={fluidBalance} censusDate={day} />
         )}
 
         {notice === 'loading' && (
@@ -346,6 +333,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
             rows={rows}
             inPeriod={inPeriod}
             reference={reference}
+            periods={periods}
             period={period}
             onPeriod={setPeriod}
             dates={dates}
@@ -357,22 +345,22 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
             }}
             focus={focus}
             colorsVisible={colorsVisible}
-            stay={{
-              ...stay,
-              load: () => stay.load(stored, () => setPeriod('all')),
-            }}
+            dayHours={dayHours}
             balance={
               balance.available &&
               day && (
                 <FluidBalanceView
                   {...balance}
                   patient={{ patientName, rut, age }}
+                  encounterId={encounterId}
+                  dayHours={dayHours}
                   censusDate={day}
                   admissionDate={admissionDate}
                   period={period}
                   periodName={measuredPeriod ?? 'Toda la estadía'}
                   dates={dates}
                   saved={fluidBalance}
+                  profile={profile}
                 />
               )
             }

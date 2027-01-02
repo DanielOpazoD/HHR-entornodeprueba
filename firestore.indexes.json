@@ -326,6 +326,11 @@
       "indexes": []
     },
     {
+      "collectionGroup": "fluidBalances",
+      "fieldPath": "days",
+      "indexes": []
+    },
+    {
       "collectionGroup": "conflictSnapshots",
       "fieldPath": "record",
       "indexes": []
