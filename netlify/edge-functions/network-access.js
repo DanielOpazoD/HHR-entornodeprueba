@@ -3,20 +3,36 @@ export function normalizeAddress(value) {
   if (typeof value !== 'string') return null;
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) {
     const parts = value.split('.');
-    return parts.every(part => String(Number(part)) === part && Number(part) <= 255) ? value : null;
+    if (!parts.every(part => String(Number(part)) === part && Number(part) <= 255)) return null;
+    const [a, b] = parts.map(Number);
+    // An internet-facing peer must have a routable address.
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    )
+      return null;
+    return value;
   }
   if (!value.includes(':') || !/^[a-f0-9:.]+$/i.test(value)) return null;
   try {
     const host = new URL('https://[' + value + ']').hostname.slice(1, -1);
     const mapped = /^::ffff:([a-f0-9]+):([a-f0-9]+)$/.exec(host);
-    if (!mapped) return host;
-    return mapped
-      .slice(1)
-      .flatMap(part => {
-        const number = parseInt(part, 16);
-        return [number >> 8, number & 255];
-      })
-      .join('.');
+    if (!mapped) return /^(::1?$|f[cd]|fe[89ab]|ff)/.test(host) ? null : host;
+    return normalizeAddress(
+      mapped
+        .slice(1)
+        .flatMap(part => {
+          const number = parseInt(part, 16);
+          return [number >> 8, number & 255];
+        })
+        .join('.')
+    );
   } catch {
     return null;
   }
@@ -24,7 +40,8 @@ export function normalizeAddress(value) {
 
 export function networkDecision(ip, mode, configured) {
   if (mode === 'off') return 'off';
-  if (!['audit', 'enforce'].includes(mode) || !configured) return 'invalid';
+  if (!['audit', 'enforce'].includes(mode) || typeof configured !== 'string' || !configured)
+    return 'invalid';
   const addresses = configured.split(',').map(item => normalizeAddress(item.trim()));
   if (addresses.some(address => !address)) return 'invalid';
   const client = normalizeAddress(ip);

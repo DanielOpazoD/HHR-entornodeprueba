@@ -13,6 +13,17 @@ test('exact IP matches, including canonical IPv6 and IPv4-mapped addresses', () 
 });
 
 test('bad or missing settings fail closed', () => {
+  for (const local of [
+    '10.1.1.2',
+    '127.0.0.1',
+    '192.168.1.2',
+    '::ffff:10.1.1.2',
+    '::1',
+    'fc00::a',
+    'fe80::1',
+  ]) {
+    assert.equal(networkDecision(local, 'enforce', local), 'invalid');
+  }
   for (const list of [undefined, '', '192.0.2.10,', '192.0.2.10,0.0.0.0/0', '*']) {
     assert.equal(networkDecision('192.0.2.10', 'enforce', list), 'invalid');
   }
