@@ -11,7 +11,7 @@ import { useIdleReady } from '@/hooks/useDeferredStartupReady';
 import {
   doStoredDaysHavePatientData,
   fetchExistingDaysInMonth,
-} from '@/services/records/recordQueryService';
+} from '@/services/repositories/recordQueryService';
 import {
   DAILY_RECORD_STORE_CHANGED_EVENT,
   type DailyRecordStoreChangedEventDetail,

@@ -37,8 +37,8 @@ import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 import {
   buildMovementProvenance,
   type MovementProvenanceSeed,
-} from '@/application/census/movementProvenancePolicy';
-import { buildMovementRow, type MovementStamp } from '@/application/census/movementRowBuilder';
+} from '@/domain/movements/movementProvenancePolicy';
+import { buildMovementRow, type MovementStamp } from '@/domain/movements/movementRowBuilder';
 
 interface MovementProvenanceContext {
   now: Date;

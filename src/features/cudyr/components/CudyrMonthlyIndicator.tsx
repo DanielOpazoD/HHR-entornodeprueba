@@ -5,7 +5,7 @@ import { ChartNoAxesCombined } from 'lucide-react';
 import {
   cudyrIndicatorAnnual,
   cudyrIndicatorMonths,
-} from '@/features/cudyr/indicator/cudyrIndicatorHistory';
+} from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
 import {
   clinicalIndicatorSlot,
   useCudyrYearIndicatorSummary,

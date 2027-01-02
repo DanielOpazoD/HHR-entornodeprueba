@@ -8,7 +8,7 @@ import type {
 import {
   buildReclassifiedMovementProvenance,
   stableReclassifiedMovementId,
-} from '@/application/census/movementProvenancePolicy';
+} from '@/domain/movements/movementProvenancePolicy';
 
 export type MovementCreateId = () => string;
 export type CmaWithOriginalBed = CMAData & { originalBedId: string };

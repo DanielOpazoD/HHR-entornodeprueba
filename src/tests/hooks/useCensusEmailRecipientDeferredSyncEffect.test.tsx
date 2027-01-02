@@ -3,8 +3,8 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusEmailRecipientDeferredSyncEffect } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
 import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
-import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/services/email/emailRecipientListService';
-import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
+import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/features/census/email/services/emailRecipientListService';
+import type { GlobalEmailRecipientList } from '@/features/census/email/services/emailRecipientListService';
 
 vi.mock(
   '@/features/census/email/controllers/censusEmailRecipientRuntimeController',

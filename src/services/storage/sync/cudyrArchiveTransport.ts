@@ -4,7 +4,7 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
 import { archiveCudyrHistory } from '@/services/cudyr/cudyrHistoryService';
-import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrArchiveAcknowledgement';
+import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrHistoryService';
 import type { CudyrArchiveOutboxPayload } from '@/types/domain/cudyrHistory';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 

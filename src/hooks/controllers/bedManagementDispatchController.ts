@@ -17,7 +17,7 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/dailyRecordAuthorityContract';
 import { resolveSpecialtyEdit } from '@/hooks/controllers/bedManagementSpecialtyIntentController';
-import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 import { isFutureDate } from '@/utils/dateCoreUtils';
 import { capitalizeWords } from '@/utils/stringUtils';
 import { formatRut, hasNonRutLetter, isValidRut } from '@/utils/rutUtils';

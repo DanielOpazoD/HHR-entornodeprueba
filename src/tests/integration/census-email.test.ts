@@ -36,9 +36,9 @@ vi.mock('firebase/firestore', async importOriginal => {
 });
 
 // Mock Env to allow triggerCensusEmail to proceed to fetch
-vi.mock('../../services/integrations/censusEmailService', async importOriginal => {
+vi.mock('@/features/census/email/services/censusEmailService', async importOriginal => {
   const mod =
-    (await importOriginal()) as typeof import('../../services/integrations/censusEmailService');
+    await importOriginal<typeof import('@/features/census/email/services/censusEmailService')>();
   // We need to bypass the isDevelopment check inside triggerCensusEmail
   // One way is to wrap the original function or just mock it to test the hook
   return {

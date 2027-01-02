@@ -23,7 +23,7 @@ import {
   requestSpecialtySuggestion,
   saveSpecialtyRules,
 } from '@/features/census/services/specialtyJevClient';
-import { clinicalChecklist } from '@/services/clinical-checklists/checklistService';
+import { clinicalChecklist } from '@/features/clinical-library/services/checklistService';
 import {
   previewDailyRecordRestore,
   restoreDailyRecord,

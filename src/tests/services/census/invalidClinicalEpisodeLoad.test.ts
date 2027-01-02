@@ -14,7 +14,7 @@ vi.mock('firebase/firestore', async importOriginal => ({
 import {
   E2E_INVALID_CLINICAL_EPISODES_KEY,
   loadInvalidClinicalEpisodeIds,
-} from '@/services/census/invalidClinicalEpisodeService';
+} from '@/services/repositories/invalidClinicalEpisodeService';
 
 const runtime = { ready: Promise.resolve(), getDb: () => ({}) } as FirestoreServiceRuntimePort;
 

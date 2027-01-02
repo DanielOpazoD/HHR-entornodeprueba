@@ -60,7 +60,7 @@ afterEach(() => {
 
 import { getDocs, getDocsFromServer } from 'firebase/firestore';
 import { getRecordsRangeFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
-import { syncRecordsRange } from '@/services/records/recordQueryService';
+import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import {
   exportMonthRecordsWithOutcome,

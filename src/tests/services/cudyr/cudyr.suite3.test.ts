@@ -1,12 +1,12 @@
 import { confirmedReportInput, reportInput, reportPatient, reportRecord } from './reportFixtures';
 import { buildCudyrEssentialWorkbook } from '@/features/cudyr/export/cudyrEssentialWorkbook';
-import { validateCudyrWorkbookTotals } from '@/features/cudyr/export/cudyrWorkbookValidation';
+import { validateCudyrWorkbookTotals } from '@/features/cudyr/export/cudyrEssentialWorkbook';
 import {
   cudyrIndicatorAnnual,
   cudyrIndicatorMonths,
-} from '@/features/cudyr/indicator/cudyrIndicatorHistory';
-import type { CudyrIndicatorRead } from '@/features/cudyr/indicator/cudyrIndicatorHistory';
-import { cudyrIndicatorFirstSync } from '@/features/cudyr/indicator/cudyrIndicatorRefresh';
+} from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
+import type { CudyrIndicatorRead } from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
+import { cudyrIndicatorFirstSync } from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
 import { cudyrExclusionSummary } from '@/features/cudyr/report/cudyrExclusionSummary';
 import { buildCudyrReport, cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import type { CudyrDailyExclusion } from '@/types/domain/cudyrExclusion';

@@ -6,7 +6,7 @@ vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
   saveSettings: vi.fn().mockResolvedValue('indexeddb'),
 }));
 
-vi.mock('@/services/email/emailRecipientListService', () => ({
+vi.mock('@/features/census/email/services/emailRecipientListService', () => ({
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST: {
     id: 'census-default',
     name: 'Censo diario (predeterminado)',
@@ -24,7 +24,7 @@ import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDb
 import {
   ensureGlobalEmailRecipientList,
   getGlobalEmailRecipientListsWithResult,
-} from '@/services/email/emailRecipientListService';
+} from '@/features/census/email/services/emailRecipientListService';
 
 describe('censusEmailRecipientsBootstrapController', () => {
   const browserRuntime = {

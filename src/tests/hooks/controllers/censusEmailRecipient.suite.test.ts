@@ -9,8 +9,8 @@ import {
   resolveRecipientSyncState,
   resolveStoredRecipientRuntimeState,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
-import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/services/email/emailRecipientListService';
-import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
+import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/features/census/email/services/emailRecipientListService';
+import type { GlobalEmailRecipientList } from '@/features/census/email/services/emailRecipientListService';
 import { describe, expect, it } from 'vitest';
 
 describe('censusEmailRecipientMutationController', () => {

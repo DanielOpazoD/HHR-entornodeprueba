@@ -1,5 +1,28 @@
+import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { isChunkLoadError } from '@/utils/chunkLoadError';
-import { HeicConverterLoadFailure, loadHeicConverter } from './heicConverterLoader';
+
+export type HeicConverter = (options: {
+  blob: Blob;
+  toType: string;
+  quality?: number;
+}) => Promise<Blob | Blob[]>;
+
+export class HeicConverterLoadFailure extends Error {
+  constructor(cause: unknown) {
+    super('HEIC/HEIF converter runtime could not be loaded.', { cause });
+    this.name = 'HeicConverterLoadFailure';
+  }
+}
+
+const resolveHeicConverter = async (): Promise<HeicConverter> => {
+  const { default: heic2any } = await import('heic2any');
+  return heic2any as HeicConverter;
+};
+
+export const loadHeicConverter = createCachedRuntimeLoader(
+  resolveHeicConverter,
+  error => new HeicConverterLoadFailure(error)
+);
 
 const HIGH_EFFICIENCY_IMAGE_DECODE_ERROR =
   'La foto está en formato HEIC/HEIF y este navegador no pudo convertirla. En Samsung, cambia "Imágenes de alta eficiencia" a desactivado o comparte la foto como JPEG e intenta nuevamente.';

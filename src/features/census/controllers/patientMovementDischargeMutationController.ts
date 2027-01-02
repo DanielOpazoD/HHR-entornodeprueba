@@ -9,7 +9,7 @@ import {
   type MovementSource,
 } from '@/features/census/controllers/patientMovementCreationSharedController';
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-import { buildMovementRow } from '@/application/census/movementRowBuilder';
+import { buildMovementRow } from '@/domain/movements/movementRowBuilder';
 
 export const buildDischargeEntries = (
   { patient, bedId, bedDef, stamp, createId, provenance }: MovementSource,

@@ -31,7 +31,7 @@ import { executeRowActionController } from '@/features/census/controllers/census
 import { cleanAndDescribePreviousDay } from '@/features/census/controllers/invalidEpisodePreviousDayCleanup';
 import { buildDischargeRowActions } from '@/features/census/controllers/censusDischargesTableController';
 import { buildPatientActionSectionBinding } from '@/features/census/controllers/patientRowActionSectionBindingsController';
-import { markClinicalEpisodeInvalid } from '@/services/census/invalidClinicalEpisodeService';
+import { markClinicalEpisodeInvalid } from '@/services/repositories/invalidClinicalEpisodeService';
 
 // 13:00 in Rapa Nui on 2026-11-05: today's census day is 2026-11-05, yesterday is still editable.
 const now = new Date('2026-11-05T18:00:00Z');

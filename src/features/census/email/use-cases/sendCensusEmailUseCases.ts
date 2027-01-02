@@ -14,11 +14,45 @@ import {
   type DailyRecordReadPort,
 } from '@/application/ports/dailyRecordPort';
 import {
-  defaultCensusEmailDeliveryPort,
-  type CensusEmailDeliveryPort,
-} from '@/application/ports/censusEmailPort';
+  triggerCensusEmail,
+  UnconfirmedCensusDelivery,
+} from '@/features/census/email/services/censusEmailService';
+import type { CensusEmailSendPayload } from '@/shared/contracts/censusEmail';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { resolveCensusEmailBlockReason } from '@/shared/census/censusEmailPreflightPolicy';
+
+export interface CensusEmailDeliveryPort {
+  sendEmailWithResult: (
+    payload: CensusEmailSendPayload
+  ) => Promise<ApplicationOutcome<number | undefined>>;
+}
+
+const toCensusEmailDeliveryFailure = (fallbackMessage: string, message?: string | null) =>
+  createApplicationFailed(undefined, [
+    {
+      kind: 'unknown',
+      message: message || fallbackMessage,
+      userSafeMessage: message || fallbackMessage,
+    },
+  ]);
+
+export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
+  sendEmailWithResult: async payload => {
+    let result;
+    try {
+      result = await triggerCensusEmail(payload);
+    } catch (error) {
+      if (!(error instanceof UnconfirmedCensusDelivery)) throw error;
+      return createApplicationFailed(undefined, [
+        { kind: 'unknown', code: 'delivery_unconfirmed', message: error.message, retryable: false },
+      ]);
+    }
+    if (!result.success) {
+      return toCensusEmailDeliveryFailure('No se pudo enviar el correo de censo.', result.message);
+    }
+    return createApplicationSuccess(result.workbookCutoffMs);
+  },
+};
 
 export interface SendCensusEmailInput {
   currentDateString: string;

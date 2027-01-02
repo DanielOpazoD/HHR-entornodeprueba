@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { syncRecordsRange } from '@/services/records/recordQueryService';
+import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import * as persistence from '@/services/repositories/dailyRecordLocalCachePersistence';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';

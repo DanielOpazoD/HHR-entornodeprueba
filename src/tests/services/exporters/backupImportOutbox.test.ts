@@ -79,7 +79,7 @@ it('preserves the imported base rather than manufacturing one from the current s
 });
 it('exposes D3 dates through the application outcome', async () => {
   const { executeImportJsonBackup } =
-    await import('@/application/backup-export/backupExportMaintenanceUseCases');
+    await import('@/hooks/controllers/fileImportFeedbackController');
   await saveDetailed(records()[1], undefined, { authoringSession: captureAuthoringSession() });
   const outcome = await executeImportJsonBackup(file());
   expect(outcome.status).toBe('failed');

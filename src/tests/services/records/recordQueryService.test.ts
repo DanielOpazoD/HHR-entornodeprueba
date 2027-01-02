@@ -52,7 +52,7 @@ describe('record query local/remote boundary', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('reads local calendar and history without loading remote storage', async () => {
-    const service = await import('@/services/records/recordQueryService');
+    const service = await import('@/services/repositories/recordQueryService');
     const records = [day('2026-04-02', 'Synthetic'), day('2026-04-03', '   ')];
     mocks.month.mockResolvedValue(records);
     mocks.localRange.mockResolvedValue([...records]);
@@ -68,7 +68,7 @@ describe('record query local/remote boundary', () => {
   });
 
   it('loads remote range reads on explicit synchronization and preserves the saved result', async () => {
-    const service = await import('@/services/records/recordQueryService');
+    const service = await import('@/services/repositories/recordQueryService');
     const records = [day('2026-04-02', 'Synthetic')];
     mocks.range.mockResolvedValue(records);
     expect(mocks.remoteLoaded).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('record query local/remote boundary', () => {
   });
 
   it('does not pass cached or pending snapshots off as a manual server refresh', async () => {
-    const service = await import('@/services/records/recordQueryService');
+    const service = await import('@/services/repositories/recordQueryService');
     const { UnconfirmedDailyRecordRangeError } =
       await import('@/services/storage/firestore/firestoreRecordQueries');
     mocks.range.mockRejectedValue(new UnconfirmedDailyRecordRangeError('unconfirmed'));
@@ -95,7 +95,7 @@ describe('record query local/remote boundary', () => {
   });
 
   it('does not persist an empty or failed remote response', async () => {
-    const service = await import('@/services/records/recordQueryService');
+    const service = await import('@/services/repositories/recordQueryService');
     mocks.range.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('network unavailable'));
     expect(await service.syncRecordsRange('2026-04-01', '2026-04-30')).toEqual([]);
     await expect(service.syncRecordsRange('2026-04-01', '2026-04-30')).rejects.toThrow(
@@ -105,7 +105,7 @@ describe('record query local/remote boundary', () => {
   });
 
   it('propagates a local persistence failure instead of reporting synchronization success', async () => {
-    const service = await import('@/services/records/recordQueryService');
+    const service = await import('@/services/repositories/recordQueryService');
     mocks.range.mockResolvedValue([day('2026-04-02')]);
     mocks.save.mockRejectedValue(new Error('local storage unavailable'));
     await expect(service.syncRecordsRange('2026-04-01', '2026-04-30')).rejects.toThrow(
@@ -114,7 +114,8 @@ describe('record query local/remote boundary', () => {
   });
 
   it('checks only distinct saved days and still rejects missing or empty records', async () => {
-    const { doStoredDaysHavePatientData } = await import('@/services/records/recordQueryService');
+    const { doStoredDaysHavePatientData } =
+      await import('@/services/repositories/recordQueryService');
     const first = day('2026-04-07', 'Synthetic');
     const last = day('2026-04-14', 'Synthetic');
     mocks.dates
@@ -132,7 +133,7 @@ describe('record query local/remote boundary', () => {
   });
 
   it('does not read anything for an empty list of days', async () => {
-    const service = await import('@/services/records/recordQueryService');
+    const service = await import('@/services/repositories/recordQueryService');
     expect(await service.doStoredDaysHavePatientData([])).toBe(true);
     expect(mocks.dates).not.toHaveBeenCalled();
     expect(mocks.localRange).not.toHaveBeenCalled();

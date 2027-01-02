@@ -29,7 +29,7 @@ import { useMovementReclassificationExecution } from '@/features/census/hooks/us
 import {
   buildManualMovementProvenanceSeed,
   buildMovementProvenance,
-} from '@/application/census/movementProvenancePolicy';
+} from '@/domain/movements/movementProvenancePolicy';
 
 const logCmaPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`CMA ${action} persistence failed`, error);

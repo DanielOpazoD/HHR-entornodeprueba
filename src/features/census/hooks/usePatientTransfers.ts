@@ -34,12 +34,12 @@ import type {
   UndoTransferAction,
   UpdateTransferAction,
 } from '@/types/movements';
-import { buildManualMovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
+import { buildManualMovementProvenanceSeed } from '@/domain/movements/movementProvenancePolicy';
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
 import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
-import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`Transfer ${action} persistence failed`, error);

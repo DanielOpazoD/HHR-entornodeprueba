@@ -34,7 +34,7 @@ const render = createAuthRender(
   })
 );
 
-vi.mock('@/services/records/recordQueryService', () => ({
+vi.mock('@/services/repositories/recordQueryService', () => ({
   fetchRecordsRangeSorted: (...args: unknown[]) => mockFetchRecordsRangeSorted(...args),
   syncRecordsRange: (...args: unknown[]) => mockSyncRecordsRange(...args),
 }));

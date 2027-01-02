@@ -6,12 +6,12 @@ import {
   executeRenameCensusRecipientList,
   executeSyncCensusRecipientList,
 } from '@/features/census/email/use-cases/censusRecipientListUseCases';
-import * as emailRecipientListService from '@/services/email/emailRecipientListService';
+import * as emailRecipientListService from '@/features/census/email/services/emailRecipientListService';
 import * as indexedDbSettingsService from '@/services/storage/indexeddb/indexedDbSettingsService';
 import * as bootstrapController from '@/features/census/email/controllers/censusEmailRecipientsBootstrapController';
 import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
-vi.mock('@/services/email/emailRecipientListService', () => ({
+vi.mock('@/features/census/email/services/emailRecipientListService', () => ({
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST: {
     id: 'census-default',
     name: 'Destinatarios predeterminados de censo diario',

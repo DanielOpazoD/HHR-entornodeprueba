@@ -23,7 +23,7 @@ import {
   areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
   type SaveGlobalEmailRecipientListInput,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 
 export {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,

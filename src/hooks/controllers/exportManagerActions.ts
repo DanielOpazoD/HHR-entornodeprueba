@@ -5,8 +5,7 @@ import {
 } from './backupExportOutcomeController';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
-const loadBackupArchiveUseCases = () =>
-  import('@/application/backup-export/backupExportArchiveUseCases');
+const loadBackupArchiveUseCases = () => import('@/hooks/controllers/handoffPdfExportController');
 
 interface ExportAction {
   isCurrent: () => boolean;

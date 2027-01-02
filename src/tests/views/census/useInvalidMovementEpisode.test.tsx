@@ -17,7 +17,7 @@ const markInvalidMock = vi.hoisted(() => vi.fn());
 const cleanPreviousDayMock = vi.hoisted(() => vi.fn());
 
 vi.unmock('@/context/AuthContext');
-vi.mock('@/services/census/invalidClinicalEpisodeService', () => ({
+vi.mock('@/services/repositories/invalidClinicalEpisodeService', () => ({
   markClinicalEpisodeInvalid: markInvalidMock,
 }));
 vi.mock('@/features/census/controllers/invalidEpisodePreviousDayCleanup', () => ({

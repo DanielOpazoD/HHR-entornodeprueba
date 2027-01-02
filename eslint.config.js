@@ -316,20 +316,6 @@ export default tseslint.config(
   },
   ...FEATURE_BOUNDARY_CONFIGS,
   {
-    files: ['src/{hooks,components,features,application}/**/*.{ts,tsx,js,jsx}'],
-    ignores: [
-      'src/hooks/controllers/**',
-      'src/application/ports/**',
-      '**/*.d.ts',
-      '**/*.test.*',
-      '**/*.spec.*',
-      '**/*.stories.*',
-    ],
-    languageOptions: { parser: tseslint.parser },
-    plugins: { hhr: HHR_PLUGIN },
-    rules: { 'hhr/feature-boundaries': ['error', { checkPorts: true }] },
-  },
-  {
     files: ['src/**/*.{ts,tsx,js,jsx}'],
     ignores: ['**/*.d.ts', '**/*.test.*', '**/*.spec.*', '**/*.stories.*'],
     languageOptions: { parser: tseslint.parser },

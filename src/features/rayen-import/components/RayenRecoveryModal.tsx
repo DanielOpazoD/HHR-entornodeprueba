@@ -33,7 +33,7 @@ import { recoveryCases, recoveryCaseKey, type RecoveryCase } from '../domain/ray
 import { RayenDeviceReview } from './RayenDeviceReview';
 import { deviceReviewPatch, type DeviceDecision } from '../domain/deviceReview';
 import { formatRayenSyncTargetDate } from './rayenSyncPresentation';
-import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 
 const actions = {
   identity: ['Identidad', 'Verificar identidad'],

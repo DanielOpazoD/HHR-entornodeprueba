@@ -1,4 +1,4 @@
-import type { ChecklistRecord } from '@/services/clinical-checklists/checklistService';
+import type { ChecklistRecord } from '@/features/clinical-library/services/checklistService';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import type { ClinicalFormValues } from './clinicalFormTypes';
 

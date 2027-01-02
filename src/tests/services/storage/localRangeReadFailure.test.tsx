@@ -8,7 +8,7 @@ import { getRecordsRange } from '@/services/storage/indexeddb/indexedDbRecordSer
 import {
   doStoredDaysHavePatientData,
   fetchRecordsRangeSorted,
-} from '@/services/records/recordQueryService';
+} from '@/services/repositories/recordQueryService';
 import { loadPatientUpcHistory } from '@/features/census/services/patientUpcHistoryService';
 import { loadPatientHistoryRecords } from '@/features/census/services/patientHistoryRecordLoader';
 import { useExistingDaysQuery } from '@/hooks/useExistingDaysQuery';

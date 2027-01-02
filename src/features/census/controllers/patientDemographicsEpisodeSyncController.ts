@@ -1,5 +1,5 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import { updateHistoricalPatient } from '@/application/daily-record/commands/updateHistoricalPatient';
+import { updateHistoricalPatient } from '@/application/shared/dailyRecordCoreContracts';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';

@@ -24,7 +24,7 @@ const cleanAndDescribePreviousDay = vi.hoisted(() => vi.fn());
 vi.mock('@/features/census/controllers/invalidEpisodePreviousDayCleanup', () => ({
   cleanAndDescribePreviousDay,
 }));
-vi.mock('@/services/census/invalidClinicalEpisodeService', () => ({
+vi.mock('@/services/repositories/invalidClinicalEpisodeService', () => ({
   markClinicalEpisodeInvalid,
 }));
 
