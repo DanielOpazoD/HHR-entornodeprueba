@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
 import { createReminderImageService } from '@/features/reminders/services/ReminderImageService';
 import { ReminderTabSchema } from '@/features/reminders/schemas/reminderSchemas';
 import { createUserAvatarProfileService } from '@/services/user-profile/userAvatarProfileService';
@@ -25,12 +26,6 @@ vi.mock('firebase/storage', () => ({
   deleteObject: vi.fn(),
   getDownloadURL: vi.fn(),
 }));
-vi.mock('@/services/firebase-runtime/storageRuntime', () => ({
-  defaultStorageRuntime: { getStorage: async () => ({}) },
-}));
-vi.mock('@/services/storage/firestore', () => ({ firestoreDb: {} }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
-
 describe('imágenes de la pasarela de pruebas', () => {
   beforeEach(() => {
     vi.stubEnv('DEV', false);
@@ -39,6 +34,7 @@ describe('imágenes de la pasarela de pruebas', () => {
     vi.clearAllMocks();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     localStorage.clear();
@@ -76,6 +72,7 @@ describe('imágenes de la pasarela de pruebas', () => {
   });
 
   it('lee bytes autenticados del bucket configurado y rechaza contenido inesperado', async () => {
+    vi.spyOn(defaultStorageRuntime, 'getStorage').mockResolvedValue({} as never);
     ref.mockReturnValue({ bucket, fullPath: path });
     const image = new Blob(['png'], { type: 'image/png' });
     getBlob

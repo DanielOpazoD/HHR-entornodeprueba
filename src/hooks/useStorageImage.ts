@@ -7,7 +7,7 @@ import {
 } from '@/services/storage/storageImageSource';
 
 // Only a mounted consumer owns the object URL. Never persist it or reuse it across sessions.
-export function useStorageImage(source: string, kind: StorageImageKind) {
+export function useStorageImage(source: string, kind: StorageImageKind, load = readImage) {
   const epoch = useSessionEpoch();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; url: string } | null>(null);
@@ -21,7 +21,7 @@ export function useStorageImage(source: string, kind: StorageImageKind) {
     if (!bucket || !path) return;
     let active = true;
     let url = '';
-    void readImage(bucket, path)
+    void load(bucket, path)
       .then(blob => {
         if (!active) return;
         url = URL.createObjectURL(blob);
@@ -34,7 +34,7 @@ export function useStorageImage(source: string, kind: StorageImageKind) {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [key, bucket, path]);
+  }, [key, bucket, path, load]);
 
   return {
     url: image?.direct ?? (loaded?.key === key ? loaded.url : ''),
