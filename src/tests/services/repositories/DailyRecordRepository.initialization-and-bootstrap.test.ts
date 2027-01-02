@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PatientData } from '@/types/domain/patient';
+import { Specialty } from '@/types/domain/patientClassification';
 import {
   buildCudyr,
   buildPatient,
@@ -192,5 +193,99 @@ describe('DailyRecordRepository initialization and bootstrap flows', () => {
     await expect(Repository.initializeDay('2026-02-19', '19-02-2026')).rejects.toThrow(
       /Invalid date format/
     );
+  });
+
+  it('copies CIE-10 fields and resets CUDYR from previous day', async () => {
+    const prevDate = '2026-01-17';
+    const nextDate = '2026-01-18';
+    const prevRecord = {
+      ...mockRecord,
+      date: prevDate,
+      lastUpdated: `${prevDate}T00:00:00.000Z`,
+      beds: {
+        R1: buildPatient({
+          bedId: 'R1',
+          patientName: 'Test Patient',
+          rut: '12345678-9',
+          age: '30',
+          pathology: 'Test Pathology',
+          cie10Code: 'A00.0',
+          cie10Description: 'Cólera debido a Vibrio cholerae 01, biotipo cholerae',
+          admissionDate: '2026-01-10',
+          hasWristband: true,
+          cudyr: buildCudyr({ changeClothes: 1, mobilization: 1 }),
+        }),
+      },
+    };
+
+    indexedDbFacadeMock.getRecordForDateStrict.mockImplementation(async date =>
+      date === prevDate ? prevRecord : null
+    );
+    firestoreMock.getRecordFromFirestore.mockResolvedValueOnce(null);
+
+    const newRecord = await Repository.initializeDay(nextDate, prevDate);
+
+    const copiedPatient = newRecord.beds.R1;
+    expect(copiedPatient).toBeDefined();
+    expect(copiedPatient.patientName).toBe('Test Patient');
+    expect(copiedPatient.cie10Code).toBe('A00.0');
+    expect(copiedPatient.cie10Description).toBe(
+      'Cólera debido a Vibrio cholerae 01, biotipo cholerae'
+    );
+    expect(copiedPatient.cudyr).toBeUndefined();
+  });
+
+  it('copies CIE-10 fields and resets CUDYR for nested clinical cribs', async () => {
+    const prevDate = '2026-01-17';
+    const nextDate = '2026-01-18';
+    const prevRecord = {
+      ...mockRecord,
+      date: prevDate,
+      lastUpdated: `${prevDate}T00:00:00.000Z`,
+      beds: {
+        R2: buildPatient({
+          bedId: 'R2',
+          patientName: 'Mother',
+          rut: '12345678-9',
+          age: '25',
+          pathology: 'Postpartum',
+          specialty: Specialty.GINECOBSTETRICIA,
+          admissionDate: '2026-01-15',
+          hasWristband: true,
+          cudyr: buildCudyr({ changeClothes: 2, mobilization: 2 }),
+          clinicalCrib: buildPatient({
+            bedId: 'R2',
+            bedMode: 'Cuna',
+            patientName: 'Sick Baby',
+            rut: '23456789-0',
+            age: '0',
+            pathology: 'Neonatal Jaundice',
+            cie10Code: 'P55',
+            cie10Description: 'Enfermedad hemolítica del recién nacido',
+            specialty: Specialty.PEDIATRIA,
+            admissionDate: '2026-01-15',
+            hasWristband: true,
+            cudyr: buildCudyr({ changeClothes: 1, mobilization: 1 }),
+          }),
+        }),
+      },
+    };
+
+    indexedDbFacadeMock.getRecordForDateStrict.mockImplementation(async date =>
+      date === prevDate ? prevRecord : null
+    );
+    firestoreMock.getRecordFromFirestore.mockResolvedValueOnce(null);
+
+    const newRecord = await Repository.initializeDay(nextDate, prevDate);
+
+    const copiedParent = newRecord.beds.R2;
+    expect(copiedParent).toBeDefined();
+    const copiedCrib = copiedParent.clinicalCrib;
+    expect(copiedCrib).toBeDefined();
+    expect(copiedCrib?.patientName).toBe('Sick Baby');
+    expect(copiedCrib?.cie10Code).toBe('P55');
+    expect(copiedCrib?.cie10Description).toBe('Enfermedad hemolítica del recién nacido');
+    expect(copiedParent.cudyr).toBeUndefined();
+    expect(copiedCrib?.cudyr).toBeUndefined();
   });
 });
