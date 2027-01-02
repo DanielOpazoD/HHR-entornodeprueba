@@ -1,5 +1,5 @@
 import type { PatientData } from '@/types/domain/patient';
-import { hasNonRutLetter, isValidRut } from '@/utils/rutUtils';
+import { hasPassportLetter, isValidRut } from '@/utils/rutUtils';
 
 /**
  * Eloísa opens a newborn's episode at birth, before Registro Civil issues a RUN, and may show a
@@ -7,7 +7,7 @@ import { hasNonRutLetter, isValidRut } from '@/utils/rutUtils';
  * a valid RUN nor a passport is never the child's own document (#1508/#1530).
  */
 export const isUnusableNewbornRun = (run: string): boolean =>
-  Boolean(run.trim()) && !hasNonRutLetter(run) && !isValidRut(run);
+  Boolean(run.trim()) && !hasPassportLetter(run) && !isValidRut(run);
 
 export const normalizeNeonatalLabel = (value: string | null | undefined): string =>
   (value ?? '')

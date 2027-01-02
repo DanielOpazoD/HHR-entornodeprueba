@@ -1,7 +1,13 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { mapRayenBed } from '../mapping/bedMapping';
-import { isValidRut, isSameRut } from '@/utils/rutUtils';
+import {
+  documentIdentityKey,
+  hasNonRutLetter,
+  isSameDocument,
+  isSameRut,
+  isValidRut,
+} from '@/utils/rutUtils';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import type { MappedPatient } from '../mapping/rayenToPatientData';
 import {
@@ -27,6 +33,21 @@ export interface MappedClinicalEncounter {
   usesMaternalRun?: boolean;
   maternalAssociationBedId?: string;
 }
+
+/**
+ * True when the newborn's incoming document matches the confirmed mother's valid RUN or passport
+ * (with digits). Never crosses RUT/passport namespaces and never matches digitless placeholders.
+ */
+export const sharesConfirmedMaternalDocument = (
+  run: string | undefined,
+  motherDoc: string | undefined
+): boolean =>
+  Boolean(
+    run &&
+    motherDoc &&
+    ((isValidRut(run) && isSameRut(run, motherDoc)) ||
+      (hasNonRutLetter(run) && Boolean(documentIdentityKey(run)) && isSameDocument(run, motherDoc)))
+  );
 
 const nameKey = (value: string): string =>
   value
@@ -138,10 +159,10 @@ export const associateClinicalCribsWithMothers = (
         associatedMotherName: motherName,
         associatedMotherEpisodeId: reviewedMother.episodeId,
         usesMaternalRun:
-          isValidRut(run) &&
-          (isSameRut(run, reviewedMother.rut) ||
-            (reviewedMother.sourceRunIsMaternal === true &&
-              isSameRut(run, reviewedMother.sourceRun ?? ''))),
+          sharesConfirmedMaternalDocument(run, reviewedMother.rut) ||
+          sharesConfirmedMaternalDocument(run, mother?.encounter.run) ||
+          (reviewedMother.sourceRunIsMaternal === true &&
+            sharesConfirmedMaternalDocument(run, reviewedMother.sourceRun)),
         mapped: {
           ...candidate.mapped,
           bedId,
@@ -182,7 +203,9 @@ export const associateClinicalCribsWithMothers = (
         ...candidate,
         associatedMotherName: resolvedMotherName,
         associatedMotherEpisodeId: knownMother.episodeId,
-        usesMaternalRun: isValidRut(run) && isSameRut(run, knownMother.rut),
+        usesMaternalRun:
+          sharesConfirmedMaternalDocument(run, knownMother.rut) ||
+          sharesConfirmedMaternalDocument(run, activeMother?.encounter.run),
         mapped: {
           ...candidate.mapped,
           bedId,
@@ -207,7 +230,10 @@ export const associateClinicalCribsWithMothers = (
       ...candidate,
       associatedMotherName: resolvedMotherName,
       associatedMotherEpisodeId: matchedMother.encounter.encounterId,
-      usesMaternalRun: byRun.length === 1,
+      usesMaternalRun:
+        byRun.length === 1 ||
+        sharesConfirmedMaternalDocument(run, matchedMother.encounter.run) ||
+        sharesConfirmedMaternalDocument(run, matchedMother.mapped.patient.rut),
       mapped: {
         ...candidate.mapped,
         bedId,

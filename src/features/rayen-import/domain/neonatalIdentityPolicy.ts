@@ -1,5 +1,5 @@
 import type { PatientData } from '@/types/domain/patient';
-import { hasNonRutLetter, isValidRut, normalizeRut } from '@/utils/rutUtils';
+import { hasPassportLetter, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import {
   extractMaternalNameFromRnLabel,
   isNeonatalPlaceholderName,
@@ -65,7 +65,7 @@ export const hasRegisteredNeonatalDocument = (
   const rut = (patient.rut ?? '').trim();
   if (!rut) return false;
   if (patient.documentType === 'Pasaporte') {
-    return options.allowLegacyPassportShape === true ? true : hasNonRutLetter(rut);
+    return options.allowLegacyPassportShape === true ? true : hasPassportLetter(rut);
   }
   return isValidRut(rut);
 };

@@ -63,6 +63,13 @@ export const hasNonRutLetter = (value: string): boolean =>
   /\p{L}/u.test(value.replace(/[kK](?=[^\p{L}\p{N}]*$)/u, ''));
 
 /**
+ * Passport text recognized from its own characters: any letter other than a trailing RUT K check
+ * digit, or a lone K without digits (kept as passport shape by Eloísa and CUDYR recovery).
+ */
+export const hasPassportLetter = (value: string): boolean =>
+  hasNonRutLetter(value) || (!/\d/.test(value) && /[kK]/.test(value));
+
+/**
  * Validate Chilean RUT
  */
 export const isValidRut = (rut: string): boolean => {

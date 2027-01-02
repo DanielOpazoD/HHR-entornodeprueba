@@ -49,7 +49,16 @@ import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
 import { isUnavailableForAdmission } from './censusReconciliationPredicates';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
+import {
+  isWithinCrossDayLookback,
+  MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS,
+} from './planPreviousDayEdits';
 export { markEgresoReportUnavailable } from './egresoReportConflicts';
+
+const isBeyondCrossDayLookback = (correctedDay: string | undefined, censusDay: string): boolean =>
+  Boolean(
+    correctedDay && correctedDay < censusDay && !isWithinCrossDayLookback(correctedDay, censusDay)
+  );
 export const applyEgresoReport = (
   initial: CensusImportDiff,
   reportRows: EgresoReportRow[],
@@ -90,6 +99,7 @@ export const applyEgresoReport = (
   const confirmsPatient = ({ patient, source }: PromotionCandidate) =>
     reportConfirmsEpisode(patient.rut, source?.encounterId ?? patient.clinicalEpisodeId);
   for (const reportRow of byRun.values()) {
+    if (isBeyondCrossDayLookback(reportRowStamp(reportRow).correctedDay, record.date)) continue;
     const document = reportRow.run;
     const reportedEpisode = String(reportRow.encounterId ?? '').trim();
     const exactPrincipal = findOccupiedBed(occupied, document, reportRow.encounterId);
@@ -304,6 +314,15 @@ export const applyEgresoReport = (
         verification: CONFIRMED_HOSPITAL_DISCHARGE,
         ...reportRowStamp(row),
       };
+      if (isBeyondCrossDayLookback(maternalDischargeEntry.correctedDay, record.date)) {
+        pushUniqueConflict(conflicts, {
+          bedId: current.bedId,
+          rut: maternalDischargeEntry.rut,
+          patientName: current.patientName,
+          reason: `El egreso oficial de ${current.patientName} (${maternalDischargeEntry.correctedDay}) supera la ventana automática de ${MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS} días; la cama se conserva para revisión manual.`,
+        });
+        return;
+      }
       if (
         reviewedCrib &&
         dischargeResolution.kind === 'alta' &&
@@ -420,6 +439,17 @@ export const applyEgresoReport = (
     }
     if (currentCrib) {
       const { parent, patient, parentBedId } = currentCrib;
+      const cribStamp = reportRowStamp(row);
+      if (isBeyondCrossDayLookback(cribStamp.correctedDay, record.date)) {
+        pushUniqueConflict(conflicts, {
+          bedId: parentBedId,
+          scope: 'clinical-crib',
+          rut: patient.rut || row.run,
+          patientName: patient.patientName,
+          reason: `El egreso oficial de la cuna (${cribStamp.correctedDay}) supera la ventana automática de ${MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS} días; la cuna se conserva para revisión manual.`,
+        });
+        return;
+      }
       const parentEpisode = parent.clinicalEpisodeId?.trim();
       // Sin update si la madre ya sale en este plan (por una llamada anterior): un
       // update sobre una cama que la corrida desocupa se «salta» al aplicar y dejaba

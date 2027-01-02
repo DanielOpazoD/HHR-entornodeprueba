@@ -1200,6 +1200,7 @@ var calculateRutVerifier = (rutBody) => {
   return remainder.toString();
 };
 var hasNonRutLetter = (value) => new RegExp("\\p{L}", "u").test(value.replace(/[kK](?=[^\p{L}\p{N}]*$)/u, ""));
+var hasPassportLetter = (value) => hasNonRutLetter(value) || !/\d/.test(value) && /[kK]/.test(value);
 var isValidRut = (rut) => {
   if (!rut) return false;
   if (hasNonRutLetter(rut)) return false;
@@ -2388,7 +2389,7 @@ var normalizeOptionalPersonName = (value) => {
 };
 
 // src/domain/patient/neonatalIdentityPrimitives.ts
-var isUnusableNewbornRun = (run) => Boolean(run.trim()) && !hasNonRutLetter(run) && !isValidRut(run);
+var isUnusableNewbornRun = (run) => Boolean(run.trim()) && !hasPassportLetter(run) && !isValidRut(run);
 var normalizeNeonatalLabel = (value) => (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 var PLACEHOLDER_LABELS = /* @__PURE__ */ new Set([
   "",

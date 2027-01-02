@@ -15,7 +15,7 @@ import { PatientStatus } from '@/types/domain/patientClassification';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import { mapRayenBed } from './bedMapping';
 import { encounterWallClockInRapaNui } from './encounterWallClock';
-import { hasNonRutLetter, normalizeRut } from '@/utils/rutUtils';
+import { hasPassportLetter, normalizeRut } from '@/utils/rutUtils';
 
 /**
  * Any letter other than a final K check digit (or an explicit source Pasaporte type) makes the
@@ -23,9 +23,7 @@ import { hasNonRutLetter, normalizeRut } from '@/utils/rutUtils';
  * recovery and CUDYR recovery read that type.
  */
 const isSourcePassport = (raw?: string, documentType?: 'RUT' | 'Pasaporte'): boolean =>
-  documentType === 'Pasaporte' ||
-  hasNonRutLetter(raw ?? '') ||
-  (!/\d/.test(raw ?? '') && /[kK]/.test(raw ?? ''));
+  documentType === 'Pasaporte' || hasPassportLetter(raw ?? '');
 
 /** Format a RUN as "10.000.131-4" from raw ("100001314") or already-formatted input. */
 export const formatRun = (raw?: string, documentType?: 'RUT' | 'Pasaporte'): string => {

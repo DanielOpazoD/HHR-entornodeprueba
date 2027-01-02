@@ -1,4 +1,8 @@
 import { toIsoDay } from './censusDayPolicy';
+import {
+  isWithinCrossDayLookback,
+  MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS,
+} from './planPreviousDayEdits';
 import { feasiblePrincipalMoveSourceBedIds, matchesBedMoveSource } from './principalBedMovePlan';
 import {
   isOccupiedCensusPatient as isOccupied,
@@ -308,6 +312,18 @@ export const applyCensusImportDiff = (
     }
     if (subject.clinicalEpisodeId !== undefined && retained.has(subject.clinicalEpisodeId))
       continue;
+    if (
+      entry.correctedDay &&
+      entry.correctedDay < recordDay &&
+      !isWithinCrossDayLookback(entry.correctedDay, recordDay)
+    ) {
+      skipped.push({
+        kind: 'discharge',
+        bedId: entry.bedId,
+        reason: `El egreso corresponde al ${entry.correctedDay} (más de ${MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS} días atrás); revisa y egresa la cama manualmente.`,
+      });
+      continue;
+    }
     const promotedCrib = entry.promotedClinicalCrib;
     if (
       promotedCrib &&

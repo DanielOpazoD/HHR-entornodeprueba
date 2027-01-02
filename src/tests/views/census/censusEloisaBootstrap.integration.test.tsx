@@ -294,6 +294,8 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     const view = renderCensus(historicalDay);
 
     const bootstrapButton = await screen.findByTestId('create-from-rayen-btn');
+    expect(bootstrapButton).toHaveTextContent('Copiar censo anterior');
+    expect(screen.queryByTestId('eloisa-bootstrap-status')).not.toBeInTheDocument();
     await act(async () => {
       fireEvent.click(bootstrapButton);
     });

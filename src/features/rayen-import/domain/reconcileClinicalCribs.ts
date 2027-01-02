@@ -167,7 +167,12 @@ const resolveCribIdentity = (
   const incomingCrib =
     sourceRunIsNotOwn &&
     (!stored || storedId === clinicalCribDocumentIdentity(encounter.run) || copiedMaternalRun)
-      ? { ...preserved, rut: '', identityStatus: 'provisional' as const }
+      ? {
+          ...preserved,
+          rut: '',
+          documentType: 'RUT' as const,
+          identityStatus: 'provisional' as const,
+        }
       : preserved;
   return { existingCrib, incomingCrib };
 };

@@ -129,6 +129,7 @@ export const EmptyDayPrompt: React.FC<EmptyDayPromptProps> = ({
                     ]
             }
             copySourceDate={copySourceDate}
+            syncAfterCopy={rayenTarget.kind === 'current'}
             onCopyPrevious={() =>
               copySourceReady && !creationLocked
                 ? onCreateDay(copySourceDate)

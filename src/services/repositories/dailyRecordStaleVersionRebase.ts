@@ -93,6 +93,46 @@ const buildDemographicNameRebasedPatch = (
   return rebasedPatch as DailyRecordPatch;
 };
 
+const AUTO_BACKFILLED_EPISODE_ID_PATH = /^beds\.([^.]+)(?:\.(clinicalCrib))?\.clinicalEpisodeId$/;
+
+/**
+ * `preparePatchedRecordPersistence` auto-backfills a fresh `ep_<uuid>` whenever an older patient
+ * lacks `clinicalEpisodeId`. If another tab saved first and persisted its own `ep_` ID for that
+ * stay (or replaced the occupant of another bed), drop the stale auto-backfilled key on retry so
+ * this tab preserves the server's episode identity instead of triggering an identity-replacement
+ * rejection.
+ */
+const reconcileAutoBackfilledEpisodeIdsOnRebase = (
+  patch: DailyRecordPatch,
+  semanticChangedPaths: readonly string[],
+  baseRecord: DailyRecord,
+  freshRemoteRecord: DailyRecord
+): DailyRecordPatch => {
+  const semanticPathSet = new Set(semanticChangedPaths);
+  const nextPatch = { ...patch } as Record<string, unknown>;
+  let changed = false;
+
+  for (const path of Object.keys(nextPatch)) {
+    if (semanticPathSet.has(path)) continue;
+    const match = AUTO_BACKFILLED_EPISODE_ID_PATH.exec(path);
+    if (!match) continue;
+    const [, bedId, cribSegment] = match;
+    if (!bedId) continue;
+    const isCrib = cribSegment === 'clinicalCrib';
+    const basePatient = isCrib ? baseRecord.beds?.[bedId]?.clinicalCrib : baseRecord.beds?.[bedId];
+    const freshPatient = isCrib
+      ? freshRemoteRecord.beds?.[bedId]?.clinicalCrib
+      : freshRemoteRecord.beds?.[bedId];
+    const remoteAlreadyHasEpisodeId = Boolean(String(freshPatient?.clinicalEpisodeId ?? '').trim());
+    if (remoteAlreadyHasEpisodeId || !hasSameBedOccupant(basePatient, freshPatient)) {
+      delete nextPatch[path];
+      changed = true;
+    }
+  }
+
+  return changed ? (nextPatch as DailyRecordPatch) : patch;
+};
+
 const BED_SLOT_FIELDS = new Set(['isBlocked', 'blockedReason']);
 
 /**
@@ -192,8 +232,14 @@ export const buildGranularPatchStaleVersionRetryHooks = <TResult>({
 
   return {
     retryRemoteWriteOnStaleVersion: freshRemoteRecord => {
-      const retryPatch = buildDemographicNameRebasedPatch(
+      const episodeReconciledPatch = reconcileAutoBackfilledEpisodeIdsOnRebase(
         policy.remoteAuthorityPatch,
+        semanticChangedPaths,
+        baseRecord,
+        freshRemoteRecord
+      );
+      const retryPatch = buildDemographicNameRebasedPatch(
+        episodeReconciledPatch,
         freshRemoteRecord,
         demographicNameRebases
       );
