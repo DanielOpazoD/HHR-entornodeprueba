@@ -40,8 +40,20 @@ service cloud.firestore {
     function isIndividualAccessEnabled() {
       return individualAccessPolicy().get('enabled', false) == true;
     }
+    // The policy and grants share one server-only document to stay within Storage's
+    // two Firestore reads (policy plus role or managed identity).
+    function hasDeviceSession() {
+      let policy = individualAccessPolicy();
+      let mode = policy.get('deviceMode', 'off');
+      let grant = policy.get('deviceSessions', {}).get(request.auth.uid, {});
+      let login = request.auth.token.get('auth_time', 0);
+      return mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
+        grant.get('authTime', 0) == login && grant.get('expiresAt', 0) is int &&
+        grant.expiresAt > request.time.toMillis());
+    }
     function isAuthenticated() {
-      return request.auth != null && (hasManagedAccount() ? hasCurrentManagedSession() :
+      return request.auth != null && hasDeviceSession() &&
+        (hasManagedAccount() ? hasCurrentManagedSession() :
         (!request.auth.uid.matches('hhrn_.*') && !request.auth.token.keys().hasAny(['hhrAccountVersion']) &&
           request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password' &&
           (!isIndividualAccessEnabled() || protectedGoogleRole() != null)));
@@ -787,7 +799,7 @@ service cloud.firestore {
       }
     }
     function hasActiveManagedExtensionSession() {
-      return request.auth != null &&
+      return request.auth != null && hasDeviceSession() &&
         request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
         hasManagedAccount() && hasValidManagedAccountCredentials() &&
         managedAccount().role in ['admin', 'nurse_hospital'];

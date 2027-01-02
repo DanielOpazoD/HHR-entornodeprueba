@@ -430,8 +430,11 @@ const selectedGroups = matchingGroup ? [matchingGroup] : FUNCTION_GROUPS;
 
 /** @type {Record<string, unknown>} */
 const exportedFunctions = {};
+const { guardEndpoint } = require('./lib/auth/deviceSession');
 for (const group of selectedGroups) {
-  Object.assign(exportedFunctions, group.load());
+  for (const [name, handler] of Object.entries(group.load())) {
+    exportedFunctions[name] = guardEndpoint(name, handler, appContext);
+  }
 }
 
 module.exports = exportedFunctions;

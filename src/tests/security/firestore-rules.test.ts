@@ -1,4 +1,4 @@
-import { assertFails } from '@firebase/rules-unit-testing';
+import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { it } from 'vitest';
 import { registerMigrationReleaseGuards } from './firestoreRulesMigrationReleaseGuards';
 /* @flake-safe: Safe usage of Date for setup only */
@@ -20,6 +20,30 @@ import { registerEloisaExtensionPolicyRules } from './firestoreRulesEloisaExtens
 import { registerActiveFeaturesPolicyRules } from './firestoreRulesActiveFeaturesPolicy';
 
 registerFirestoreRulesSuite(harness => {
+  it('vincula el permiso de equipo a la cuenta y al inicio de sesión y admite revocación', async () => {
+    const authTime = Math.floor(harness.NOW_MS / 1000);
+    const db = (uid: string, login: number) =>
+      harness.firestoreForUser(uid, { email: 'admin.dynamic@example.com', auth_time: login });
+    const policy = (expiresAt: number) =>
+      harness.setupDocBypass('config/individualAccounts', {
+        deviceMode: 'enforce',
+        deviceSessions: { first: { authTime, expiresAt } },
+      });
+    const first = db('first', authTime);
+    await policy(harness.NOW_MS + 600000);
+    await assertSucceeds(first.doc('config/roles').get());
+    await assertFails(first.doc('config/individualAccounts').update({ deviceMode: 'off' }));
+    await assertFails(db('second', authTime).doc('config/roles').get());
+    await assertFails(
+      db('first', authTime - 1)
+        .doc('config/roles')
+        .get()
+    );
+    await policy(harness.NOW_MS - 1);
+    await assertFails(first.doc('config/roles').get());
+    await harness.setupDocBypass('config/individualAccounts', { deviceMode: 'enforce' });
+    await assertFails(first.doc('config/roles').get());
+  });
   it('reserva el resumen de laboratorio al servidor incluso para cuentas clínicas', async () => {
     for (const db of [harness.unauth(), harness.nurse(), harness.admin()]) {
       const labs = db.collection('hhr_episode_labs');

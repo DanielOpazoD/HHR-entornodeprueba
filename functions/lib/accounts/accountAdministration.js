@@ -400,13 +400,18 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     )
       throw genericFailure();
     await firestore.runTransaction(async tx => {
-      tx.set(firestore.doc(POLICY), {
-        enabled: true,
-        protectedGoogle,
-        protectedRoles,
-        enabledAt: now(),
-        enabledBy: adminAuth.uid,
-      });
+      // Preserve device policy and grants during the individual account cutover.
+      tx.set(
+        firestore.doc(POLICY),
+        {
+          enabled: true,
+          protectedGoogle,
+          protectedRoles,
+          enabledAt: now(),
+          enabledBy: adminAuth.uid,
+        },
+        { mergeFields: ['enabled', 'protectedGoogle', 'protectedRoles', 'enabledAt', 'enabledBy'] }
+      );
       audit(firestore, tx, adminAuth.uid, adminAuth.uid, 'individual_access_enabled', now());
     });
     return { success: true };
