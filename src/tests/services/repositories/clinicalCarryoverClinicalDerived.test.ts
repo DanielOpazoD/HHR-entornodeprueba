@@ -20,7 +20,10 @@ vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
 }));
 vi.mock('@/services/repositories/dailyRecordRepositoryReadService', () => ({
   getForDate: mocks.getForDate,
-  getForDateWithMeta: vi.fn(),
+  getForDateWithMeta: async (date: string) => ({
+    record: await mocks.getForDate(date),
+    repairApplied: false,
+  }),
 }));
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   save: mocks.save,
