@@ -15,13 +15,10 @@ import {
   saveRecordStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import {
-  clearErrorLogs,
-  getErrorLogs,
-  saveErrorLog,
-} from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import {
+  MAX_LOCAL_AUDIT_LOGS,
   getAuditLogs,
   getAuditLogsForDate,
+  pruneExcessAuditLogs,
   saveAuditLog,
 } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { getCatalog, saveCatalog } from '@/services/storage/indexeddb/indexedDbCatalogService';
@@ -33,7 +30,6 @@ import {
 import * as indexedDbCore from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { AuditLogEntry } from '@/types/auditLogTypes';
-import { ErrorLog } from '@/services/utils/errorService';
 
 const FIXED_ISO_TIMESTAMP = '2026-01-15T10:30:00.000Z';
 
@@ -53,7 +49,6 @@ describe('indexedDBService', () => {
     // Clear all stores before each test
     await clearAllRecordsForTests();
     await indexedDbCore.hospitalDB.syncQueue.clear();
-    await clearErrorLogs();
     await clearAuditLogsForTests();
     localStorage.clear();
     localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-diagnostics');
@@ -234,33 +229,6 @@ describe('indexedDBService', () => {
     });
   });
 
-  describe('Error Logs', () => {
-    it('should save and retrieve error logs', async () => {
-      const log = {
-        id: '1',
-        timestamp: FIXED_ISO_TIMESTAMP,
-        message: 'Test error',
-        severity: 'high',
-      } as ErrorLog;
-      await saveErrorLog(log);
-      const logs = await getErrorLogs();
-      expect(logs).toHaveLength(1);
-      expect(logs[0].message).toBe('Test error');
-    });
-
-    it('should clear error logs', async () => {
-      await saveErrorLog({
-        id: '2',
-        timestamp: FIXED_ISO_TIMESTAMP,
-        message: 'err',
-        severity: 'high',
-      } as ErrorLog);
-      await clearErrorLogs();
-      const logs = await getErrorLogs();
-      expect(logs).toHaveLength(0);
-    });
-  });
-
   describe('Catalogs', () => {
     it('should save and retrieve catalogs', async () => {
       await saveCatalog('nurses', ['Alice', 'Bob']);
@@ -322,6 +290,55 @@ describe('indexedDBService', () => {
 
       expect(logs).toHaveLength(5);
     });
+
+    it('counts a removed audit log only once when two tabs prune together', async () => {
+      const buildAudit = (index: number): AuditLogEntry => ({
+        id: `audit-${index}`,
+        timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+        userId: 'enfermera@hospitalhangaroa.cl',
+        action: 'PATIENT_ADMITTED',
+        entityType: 'patient',
+        entityId: 'R1',
+        details: {},
+      });
+      await indexedDbCore.hospitalDB.auditLogs.bulkPut(
+        Array.from({ length: 2100 }, (_, i) => buildAudit(i))
+      );
+
+      const counts = await Promise.all([pruneExcessAuditLogs(), pruneExcessAuditLogs()]);
+      expect(counts[0] + counts[1]).toBe(100);
+      expect(await indexedDbCore.hospitalDB.auditLogs.count()).toBe(MAX_LOCAL_AUDIT_LOGS);
+      expect(await indexedDbCore.hospitalDB.auditLogs.get('audit-100')).toBeDefined();
+    });
+
+    it('prunes oldest audit logs beyond a custom cap and leaves MAX_LOCAL_AUDIT_LOGS bounded', async () => {
+      expect(MAX_LOCAL_AUDIT_LOGS).toBe(2000);
+      const buildAudit = (index: number): AuditLogEntry => ({
+        id: `audit-cap-${index}`,
+        timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+        userId: 'enfermera@hospitalhangaroa.cl',
+        action: 'PATIENT_ADMITTED',
+        entityType: 'patient',
+        entityId: 'R1',
+        details: {},
+      });
+      await indexedDbCore.hospitalDB.auditLogs.bulkPut([
+        buildAudit(1),
+        buildAudit(2),
+        buildAudit(3),
+        buildAudit(4),
+      ]);
+
+      expect(await pruneExcessAuditLogs(2)).toBe(2);
+      expect(await indexedDbCore.hospitalDB.auditLogs.count()).toBe(2);
+      expect(await indexedDbCore.hospitalDB.auditLogs.get('audit-cap-1')).toBeUndefined();
+      expect(await indexedDbCore.hospitalDB.auditLogs.get('audit-cap-2')).toBeUndefined();
+      expect(await indexedDbCore.hospitalDB.auditLogs.get('audit-cap-3')).toBeDefined();
+      expect(await indexedDbCore.hospitalDB.auditLogs.get('audit-cap-4')).toBeDefined();
+
+      await saveAuditLog(buildAudit(5));
+      expect(await indexedDbCore.hospitalDB.auditLogs.count()).toBe(3);
+    });
   });
 
   describe('Settings', () => {
@@ -363,23 +380,6 @@ describe('indexedDBService', () => {
     it('should report fallback mode correctly', () => {
       // In tests we are using real fake-indexeddb usually, so it should be false
       expect(indexedDbCore.isDatabaseInFallbackMode()).toBe(false);
-    });
-
-    it('should handle getErrorLogs with limit', async () => {
-      await saveErrorLog({
-        id: 'e1',
-        timestamp: '2025-01-01',
-        message: 'e1',
-        severity: 'medium',
-      } as ErrorLog);
-      await saveErrorLog({
-        id: 'e2',
-        timestamp: '2025-01-02',
-        message: 'e2',
-        severity: 'medium',
-      } as ErrorLog);
-      const logs = await getErrorLogs(1);
-      expect(logs).toHaveLength(1);
     });
   });
 });

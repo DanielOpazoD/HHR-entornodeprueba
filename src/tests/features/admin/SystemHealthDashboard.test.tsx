@@ -249,8 +249,8 @@ describe('SystemHealthDashboard', () => {
         })
       )
     );
-    expect(mocks.resolveSystemHealthIncident).toHaveBeenCalledTimes(3);
-    expect(mocks.success).toHaveBeenCalledWith('Incidentes visibles marcados como resueltos', '3');
+    expect(mocks.resolveSystemHealthIncident).toHaveBeenCalledTimes(2);
+    expect(mocks.success).toHaveBeenCalledWith('Incidentes visibles marcados como resueltos', '2');
   });
 
   it('restores visible incidents when bulk resolve cannot be persisted', async () => {

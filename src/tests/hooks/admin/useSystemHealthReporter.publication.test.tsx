@@ -7,12 +7,12 @@ import {
   readLastSystemHealthSignature,
 } from '@/hooks/controllers/systemHealthReporterController';
 import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
-import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import * as cudyrArchiveOutbox from '@/services/storage/sync/cudyrArchiveOutbox';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   write: vi.fn(),
-  getErrorLogs: vi.fn(async () => []),
+  countCudyrOutbox: vi.fn(async () => ({ pending: 0, failed: 0 })),
   mutatingCount: 0,
   auth: {
     currentUser: { uid: 'synthetic-a', email: 'a@example.invalid', displayName: 'Synthetic A' },
@@ -39,26 +39,14 @@ const renderHook = createAuthRenderHook(() =>
 const fakeQueryClient = { isMutating: () => mocks.mutatingCount };
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => fakeQueryClient }));
 vi.mock('@/services/storage/firestore', () => ({ firestoreDb: { setDoc: mocks.write } }));
-vi.mock('@/services/storage/sync', () => ({
-  listRecentSyncQueueOperations: async () => [],
-  getSyncQueueTelemetry: async () => ({
-    pending: 0,
-    failed: 0,
-    conflict: 0,
-    retrying: 0,
-    oldestPendingAgeMs: 0,
-    batchSize: 25,
-    readState: 'ok',
-    runtimeState: 'ok',
-  }),
-}));
 
 beforeEach(() => {
   localStorage.clear();
   mocks.write.mockReset().mockResolvedValue(undefined);
-  mocks.getErrorLogs.mockClear();
-  vi.spyOn(indexedDbErrorLogService, 'getErrorLogs').mockImplementation(mocks.getErrorLogs);
-  vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
+  mocks.countCudyrOutbox.mockClear();
+  vi.spyOn(cudyrArchiveOutbox, 'countPendingCudyrArchiveTasks').mockImplementation(
+    mocks.countCudyrOutbox
+  );
   mocks.mutatingCount = 0;
   mocks.auth = {
     ...mocks.auth,
@@ -154,7 +142,7 @@ it('does not reset the interval or re-read IndexedDB when mutations start and fi
   const hook = renderHook(() => useSystemHealthReporter());
   await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
   expect(reporterIntervals()).toBe(1);
-  expect(mocks.getErrorLogs).toHaveBeenCalledTimes(1);
+  expect(mocks.countCudyrOutbox).toHaveBeenCalledTimes(1);
 
   mocks.mutatingCount = 1;
   mocks.auth = { ...mocks.auth };
@@ -166,6 +154,6 @@ it('does not reset the interval or re-read IndexedDB when mutations start and fi
 
   await act(async () => {});
   expect(reporterIntervals()).toBe(1);
-  expect(mocks.getErrorLogs).toHaveBeenCalledTimes(1);
+  expect(mocks.countCudyrOutbox).toHaveBeenCalledTimes(1);
   hook.unmount();
 });

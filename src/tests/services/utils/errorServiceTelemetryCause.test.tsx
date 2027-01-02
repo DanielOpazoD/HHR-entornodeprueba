@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
-import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import * as operationalTelemetryExternalAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
 import { reportCaughtRenderError } from '@/services/observability/renderCrashReporter';
 import {
@@ -37,7 +36,6 @@ const rejectUnhandled = (reason: unknown) => {
 describe('an error-service alert says what failed without the message', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
     dispatchExternalSpy = vi
       .spyOn(operationalTelemetryExternalAdapter, 'dispatchOperationalTelemetryExternally')
       .mockResolvedValue(true);

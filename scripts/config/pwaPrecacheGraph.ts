@@ -86,7 +86,6 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'dailyRecordDeletionService',
   'cudyrArchiveOutbox',
   'writeAuditEventUseCase',
-  'indexedDbErrorLogService',
   'auditService',
   // Callable runtime & auth helpers (owner-approved offline precache to prevent failed-import stalls)
   'vendor-firebase-functions',
@@ -136,7 +135,6 @@ export const OFFLINE_MODULE_ROOTS: readonly string[] = [
   '/src/services/repositories/dailyRecordRepositoryInitializationService.ts',
   '/src/services/repositories/dailyRecordDeletionService.ts',
   '/src/services/storage/sync/cudyrArchiveOutbox.ts',
-  '/src/services/storage/indexeddb/indexedDbErrorLogService.ts',
   '/src/application/audit/writeAuditEventUseCase.ts',
 ];
 

@@ -64,8 +64,6 @@ export const SystemHealthTriageToolbar = ({
       >
         <option value="all">Todo tipo</option>
         <option value="sync">Sincronización</option>
-        <option value="local_error">Errores locales</option>
-        <option value="sync_conflict">Conflictos</option>
         <option value="operational">Operacional</option>
       </select>
 

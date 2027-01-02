@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
-import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import type { ErrorLog } from '@/services/utils/errorLogTypes';
+import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
+import { errorService } from '@/services/utils/errorService';
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), external: vi.fn() }));
+const mocks = vi.hoisted(() => ({ external: vi.fn() }));
 
-let saveErrorLogSpy: ReturnType<typeof vi.spyOn> | undefined;
 let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
-  saveErrorLogSpy = vi
-    .spyOn(indexedDbErrorLogService, 'saveErrorLog')
-    .mockImplementation(mocks.save as typeof indexedDbErrorLogService.saveErrorLog);
   telemetryExternalSpy = vi
     .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
     .mockImplementation(
@@ -19,46 +15,50 @@ beforeEach(() => {
     );
 });
 afterEach(() => {
-  saveErrorLogSpy?.mockRestore();
   telemetryExternalSpy?.mockRestore();
 });
-
-import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
-import { errorService } from '@/services/utils/errorService';
 
 const reject = (reason: unknown) =>
   window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }));
 
-const savedReason = async () => {
-  await vi.waitFor(() => expect(mocks.save).toHaveBeenCalled());
-  const log = mocks.save.mock.calls[0][0] as ErrorLog;
-  // What the viewer shows, and what a structured clone keeps.
-  return JSON.parse(JSON.stringify(log.context?.reason)) as unknown;
+const dispatchedReason = async () => {
+  await vi.waitFor(() => expect(mocks.external).toHaveBeenCalled());
+  const event = mocks.external.mock.calls[0][0] as { context?: Record<string, unknown> };
+  return JSON.parse(JSON.stringify(event.context?.reason)) as unknown;
 };
 
 describe('the cause of an uncaught rejection', () => {
   beforeEach(() => {
     expect(errorService).toBeDefined();
-    mocks.save.mockClear();
     mocks.external.mockClear();
   });
 
-  it('keeps the name and message of an Error in the local history', async () => {
+  it('keeps the name and message of an Error in structured diagnostic context', async () => {
     class SyntheticGateError extends Error {
       override name = 'SyntheticGateError';
     }
     reject(new SyntheticGateError('Estamos verificando los últimos datos.'));
 
-    expect(await savedReason()).toEqual({
+    expect(await dispatchedReason()).toEqual({
       name: 'SyntheticGateError',
       message: 'Estamos verificando los últimos datos.',
     });
   });
 
-  it('keeps diagnostic fields of an object reason', async () => {
-    reject({ code: 'synthetic_code' });
+  it('keeps diagnostic fields of an object reason without uncloneable or secret keys', async () => {
+    reject({
+      name: 'SyntheticError',
+      message: 'Synthetic object',
+      code: 'synthetic_code',
+      callback: () => undefined,
+      password: 'synthetic-secret',
+    });
 
-    expect(await savedReason()).toEqual({ code: 'synthetic_code' });
+    expect(await dispatchedReason()).toEqual({
+      name: 'SyntheticError',
+      message: 'Synthetic object',
+      code: 'synthetic_code',
+    });
   });
 
   it('does not send the cause outside this browser', async () => {

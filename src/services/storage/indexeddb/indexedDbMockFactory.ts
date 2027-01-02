@@ -63,25 +63,14 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
   const buildFiltered = (
     getEntries: () => Array<[TKey, TItem]>,
     predicate: (item: TItem) => boolean
-  ): IndexedDbFilteredCollectionLike<TItem> => {
-    const matchedEntries = () => getEntries().filter(([, item]) => predicate(item));
-    return {
-      toArray: () => Promise.resolve(matchedEntries().map(([, item]) => item)),
-      limit: (n: number) => ({
-        toArray: () =>
-          Promise.resolve(
-            matchedEntries()
-              .slice(0, n)
-              .map(([, item]) => item)
-          ),
-      }),
-      delete: () => {
-        const matched = matchedEntries();
-        for (const [key] of matched) store.delete(key);
-        return Promise.resolve(matched.length);
-      },
-    };
-  };
+  ): IndexedDbFilteredCollectionLike<TItem> => ({
+    toArray: () =>
+      Promise.resolve(
+        getEntries()
+          .filter(([, item]) => predicate(item))
+          .map(([, item]) => item)
+      ),
+  });
 
   const buildWhereCollection = (
     getEntries: () => Array<[TKey, TItem]>,

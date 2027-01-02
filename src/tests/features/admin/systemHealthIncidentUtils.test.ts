@@ -21,10 +21,10 @@ describe('systemHealthIncidentUtils', () => {
     }
   });
 
-  it('builds actionable incident rows from recent events and conflict counters', () => {
+  it('builds actionable incident rows from recent events and failed CUDYR archive counters', () => {
     const rows = buildSystemHealthIncidentRows(
       baseStatus({
-        conflictSyncTasks: 2,
+        failedSyncTasks: 2,
         recentEvents: [
           {
             id: 'event-1',
@@ -58,13 +58,13 @@ describe('systemHealthIncidentUtils', () => {
       userLabel: 'User Example',
     });
     expect(rows[1]).toMatchObject({
-      id: 'u1:sync-conflicts',
-      title: '2 conflicto(s) de sincronización pendientes',
-      sourceLabel: 'Conflicto',
+      id: 'u1:failed-sync',
+      title: '2 respaldo(s) CUDYR fallidos',
+      sourceLabel: 'Estado',
       statusLabel: 'Abierto',
-      originLabel: 'Sincronización local / outbox',
-      actionLabel: 'Resolver conflicto pendiente',
-      routeLabel: 'Módulo donde se generó la cola local',
+      originLabel: 'Respaldo CUDYR / outbox',
+      actionLabel: 'Revisar respaldo CUDYR pendiente',
+      routeLabel: 'Cola local de respaldos CUDYR',
     });
   });
 
@@ -256,7 +256,7 @@ describe('systemHealthIncidentUtils', () => {
   it('builds a resolved incident row without mutating the original object', () => {
     const [row] = buildSystemHealthIncidentRows(
       baseStatus({
-        localErrorCount: 10,
+        failedSyncTasks: 1,
       })
     );
     const resolved = resolveSystemHealthIncidentRow(row, {
@@ -487,34 +487,5 @@ describe('systemHealthIncidentUtils', () => {
         '"2026-05-21T14:00:00.000Z","User Example","user@example.com","critical","Abierto","Sync","Censo diario / daily_record_remote_write","Guardar dia","/censo","Sync bloqueado",""',
       ].join('\n')
     );
-  });
-});
-
-describe('systemHealthLocalErrorIncidents', () => {
-  it('does not promote low local error counters without recent event detail', () => {
-    const rows = buildSystemHealthIncidentRows(
-      baseStatus({
-        localErrorCount: 1,
-      })
-    );
-
-    expect(rows).toEqual([]);
-  });
-
-  it('keeps high local error counters actionable when granular events are missing', () => {
-    const rows = buildSystemHealthIncidentRows(
-      baseStatus({
-        localErrorCount: 100,
-      })
-    );
-
-    expect(rows[0]).toMatchObject({
-      id: 'u1:local-errors',
-      title: '100 error(es) locales acumulados sin detalle reciente',
-      severity: 'critical',
-      originLabel: 'Navegador del usuario / contador_local_acumulado',
-      actionLabel: 'Limpiar usuario y monitorear si reaparece con detalle',
-      routeLabel: 'Contador local sin evento granular',
-    });
   });
 });

@@ -9,7 +9,6 @@ import {
   runErrorServiceSinks,
 } from '@/services/utils/errorServiceSinks';
 import { logAuditEvent } from '@/services/admin/auditService';
-import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import * as operationalTelemetryExternalAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
 
 const buildErrorLog = (severity: ErrorLog['severity'] = 'high'): ErrorLog => ({
@@ -23,14 +22,10 @@ const buildErrorLog = (severity: ErrorLog['severity'] = 'high'): ErrorLog => ({
 });
 
 describe('errorServiceSinks', () => {
-  let saveErrorLogSpy: ReturnType<typeof vi.spyOn>;
   let dispatchExternalSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    saveErrorLogSpy = vi
-      .spyOn(indexedDbErrorLogService, 'saveErrorLog')
-      .mockResolvedValue(undefined);
     dispatchExternalSpy = vi
       .spyOn(operationalTelemetryExternalAdapter, 'dispatchOperationalTelemetryExternally')
       .mockResolvedValue(true);
@@ -46,7 +41,6 @@ describe('errorServiceSinks', () => {
     await runErrorServiceSinks(errorLog, buildDefaultErrorServiceSinks({ allowDevConsole: false }));
     await externalTelemetryErrorSink(errorLog);
 
-    expect(saveErrorLogSpy).toHaveBeenCalledTimes(1);
     expect(logAuditEvent).not.toHaveBeenCalled();
     expect(dispatchExternalSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -57,14 +51,14 @@ describe('errorServiceSinks', () => {
     );
   });
 
-  it('fans out through default sinks without duplicating IndexedDB persistence', async () => {
+  it('maps medium severity errors to degraded external telemetry without touching clinical audit', async () => {
     const sinks = buildDefaultErrorServiceSinks({ allowDevConsole: false });
     const errorLog = buildErrorLog('medium');
 
     await runErrorServiceSinks(errorLog, sinks);
 
-    expect(saveErrorLogSpy).toHaveBeenCalledTimes(1);
     expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(dispatchExternalSpy).toHaveBeenCalledTimes(1);
     expect(dispatchExternalSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'degraded',

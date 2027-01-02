@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useVersion } from '@/context/VersionContext';
 import { useQueryClient } from '@tanstack/react-query';
-import { getErrorLogs } from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import type { UserHealthStatus } from '@/services/admin/healthService';
 import { getLocalPersistenceRuntimeSnapshot } from '@/services/storage/indexeddb/indexedDbCore';
 import { countPendingCudyrArchiveTasks } from '@/services/storage/sync/cudyrArchiveOutbox';
@@ -73,9 +72,6 @@ export const useSystemHealthReporter = (enabled = true) => {
         if (!activeUser || activeUser.uid !== currentUid) {
           return;
         }
-        // The store records its own failed read. The rest of the report remains known.
-        const logs = await getErrorLogs(100).catch(() => []);
-        const localErrorCount = logs.length;
         const cudyrOutbox = await countPendingCudyrArchiveTasks().catch(() => null);
         if (!active) return;
         const syncTelemetry = {
@@ -121,7 +117,7 @@ export const useSystemHealthReporter = (enabled = true) => {
           remoteSyncReason: currentAuth.remoteSyncState.reason,
           versionUpdateReason: latestSnapshotRef.current.updateReason,
           mutatingCount: queryClient.isMutating(),
-          localErrorCount,
+          localErrorCount: 0,
           degradedLocalPersistence: runtimeSnapshot.degradedLocalPersistence,
           navigatorOnline: navigator.onLine,
           platform: navigator.platform,
@@ -130,7 +126,6 @@ export const useSystemHealthReporter = (enabled = true) => {
           repositoryPerformance,
           operationalTelemetry,
           recentEvents: buildRecentUserHealthEvents({
-            localErrors: logs,
             operationalEvents,
           }),
         });

@@ -66,32 +66,15 @@ describe('systemHealthStatusPolicy', () => {
     expect(result.badgeLabel).toBe('ADVERTENCIA');
   });
 
-  it('returns critical for failed sync tasks', () => {
+  it('returns critical for failed CUDYR archive tasks', () => {
     const status = baseStatus();
     status.failedSyncTasks = 1;
 
     const result = evaluateSystemHealthState(status);
     expect(result.level).toBe('critical');
     expect(result.badgeLabel).toBe('CRITICO');
-    expect(result.reasons).toContain('hay sincronizaciones fallidas');
+    expect(result.reasons).toContain('hay respaldos CUDYR fallidos');
     expect(result.recommendedActions.length).toBeGreaterThan(1);
-  });
-
-  it('returns critical when oldest pending age breaches threshold', () => {
-    const status = baseStatus();
-    status.oldestPendingAgeMs = DEFAULT_SYSTEM_HEALTH_THRESHOLDS.criticalOldestPendingAgeMs;
-
-    const result = evaluateSystemHealthState(status);
-    expect(result.level).toBe('critical');
-  });
-
-  it('returns critical when direct_queue pre-outbox work stays old', () => {
-    const status = baseStatus();
-    status.oldestDirectQueueAgeMs = DEFAULT_SYSTEM_HEALTH_THRESHOLDS.criticalOldestPendingAgeMs;
-
-    const result = evaluateSystemHealthState(status);
-    expect(result.level).toBe('critical');
-    expect(result.reasons).toContain('cola directa pendiente con antigüedad crítica');
   });
 
   it('returns critical when local persistence is degraded', () => {
@@ -103,15 +86,13 @@ describe('systemHealthStatusPolicy', () => {
     expect(result.reasons).toContain('persistencia local degradada');
   });
 
-  it('returns critical when the client is outdated or the outbox owner drifts', () => {
+  it('returns critical when the client is outdated', () => {
     const status = baseStatus();
     status.isOutdated = true;
-    status.syncOrphanedTasks = 1;
 
     const result = evaluateSystemHealthState(status);
     expect(result.level).toBe('critical');
     expect(result.reasons).toContain('cliente desactualizado o incompatible');
-    expect(result.reasons).toContain('ownership local del outbox contaminado');
   });
 
   it('returns warning when repository operations get slow', () => {

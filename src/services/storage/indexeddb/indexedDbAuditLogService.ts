@@ -1,4 +1,3 @@
-import { pruneExcessLogs } from './indexedDbLogRetention';
 import { AuditLogEntry } from '@/types/auditLogTypes';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
@@ -6,8 +5,15 @@ import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './ind
 
 export const MAX_LOCAL_AUDIT_LOGS = 2000;
 
+// Count and remove within one snapshot so two tabs cannot prune the same excess twice.
 export const pruneExcessAuditLogs = (maxEntries = MAX_LOCAL_AUDIT_LOGS) =>
-  pruneExcessLogs(db.auditLogs, maxEntries);
+  db.transaction('rw', db.auditLogs, async () => {
+    const excess = (await db.auditLogs.count()) - maxEntries;
+    if (excess <= 0) return 0;
+    const keys = (await db.auditLogs.orderBy('timestamp').limit(excess).primaryKeys()) as string[];
+    if (keys.length) await db.auditLogs.bulkDelete(keys);
+    return keys.length;
+  });
 
 export const saveAuditLog = async (log: AuditLogEntry): Promise<void> => {
   try {

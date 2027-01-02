@@ -8,12 +8,12 @@
     "src/tests/context": 5,
     "src/tests/emulator": 10,
     "src/tests/emulator-ui": 31,
-    "src/tests/features": 195,
-    "src/tests/hooks": 125,
+    "src/tests/features": 194,
+    "src/tests/hooks": 124,
     "src/tests/integration": 33,
     "src/tests/netlify": 2,
     "src/tests/rayen-import": 96,
-    "src/tests/services": 276,
+    "src/tests/services": 275,
     "src/tests/views": 201
   }
 }

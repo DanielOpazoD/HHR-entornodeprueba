@@ -3,13 +3,11 @@ import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useSystemHealthReporter } from '@/hooks/admin/useSystemHealthReporter';
 import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
-import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import * as cudyrArchiveOutbox from '@/services/storage/sync/cudyrArchiveOutbox';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   cudyrCounts: vi.fn(async () => ({ pending: 3, failed: 1 })),
-  errorLogs: vi.fn(async () => [] as unknown[]),
   report: vi.fn(async () => true),
   auth: {
     currentUser: {
@@ -50,10 +48,6 @@ beforeEach(() => {
   vi.spyOn(cudyrArchiveOutbox, 'countPendingCudyrArchiveTasks').mockImplementation(
     mocks.cudyrCounts
   );
-  vi.spyOn(indexedDbErrorLogService, 'getErrorLogs').mockImplementation(
-    mocks.errorLogs as typeof indexedDbErrorLogService.getErrorLogs
-  );
-  vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -71,12 +65,12 @@ it('still reports health with zero queue counts when the CUDYR archive outbox re
       pendingSyncTasks: 0,
       failedSyncTasks: 0,
       retryingSyncTasks: 0,
+      localErrorCount: 0,
     })
   );
 });
 
-it('still reports its CUDYR archive counts when the local error history cannot be read', async () => {
-  mocks.errorLogs.mockRejectedValueOnce(new Error('Synthetic store failure'));
+it('reports CUDYR archive outbox counts with zero local error count', async () => {
   renderHook(() => useSystemHealthReporter());
 
   await waitFor(() => expect(mocks.report).toHaveBeenCalledTimes(1));

@@ -6,7 +6,6 @@ import type { RepositoryPerformanceSummary } from '@/services/repositories/repos
 import type { UserRole } from '@/types/authRoleTypes';
 import type { OperationalTelemetrySummary } from '@/services/observability/operationalTelemetryContracts';
 import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
-import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import type {
   FirestoreSyncReason,
   RemoteSyncRuntimeStatus,
@@ -38,7 +37,6 @@ export interface BuildUserHealthStatusOptions {
 }
 
 export interface BuildRecentUserHealthEventsOptions {
-  localErrors: ErrorLog[];
   operationalEvents: OperationalTelemetryEvent[];
   maxEvents?: number;
 }
@@ -90,29 +88,6 @@ const toContextString = (
 const truncateText = (value: string, maxLength = 180): string =>
   value.length > maxLength ? `${value.slice(0, maxLength - 3)}...` : value;
 
-const toPathname = (url: string | undefined): string | undefined => {
-  if (!url) return undefined;
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return url.startsWith('/') ? url : undefined;
-  }
-};
-
-const inferModuleFromPathname = (pathname: string | undefined): string | undefined => {
-  if (!pathname) return undefined;
-  if (pathname.includes('censo') || pathname.includes('census')) return 'Censo diario';
-  if (pathname.includes('handoff') || pathname.includes('entrega')) return 'Entrega turno';
-  if (pathname.includes('transfer') || pathname.includes('traslado')) return 'Gestion traslados';
-  if (pathname.includes('audit')) return 'Auditoria clinica';
-  if (pathname.includes('diagnostics') || pathname.includes('observabilidad'))
-    return 'Observabilidad';
-  return undefined;
-};
-
-const mapErrorSeverity = (severity: ErrorLog['severity']): UserHealthRecentEvent['severity'] =>
-  severity === 'critical' || severity === 'high' ? 'critical' : 'warning';
-
 const mapTelemetrySeverity = (
   event: OperationalTelemetryEvent
 ): UserHealthRecentEvent['severity'] => {
@@ -123,9 +98,6 @@ const mapTelemetrySeverity = (
 
 const mapTelemetryStatus = (event: OperationalTelemetryEvent): UserHealthRecentEvent['status'] =>
   event.runtimeState === 'recoverable' || event.status === 'partial' ? 'recovered' : 'open';
-
-const isSyncTruthSelectionTelemetry = (event: OperationalTelemetryEvent): boolean =>
-  event.category === 'sync' && event.operation === 'sync_queue_truth_selected';
 
 export const buildContextSummary = (context: Record<string, unknown> | undefined): string[] => {
   if (!context) return [];
@@ -158,38 +130,15 @@ const getModuleFromContext = (context: Record<string, unknown> | undefined): str
 const getActionFromContext = (context: Record<string, unknown> | undefined): string | undefined =>
   toContextString(context, 'action') || toContextString(context, 'button');
 
-const getOperationFromContext = (
-  context: Record<string, unknown> | undefined
-): string | undefined => toContextString(context, 'operation') || toContextString(context, 'event');
-
 export const buildRecentUserHealthEvents = ({
-  localErrors,
   operationalEvents,
   maxEvents = 12,
-}: BuildRecentUserHealthEventsOptions): UserHealthRecentEvent[] => {
-  const localErrorEvents: UserHealthRecentEvent[] = localErrors.map(error => {
-    const route = toPathname(error.url);
-    return {
-      id: `local_error:${error.id}`,
-      source: 'local_error',
-      category: 'local_error',
-      severity: mapErrorSeverity(error.severity),
-      status: 'open',
-      timestamp: error.timestamp,
-      message: truncateText(error.message),
-      operation: getOperationFromContext(error.context),
-      module: getModuleFromContext(error.context) || inferModuleFromPathname(route),
-      action: getActionFromContext(error.context),
-      route,
-      contextSummary: buildContextSummary(error.context),
-    };
-  });
-
-  const operationalHealthEvents: UserHealthRecentEvent[] = operationalEvents
-    .filter(event => event.status !== 'success' || isSyncTruthSelectionTelemetry(event))
+}: BuildRecentUserHealthEventsOptions): UserHealthRecentEvent[] =>
+  operationalEvents
+    .filter(event => event.status !== 'success')
     .map(event => ({
       id: `operational:${event.category}:${event.operation}:${event.timestamp}`,
-      source: 'operational',
+      source: 'operational' as const,
       category: event.category,
       severity: mapTelemetrySeverity(event),
       status: mapTelemetryStatus(event),
@@ -203,12 +152,9 @@ export const buildRecentUserHealthEvents = ({
       telemetryStatus: event.status,
       issues: event.issues?.slice(0, 3),
       contextSummary: buildContextSummary(event.context),
-    }));
-
-  return [...localErrorEvents, ...operationalHealthEvents]
+    }))
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, maxEvents);
-};
 
 export const buildUserHealthStatus = (options: BuildUserHealthStatusOptions): UserHealthStatus => ({
   uid: options.uid,
@@ -281,14 +227,8 @@ export const buildSystemHealthSignature = (status: UserHealthStatus): string =>
     status.remoteSyncReason ?? 'none',
     bucket(status.pendingSyncTasks ?? 0, [1, 5, 20]),
     bucket(status.failedSyncTasks ?? 0, [1, 3]),
-    bucket(status.conflictSyncTasks ?? 0, [1]),
-    bucket(status.retryingSyncTasks ?? 0, [1, 3]),
-    bucket(status.syncOrphanedTasks ?? 0, [1]),
     bucket(status.pendingMutations ?? 0, [1, 5, 20]),
-    bucket(status.localErrorCount ?? 0, [1, 5, 20]),
     bucket(status.repositoryWarningCount ?? 0, [1, 5]),
-    bucket(status.oldestPendingAgeMs ?? 0, [60_000, 300_000, 900_000]),
-    bucket(status.oldestDirectQueueAgeMs ?? 0, [60_000, 300_000, 900_000]),
     bucket(status.slowestRepositoryOperationMs ?? 0, [1_000, 3_000]),
     bucket(status.operationalFailureCount ?? 0, [1, 5]),
   ].join('|');
