@@ -3,7 +3,6 @@ import { resolvePrimaryApplicationIssueMessage } from '@/shared/contracts/applic
 interface CreateDayFeedbackInput {
   sourceDate?: string;
   outcome: 'clean' | 'repaired';
-  hasCriticalLegacyRepair: boolean;
 }
 
 export interface PersistenceNotification {
@@ -34,7 +33,7 @@ export const buildCreateDayNotifications = (
     },
   ];
 
-  if (input.outcome === 'repaired' && input.hasCriticalLegacyRepair) {
+  if (input.outcome === 'repaired') {
     notifications.push({
       channel: 'warning',
       title: 'Se corrigieron datos heredados',
@@ -47,9 +46,8 @@ export const buildCreateDayNotifications = (
 
 export const buildCopyPatientNotifications = (input: {
   outcome: 'clean' | 'repaired';
-  hasCriticalLegacyRepair: boolean;
 }): PersistenceNotification[] => {
-  if (input.outcome !== 'repaired' || !input.hasCriticalLegacyRepair) {
+  if (input.outcome !== 'repaired') {
     return [];
   }
 
@@ -61,28 +59,3 @@ export const buildCopyPatientNotifications = (input: {
     },
   ];
 };
-
-export interface LegacyRepairSignal {
-  compatibilityIntensity?: string | null;
-  migrationRulesApplied?: string[] | null;
-  sourceCompatibilityIntensity?: string | null;
-  sourceMigrationRulesApplied?: string[] | null;
-}
-
-const CRITICAL_REPAIR_RULES = new Set(['salvage_patient_fallback_applied']);
-
-const hasCriticalRepairRules = (rules: string[] | null | undefined): boolean =>
-  (rules || []).some(rule => CRITICAL_REPAIR_RULES.has(rule));
-
-export const hasCriticalLegacyRepairSignal = (
-  signal: LegacyRepairSignal | null | undefined
-): boolean =>
-  Boolean(
-    signal &&
-    ((signal.compatibilityIntensity &&
-      signal.compatibilityIntensity !== 'none' &&
-      hasCriticalRepairRules(signal.migrationRulesApplied)) ||
-      (signal.sourceCompatibilityIntensity &&
-        signal.sourceCompatibilityIntensity !== 'none' &&
-        hasCriticalRepairRules(signal.sourceMigrationRulesApplied)))
-  );

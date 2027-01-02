@@ -98,7 +98,7 @@ const mapInitializationOutcome = (
       {
         kind: 'conflict',
         message: 'El día fue inicializado con reparación de compatibilidad heredada.',
-        code: result.sourceCompatibilityIntensity,
+        code: 'salvaged_legacy_beds',
       },
     ]);
   }
@@ -118,8 +118,6 @@ const normalizeInitializationResult = (
     outcome: 'clean',
     record,
     sourceDate: undefined,
-    sourceCompatibilityIntensity: 'none',
-    sourceMigrationRulesApplied: [],
   };
 };
 

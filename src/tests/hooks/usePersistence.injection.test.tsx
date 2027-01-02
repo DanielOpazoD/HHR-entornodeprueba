@@ -49,8 +49,6 @@ beforeEach(() => {
   clearOperationalTelemetryEvents();
   mocks.repository.getForDateWithMeta.mockResolvedValue({
     record: { date: '2026-07-16', beds: {} },
-    compatibilityIntensity: 'none',
-    migrationRulesApplied: [],
   });
   mocks.repository.initializeDay.mockResolvedValue({ date: '2026-07-17', beds: {} });
   mocks.audit.mockResolvedValue({ status: 'success', data: null, issues: [] });

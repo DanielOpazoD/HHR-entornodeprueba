@@ -74,7 +74,6 @@ describe('DailyRecordRepository initialization and bootstrap flows', () => {
     const result = await Repository.initializeDayDetailed(mockDate, '2024-12-31');
 
     expect(result.outcome).toBe('repaired');
-    expect(result.sourceMigrationRulesApplied.length).toBeGreaterThan(0);
   });
 
   it('falls back to firestore during initialization if not found locally', async () => {

@@ -9082,110 +9082,42 @@ var recoverImportedMovementCalendarDate = (movement, censusDate) => {
 };
 
 // src/services/staff/dailyRecordStaffing.ts
-var normalizeStaffList = (staff) => Array.isArray(staff) ? staff.map((value) => value?.trim() || "").filter(Boolean) : [];
 var normalizeUnknownDailyRecordStaffing = (record2, ensurePair) => applyDailyRecordStaffingCompatibility({
   nurses: ensurePair(record2.nurses),
   nurseName: typeof record2.nurseName === "string" ? record2.nurseName : void 0,
   nursesDayShift: ensurePair(record2.nursesDayShift),
   nursesNightShift: ensurePair(record2.nursesNightShift)
 });
-var hasLegacyDayShiftNurses = (record2) => {
-  if (!record2) return false;
-  return normalizeStaffList(record2.nurses).length > 0;
-};
-var hasLegacyPrimaryDayShiftNurse = (record2) => {
-  if (!record2) return false;
-  return Boolean(record2.nurseName?.trim());
-};
 
 // src/services/repositories/dataMigration.ts
-var assessSchemaCompatibility = (record2) => {
+var normalizeSchemaVersion = (record2) => {
   const rawVersion = record2?.schemaVersion;
   const normalizedVersion = typeof rawVersion === "number" && Number.isFinite(rawVersion) ? Math.floor(rawVersion) : LEGACY_SCHEMA_VERSION;
   if (normalizedVersion > CURRENT_SCHEMA_VERSION) {
-    return {
-      sourceVersion: normalizedVersion,
-      targetVersion: CURRENT_SCHEMA_VERSION,
-      disposition: "forward_incompatible",
-      requiresMigration: false,
-      aheadOfRuntime: true,
-      legacyBridgeCandidate: false
-    };
+    return { record: record2, isLegacyBridge: false };
   }
   if (normalizedVersion <= LEGACY_SCHEMA_VERSION) {
     return {
-      sourceVersion: LEGACY_SCHEMA_VERSION,
-      targetVersion: CURRENT_SCHEMA_VERSION,
-      disposition: "legacy_bridge",
-      requiresMigration: true,
-      aheadOfRuntime: false,
-      legacyBridgeCandidate: true
+      record: { ...record2, schemaVersion: CURRENT_SCHEMA_VERSION },
+      isLegacyBridge: true
     };
   }
-  return {
-    sourceVersion: CURRENT_SCHEMA_VERSION,
-    targetVersion: CURRENT_SCHEMA_VERSION,
-    disposition: "current",
-    requiresMigration: false,
-    aheadOfRuntime: false,
-    legacyBridgeCandidate: false
-  };
+  return { record: record2, isLegacyBridge: false };
 };
-var migrateRecordSchemaToCurrent = (record2) => {
-  const assessment = assessSchemaCompatibility(record2);
-  if (assessment.aheadOfRuntime || !assessment.requiresMigration) {
-    return {
-      record: record2,
-      plan: {
-        sourceVersion: assessment.sourceVersion,
-        targetVersion: CURRENT_SCHEMA_VERSION,
-        appliedSteps: [],
-        skipped: assessment.aheadOfRuntime,
-        disposition: assessment.disposition
-      }
-    };
-  }
-  return {
-    record: { ...record2, schemaVersion: CURRENT_SCHEMA_VERSION },
-    plan: {
-      sourceVersion: assessment.sourceVersion,
-      targetVersion: CURRENT_SCHEMA_VERSION,
-      appliedSteps: [`v${assessment.sourceVersion}->v${CURRENT_SCHEMA_VERSION}`],
-      skipped: false,
-      disposition: assessment.disposition
-    }
-  };
-};
-var pushRule = (appliedRules, rule) => {
-  if (!appliedRules.includes(rule)) {
-    appliedRules.push(rule);
-  }
-};
-var pushRecoveredIssue = (recoveredIssues, issue2) => {
-  if (!recoveredIssues.includes(issue2)) {
-    recoveredIssues.push(issue2);
-  }
-};
-var migrateLegacyNurses = (record2, migrated, appliedRules) => {
+var migrateLegacyNurses = (migrated) => {
   const normalized = applyDailyRecordStaffingCompatibility({
     nurses: migrated.nurses,
     nurseName: migrated.nurseName,
     nursesDayShift: migrated.nursesDayShift,
     nursesNightShift: migrated.nursesNightShift
   });
-  if (hasLegacyDayShiftNurses(record2) && (!record2.nursesDayShift || record2.nursesDayShift.every((n) => !n))) {
-    pushRule(appliedRules, "legacy_nurses_promoted_to_day_shift");
-  }
-  if (hasLegacyPrimaryDayShiftNurse(record2) && (!record2.nursesDayShift || !record2.nursesDayShift[0])) {
-    pushRule(appliedRules, "legacy_single_nurse_promoted");
-  }
   Object.assign(migrated, {
     nurses: normalized.nurses,
     nursesDayShift: normalized.nursesDayShift,
     nursesNightShift: normalized.nursesNightShift
   });
 };
-var migrateLegacyTens = (record2, migrated, appliedRules) => {
+var migrateLegacyTens = (record2, migrated) => {
   const rawTens = record2.tens;
   if (!Array.isArray(rawTens) || rawTens.length === 0) return;
   const hasTens = rawTens.some((t) => !!t);
@@ -9194,24 +9126,14 @@ var migrateLegacyTens = (record2, migrated, appliedRules) => {
   const paddedTens = [...rawTens];
   while (paddedTens.length < 3) paddedTens.push("");
   migrated.tensDayShift = paddedTens.slice(0, 3);
-  pushRule(appliedRules, "legacy_tens_promoted_to_day_shift");
 };
-var enforceSchemaVersionFloor = (migrated, appliedRules, sourceVersion) => {
-  const previousVersion = migrated.schemaVersion || 0;
-  migrated.schemaVersion = Math.max(previousVersion, 1);
-  if (migrated.schemaVersion !== previousVersion || sourceVersion <= 0) {
-    pushRule(appliedRules, "schema_version_floor_enforced");
-  }
-};
-var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
+var reconcileLegacyPatientIdentity = (patient) => {
   if (!patient) {
     return;
   }
-  const patientReference = patient.bedId || patient.patientName || "cama_sin_id";
   const normalizedIdentityValue = normalizeLegacyIdentityValue(patient.rut);
   if (normalizedIdentityValue !== patient.rut) {
     patient.rut = normalizedIdentityValue;
-    pushRecoveredIssue(recoveredIssues, `identity_value_normalized:${patientReference}`);
   }
   if (hasMismatchedExplicitNameParts({
     patientName: patient.patientName,
@@ -9220,17 +9142,11 @@ var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
     secondLastName: patient.secondLastName
   })) {
     Object.assign(patient, resolveLegacyNameParts(patient.patientName));
-    pushRecoveredIssue(recoveredIssues, `name_parts_reconciled:${patientReference}`);
   }
   const inferredDocumentType = inferDocumentTypeFromIdentity(patient.rut);
-  const previousDocumentType = patient.documentType;
   if (inferredDocumentType && (!patient.documentType || patient.documentType === "RUT" && inferredDocumentType === "Pasaporte" || !patient.rut && patient.documentType !== inferredDocumentType)) {
     patient.documentType = inferredDocumentType;
-    if (previousDocumentType !== patient.documentType) {
-      pushRecoveredIssue(recoveredIssues, `document_type_reconciled:${patientReference}`);
-    }
   }
-  const previousIdentityStatus = patient.identityStatus;
   const isNeonatal = patient.bedMode === "Cuna" || Boolean(patient.neonatalPlacementDecision || patient.neonatalMaternalRut) || /^\s*R\.?\s*N\.?\s+de\b/i.test(patient.patientName ?? "") || /^\d+d$/.test(patient.age ?? "");
   const hasUnusableNeonatalDoc = isNeonatal && Boolean(patient.rut?.trim()) && patient.documentType !== "Pasaporte" && !hasNonRutLetter(patient.rut) && !isValidRut(patient.rut);
   if (!patient.rut || hasUnusableNeonatalDoc) {
@@ -9238,76 +9154,34 @@ var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
   } else if (!patient.identityStatus || patient.identityStatus === "provisional") {
     patient.identityStatus = "official";
   }
-  if (previousIdentityStatus !== patient.identityStatus) {
-    pushRecoveredIssue(recoveredIssues, `identity_status_reconciled:${patientReference}`);
-  }
   if (patient.clinicalCrib) {
-    reconcileLegacyPatientIdentity(patient.clinicalCrib, recoveredIssues);
+    reconcileLegacyPatientIdentity(patient.clinicalCrib);
   }
 };
-var reconcileLegacyPatientIdentityAcrossBeds = (migrated, recoveredIssues) => {
+var reconcileLegacyPatientIdentityAcrossBeds = (migrated) => {
   Object.values(migrated.beds || {}).forEach((patient) => {
-    reconcileLegacyPatientIdentity(patient, recoveredIssues);
+    reconcileLegacyPatientIdentity(patient);
   });
-};
-var classifyCompatibilityIntensity = (appliedRules, compatibilityDisposition) => {
-  if (compatibilityDisposition === "legacy_bridge") {
-    return "legacy_schema_bridge";
-  }
-  const hasLegacyStaffPromotion = appliedRules.some(
-    (rule) => rule === "legacy_nurses_promoted_to_day_shift" || rule === "legacy_single_nurse_promoted" || rule === "legacy_tens_promoted_to_day_shift"
-  );
-  if (appliedRules.includes("schema_version_floor_enforced")) {
-    return "legacy_schema_bridge";
-  }
-  if (hasLegacyStaffPromotion) {
-    return "legacy_staff_promoted";
-  }
-  if (appliedRules.includes("schema_defaults_applied") || appliedRules.includes("legacy_nulls_normalized") || appliedRules.includes("salvage_patient_fallback_applied") || appliedRules.includes("record_invariants_normalized")) {
-    return "normalized_only";
-  }
-  return "none";
 };
 var recentMigrationReports = /* @__PURE__ */ new WeakMap();
 var migrateLegacyDataWithReport = (record2, date3) => {
   const normalizedRecord = record2;
-  const appliedRules = [];
-  const recoveredIssues = [];
-  const schemaMigration = migrateRecordSchemaToCurrent(normalizedRecord);
-  const compatibilityAssessment = assessSchemaCompatibility(normalizedRecord);
-  const schemaParse = parseDailyRecordWithDefaultsReport(
-    schemaMigration.record,
-    date3
-  );
+  const { record: versionNormalized, isLegacyBridge } = normalizeSchemaVersion(normalizedRecord);
+  const schemaParse = parseDailyRecordWithDefaultsReport(versionNormalized, date3);
   let migrated = schemaParse.record;
-  pushRule(appliedRules, "schema_defaults_applied");
-  if (schemaParse.report.nullNormalization.replacedNullCount > 0) {
-    pushRule(appliedRules, "legacy_nulls_normalized");
-  }
-  if (schemaParse.report.salvagedBeds.length > 0) {
-    pushRule(appliedRules, "salvage_patient_fallback_applied");
-  }
   migrated = normalizeDailyRecordInvariants(migrated).record;
-  pushRule(appliedRules, "record_invariants_normalized");
   const recoverMovement = (movement) => recoverImportedMovementCalendarDate(movement, date3);
   migrated.discharges = migrated.discharges.map(recoverMovement);
   migrated.transfers = migrated.transfers.map(recoverMovement);
-  migrateLegacyNurses(normalizedRecord, migrated, appliedRules);
-  migrateLegacyTens(normalizedRecord, migrated, appliedRules);
-  if (compatibilityAssessment.legacyBridgeCandidate) {
-    reconcileLegacyPatientIdentityAcrossBeds(migrated, recoveredIssues);
+  migrateLegacyNurses(migrated);
+  migrateLegacyTens(normalizedRecord, migrated);
+  if (isLegacyBridge) {
+    reconcileLegacyPatientIdentityAcrossBeds(migrated);
   }
-  enforceSchemaVersionFloor(migrated, appliedRules, schemaMigration.plan.sourceVersion);
+  migrated.schemaVersion = Math.max(migrated.schemaVersion || 0, 1);
   const result = {
     record: migrated,
-    appliedRules,
-    recoveredIssues,
-    compatibilityIntensity: classifyCompatibilityIntensity(
-      appliedRules,
-      compatibilityAssessment.disposition
-    ),
-    schemaPlan: schemaMigration.plan,
-    compatibilityDisposition: compatibilityAssessment.disposition
+    salvagedLegacyBeds: schemaParse.report.salvagedBeds.length > 0
   };
   recentMigrationReports.set(migrated, { date: date3, result });
   return result;

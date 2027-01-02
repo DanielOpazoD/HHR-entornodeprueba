@@ -42,7 +42,7 @@ describe('bootstrapRuntimeTelemetry', () => {
       stage: 'client_recovery',
       clientRecovery: {
         status: 'reload',
-        reason: 'legacy-sw',
+        reason: 'version-change',
       },
     });
 

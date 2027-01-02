@@ -121,17 +121,19 @@ describe('prepareClientBootstrap', () => {
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
 
-  it('shares a failed worker read without preventing the next attempt', async () => {
-    const registrations = Promise.withResolvers<readonly ServiceWorkerRegistration[]>();
-    vi.mocked(navigator.serviceWorker.getRegistrations).mockReturnValueOnce(registrations.promise);
+  it('shares an in-flight failed version probe without preventing the next attempt', async () => {
+    const response = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(response.promise);
     const first = prepareClientBootstrap();
     const second = prepareClientBootstrap();
-    const outcomes = Promise.allSettled([first, second]);
-    registrations.reject(new Error('worker read unavailable'));
-    expect((await outcomes).map(result => result.status)).toEqual(['rejected', 'rejected']);
-    expect(navigator.serviceWorker.getRegistrations).toHaveBeenCalledTimes(1);
+    response.reject(new Error('network unavailable'));
+    expect(await Promise.all([first, second])).toEqual([
+      { status: 'continue', reason: null },
+      { status: 'continue', reason: null },
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(1);
     await expect(prepareClientBootstrap()).resolves.toEqual({ status: 'continue', reason: null });
-    expect(navigator.serviceWorker.getRegistrations).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('does not cache an offline version response across later checks', async () => {
@@ -192,39 +194,44 @@ describe('prepareClientBootstrap', () => {
     expect(mockReload).not.toHaveBeenCalled();
   });
 
-  it('does not block local preview startup while cleaning service workers', async () => {
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: {
-        hostname: '127.0.0.1',
-      },
-    });
-    let resolveRegistrations!: (value: ServiceWorkerRegistrationStub[]) => void;
-    const registrationsPromise = new Promise<ServiceWorkerRegistrationStub[]>(resolve => {
-      resolveRegistrations = resolve;
-    });
-    (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockReturnValue(
-      registrationsPromise
-    );
+  it('does not block local dev startup while cleaning service workers', async () => {
+    vi.stubEnv('DEV', true);
+    try {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: {
+          hostname: '127.0.0.1',
+        },
+      });
+      let resolveRegistrations!: (value: ServiceWorkerRegistrationStub[]) => void;
+      const registrationsPromise = new Promise<ServiceWorkerRegistrationStub[]>(resolve => {
+        resolveRegistrations = resolve;
+      });
+      (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockReturnValue(
+        registrationsPromise
+      );
 
-    const resultPromise = prepareClientBootstrap();
-    let result: Awaited<ReturnType<typeof prepareClientBootstrap>> | null = null;
-    resultPromise.then(value => {
-      result = value;
-    });
-    await Promise.resolve();
-    await Promise.resolve();
+      const resultPromise = prepareClientBootstrap();
+      let result: Awaited<ReturnType<typeof prepareClientBootstrap>> | null = null;
+      resultPromise.then(value => {
+        result = value;
+      });
+      await Promise.resolve();
+      await Promise.resolve();
 
-    expect(result).toEqual({ status: 'continue', reason: 'local-dev' });
-    expect(navigator.serviceWorker.getRegistrations).toHaveBeenCalledTimes(1);
-    expect(mockReload).not.toHaveBeenCalled();
+      expect(result).toEqual({ status: 'continue', reason: 'local-dev' });
+      expect(navigator.serviceWorker.getRegistrations).toHaveBeenCalledTimes(1);
+      expect(mockReload).not.toHaveBeenCalled();
 
-    resolveRegistrations([]);
-    await registrationsPromise;
+      resolveRegistrations([]);
+      await registrationsPromise;
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each([true, false])(
-    'removes the legacy worker locally but only clears the current worker in development (DEV=%s)',
+    'clears local service workers only in development and keeps preview worker intact (DEV=%s)',
     async dev => {
       vi.stubEnv('DEV', dev);
       try {
@@ -232,43 +239,25 @@ describe('prepareClientBootstrap', () => {
           configurable: true,
           value: { hostname: '127.0.0.1' },
         });
-        const legacy = createRegistration('http://127.0.0.1/sw.js');
         const current = createRegistration('http://127.0.0.1/service-worker.js');
         current.installing = current.active;
         current.active = null;
         (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
-          legacy,
           current,
         ]);
 
         await prepareClientBootstrap();
-        await vi.waitFor(() => expect(legacy.unregister).toHaveBeenCalledOnce());
-        expect(current.unregister).toHaveBeenCalledTimes(dev ? 1 : 0);
+        if (dev) {
+          await vi.waitFor(() => expect(current.unregister).toHaveBeenCalledOnce());
+        } else {
+          await Promise.resolve();
+          expect(current.unregister).not.toHaveBeenCalled();
+        }
       } finally {
         vi.unstubAllEnvs();
       }
     }
   );
-
-  it('reloads once when a legacy /sw.js registration is detected', async () => {
-    const legacyRegistration = createRegistration('https://app.example.com/sw.js');
-    (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
-      legacyRegistration,
-    ]);
-    mockGetLocalStorageItem.mockReturnValue('deploy-002');
-
-    const { firebaseConfigCacheKey, bootstrapRecoveryKey } = getClientBootstrapRecoveryConstants();
-    localStorage.setItem(firebaseConfigCacheKey, JSON.stringify({ apiKey: 'stale' }));
-
-    const result = await prepareClientBootstrap();
-
-    expect(result).toEqual({ status: 'reload', reason: 'legacy-sw' });
-    expect(legacyRegistration.unregister).toHaveBeenCalledTimes(2);
-    expect(mockCachesDelete).toHaveBeenCalledWith('static-v1');
-    expect(localStorage.getItem(firebaseConfigCacheKey)).toBeNull();
-    expect(sessionStorage.getItem(bootstrapRecoveryKey)).toBe('legacy-sw');
-    expect(mockReload).toHaveBeenCalledTimes(1);
-  });
 
   it('triggers delta service-worker update without wiping Workbox caches when the deployed version changes', async () => {
     const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
@@ -473,20 +462,6 @@ describe('prepareClientBootstrap', () => {
 
     expect(mockReload).not.toHaveBeenCalled();
     expect(mockSetLocalStorageItem).not.toHaveBeenCalled();
-  });
-
-  it('still blocks and reloads for a legacy /sw.js even when deferVersionCheck is enabled', async () => {
-    const legacyRegistration = createRegistration('https://app.example.com/sw.js');
-    (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
-      legacyRegistration,
-    ]);
-    mockGetLocalStorageItem.mockReturnValue('deploy-002');
-
-    const result = await prepareClientBootstrap({ deferVersionCheck: true });
-
-    expect(result).toEqual({ status: 'reload', reason: 'legacy-sw' });
-    expect(mockReload).toHaveBeenCalledTimes(1);
-    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('skips duplicate version.json fetch within minRevalidateIntervalMs after a confirmed match', async () => {

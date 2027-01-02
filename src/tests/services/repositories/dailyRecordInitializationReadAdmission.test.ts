@@ -5,7 +5,11 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getRecordForDateStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { initializeDayDetailed } from '@/services/repositories/dailyRecordRepositoryInitializationService';
-import { getForDate } from '@/services/repositories/dailyRecordRepositoryReadService';
+import {
+  getForDate,
+  getForDateWithMeta,
+} from '@/services/repositories/dailyRecordRepositoryReadService';
+import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { loadRemoteRecordWithFallback } from '@/services/repositories/dailyRecordRemoteLoader';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -77,8 +81,7 @@ describe('initialization return value after a superseded remote read', () => {
           serverConfirmed: true,
           source: 'firestore',
           compatibilityTier: 'current_firestore',
-          compatibilityIntensity: 'none',
-          migrationRulesApplied: [],
+          repairApplied: false,
           cachedLocally: false,
         };
       });
@@ -120,8 +123,7 @@ describe('initialization return value after a superseded remote read', () => {
       serverConfirmed: true,
       source: 'firestore',
       compatibilityTier: 'current_firestore',
-      compatibilityIntensity: 'none',
-      migrationRulesApplied: [],
+      repairApplied: false,
       cachedLocally: false,
     });
     const settings = await hospitalDB.settings.toArray();
@@ -165,13 +167,15 @@ describe('initialization return value after a superseded remote read', () => {
       if (requested === date) throw failure;
       return source;
     });
+    vi.mocked(getForDateWithMeta).mockImplementation(async requested =>
+      createDailyRecordReadResult(requested, requested === copyDate ? source : null, 'indexeddb')
+    );
     vi.mocked(loadRemoteRecordWithFallback).mockResolvedValue({
       record: null,
       serverConfirmed: true,
       source: 'not_found',
       compatibilityTier: 'none',
-      compatibilityIntensity: 'none',
-      migrationRulesApplied: [],
+      repairApplied: false,
       cachedLocally: false,
     });
     const online = navigator.onLine;
@@ -193,13 +197,15 @@ describe('initialization return value after a superseded remote read', () => {
     vi.mocked(getForDate).mockImplementation(async requested =>
       requested === copyDate ? source : null
     );
+    vi.mocked(getForDateWithMeta).mockImplementation(async requested =>
+      createDailyRecordReadResult(requested, requested === copyDate ? source : null, 'indexeddb')
+    );
     vi.mocked(loadRemoteRecordWithFallback).mockResolvedValue({
       record: null,
       serverConfirmed: false,
       source: 'not_found',
       compatibilityTier: 'none',
-      compatibilityIntensity: 'none',
-      migrationRulesApplied: [],
+      repairApplied: false,
       cachedLocally: false,
     });
     const online = navigator.onLine;
@@ -227,6 +233,13 @@ describe('initialization return value after a superseded remote read', () => {
       vi.mocked(getForDate).mockImplementation(async requested =>
         requested === copyDate ? copySource : null
       );
+      vi.mocked(getForDateWithMeta).mockImplementation(async requested =>
+        createDailyRecordReadResult(
+          requested,
+          requested === copyDate ? copySource : null,
+          'indexeddb'
+        )
+      );
       const started = deferred<void>();
       const remote = deferred<DailyRecord | null>();
       vi.mocked(loadRemoteRecordWithFallback).mockImplementation(async requested => {
@@ -241,8 +254,7 @@ describe('initialization return value after a superseded remote read', () => {
           serverConfirmed: true,
           source: missing ? 'not_found' : 'firestore',
           compatibilityTier: missing ? 'none' : 'current_firestore',
-          compatibilityIntensity: 'none',
-          migrationRulesApplied: [],
+          repairApplied: false,
           cachedLocally: false,
         };
       });
@@ -275,6 +287,13 @@ describe('initialization return value after a superseded remote read', () => {
       vi.mocked(getForDate).mockImplementation(async requested =>
         requested === copyDate ? copySource : null
       );
+      vi.mocked(getForDateWithMeta).mockImplementation(async requested =>
+        createDailyRecordReadResult(
+          requested,
+          requested === copyDate ? copySource : null,
+          'indexeddb'
+        )
+      );
       const started = deferred<void>();
       const remote = deferred<DailyRecord>();
       vi.mocked(loadRemoteRecordWithFallback).mockImplementation(async requested => {
@@ -289,8 +308,7 @@ describe('initialization return value after a superseded remote read', () => {
           serverConfirmed: true,
           source: 'firestore',
           compatibilityTier: 'current_firestore',
-          compatibilityIntensity: 'none',
-          migrationRulesApplied: [],
+          repairApplied: false,
           cachedLocally: false,
         };
       });

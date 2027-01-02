@@ -239,8 +239,6 @@ describe('confirmed cache ordering across query and subscription', () => {
           record: confirmedRecord,
           source: 'indexeddb',
           compatibilityTier: 'local_runtime',
-          compatibilityIntensity: 'none',
-          migrationRulesApplied: [],
           consistencyState: 'local_authoritative',
           sourceOfTruth: 'local',
           retryability: 'manual_review',

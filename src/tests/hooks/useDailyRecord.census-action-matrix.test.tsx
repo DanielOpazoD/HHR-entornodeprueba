@@ -175,8 +175,6 @@ const buildReadResult = (record: DailyRecord | null) => ({
   record,
   source: record ? ('firestore' as const) : ('not_found' as const),
   compatibilityTier: 'none' as const,
-  compatibilityIntensity: 'none' as const,
-  migrationRulesApplied: [],
   consistencyState: record ? ('remote_authoritative' as const) : ('missing' as const),
   sourceOfTruth: record ? ('remote' as const) : ('none' as const),
   retryability: 'not_applicable' as const,
@@ -462,8 +460,6 @@ describe('useDailyRecord census action matrix', () => {
       outcome: 'clean',
       sourceBedId: 'R1',
       targetBedId: 'R2',
-      sourceCompatibilityIntensity: 'none',
-      sourceMigrationRulesApplied: [],
     });
   });
 

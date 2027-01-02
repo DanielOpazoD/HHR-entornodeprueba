@@ -281,8 +281,6 @@ const globalDailyRecordRepositoryPortMock = {
     outcome: 'clean',
     sourceBedId: 'R1',
     targetBedId: 'R2',
-    sourceCompatibilityIntensity: 'none',
-    sourceMigrationRulesApplied: [],
   }),
   updatePartial: vi.fn().mockResolvedValue({
     date: '2026-01-01',

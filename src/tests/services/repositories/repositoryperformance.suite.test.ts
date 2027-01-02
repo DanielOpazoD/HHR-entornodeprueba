@@ -1,4 +1,3 @@
-import { CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION } from '@/constants/version';
 import {
   classifyConflictChangedContexts,
   resolveConflictDomainContextForPath,
@@ -19,10 +18,6 @@ import {
   buildFieldShrinkageBlockedPartialUpdateResult,
   buildMissingBasePartialUpdateResult,
 } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import {
-  assessSchemaCompatibility,
-  migrateRecordSchemaToCurrent,
-} from '@/services/repositories/dataMigration';
 import { validateAndSalvageRecord } from '@/services/repositories/helpers/validationHelper';
 import {
   clearRepositoryPerformanceMetrics,
@@ -203,47 +198,6 @@ describe('repositoryPoliciesAndContracts', () => {
       expect(result.blockingError?.name).toBe('DataRegressionError');
       expect(result.userSafeMessage).toContain('100 -> 25');
       expect(result.blockingError?.message).toBe(result.userSafeMessage);
-    });
-  });
-
-  describe('schema compatibility & v0->v1 migration', () => {
-    it('marks missing or negative versions as legacy bridge and migrates to current schema', () => {
-      const assessment = assessSchemaCompatibility({});
-      expect(assessment.disposition).toBe('legacy_bridge');
-      expect(assessment.requiresMigration).toBe(true);
-      expect(assessment.legacyBridgeCandidate).toBe(true);
-
-      const migrated = migrateRecordSchemaToCurrent(buildRecord({ schemaVersion: undefined }));
-      expect(migrated.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-      expect(migrated.plan).toEqual({
-        sourceVersion: LEGACY_SCHEMA_VERSION,
-        targetVersion: CURRENT_SCHEMA_VERSION,
-        appliedSteps: ['v0->v1'],
-        skipped: false,
-        disposition: 'legacy_bridge',
-      });
-
-      const negative = migrateRecordSchemaToCurrent(buildRecord({ schemaVersion: -3 }));
-      expect(negative.plan.sourceVersion).toBe(LEGACY_SCHEMA_VERSION);
-      expect(negative.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    });
-
-    it('marks current records as current without migrating', () => {
-      const assessment = assessSchemaCompatibility({ schemaVersion: CURRENT_SCHEMA_VERSION });
-      expect(assessment.disposition).toBe('current');
-      expect(assessment.requiresMigration).toBe(false);
-    });
-
-    it('marks ahead-of-runtime records as forward incompatible and skips migration', () => {
-      const future = buildRecord({ schemaVersion: CURRENT_SCHEMA_VERSION + 1 });
-      const assessment = assessSchemaCompatibility(future);
-      expect(assessment.disposition).toBe('forward_incompatible');
-      expect(assessment.aheadOfRuntime).toBe(true);
-
-      const result = migrateRecordSchemaToCurrent(future);
-      expect(result.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION + 1);
-      expect(result.plan.skipped).toBe(true);
-      expect(result.plan.appliedSteps).toEqual([]);
     });
   });
 });

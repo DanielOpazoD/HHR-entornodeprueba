@@ -5,7 +5,6 @@ import { useNotification } from '@/context/UIContext';
 import { useRepositories } from '@/context/RepositoryContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getUserFriendlyErrorMessage } from '@/services/utils/errorService';
-import { hasCriticalLegacyRepairSignal } from '@/hooks/controllers/persistenceFeedbackController';
 import {
   buildCreateDayNotifications,
   resolveCreateDayFailureNotice,
@@ -107,10 +106,10 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
 
         const notifications = buildCreateDayNotifications({
           sourceDate,
-          outcome: initResult.outcome,
-          hasCriticalLegacyRepair:
-            hasCriticalLegacyRepairSignal(copySourceMeta) ||
-            hasCriticalLegacyRepairSignal(initResult),
+          outcome:
+            copySourceMeta.repairApplied || initResult.outcome === 'repaired'
+              ? 'repaired'
+              : 'clean',
         });
         for (const notification of notifications) {
           if (notification.channel === 'success') {

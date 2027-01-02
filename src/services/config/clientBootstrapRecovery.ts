@@ -18,7 +18,7 @@ const VERSION_FETCH_TIMEOUT_MS = 5_000;
 const DEFAULT_SW_ACTIVATION_TIMEOUT_MS = 30_000;
 const MANUAL_UPDATE_WAIT_MS = 2_500;
 
-export type BootstrapRecoveryReason = 'legacy-sw' | 'version-change' | 'local-dev';
+export type BootstrapRecoveryReason = 'version-change' | 'local-dev';
 export type ClientBootstrapRecoveryStatus = 'continue' | 'reload';
 
 export interface ClientBootstrapRecoveryResult {
@@ -54,7 +54,7 @@ const readRecoveryAttempt = (): BootstrapRecoveryReason | null => {
 
   try {
     const raw = sessionStorage.getItem(BOOTSTRAP_RECOVERY_KEY);
-    return raw === 'legacy-sw' || raw === 'version-change' ? raw : null;
+    return raw === 'version-change' ? raw : null;
   } catch {
     return null;
   }
@@ -86,14 +86,6 @@ const clearRecoveryAttempt = (): void => {
 
 const isJsonResponse = (contentType: string | null): boolean =>
   typeof contentType === 'string' && contentType.toLowerCase().includes('application/json');
-
-const getRegistrationScriptUrls = (registration: ServiceWorkerRegistration): string[] =>
-  [registration.active, registration.waiting, registration.installing]
-    .map(worker => String(worker?.scriptURL || ''))
-    .filter(Boolean);
-
-const isLegacyServiceWorkerRegistration = (registration: ServiceWorkerRegistration): boolean =>
-  getRegistrationScriptUrls(registration).some(scriptUrl => scriptUrl.endsWith('/sw.js'));
 
 const getServiceWorkerRegistrations = async (): Promise<readonly ServiceWorkerRegistration[]> => {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
@@ -183,12 +175,7 @@ const isPrecachedAppShellReady = async (expectedVersion?: string): Promise<boole
   }
   try {
     const registrations = await getServiceWorkerRegistrations();
-    return registrations.every(
-      registration =>
-        !isLegacyServiceWorkerRegistration(registration) &&
-        !registration.installing &&
-        !registration.waiting
-    );
+    return registrations.every(registration => !registration.installing && !registration.waiting);
   } catch {
     return false;
   }
@@ -330,23 +317,21 @@ const triggerBackgroundServiceWorkerUpdate = (): void => {
     try {
       const registrations = await getServiceWorkerRegistrations();
       await Promise.all(
-        registrations
-          .filter(registration => !isLegacyServiceWorkerRegistration(registration))
-          .map(async registration => {
-            if (
-              registration.waiting?.state === 'installed' &&
-              typeof registration.waiting.postMessage === 'function'
-            ) {
-              registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-              return;
-            }
-            if (registration.installing) {
-              return;
-            }
-            if (typeof registration.update === 'function') {
-              await registration.update();
-            }
-          })
+        registrations.map(async registration => {
+          if (
+            registration.waiting?.state === 'installed' &&
+            typeof registration.waiting.postMessage === 'function'
+          ) {
+            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+            return;
+          }
+          if (registration.installing) {
+            return;
+          }
+          if (typeof registration.update === 'function') {
+            await registration.update();
+          }
+        })
       );
     } catch (error) {
       bootstrapRecoveryLogger.warn('Background service worker pre-warm skipped', error);
@@ -404,15 +389,6 @@ const updateRegisteredServiceWorkers = async (
     }
     return false;
   }
-};
-
-const clearBrowserCaches = async (): Promise<void> => {
-  if (typeof caches === 'undefined') {
-    return;
-  }
-
-  const cacheNames = await caches.keys();
-  await Promise.all(cacheNames.map(cacheName => caches.delete(cacheName)));
 };
 
 const clearBootstrapRuntimeCache = (): void => {
@@ -477,24 +453,20 @@ const fetchVersionInfo = async (): Promise<VersionInfo | null> => {
 const readHtmlVersion = (): string | undefined =>
   document.querySelector<HTMLMetaElement>('meta[name="hhr-build-version"]')?.content.trim();
 
-const performRecoveryReload = async (
-  reason: BootstrapRecoveryReason,
-  {
-    canReload = () => true,
-    beforeReload,
-    expectedVersion,
-  }: { canReload?: () => boolean; beforeReload?: () => void; expectedVersion?: string } = {}
-): Promise<ClientBootstrapRecoveryResult> => {
+const performRecoveryReload = async ({
+  canReload = () => true,
+  beforeReload,
+  expectedVersion,
+}: {
+  canReload?: () => boolean;
+  beforeReload?: () => void;
+  expectedVersion?: string;
+} = {}): Promise<ClientBootstrapRecoveryResult> => {
   // Normal deploy rollouts keep Workbox precache intact so high-RTT clients (Rapa Nui)
   // download only changed chunks instead of re-fetching ~3 MB on every release.
-  // Destructive cache + SW teardown stays reserved for legacy /sw.js recovery or a proven stale shell.
-  if (reason === 'version-change') {
-    if (!(await updateRegisteredServiceWorkers(expectedVersion, { canTeardown: canReload }))) {
-      return { status: 'continue', reason: null };
-    }
-  } else {
-    await clearBrowserCaches();
-    await unregisterServiceWorkers(() => true);
+  // Destructive cache + SW teardown stays reserved for a proven stale shell.
+  if (!(await updateRegisteredServiceWorkers(expectedVersion, { canTeardown: canReload }))) {
+    return { status: 'continue', reason: null };
   }
   // The cleanup does not disturb the running page; only the reload does. Asked last, so a person
   // who started working during the cleanup is not interrupted and nothing is recorded as adopted.
@@ -506,11 +478,11 @@ const performRecoveryReload = async (
   }
   clearBootstrapRuntimeCache();
   beforeReload?.();
-  writeRecoveryAttempt(reason);
+  writeRecoveryAttempt('version-change');
   defaultBrowserWindowRuntime.reload();
   return {
     status: 'reload',
-    reason,
+    reason: 'version-change',
   };
 };
 
@@ -522,8 +494,8 @@ export interface ClientBootstrapRecoveryOptions {
    */
   canReloadForNewVersion?: () => boolean;
   /**
-   * Initial page boot runs only the local legacy `/sw.js` check before mounting React and runs
-   * `version.json` in the background, avoiding a blocking `no-store` round-trip on every refresh.
+   * Initial page boot runs `version.json` in the background without blocking React mount on a
+   * `no-store` network round-trip.
    */
   deferVersionCheck?: boolean;
   /**
@@ -541,11 +513,9 @@ let lastConfirmedVersionCheckAt = 0;
 
 const runVersionRecoveryCheck = async ({
   canReloadForNewVersion = () => true,
-  legacyWorkerCount,
   recoveryAttempt,
 }: {
   canReloadForNewVersion?: () => boolean;
-  legacyWorkerCount: number;
   recoveryAttempt: BootstrapRecoveryReason | null;
 }): Promise<ClientBootstrapRecoveryResult> => {
   const serverVersion = await fetchVersionInfo();
@@ -554,9 +524,7 @@ const runVersionRecoveryCheck = async ({
   if (!serverVersion) {
     // Offline HTML is a fallback for a first visit, never proof of a newer deploy.
     if (!stored && html) defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, html);
-    if (legacyWorkerCount === 0) {
-      clearRecoveryAttempt();
-    }
+    clearRecoveryAttempt();
     return {
       status: 'continue',
       reason: null,
@@ -625,7 +593,7 @@ const runVersionRecoveryCheck = async ({
       });
     };
     if (recoveryAttempt !== 'version-change') {
-      return performRecoveryReload('version-change', {
+      return performRecoveryReload({
         canReload: canReloadForNewVersion,
         beforeReload: adoptServerVersion,
         expectedVersion: serverVersion.version,
@@ -655,7 +623,6 @@ const runVersionRecoveryCheck = async ({
 
 const runSharedVersionRecoveryCheck = (params: {
   canReloadForNewVersion?: () => boolean;
-  legacyWorkerCount: number;
   recoveryAttempt: BootstrapRecoveryReason | null;
 }): Promise<ClientBootstrapRecoveryResult> => {
   if (pendingVersionCheck) return pendingVersionCheck;
@@ -670,11 +637,9 @@ const runSharedVersionRecoveryCheck = (params: {
 
 const scheduleDeferredStartupVersionCheck = ({
   canReloadForNewVersion = () => true,
-  legacyWorkerCount,
   recoveryAttempt,
 }: {
   canReloadForNewVersion?: () => boolean;
-  legacyWorkerCount: number;
   recoveryAttempt: BootstrapRecoveryReason | null;
 }): void => {
   let userInteracted = false;
@@ -702,7 +667,6 @@ const scheduleDeferredStartupVersionCheck = ({
 
   void runSharedVersionRecoveryCheck({
     canReloadForNewVersion: () => !userInteracted && canReloadForNewVersion(),
-    legacyWorkerCount,
     recoveryAttempt,
   })
     .catch(error => {
@@ -725,10 +689,11 @@ const runClientBootstrapRecovery = async ({
 
   if (isLocalHost()) {
     // Vite dev disables the PWA. A built preview can already be installing its offline worker.
-    const shouldRemove = import.meta.env.DEV ? () => true : isLegacyServiceWorkerRegistration;
-    void unregisterServiceWorkers(shouldRemove).catch(error => {
-      bootstrapRecoveryLogger.warn('Local service worker cleanup failed during bootstrap', error);
-    });
+    if (import.meta.env.DEV) {
+      void unregisterServiceWorkers(() => true).catch(error => {
+        bootstrapRecoveryLogger.warn('Local service worker cleanup failed during bootstrap', error);
+      });
+    }
     clearRecoveryAttempt();
     return {
       status: 'continue',
@@ -737,22 +702,10 @@ const runClientBootstrapRecovery = async ({
   }
 
   const recoveryAttempt = readRecoveryAttempt();
-  const legacyWorkerCount = await unregisterServiceWorkers(isLegacyServiceWorkerRegistration);
-
-  if (legacyWorkerCount > 0) {
-    bootstrapRecoveryLogger.warn('Removed legacy service worker registrations', {
-      registrations: legacyWorkerCount,
-    });
-
-    if (recoveryAttempt !== 'legacy-sw') {
-      return performRecoveryReload('legacy-sw');
-    }
-  }
 
   if (deferVersionCheck) {
     scheduleDeferredStartupVersionCheck({
       canReloadForNewVersion,
-      legacyWorkerCount,
       recoveryAttempt,
     });
     return {
@@ -776,7 +729,6 @@ const runClientBootstrapRecovery = async ({
 
   return runSharedVersionRecoveryCheck({
     canReloadForNewVersion,
-    legacyWorkerCount,
     recoveryAttempt,
   });
 };

@@ -769,14 +769,12 @@ describe('dailyRecordQueries', () => {
       const record = createMockRecord('2026-02-19');
       const result = createDailyRecordReadResult('2026-02-19', record, 'firestore', {
         compatibilityTier: 'current_firestore',
-        compatibilityIntensity: 'normalized_only',
-        migrationRulesApplied: ['schema_defaults_applied'],
+        repairApplied: true,
       });
       expect(result.source).toBe('firestore');
       expect(result.record?.date).toBe('2026-02-19');
       expect(result.compatibilityTier).toBe('current_firestore');
-      expect(result.compatibilityIntensity).toBe('normalized_only');
-      expect(result.migrationRulesApplied).toContain('schema_defaults_applied');
+      expect(result.repairApplied).toBe(true);
     });
   });
 });
@@ -848,15 +846,27 @@ describe('dailyRecordReadResultController', () => {
       schemaVersion: 1,
     }) as DailyRecord;
 
-  it('creates a local runtime read result from a migrated candidate', () => {
+  it('creates a clean local runtime read result and flags repair only when legacy beds are salvaged', () => {
     const record = buildRecord('2026-04-15', '2026-04-15T12:00:00.000Z');
-    const result = createLocalRuntimeReadResult(record.date, record, 'previous');
-    expect(result.record).not.toBe(record);
-    expect(result.repairApplied).toBe(true);
-    expect(result.conflictSummary?.kind).toBe('repair_applied');
-    expect(result.source).toBe('indexeddb');
-    expect(result.record?.date).toBe('2026-04-15');
-    expect(result.compatibilityTier).toBe('local_runtime');
+    const cleanResult = createLocalRuntimeReadResult(record.date, record, 'previous');
+    expect(cleanResult.record).not.toBe(record);
+    expect(cleanResult.repairApplied).toBe(false);
+    expect(cleanResult.consistencyState).toBe('local_only');
+    expect(cleanResult.conflictSummary).toBeNull();
+    expect(cleanResult.source).toBe('indexeddb');
+    expect(cleanResult.record?.date).toBe('2026-04-15');
+    expect(cleanResult.compatibilityTier).toBe('local_runtime');
+
+    const malformed = asStoredDailyRecordShape<DailyRecord>({
+      ...record,
+      beds: {
+        R1: { patientName: 'Paciente Legacy', status: 'ESTADO_INVALIDO' },
+      },
+    });
+    const repairedResult = createLocalRuntimeReadResult(record.date, malformed, 'stored');
+    expect(repairedResult.repairApplied).toBe(true);
+    expect(repairedResult.consistencyState).toBe('repaired_local');
+    expect(repairedResult.conflictSummary?.kind).toBe('repair_applied');
   });
 
   it('creates explicit not-found results for missing previous-day lookups', () => {

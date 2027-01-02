@@ -195,7 +195,7 @@ describe('index bootstrap entrypoint', () => {
     });
     mockReconcileBootstrapRuntime.mockResolvedValue({
       status: 'reload',
-      reason: 'legacy-sw',
+      reason: 'version-change',
     });
 
     await import('@/index');
@@ -220,7 +220,7 @@ describe('index bootstrap entrypoint', () => {
     });
     mockReconcileBootstrapRuntime.mockResolvedValue({
       status: 'reload',
-      reason: 'legacy-sw',
+      reason: 'version-change',
     });
 
     await import('@/index');
@@ -249,7 +249,7 @@ describe('index bootstrap entrypoint', () => {
     });
     mockReconcileBootstrapRuntime.mockResolvedValue({
       status: 'reload',
-      reason: 'legacy-sw',
+      reason: 'version-change',
     });
 
     await import('@/index');

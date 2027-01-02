@@ -51,8 +51,6 @@ const readResult = (record: DailyRecord) => ({
   record,
   source: 'firestore' as const,
   compatibilityTier: 'none' as const,
-  compatibilityIntensity: 'none' as const,
-  migrationRulesApplied: [],
   consistencyState: 'remote_authoritative' as const,
   sourceOfTruth: 'remote' as const,
   retryability: 'not_applicable' as const,

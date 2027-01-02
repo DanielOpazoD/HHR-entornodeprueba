@@ -125,7 +125,7 @@ it('keeps the exact stored day with retry metadata on a failed fetch', async () 
     consistencyState: 'local_authoritative',
     retryability: 'automatic_retry',
     recoveryAction: 'defer_remote_sync',
-    repairApplied: true,
+    repairApplied: false,
   });
   expect(warn).toHaveBeenCalledWith(expect.stringContaining(date), expect.any(Error));
 });
