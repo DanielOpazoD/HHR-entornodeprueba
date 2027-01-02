@@ -1,53 +1,22 @@
-/** Latest value of every sign with its recent trend; each card opens the sign's own view. */
+/** Latest value of every sign; each one opens its own view. */
 import React, { useState } from 'react';
 import type { PatientFluidBalance } from '@/types/domain/patient';
+import { showMl, showSignedMl } from '@/features/census/controllers/fluidBalanceWindows';
 import type { VitalsHistoryRow } from '@/features/census/controllers/vitalSignsView';
 import {
   showVital,
-  VITAL_DEVIATION_TEXT,
   VITAL_SIGNS,
   type VitalSignKey,
 } from '@/features/census/controllers/vitalsDisplay';
 import { describeVitalsAge } from '@/features/census/controllers/vitalsHistoryPeriod';
 import { FluidBalanceDetail } from '../patient-row/FluidBalanceDetail';
-import {
-  VITAL_STATUS_CARD,
-  VITAL_STATUS_FILL,
-  VITAL_STATUS_TEXT,
-  visibleVitalStatus,
-} from '../patient-row/vitalStatusTone';
 import { TextAction } from './vitalsUi';
-
-const TREND_POINTS = 8;
-
-const Sparkline: React.FC<{ values: number[]; fill: string }> = ({ values, fill }) => {
-  const min = Math.min(...values);
-  const spread = Math.max(...values) - min;
-  const x = (index: number) => 3 + (index * 54) / (values.length - 1);
-  const y = (value: number) => (spread ? 15 - ((value - min) / spread) * 12 : 9);
-  return (
-    <svg viewBox="0 0 60 18" aria-hidden="true" className="mx-auto mt-0.5 h-[18px] w-full max-w-16">
-      <polyline
-        points={values.map((value, index) => `${x(index)},${y(value)}`).join(' ')}
-        fill="none"
-        stroke="#475569"
-        strokeWidth={1.6}
-        strokeLinejoin="round"
-      />
-      <circle cx={x(values.length - 1)} cy={y(values.at(-1) ?? 0)} r={2.5} fill={fill} />
-    </svg>
-  );
-};
-
-const millilitres = (value: number): string =>
-  value.toLocaleString('es-CL', { maximumFractionDigits: 0 });
 
 interface VitalsSummaryStripProps {
   /** Newest first. */
   rows: VitalsHistoryRow[];
   censusDate?: string;
   fluidBalance?: PatientFluidBalance;
-  colorsVisible: boolean;
   onOpenSign?: (sign: VitalSignKey) => void;
   /** Opens the balance by hours; without it the day's totals unfold here. */
   onOpenBalance?: () => void;
@@ -57,7 +26,6 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
   rows,
   censusDate,
   fluidBalance,
-  colorsVisible,
   onOpenSign,
   onOpenBalance,
 }) => {
@@ -71,46 +39,38 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
     fluidBalance.day.records + fluidBalance.night.records > 0
       ? fluidBalance
       : undefined;
-  const net = balance
-    ? balance.day.intakeMl +
-      balance.night.intakeMl -
-      balance.day.urineOutputMl -
-      balance.night.urineOutputMl
-    : 0;
+  const intake = balance ? balance.day.intakeMl + balance.night.intakeMl : 0;
+  const urine = balance ? balance.day.urineOutputMl + balance.night.urineOutputMl : 0;
+  // One side alone is not a balance: it is shown by its own name.
+  const balanceText =
+    intake > 0 === urine > 0
+      ? `Ingresos − diuresis ${showSignedMl(intake - urine)} ml`
+      : `${intake ? 'Ingresos' : 'Diuresis'} ${showMl(intake || urine)} ml`;
 
   return (
-    <section>
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-slate-500">
-        <span className="font-semibold text-slate-600">Última toma</span>
-        <span className="tabular-nums">{[latest.when, age].filter(Boolean).join(' · ')}</span>
-        {balance && (
+    <section aria-label={['Última toma', latest.when, age].filter(Boolean).join(' · ')}>
+      {balance && (
+        <div className="mb-1 flex justify-end text-[12px]">
           <TextAction
-            className="tabular-nums sm:ml-auto"
+            className="tabular-nums"
             aria-expanded={onOpenBalance ? undefined : showBalance}
-            title="Ingresos menos diuresis. No incluye otros egresos."
+            title="Totales del día del censo. No incluye otros egresos."
             onClick={onOpenBalance ?? (() => setShowBalance(value => !value))}
           >
-            Ingresos − diuresis {net > 0 && '+'}
-            {millilitres(net)} ml
+            {balanceText}
           </TextAction>
-        )}
-      </div>
+        </div>
+      )}
       {showBalance && (
         <div className="mb-1.5">
           <FluidBalanceDetail balance={balance} censusDate={censusDate} />
         </div>
       )}
-      <div className="grid grid-cols-4 gap-1.5 sm:auto-cols-[minmax(0,1fr)] sm:grid-flow-col sm:grid-cols-none">
+      <div className="-mx-1.5 grid grid-cols-4 gap-x-1 gap-y-0.5 sm:auto-cols-[minmax(0,1fr)] sm:grid-flow-col sm:grid-cols-none">
         {VITAL_SIGNS.map(sign => {
           const source = rows.find(row => row.cells[sign.key]);
           const cell = source?.cells[sign.key];
           if (!source || !cell) return null;
-          const status = visibleVitalStatus(cell.status, colorsVisible);
-          const trend = rows
-            .map(row => row.values[sign.measure])
-            .filter((value): value is number => value != null)
-            .slice(0, TREND_POINTS)
-            .reverse();
           // A value from an earlier control says so: it must not pass for the latest one.
           const older =
             source === latest
@@ -118,36 +78,24 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
               : source.recordedDate === latest.recordedDate
                 ? source.time
                 : source.when.slice(0, 5);
-          const spoken = `${sign.label} ${showVital(cell.value)} ${sign.unit}${
-            colorsVisible && cell.deviation ? VITAL_DEVIATION_TEXT[cell.deviation] : ''
-          }${older ? `, del ${source.when}` : ''}`;
+          const spoken = `${sign.label} ${showVital(cell.value)} ${sign.unit}${older ? `, del ${source.when}` : ''}`;
           return (
             <button
               key={sign.key}
               type="button"
               disabled={!onOpenSign}
               aria-label={`${spoken}. Ver tendencia`}
+              title={source.when}
               onClick={() => onOpenSign?.(sign.key)}
-              className={`flex min-w-0 flex-col items-center rounded-lg border px-0.5 py-1 hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:hover:brightness-100 ${
-                status === 'warn' || status === 'alert'
-                  ? VITAL_STATUS_CARD[status]
-                  : 'border-slate-200 bg-white'
-              }`}
+              className="min-w-0 rounded-md px-1.5 py-1 text-left hover:bg-slate-50 disabled:hover:bg-transparent"
             >
-              <span className="text-[11px] leading-tight text-slate-500">{sign.label}</span>
-              <span
-                className={`whitespace-nowrap text-base font-bold leading-tight tabular-nums ${
-                  status === 'warn' || status === 'alert'
-                    ? VITAL_STATUS_TEXT[status]
-                    : 'text-slate-800'
-                }`}
-              >
+              <span className="block truncate text-[11px] leading-tight text-slate-500">
+                {sign.label} <small className="text-[10px]">{sign.unit}</small>
+                {older && <small className="text-[10px]"> · {older}</small>}
+              </span>
+              <span className="block whitespace-nowrap text-[15px] font-semibold leading-tight tabular-nums text-slate-800">
                 {showVital(cell.value)}
               </span>
-              <span className="whitespace-nowrap text-[10px] leading-tight text-slate-500">
-                {older ? `${sign.unit} · ${older}` : sign.unit}
-              </span>
-              {trend.length > 1 && <Sparkline values={trend} fill={VITAL_STATUS_FILL[status]} />}
             </button>
           );
         })}

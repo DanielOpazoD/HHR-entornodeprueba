@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { buildTestCensusRows } from '../censusBedRows.testSupport';
+import { findVitalsControls } from '@/tests/support/vitalsWindow';
 import { panelResult } from '../clinicalPanelDrawer.fixture';
 import { ClinicalExplorerHeader } from '@/features/census/components/clinical-explorer/ClinicalExplorerHeader';
 import { ClinicalExplorerLabCharts } from '@/features/census/components/clinical-explorer/ClinicalExplorerLabCharts';
@@ -241,7 +242,7 @@ describe('ClinicalExplorerVitals', () => {
       ];
       const view = render(<ClinicalExplorerVitals patient={current} censusDate="2026-07-11" />);
       fireEvent.click(screen.getByRole('button', { name: 'Signos vitales' }));
-      expect(await screen.findByText('2 controles · 2 guardados')).toBeVisible();
+      await findVitalsControls(2);
       expect(within(screen.getByRole('dialog')).getByText('110/82')).toBeVisible();
       view.rerender(
         <ClinicalExplorerVitals

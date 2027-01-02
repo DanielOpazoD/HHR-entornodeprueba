@@ -300,7 +300,7 @@ test('keeps the clinical explorer legible at 13-inch 100% and 125% and returns t
   await page.keyboard.press('Escape');
   await vitalsPanel.getByRole('button', { name: 'Signos vitales', exact: true }).click();
   const vitalsDialog = page.getByRole('dialog', { name: /Signos vitales/ });
-  await expect(vitalsDialog).toContainText('2 controles · 2 guardados');
+  await expect(vitalsDialog.getByRole('button', { name: /^\d\d:\d\d/ })).toHaveCount(2);
   await expect(vitalsDialog).toContainText('110/70');
   await page.keyboard.press('Escape');
   await expect(vitalsDialog).toHaveCount(0);

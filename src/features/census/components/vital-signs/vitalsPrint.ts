@@ -115,9 +115,11 @@ interface FluidBalancePrintInput extends Pick<
   VitalsPrintInput,
   'patientName' | 'rut' | 'age' | 'period' | 'printedAt'
 > {
-  /** What the third column and the last total hold: a balance, or intakes minus diuresis. */
-  netLabel: string;
-  totals: ReadonlyArray<{ label: string; value: string }>;
+  /** "Balance hídrico", or the only thing recorded: "Diuresis". */
+  title: string;
+  totals: readonly string[];
+  /** Titles of the values of each row. */
+  columns: readonly string[];
   rows: ReadonlyArray<{ name: string; values: readonly string[] }>;
   groups: ReadonlyArray<{ title: string; items: readonly string[] }>;
   notes: readonly string[];
@@ -125,9 +127,10 @@ interface FluidBalancePrintInput extends Pick<
 
 /** The balance as the window shows it: totals, every stretch and the volume of each kind. */
 export const buildFluidBalancePrintHtml = ({
+  title,
   period,
-  netLabel,
   totals,
+  columns,
   rows,
   groups,
   notes,
@@ -137,11 +140,11 @@ export const buildFluidBalancePrintHtml = ({
   const cells = (values: readonly string[]) =>
     values.map(value => `<td>${escapeHtml(value)}</td>`).join('');
   return buildPrintableHtml({
-    title: 'Balance hídrico',
+    title,
     styles: `${STYLES} .kinds { margin-top: 6pt; }`,
-    body: `<header><h1>Balance hídrico</h1><p>${identityLine(patient)}</p><p>${escapeHtml(period)} · volúmenes en ml</p>
-<p><b>${totals.map(total => escapeHtml(`${total.label} ${total.value}`)).join(' · ')}</b></p></header>
-<table><thead><tr><th>Tramo</th><th>Ingresos</th><th>Egresos</th><th>${escapeHtml(netLabel)}</th><th>Acumulado</th></tr></thead>
+    body: `<header><h1>${escapeHtml(title)}</h1><p>${identityLine(patient)}</p><p>${escapeHtml(period)} · volúmenes en ml</p>
+<p><b>${escapeHtml(totals.join(' · '))}</b></p></header>
+<table><thead><tr><th>Tramo</th>${columns.map(column => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead>
 <tbody>${rows.map(row => `<tr><th>${escapeHtml(row.name)}</th>${cells(row.values)}</tr>`).join('')}</tbody></table>
 ${groups.map(group => `<p class="kinds"><b>${escapeHtml(group.title)}:</b> ${escapeHtml(group.items.join(' · '))}</p>`).join('')}
 ${notes.map(note => `<p class="kinds">${escapeHtml(note)}</p>`).join('')}

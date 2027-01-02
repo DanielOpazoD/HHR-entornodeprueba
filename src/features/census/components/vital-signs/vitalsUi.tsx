@@ -1,9 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
+import { Check, type LucideIcon } from 'lucide-react';
 import { writePrivateClipboardText } from '@/shared/runtime/browserClipboardRuntime';
 
-const FOCUS =
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:h-11';
+const TOUCH = '[@media(pointer:coarse)]:h-11';
+
+/** A small field among the text of the window. */
+export const FIELD =
+  'h-7 rounded-md border border-slate-300 bg-white px-1 text-[12px] text-slate-700 [@media(pointer:coarse)]:h-11';
 
 /** Tab, period, filter or split: one look for every choice of the window. */
 export const ChoiceButton: React.FC<
@@ -14,7 +18,7 @@ export const ChoiceButton: React.FC<
     {...props}
     className={clsx(
       'h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[12px] font-semibold transition-colors disabled:cursor-default disabled:opacity-50',
-      FOCUS,
+      TOUCH,
       selected ? 'hhr-selected' : 'text-slate-600 hover:bg-slate-50',
       className
     )}
@@ -30,10 +34,30 @@ export const TextAction: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>>
     {...props}
     className={clsx(
       'rounded font-semibold text-[#005f5a] hover:underline disabled:opacity-50 disabled:no-underline',
-      FOCUS,
+      TOUCH,
       className
     )}
   />
+);
+
+const ICON = clsx(
+  'inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#005f5a] disabled:opacity-50 [@media(pointer:coarse)]:min-w-11',
+  TOUCH
+);
+
+/** An action shown by its icon alone; `label` is its name for the pointer and the screen reader. */
+export const IconAction: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: LucideIcon }
+> = ({ label, icon: Icon, className, ...props }) => (
+  <button
+    type="button"
+    aria-label={label}
+    title={label}
+    {...props}
+    className={clsx(ICON, className)}
+  >
+    <Icon size={16} aria-hidden="true" />
+  </button>
 );
 
 /** Runs an action and shows its result in the button itself, so nothing covers the values. */
@@ -45,7 +69,9 @@ export const FeedbackButton: React.FC<{
   className?: string;
   disabled?: boolean;
   title?: string;
-}> = ({ label, done, failed, action, className, disabled, title }) => {
+  /** Shown in place of the label; only a failure is written out. */
+  icon?: LucideIcon;
+}> = ({ label, done, failed, action, className, disabled, title, icon }) => {
   const [text, setText] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -60,15 +86,23 @@ export const FeedbackButton: React.FC<{
     setText(result);
     timer.current = setTimeout(() => setText(null), 2500);
   };
+  const hasFailed = text === failed;
+  const Icon = icon && (text !== null && text !== label && !hasFailed ? Check : icon);
   return (
     <button
       type="button"
-      title={title}
+      title={title ?? (icon && label)}
       disabled={disabled}
       onClick={() => void run()}
-      className={className}
+      className={icon ? clsx(ICON, className) : className}
     >
-      <span aria-live="polite">{text ?? label}</span>
+      {Icon && !hasFailed && <Icon size={16} aria-hidden="true" />}
+      <span
+        aria-live="polite"
+        className={icon && (hasFailed ? 'px-1 text-[11px] text-amber-800' : 'sr-only')}
+      >
+        {text ?? label}
+      </span>
     </button>
   );
 };

@@ -119,6 +119,12 @@
     outline-offset: 2px;
   }
 
+  /* The vital signs window is read more than it is filled in: its focus is a thin grey line. */
+  :where([data-module='census-vitals'] *):focus-visible {
+    outline: 1px solid rgb(100 116 139 / 80%);
+    outline-offset: 1px;
+  }
+
   :where(input, select, textarea)[aria-invalid='true']:focus-visible {
     outline-color: #b91c1c;
   }

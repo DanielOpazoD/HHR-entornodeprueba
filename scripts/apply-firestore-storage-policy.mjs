@@ -36,6 +36,7 @@ const allowed = new Set([
   // Split-day episode payloads and the previous values kept in run history copies.
   'clinicalDerived/clinicalSyncCheckpoint',
   'clinicalDerived/vitalSignsHistory',
+  'fluidBalances/days',
   'history/clinicalDerivedPrevious',
   // Large nested payloads never queried by field (verified 0 .where/.orderBy references).
   'clinicalDocuments/sections',

@@ -26,6 +26,12 @@ export interface TableColumnConfig {
   upc: number;
 }
 
+/** Whole hours, 0 to 23. */
+export interface VitalsDayHours {
+  day: number;
+  night: number;
+}
+
 export interface TableConfig {
   columns: TableColumnConfig;
   pageMargin: number; // margin in pixels for the page container
@@ -39,6 +45,8 @@ export interface TableConfig {
    * Configuración › Apariencia y censo (2027-01-01). The ranges themselves do not change.
    */
   vitalColorsVisible?: boolean;
+  /** When the day and the night of the vital signs window start, for everyone (2027-01-01). */
+  vitalsDayHours?: VitalsDayHours;
   lastUpdated: string;
   version: number;
 }
@@ -72,17 +80,20 @@ export const DEFAULT_COLUMN_WIDTHS: TableColumnConfig = {
 
 /** Global clinical switches of the census; an absent value means on. */
 export type CensusSwitch = 'nursingScalesVisible' | 'vitalColorsVisible';
-export const CENSUS_SWITCHES: readonly CensusSwitch[] = [
+/** What an admin decides for everyone: the switches and the hours of the day and the night. */
+export type CensusSetting = CensusSwitch | 'vitalsDayHours';
+const CENSUS_SETTINGS: readonly CensusSetting[] = [
   'nursingScalesVisible',
   'vitalColorsVisible',
+  'vitalsDayHours',
 ];
 
-/** The switches an admin has set, to carry them over a reset or an import that lacks them. */
-export const pickCensusSwitches = (
-  config: Pick<TableConfig, CensusSwitch>
-): Pick<TableConfig, CensusSwitch> =>
+/** The settings an admin has chosen, to carry them over a reset or an import that lacks them. */
+export const pickCensusSettings = (
+  config: Pick<TableConfig, CensusSetting>
+): Pick<TableConfig, CensusSetting> =>
   Object.fromEntries(
-    CENSUS_SWITCHES.filter(key => config[key] !== undefined).map(key => [key, config[key]])
+    CENSUS_SETTINGS.filter(key => config[key] !== undefined).map(key => [key, config[key]])
   );
 
 export const DEFAULT_PAGE_MARGIN = 12; // px (corresponds to p-3)
