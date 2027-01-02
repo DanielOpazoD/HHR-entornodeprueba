@@ -11,6 +11,10 @@ import { fetchExistingDaysInMonth } from '@/services/repositories/recordQuerySer
 import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExport';
 import { useExistingDaysQuery } from '@/hooks/useExistingDaysQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
+import {
+  enterMemoryFallbackForTests,
+  restoreIndexedDbAfterFallbackForTests,
+} from '@/tests/support/indexedDbTestReset';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 // Remote sync off for this file through the real runtime switch, not a module double.
@@ -40,7 +44,10 @@ describe('local monthly read failure reaches decisions', () => {
     localStorage.clear();
     vi.clearAllMocks();
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await restoreIndexedDbAfterFallbackForTests();
+  });
 
   it('rejects a failed Dexie toArray instead of returning an empty month', async () => {
     vi.spyOn(asDexieDatabase(core.hospitalDB).Collection.prototype, 'toArray').mockRejectedValue(
@@ -71,7 +78,8 @@ describe('local monthly read failure reaches decisions', () => {
   });
 
   it('preserves memory fallback filtering and descending order', async () => {
-    vi.spyOn(core, 'isDatabaseInFallbackMode').mockReturnValue(true);
+    await enterMemoryFallbackForTests();
+    expect(core.hospitalDB.dailyRecords.db).toBeUndefined();
     const day = (date: string) => ({
       date,
       beds: {},

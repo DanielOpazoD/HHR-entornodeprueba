@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as indexedDbCore from '@/services/storage/indexeddb/indexedDbCore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { CLINICAL_DRAFTS_KEY } from '@/services/storage/indexeddb/clinicalDraftStorage';
 import {
   clearSessionDailyRecords,
   RETAINED_SYNC_QUEUE_TTL_MS,
 } from '@/services/session/sessionSyncQueuePreservation';
+import {
+  enterMemoryFallbackForTests,
+  restoreIndexedDbAfterFallbackForTests,
+} from '@/tests/support/indexedDbTestReset';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
@@ -55,8 +58,9 @@ describe('individual session logout preserves ARCHIVE_CUDYR and clears read cach
     localStorage.clear();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await restoreIndexedDbAfterFallbackForTests();
     localStorage.clear();
   });
 
@@ -154,7 +158,8 @@ describe('individual session logout preserves ARCHIVE_CUDYR and clears read cach
   });
 
   it('clears in-memory fallback patient days and settings on logout while retaining ARCHIVE_CUDYR', async () => {
-    vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
+    await enterMemoryFallbackForTests();
+    expect(hospitalDB.dailyRecords.db).toBeUndefined();
     await hospitalDB.dailyRecords.put(DataFactory.createMockDailyRecord('2026-01-01'));
     await hospitalDB.settings.put({ id: CLINICAL_DRAFTS_KEY, value: { draft: 'secret' } });
     const id = await hospitalDB.syncQueue.add(archiveTask('own', owner));
