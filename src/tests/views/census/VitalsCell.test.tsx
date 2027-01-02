@@ -138,7 +138,7 @@ describe('VitalsCell', () => {
       'aria-description'
     );
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    expect(await screen.findByText('8')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^EVA 8/ })).toBeInTheDocument();
     expect(screen.queryByText('Fuera de rango')).toBeNull();
   });
 
@@ -211,16 +211,18 @@ describe('VitalsCell', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    const historySection = (await screen.findByText('Historial · 2 tomas')).closest('section');
+    const historySection = (await screen.findByText('2 controles · 2 guardados')).closest(
+      'section'
+    );
     expect(historySection).not.toBeNull();
     const history = within(historySection as HTMLElement);
     // The latest row keeps the census cell's tone; an older one cannot be classified by age alone.
     expect(screen.getAllByText('79')[0]).toHaveClass('text-red-600');
-    expect(history.getByText('79').closest('td')).toHaveClass('text-red-600');
+    expect(history.getByText('79').parentElement).toHaveClass('text-red-600');
     expect(
       history.getByText('79').parentElement?.querySelector('[aria-label="Fuera de rango"]')
     ).toBeNull();
-    expect(history.getByText('78').closest('td')).toHaveClass('text-slate-500');
+    expect(history.getByText('78').parentElement).toHaveClass('text-slate-600');
   });
 
   it('keeps the severity tone of the census cell in the detail cards and history', async () => {
@@ -238,10 +240,10 @@ describe('VitalsCell', () => {
     expect(card).toHaveClass('text-red-600');
     expect(card.parentElement).toHaveClass('border-red-200', 'bg-red-50');
     const history = within(
-      (await screen.findByText('Historial · 2 tomas')).closest('section') as HTMLElement
+      (await screen.findByText('2 controles · 2 guardados')).closest('section') as HTMLElement
     );
     // Newest first: the latest row matches the cell.
-    expect(history.getAllByText('88')[0].closest('td')).toHaveClass('text-red-600');
+    expect(history.getAllByText('88')[0].parentElement).toHaveClass('text-red-600');
   });
 
   it('drops the colour and the spoken alert, never the value, once an admin turns colours off', async () => {

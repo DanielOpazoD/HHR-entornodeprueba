@@ -129,12 +129,15 @@ export const ClinicalExplorerVitals: React.FC<{
       {opened === scope && (
         <ClinicalDetailLoadBoundary
           title={`Signos vitales — ${data.patientName}`}
-          size="lg"
+          size="3xl"
           onClose={() => setOpened(null)}
         >
           <VitalsDetailModal
             key={scope}
             patientName={data.patientName}
+            rut={data.rut}
+            encounterId={episodeId}
+            admissionDate={data.admissionDate}
             vitals={vitals ?? undefined}
             fluidBalance={data.fluidBalance}
             censusDate={censusDate}

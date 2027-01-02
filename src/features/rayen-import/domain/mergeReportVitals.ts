@@ -11,13 +11,8 @@ import type { PatientData } from '@/types/domain/patient';
  */
 
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
+import { MAX_VITALS_HISTORY } from '@/constants/vitalSignsThresholds';
 import { clinicalFieldValuesEqual } from './clinicalFieldCanonicalization';
-
-/**
- * How many measurements to keep — enough for "7 días o más" at typical ward frequency (~3–4/day)
- * while bounding the daily-record document size for busy (ICU-hourly) patients.
- */
-const MAX_VITALS_HISTORY = 48;
 
 /** A "core" vital worth a census glance: PA, FC, SatO₂ or T°. HGT/insulin-only forms don't count. */
 const hasCoreVital = (record: PatientVitalSigns): boolean =>

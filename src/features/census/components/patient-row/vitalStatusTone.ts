@@ -19,3 +19,11 @@ export const VITAL_STATUS_CARD: Record<VitalStatus, string> = {
   warn: 'border-amber-200 bg-amber-50',
   alert: 'border-red-200 bg-red-50',
 };
+
+/** SVG counterpart of `VITAL_STATUS_TEXT`. */
+export const VITAL_STATUS_FILL: Record<VitalStatus, string> = {
+  neutral: '#475569',
+  normal: '#475569',
+  warn: '#d97706',
+  alert: '#dc2626',
+};

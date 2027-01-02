@@ -73,10 +73,13 @@ const VitalsCellDetailModal: React.FC<VitalsCellDetailModalProps> = ({
     <ClinicalDetailLoadBoundary
       title={`Signos vitales — ${data.patientName}`}
       onClose={onClose}
-      size="lg"
+      size="3xl"
     >
       <VitalsDetailModal
         patientName={data.patientName}
+        rut={data.rut}
+        encounterId={clinicalEpisodeId ?? data.clinicalEpisodeId}
+        admissionDate={data.admissionDate}
         vitals={vitals ?? undefined}
         fluidBalance={data.fluidBalance}
         censusDate={date}

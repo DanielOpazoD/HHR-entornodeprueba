@@ -10,6 +10,7 @@
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import {
   classifyVitalSign,
+  vitalSignDeviation,
   type VitalSignsMetricKey,
   type VitalSignsProfile,
   type VitalStatus,
@@ -42,7 +43,8 @@ const RANK: Record<VitalStatus, number> = { neutral: -1, normal: 0, warn: 1, ale
 const worseOf = (a: VitalStatus, b: VitalStatus): VitalStatus => (RANK[b] > RANK[a] ? b : a);
 
 /** Trim a trailing ".0" so "36.0" shows as "36". */
-const fmt = (v: number): string => String(Number.isInteger(v) ? v : Number(v.toFixed(1)));
+export const formatVitalValue = (v: number): string =>
+  String(Number.isInteger(v) ? v : Number(v.toFixed(1)));
 
 export const buildVitalSignsView = (
   vitals: PatientVitalSigns | undefined,
@@ -66,7 +68,7 @@ export const buildVitalSignsView = (
     readings.push({
       key: 'fc',
       label: 'FC',
-      value: fmt(vitals.heartRate),
+      value: formatVitalValue(vitals.heartRate),
       unit: 'lpm',
       status: classifyVitalSign(profile, 'fc', vitals.heartRate),
     });
@@ -75,7 +77,7 @@ export const buildVitalSignsView = (
     readings.push({
       key: 'spo2',
       label: 'SatO₂',
-      value: fmt(vitals.spo2),
+      value: formatVitalValue(vitals.spo2),
       unit: '%',
       status: classifyVitalSign(profile, 'spo2', vitals.spo2),
     });
@@ -84,7 +86,7 @@ export const buildVitalSignsView = (
     readings.push({
       key: 'temp',
       label: 'T°',
-      value: fmt(vitals.temperature),
+      value: formatVitalValue(vitals.temperature),
       unit: '°C',
       status: classifyVitalSign(profile, 'temp', vitals.temperature),
     });
@@ -93,7 +95,7 @@ export const buildVitalSignsView = (
     readings.push({
       key: 'fr',
       label: 'FR',
-      value: fmt(vitals.respiratoryRate),
+      value: formatVitalValue(vitals.respiratoryRate),
       unit: 'rpm',
       status: classifyVitalSign(profile, 'fr', vitals.respiratoryRate),
     });
@@ -102,7 +104,7 @@ export const buildVitalSignsView = (
     readings.push({
       key: 'eva',
       label: 'EVA',
-      value: fmt(vitals.painEva),
+      value: formatVitalValue(vitals.painEva),
       unit: '/10',
       status: classifyVitalSign(profile, 'eva', vitals.painEva),
     });
@@ -111,7 +113,7 @@ export const buildVitalSignsView = (
     readings.push({
       key: 'hgt',
       label: 'HGT',
-      value: fmt(vitals.hgt),
+      value: formatVitalValue(vitals.hgt),
       unit: 'mg/dL',
       status: classifyVitalSign(profile, 'hgt', vitals.hgt),
     });
@@ -119,7 +121,7 @@ export const buildVitalSignsView = (
   // Rapid insulin administered: units + abdominal quadrant ("Ins/Cuad"). Not a range — shown neutral.
   if (vitals.insulinUnits != null || vitals.insulinQuadrant) {
     const parts = [
-      vitals.insulinUnits != null ? fmt(vitals.insulinUnits) : '',
+      vitals.insulinUnits != null ? formatVitalValue(vitals.insulinUnits) : '',
       vitals.insulinQuadrant || '',
     ].filter(Boolean);
     if (parts.length > 0) {
@@ -165,13 +167,24 @@ export const VITALS_HISTORY_COLUMNS: ReadonlyArray<{
   { key: 'pa', label: 'PA' },
   { key: 'pam', label: 'PAM' },
   { key: 'fc', label: 'FC' },
-  { key: 'spo2', label: 'SAT' },
+  { key: 'spo2', label: 'SatO₂' },
   { key: 'temp', label: 'T°' },
   { key: 'fr', label: 'FR' },
   { key: 'eva', label: 'EVA' },
   { key: 'hgt', label: 'HGT' },
-  { key: 'ins', label: 'Ins/Cuad' },
+  { key: 'ins', label: 'Ins.' },
 ];
+
+/** The numbers behind the columns; blood pressure keeps its two readings apart. */
+export type VitalMeasure =
+  'systolic' | 'diastolic' | 'pam' | 'fc' | 'spo2' | 'temp' | 'fr' | 'eva' | 'hgt';
+
+export interface VitalsHistoryCell {
+  value: string;
+  status: VitalStatus;
+  /** Side of the normal range, so an altered value does not rely on its colour alone. */
+  deviation?: 'low' | 'high' | null;
+}
 
 export interface VitalsHistoryRow {
   key: string;
@@ -179,9 +192,18 @@ export interface VitalsHistoryRow {
   recordedDate: string;
   /** Compact "DD-MM HH:MM" for the row. */
   when: string;
+  /** "HH:MM", or empty when the record carries no time. */
+  time: string;
+  /** Hospital wall clock anchored in UTC; without a time, the last minute of its day. */
+  at: number;
   observations: string | null;
+  author: string;
+  authorRole: string;
+  values: Partial<Record<VitalMeasure, number | null>>;
+  /** Age band on that day; `unknown` means no value can be told normal or altered. */
+  profile: VitalSignsProfile;
   /** Value + status per column key (absent readings omitted). */
-  cells: Partial<Record<VitalReadingView['key'] | 'pam', { value: string; status: VitalStatus }>>;
+  cells: Partial<Record<VitalReadingView['key'] | 'pam', VitalsHistoryCell>>;
 }
 
 const dayLabel = (isoDay: string): string => {
@@ -206,14 +228,43 @@ export const buildVitalsHistory = (
     if (record.meanArterialPressure != null && Number.isFinite(record.meanArterialPressure)) {
       cells.pam = { value: String(Math.round(record.meanArterialPressure)), status: 'neutral' };
     }
+    const values: VitalsHistoryRow['values'] = {
+      systolic: record.systolic,
+      diastolic: record.diastolic,
+      pam: record.meanArterialPressure,
+      fc: record.heartRate,
+      spo2: record.spo2,
+      temp: record.temperature,
+      fr: record.respiratoryRate,
+      eva: record.painEva,
+      hgt: record.hgt,
+    };
     view?.readings.forEach(reading => {
-      cells[reading.key] = { value: reading.value, status: reading.status };
+      const number =
+        reading.key === 'ins' ? null : values[reading.key === 'pa' ? 'systolic' : reading.key];
+      cells[reading.key] = {
+        value: reading.value,
+        status: reading.status,
+        deviation: number == null ? null : vitalSignDeviation(resolvedProfile, reading.key, number),
+      };
     });
+    if (cells.ins) {
+      const units =
+        record.insulinUnits != null ? `${formatVitalValue(record.insulinUnits)} UI` : '';
+      cells.ins.value = [units, record.insulinQuadrant].filter(Boolean).join(' ');
+    }
+    const time = timeLabel(record.recordedAt);
     return {
       key: `${record.recordedAt}-${index}`,
       recordedDate: record.recordedDate,
-      when: `${dayLabel(record.recordedDate)} ${timeLabel(record.recordedAt)}`.trim(),
+      when: `${dayLabel(record.recordedDate)} ${time}`.trim(),
+      time,
+      at: Date.parse(`${record.recordedDate}T${time || '23:59'}:00Z`),
       observations: record.observations,
+      author: record.author,
+      authorRole: record.authorRole,
+      values,
+      profile: resolvedProfile,
       cells,
     };
   });

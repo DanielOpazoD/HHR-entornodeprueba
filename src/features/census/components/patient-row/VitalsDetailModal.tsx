@@ -1,23 +1,41 @@
 /**
- * Detail modal for the census "Signos vitales" column: the latest readings as cards, plus a
- * scrollable history table grouped by day (several days of measurements), so a patient's trend is
- * easy to review at a glance. Values keep the census cell's severity tone. Informational only.
+ * Detail window of the census "Signos vitales" column: the latest value and trend of every sign,
+ * the history of the chosen period as a table or charts, blood pressure and glycaemia. Values keep
+ * the census cell's severity tone. Informational only: nothing here is saved.
  */
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { PatientFluidBalance } from '@/types/domain/patient';
 import { FluidBalanceDetail } from './FluidBalanceDetail';
 import { Activity } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import {
   buildVitalsHistory,
-  VITALS_HISTORY_COLUMNS,
   type VitalSignsView,
   type VitalSignsProfile,
+  type VitalsHistoryRow,
 } from '@/features/census/controllers/vitalSignsView';
+import {
+  DEFAULT_VITALS_PERIOD,
+  filterVitalsPeriod,
+  resolveVitalsReference,
+  type VitalsDateRange,
+  type VitalsPeriod,
+} from '@/features/census/controllers/vitalsHistoryPeriod';
+import {
+  describeVitalsControl,
+  type VitalSignKey,
+} from '@/features/census/controllers/vitalsDisplay';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { resolveVitalSignsProfile } from '@/features/census/domain/vitalSignsProfileResolver';
-import { VITAL_STATUS_CARD, VITAL_STATUS_TEXT, visibleVitalStatus } from './vitalStatusTone';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import { printHtmlDocument } from '@/features/census/services/printIframeDocument';
+import { VitalsSummaryStrip } from '../vital-signs/VitalsSummaryStrip';
+import { VitalsWorkspace, type VitalsView } from '../vital-signs/VitalsWorkspace';
+import { buildVitalsPrintHtml } from '../vital-signs/vitalsPrint';
+import { CopyButton, FeedbackButton } from '../vital-signs/vitalsUi';
+import { useStayVitals } from '../vital-signs/useStayVitals';
 import {
   resolveVitalsDetailHistory,
   useClinicalDerivedVitalsHistory,
@@ -26,6 +44,11 @@ import {
 
 interface VitalsDetailModalProps {
   patientName: string;
+  /** Identifies the patient on the printed sheet. */
+  rut?: string;
+  /** Eloísa encounter and admission day: with both, the whole stay can be read on demand. */
+  encounterId?: string;
+  admissionDate?: string;
   vitals?: VitalSignsView;
   fluidBalance?: PatientFluidBalance;
   censusDate?: string;
@@ -42,14 +65,37 @@ interface VitalsDetailModalProps {
   onClose: () => void;
 }
 
-/** "2026-07-11" → "11-07-2026" for a day-group heading. */
-const dayHeading = (isoDay: string): string => {
-  const m = isoDay.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : isoDay;
+/** Newest first, whatever order the source kept; a control without a readable date goes last. */
+const newestFirst = (rows: VitalsHistoryRow[]): VitalsHistoryRow[] =>
+  [...rows].sort((left, right) => (right.at || 0) - (left.at || 0));
+
+type HistoryNotice = 'loading' | 'unavailable' | 'refresh_failed';
+
+/** The history to show and what to say about it; a failed read never means absent history. */
+const resolveStoredHistory = (
+  read: ReturnType<typeof useClinicalDerivedVitalsHistory>,
+  embedded: PatientVitalSigns[] | undefined
+): { storedHistory: PatientVitalSigns[] | undefined; notice?: HistoryNotice } => {
+  const from = (history: PatientVitalSigns[] | null | undefined) =>
+    history === undefined ? embedded : (history ?? undefined);
+  if (read.status === 'resolved') return { storedHistory: from(read.history) };
+  if (read.previous) {
+    return {
+      storedHistory: from(read.previous.history),
+      notice: read.status === 'unavailable' ? 'refresh_failed' : undefined,
+    };
+  }
+  return { storedHistory: embedded, notice: embedded?.length ? undefined : read.status };
 };
+
+const viewOf = (sign: VitalSignKey): VitalsView =>
+  sign === 'pa' || sign === 'pam' ? 'pressure' : sign === 'hgt' ? 'glycemia' : 'charts';
 
 export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   patientName,
+  rut,
+  encounterId,
+  admissionDate,
   vitals,
   fluidBalance,
   censusDate,
@@ -63,34 +109,12 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
   onClose,
 }) => {
   const documentHistory = useClinicalDerivedVitalsHistory(episodeDocument);
-  let storedHistory = vitalSignsHistory;
-  let notice: 'loading' | 'unavailable' | 'refresh_failed' | undefined;
-  switch (documentHistory.status) {
-    case 'resolved':
-      storedHistory =
-        documentHistory.history === undefined
-          ? vitalSignsHistory
-          : (documentHistory.history ?? undefined);
-      break;
-    case 'loading':
-    case 'unavailable':
-      if (documentHistory.previous) {
-        storedHistory =
-          documentHistory.previous.history === undefined
-            ? vitalSignsHistory
-            : (documentHistory.previous.history ?? undefined);
-        if (documentHistory.status === 'unavailable') notice = 'refresh_failed';
-      } else if (!vitalSignsHistory?.length) {
-        notice = documentHistory.status;
-      }
-      break;
-    default: {
-      const exhaustive: never = documentHistory;
-      return exhaustive;
-    }
-  }
-  const history = resolveVitalsDetailHistory(storedHistory, latestReading);
-  const rows = buildVitalsHistory(history, record => {
+  const { storedHistory, notice } = resolveStoredHistory(documentHistory, vitalSignsHistory);
+  const day = censusDate ?? episodeDocument?.date;
+  const stay = useStayVitals({ encounterId, admissionDate, censusDate: day });
+  const stored = resolveVitalsDetailHistory(storedHistory, latestReading);
+  const history = stay.state.phase === 'ready' ? stay.state.records : stored;
+  const profileOf = (record: PatientVitalSigns): VitalSignsProfile => {
     if (birthDate) {
       return resolveVitalSignsProfile({ age, birthDate, referenceDate: record.recordedDate });
     }
@@ -100,8 +124,68 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
     return record.recordedDate === vitals?.recordedDate && record.recordedAt === vitals?.recordedAt
       ? profile
       : 'unknown';
-  });
-  const days = [...new Set(rows.map(row => row.recordedDate))];
+  };
+  const rows = newestFirst(buildVitalsHistory(history, profileOf));
+  const [period, setPeriod] = useState<VitalsPeriod>(DEFAULT_VITALS_PERIOD);
+  // Until someone edits a date, the range follows the history, which may still be loading.
+  const [editedDates, setEditedDates] = useState<Partial<VitalsDateRange>>({});
+  const [view, setView] = useState<VitalsView>('table');
+  const [focus, setFocus] = useState<VitalSignKey | null>(null);
+  const printing = useRef<AbortController | null>(null);
+  useEffect(() => () => printing.current?.abort(), []);
+
+  const dates: VitalsDateRange = {
+    from: editedDates.from ?? rows.at(-1)?.recordedDate ?? '',
+    to: editedDates.to ?? rows[0]?.recordedDate ?? '',
+  };
+  const reference = resolveVitalsReference(rows, day);
+  const inPeriod = filterVitalsPeriod(rows, period, reference, dates);
+  const historyKnown = notice !== 'loading' && notice !== 'unavailable';
+  const [lastControl] = inPeriod;
+  // On paper nobody can look up what "Todo" covered, so the sheet says it.
+  const printedPeriod = (): string => {
+    if (period === 'dates')
+      return `Del ${formatDateDDMMYYYY(dates.from)} al ${formatDateDDMMYYYY(dates.to)}`;
+    if (period !== 'all') return `Últim${period === 168 ? 'os 7 días' : `as ${period} horas`}`;
+    if (stay.state.phase !== 'ready') return 'Todos los controles guardados en HHR';
+    return stay.state.complete ? 'Toda la estadía' : 'Estadía, puede faltar algún control';
+  };
+  const print = async (): Promise<void> => {
+    printing.current?.abort();
+    const controller = new AbortController();
+    printing.current = controller;
+    await printHtmlDocument(
+      buildVitalsPrintHtml({
+        patientName,
+        rut,
+        age,
+        period: printedPeriod(),
+        rows: inPeriod,
+        colorsVisible,
+      }),
+      controller.signal
+    );
+  };
+  const actions = (className: string) =>
+    lastControl &&
+    historyKnown && (
+      <>
+        <CopyButton
+          label="Copiar"
+          title={`Copiar el control del ${lastControl.when}`}
+          text={describeVitalsControl(lastControl)}
+          className={buttonClassName('outline', 'sm', className)}
+        />
+        <FeedbackButton
+          label="Imprimir"
+          done="Imprimir"
+          failed="No se pudo imprimir"
+          title="Imprimir los controles del período"
+          action={print}
+          className={buttonClassName('outline', 'sm', className)}
+        />
+      </>
+    );
 
   return (
     <BaseModal
@@ -109,43 +193,28 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       onClose={onClose}
       title={`Signos vitales — ${patientName}`}
       icon={<Activity size={18} />}
-      size="lg"
+      size="3xl"
       dataModule="census-vitals"
+      headerActions={actions('hidden sm:inline-flex')}
     >
       <div className="space-y-3">
-        <FluidBalanceDetail
-          balance={fluidBalance}
-          censusDate={censusDate ?? episodeDocument?.date}
-        />
-        {vitals && (
-          <section>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500">
-              <span className="font-semibold text-slate-600">Última toma</span>
-              <span className="tabular-nums">{vitals.recordedAt}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {vitals.readings.map(reading => (
-                <div
-                  key={reading.key}
-                  className={`flex flex-col items-center rounded-lg border px-2 py-2 text-slate-700 ${VITAL_STATUS_CARD[visibleVitalStatus(reading.status, colorsVisible)]}`}
-                >
-                  <span className="text-[10px] font-medium text-slate-500">{reading.label}</span>
-                  <span
-                    className={`text-lg font-bold leading-tight tabular-nums ${VITAL_STATUS_TEXT[visibleVitalStatus(reading.status, colorsVisible)]}`}
-                  >
-                    {reading.value}
-                  </span>
-                  <span className="text-[9px] opacity-60">{reading.unit}</span>
-                </div>
-              ))}
-            </div>
-            {vitals.observations && (
-              <p className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-                <span className="font-medium text-slate-500">Observaciones:</span>{' '}
-                {vitals.observations}
-              </p>
-            )}
-          </section>
+        {rows.length > 0 ? (
+          <VitalsSummaryStrip
+            rows={rows}
+            censusDate={day}
+            fluidBalance={fluidBalance}
+            colorsVisible={colorsVisible}
+            onOpenSign={
+              historyKnown
+                ? sign => {
+                    setFocus(sign);
+                    setView(viewOf(sign));
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          <FluidBalanceDetail balance={fluidBalance} censusDate={day} />
         )}
 
         {notice === 'loading' && (
@@ -173,64 +242,32 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
           </div>
         )}
 
-        {(rows.length > 1 || rows.some(row => row.cells.pam)) && (
-          <section>
-            <div className="mb-1.5 text-[11px] font-semibold text-slate-600">
-              Historial · {rows.length} tomas
-            </div>
-            <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
-              <table className="w-full text-[11px] tabular-nums">
-                <thead className="sticky top-0 bg-slate-50 text-slate-500">
-                  <tr>
-                    <th className="px-2 py-1 text-left font-medium">Hora</th>
-                    {VITALS_HISTORY_COLUMNS.map(column => (
-                      <th key={column.key} className="px-2 py-1 text-center font-medium">
-                        {column.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                {days.map(day => (
-                  <tbody key={day}>
-                    <tr className="bg-slate-100/70">
-                      <td
-                        colSpan={VITALS_HISTORY_COLUMNS.length + 1}
-                        className="px-2 py-0.5 text-[10px] font-semibold text-slate-500"
-                      >
-                        {dayHeading(day)}
-                      </td>
-                    </tr>
-                    {rows
-                      .filter(row => row.recordedDate === day)
-                      .map(row => (
-                        <tr key={row.key} className="border-t border-slate-100">
-                          <td className="px-2 py-1 text-left text-slate-500">
-                            {row.when.split(' ')[1] || '—'}
-                          </td>
-                          {VITALS_HISTORY_COLUMNS.map(column => {
-                            const cell = row.cells[column.key];
-                            return (
-                              <td
-                                key={column.key}
-                                className={`px-2 py-1 text-center ${cell ? VITAL_STATUS_TEXT[visibleVitalStatus(cell.status, colorsVisible)] : 'text-slate-300'}`}
-                              >
-                                {cell ? (
-                                  <span className="inline-flex items-center justify-center gap-0.5">
-                                    {cell.value}
-                                  </span>
-                                ) : (
-                                  '·'
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                  </tbody>
-                ))}
-              </table>
-            </div>
-          </section>
+        {rows.length > 0 && historyKnown && (
+          <VitalsWorkspace
+            rows={rows}
+            inPeriod={inPeriod}
+            reference={reference}
+            period={period}
+            onPeriod={setPeriod}
+            dates={dates}
+            onDates={change => setEditedDates(current => ({ ...current, ...change }))}
+            view={view}
+            onView={next => {
+              setFocus(null);
+              setView(next);
+            }}
+            focus={focus}
+            colorsVisible={colorsVisible}
+            stay={{
+              ...stay,
+              load: () => stay.load(stored, () => setPeriod('all')),
+            }}
+          />
+        )}
+        {lastControl && historyKnown && (
+          <div className="sticky -bottom-4 z-30 -mx-5 -mb-4 flex gap-2 border-t border-slate-100 bg-white px-5 py-2 sm:hidden">
+            {actions('!min-h-11 flex-1')}
+          </div>
         )}
       </div>
     </BaseModal>
