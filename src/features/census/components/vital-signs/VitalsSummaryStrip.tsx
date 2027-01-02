@@ -48,21 +48,19 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
       : `${intake ? 'Ingresos' : 'Diuresis'} ${showMl(intake || urine)} ml`;
 
   return (
-    <section>
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-slate-500">
-        <span className="font-semibold text-slate-600">Última toma</span>
-        <span className="tabular-nums">{[latest.when, age].filter(Boolean).join(' · ')}</span>
-        {balance && (
+    <section aria-label={['Última toma', latest.when, age].filter(Boolean).join(' · ')}>
+      {balance && (
+        <div className="mb-1 flex justify-end text-[12px]">
           <TextAction
-            className="tabular-nums sm:ml-auto"
+            className="tabular-nums"
             aria-expanded={onOpenBalance ? undefined : showBalance}
             title="Totales del día del censo. No incluye otros egresos."
             onClick={onOpenBalance ?? (() => setShowBalance(value => !value))}
           >
             {balanceText}
           </TextAction>
-        )}
-      </div>
+        </div>
+      )}
       {showBalance && (
         <div className="mb-1.5">
           <FluidBalanceDetail balance={balance} censusDate={censusDate} />
@@ -87,8 +85,9 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
               type="button"
               disabled={!onOpenSign}
               aria-label={`${spoken}. Ver tendencia`}
+              title={source.when}
               onClick={() => onOpenSign?.(sign.key)}
-              className="min-w-0 rounded-md px-1.5 py-1 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:hover:bg-transparent"
+              className="min-w-0 rounded-md px-1.5 py-1 text-left hover:bg-slate-50 disabled:hover:bg-transparent"
             >
               <span className="block truncate text-[11px] leading-tight text-slate-500">
                 {sign.label} <small className="text-[10px]">{sign.unit}</small>

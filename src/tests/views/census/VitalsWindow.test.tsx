@@ -291,13 +291,13 @@ describe('fluid balance read from Eloísa', () => {
     const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
     show(RECORDS, STAY);
     expect(requests(bridge)).toHaveLength(0);
-    openTab('Balance');
+    openTab('Balance I/E');
     expect(await screen.findByRole('button', { name: 'Actualizar' })).toBeVisible();
     expect(requests(bridge)).toEqual([
       expect.objectContaining({ encId: '142040', fecha: '2026-03-10', lookbackDays: 8 }),
     ]);
     // Neither the latest vital signs nor their sheet belong here: the only print is the balance's.
-    expect(screen.queryByText('Última toma')).toBeNull();
+    expect(screen.queryByRole('region', { name: /^Última toma/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Imprimir' })).toHaveLength(1);
 
     fireEvent.click(
@@ -324,7 +324,7 @@ describe('fluid balance read from Eloísa', () => {
     expect(screen.getAllByText('sin registros')).toHaveLength(3);
     expect(screen.getByRole('row', { name: /^10-03 10:00 ?a ?10-03 13:00/ })).toBeVisible();
     openTab('Tabla');
-    openTab('Balance');
+    openTab('Balance I/E');
     expect(screen.getByRole('button', { name: 'Actualizar' })).toBeVisible();
     expect(screen.queryByText(/registros en ml|leído en Eloísa/)).toBeNull();
     expect(requests(bridge)).toHaveLength(1);
@@ -341,7 +341,7 @@ describe('fluid balance read from Eloísa', () => {
       windowStartIsoDay: '2026-03-02',
     });
     show(RECORDS, STAY);
-    openTab('Balance');
+    openTab('Balance I/E');
     expect(await screen.findByRole('note')).toHaveTextContent(
       'Un registro de Eloísa sin hora, tipo o volumen legible no está sumado.'
     );
@@ -387,7 +387,7 @@ describe('fluid balance read from Eloísa', () => {
     const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-02-20' });
     const answer = bridge.getMockImplementation()!;
     show(RECORDS, { ...STAY, encounterId: '142070' });
-    openTab('Balance');
+    openTab('Balance I/E');
     await screen.findByRole('button', { name: 'Actualizar' });
     const waiting: unknown[][] = [];
     bridge.mockImplementation(((...call: unknown[]) => void waiting.push(call)) as never);
@@ -419,13 +419,20 @@ describe('fluid balance read from Eloísa', () => {
     expect(item('Últimas 48 horas')).toHaveFocus();
     fireEvent.keyDown(item('Últimas 48 horas'), { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Balance' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Balance I/E' })).toBeVisible();
     press('Copiar resumen');
     fireEvent.click(item('Últimas 48 horas'));
     await waitFor(() =>
       expect(writeText).toHaveBeenLastCalledWith(
         expect.stringMatching(/^Balance hídrico, Últimas 48 horas: /)
       )
+    );
+
+    press('12 h');
+    press('Copiar resumen');
+    fireEvent.click(item('Últimas 12 horas'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(expect.stringMatching(/, Últimas 12 horas: /))
     );
   });
 
@@ -434,7 +441,7 @@ describe('fluid balance read from Eloísa', () => {
     const answer = bridge.getMockImplementation()!;
     bridge.mockImplementation(() => undefined);
     show(RECORDS, STAY);
-    openTab('Balance');
+    openTab('Balance I/E');
     await act(async () => press('Cancelar'));
     expect(screen.getByText('Lectura cancelada.')).toBeVisible();
     bridge.mockImplementation(answer);
@@ -451,7 +458,7 @@ describe('fluid balance read from Eloísa', () => {
     const openBalance = async (props = {}) => {
       answerAsExtension({ entries: URINE, windowStartIsoDay: '2026-03-02' });
       const view = show(RECORDS, { ...STAY, ...props });
-      openTab('Balance');
+      openTab('Balance I/E');
       await screen.findByRole('button', { name: 'Actualizar' });
       return view;
     };
@@ -535,7 +542,7 @@ describe('fluid balance read from Eloísa', () => {
       );
       openTab('Presión');
       expect(screen.getByRole('row', { name: /^Día 07:00–20:59/ })).toBeVisible();
-      openTab('Balance');
+      openTab('Balance I/E');
       await screen.findByRole('button', { name: 'Actualizar' });
       return setCensusSetting;
     };
@@ -602,7 +609,7 @@ describe('fluid balance read from Eloísa', () => {
           />
         </AuthContext.Provider>
       );
-      openTab('Balance');
+      openTab('Balance I/E');
     };
     const keep = (data: unknown) =>
       vi
@@ -930,6 +937,6 @@ describe('fluid balance read from Eloísa', () => {
 
   it('has no tab without an Eloísa encounter', () => {
     show();
-    expect(screen.queryByRole('tab', { name: 'Balance' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Balance I/E' })).toBeNull();
   });
 });

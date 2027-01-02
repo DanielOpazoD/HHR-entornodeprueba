@@ -168,7 +168,7 @@ describe('VitalsCell', () => {
 
     expect(screen.getByText('126')).toHaveClass('text-slate-600');
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    expect(await screen.findByText('Última toma')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
     expect(screen.queryByText(/rangos RN/i)).not.toBeInTheDocument();
   });
 
@@ -185,7 +185,7 @@ describe('VitalsCell', () => {
 
     expect(screen.getByText('145')).toHaveClass('text-amber-600');
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     expect(screen.queryByText(/pediátrico|años|perfil/i)).not.toBeInTheDocument();
   });
 
@@ -233,7 +233,7 @@ describe('VitalsCell', () => {
     expect(screen.getByText('88')).toHaveClass('text-red-600');
 
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     const dialog = within(screen.getByRole('dialog'));
     // The cards stay neutral; the history keeps the tone.
     const card = dialog.getAllByText('88')[0];

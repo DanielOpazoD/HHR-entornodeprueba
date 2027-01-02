@@ -139,7 +139,7 @@ describe('vitals window on a split day (D10)', () => {
     mocks.readDoc.mockResolvedValue(resolvedWith(episodeDoc({ vitalSignsHistory: null })));
     openWindow(GENERATION);
 
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     await findVitalsControls(1);
   });
 
@@ -150,7 +150,7 @@ describe('vitals window on a split day (D10)', () => {
     mocks.readDoc.mockResolvedValue(result);
     openWindow(GENERATION);
 
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     await waitFor(() => expect(mocks.readDoc).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
     expect(screen.queryByText(/[2-9] guardados$/)).not.toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('vitals window on a split day (D10)', () => {
     mocks.readDoc.mockResolvedValue(resolvedWith(episodeDoc({ vitalSignsHistory: [latest] })));
     openRowWindow();
 
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     await waitFor(() =>
       expect(mocks.readDoc).toHaveBeenCalledWith(DATE, GENERATION, 'ep_synthetic', {
         source: 'default',

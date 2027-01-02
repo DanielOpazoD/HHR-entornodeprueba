@@ -21,7 +21,7 @@ const VIEWS: ReadonlyArray<{ key: VitalsView; label: string }> = [
   { key: 'charts', label: 'Gráficos' },
   { key: 'pressure', label: 'Presión' },
   { key: 'glycemia', label: 'Glicemia' },
-  { key: 'balance', label: 'Balance' },
+  { key: 'balance', label: 'Balance I/E' },
 ];
 
 interface VitalsWorkspaceProps {

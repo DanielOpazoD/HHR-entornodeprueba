@@ -206,7 +206,7 @@ const StretchRow: React.FC<{
               event.stopPropagation();
               setOpen(value => !value);
             }}
-            className="rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:min-h-9"
+            className="rounded text-left [@media(pointer:coarse)]:min-h-9"
           >
             {name}
           </button>
@@ -439,10 +439,9 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
   const stayLookback = resolveFluidLookback({ period: 'all', dates, censusDate, admissionDate });
   const isStayRead = state.phase === 'error' || state.lookbackDays >= stayLookback;
   const isStayReady = isStayRead && !(state.phase === 'ready' && state.reading);
+  // Twelve hours and chosen dates are offered only while on screen: what is seen can be copied.
   const copyOptions = periods
-    .filter(({ value }) =>
-      value === 'dates' ? period === 'dates' : value === 'all' || value >= 24
-    )
+    .filter(({ value }) => value === period || (value !== 'dates' && value !== 12))
     .map(({ value }) => {
       const label =
         value === 'all'

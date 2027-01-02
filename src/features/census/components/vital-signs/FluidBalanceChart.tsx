@@ -130,7 +130,7 @@ export const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({
         role="img"
         tabIndex={0}
         aria-label={`${label} Flechas para recorrer los tramos.`}
-        className="block h-auto w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+        className="block h-auto w-full touch-pan-y"
         onPointerMove={event => moveTo(event.clientX, event.currentTarget.getBoundingClientRect())}
         onPointerDown={event => moveTo(event.clientX, event.currentTarget.getBoundingClientRect())}
         onPointerLeave={() => setCursor(null)}

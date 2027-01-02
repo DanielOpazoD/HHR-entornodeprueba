@@ -127,7 +127,7 @@ describe('split episode vitals history read state', () => {
     await open();
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Cargando historial'));
-    expect(screen.getByText('Última toma')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
     await act(async () => pending.resolve(resolved([9, 8])));
     await findVitalsControls(2);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -148,7 +148,7 @@ describe('split episode vitals history read state', () => {
       await open();
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible');
-      expect(screen.getByText('Última toma')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
       setFirestoreEnabled(true);
       reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
       fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
@@ -174,7 +174,7 @@ describe('split episode vitals history read state', () => {
       reader.readDoc.mockResolvedValueOnce({ status: 'resolved', doc, fromCache: false });
       render(<CensusDay />);
       await open();
-      await screen.findByText('Última toma');
+      await screen.findByRole('region', { name: /^Última toma/ });
       await waitFor(() => expect(reader.readDoc).toHaveBeenCalledOnce());
       await act(async () => vi.dynamicImportSettled());
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -328,7 +328,7 @@ describe('split episode vitals history read state', () => {
       await act(async () => pending.resolve({ status: 'failed', code: 'unavailable' }));
       expect(screen.getByRole('alert')).toHaveTextContent('Historial no disponible');
       expect(vitalsControls()).toHaveLength(0);
-      expect(screen.getByText('Última toma')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
     }
   );
 
@@ -433,7 +433,7 @@ describe('split episode vitals history read state', () => {
         } else {
           expect(vitalsControls()).toHaveLength(outcome === 'history' ? 4 : 3);
         }
-        expect(screen.getByText('Última toma')).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
       };
       expectKeptHistory();
 

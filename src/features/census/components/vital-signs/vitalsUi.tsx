@@ -3,12 +3,11 @@ import clsx from 'clsx';
 import { Check, type LucideIcon } from 'lucide-react';
 import { writePrivateClipboardText } from '@/shared/runtime/browserClipboardRuntime';
 
-const FOCUS =
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:h-11';
+const TOUCH = '[@media(pointer:coarse)]:h-11';
 
 /** A small field among the text of the window. */
 export const FIELD =
-  'h-7 rounded-md border border-slate-300 bg-white px-1 text-[12px] text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:h-11';
+  'h-7 rounded-md border border-slate-300 bg-white px-1 text-[12px] text-slate-700 [@media(pointer:coarse)]:h-11';
 
 /** Tab, period, filter or split: one look for every choice of the window. */
 export const ChoiceButton: React.FC<
@@ -19,7 +18,7 @@ export const ChoiceButton: React.FC<
     {...props}
     className={clsx(
       'h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[12px] font-semibold transition-colors disabled:cursor-default disabled:opacity-50',
-      FOCUS,
+      TOUCH,
       selected ? 'hhr-selected' : 'text-slate-600 hover:bg-slate-50',
       className
     )}
@@ -35,7 +34,7 @@ export const TextAction: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>>
     {...props}
     className={clsx(
       'rounded font-semibold text-[#005f5a] hover:underline disabled:opacity-50 disabled:no-underline',
-      FOCUS,
+      TOUCH,
       className
     )}
   />
@@ -43,7 +42,7 @@ export const TextAction: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>>
 
 const ICON = clsx(
   'inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#005f5a] disabled:opacity-50 [@media(pointer:coarse)]:min-w-11',
-  FOCUS
+  TOUCH
 );
 
 /** An action shown by its icon alone; `label` is its name for the pointer and the screen reader. */

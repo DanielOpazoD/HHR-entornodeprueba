@@ -98,7 +98,7 @@ const ControlRow: React.FC<{
               event.stopPropagation();
               setOpen(value => !value);
             }}
-            className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:text-left"
+            className="rounded [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:text-left"
           >
             {row.time || 'Sin hora'}
             {row.observations && (
@@ -131,7 +131,7 @@ const ControlRow: React.FC<{
               <CopyButton
                 label="Copiar control"
                 text={describeVitalsControl(row)}
-                className="ml-2 rounded font-semibold text-[#005f5a] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                className="ml-2 rounded font-semibold text-[#005f5a] hover:underline"
               />
             </div>
           </td>

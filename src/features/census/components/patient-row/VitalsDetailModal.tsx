@@ -323,7 +323,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
             <button
               type="button"
               onClick={documentHistory.retry}
-              className="rounded px-2 py-1 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+              className="rounded px-2 py-1 font-semibold underline"
             >
               Reintentar
             </button>
