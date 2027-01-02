@@ -12,6 +12,10 @@
 [functions]
   node_bundler = "esbuild"
 
+[[edge_functions]]
+  function = "network-access"
+  path = "/*"
+
 # Public startup bootstrap metadata: pin near Chile/Rapa Nui so CDN misses never cross to US-East.
 [functions."firebase-config"]
   region = "gru"
