@@ -27,6 +27,7 @@ export default async function deviceAccess(request, context) {
     const body = await request.text();
     if (body.length > 16384) return deny();
     const envelope = JSON.stringify({
+      managed: process.env.HHR_NETWORK_MODE === 'managed',
       ip: normalizeAddress(context.ip),
       timestamp: Date.now(),
       authorization,

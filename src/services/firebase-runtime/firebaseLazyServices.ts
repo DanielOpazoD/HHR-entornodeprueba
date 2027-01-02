@@ -2,6 +2,7 @@ import type { FirebaseApp } from 'firebase/app';
 import type { FirebaseStorage } from 'firebase/storage';
 import type { Functions } from 'firebase/functions';
 import { loadFunctionsModule } from './functionsModuleLoader';
+import { firebaseGateway } from './firebaseGateway';
 import { parseEmulatorHost } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 import { firebaseLazyServicesLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 
@@ -29,6 +30,14 @@ export const resolveStorageInstance = async (
 
   const { getStorage } = await import('firebase/storage');
   state.storage = getStorage(app);
+  const gateway = firebaseGateway(app.options.projectId, 'storage');
+  if (gateway) {
+    // The SDK exposes a host setter for its transport but omits it from FirebaseStorage.
+    const transport = state.storage as FirebaseStorage & { host: string };
+    transport.host = gateway.slice('https://'.length);
+    if (transport.host !== gateway.slice('https://'.length))
+      throw new Error('Storage sin pasarela');
+  }
   return state.storage;
 };
 
@@ -39,7 +48,8 @@ export const resolveFunctionsInstance = async (
   const sdk = await loadFunctionsModule();
   if (!state.functions) {
     const { getFunctions } = sdk;
-    state.functions = getFunctions(app);
+    const gateway = firebaseGateway(app.options.projectId, 'functions');
+    state.functions = gateway ? getFunctions(app, gateway) : getFunctions(app);
   }
 
   if (import.meta.env.DEV && !state.functionsEmulatorConnected) {
@@ -76,7 +86,7 @@ export const resolveRegionalFunctionsInstance = async (
   let instance = state.regionalFunctions.get(region);
   if (!instance) {
     const { getFunctions } = sdk;
-    instance = getFunctions(app, region);
+    instance = getFunctions(app, firebaseGateway(app.options.projectId, 'functions') ?? region);
     state.regionalFunctions.set(region, instance);
   }
 

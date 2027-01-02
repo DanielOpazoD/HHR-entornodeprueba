@@ -4,6 +4,7 @@ import {
   Bot,
   Files,
   Puzzle,
+  ShieldCheck,
   Settings2,
   SlidersHorizontal,
   Stethoscope,
@@ -46,6 +47,10 @@ const ActiveFeaturesPanel = React.lazy(() =>
   import('./ActiveFeaturesPanel').then(mod => ({
     default: mod.ActiveFeaturesPanel,
   }))
+);
+
+const NetworkSecurityPanel = React.lazy(() =>
+  import('./NetworkSecurityPanel').then(mod => ({ default: mod.NetworkSecurityPanel }))
 );
 
 /**
@@ -171,6 +176,18 @@ export const ConfigurationView: React.FC = () => {
         },
         ...(isAdminAppRole(role)
           ? [
+              {
+                id: 'NETWORK_SECURITY',
+                label: 'Seguridad',
+                icon: ShieldCheck,
+                content: (
+                  <Suspense
+                    fallback={<p className="p-4 text-xs text-slate-500">Cargando seguridad…</p>}
+                  >
+                    <NetworkSecurityPanel />
+                  </Suspense>
+                ),
+              },
               {
                 id: 'ACTIVE_FEATURES',
                 label: 'Funciones activas',

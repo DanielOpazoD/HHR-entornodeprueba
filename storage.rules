@@ -18,10 +18,10 @@ service firebase.storage {
     }
 
     function hasCurrentManagedAccountSession(account) {
-      let authTime = request.auth.token.get('auth_time', 0);
+      let authTime = loginTime();
       return account != null && account.status == 'active' && account.get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == account.version &&
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
+        provider() == 'password' &&
         authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60 &&
         request.time.toMillis() / 1000 < authTime + 43200;
     }
@@ -30,20 +30,35 @@ service firebase.storage {
       let email = request.auth.token.get('email', '').lower();
       let known = policy.get('protectedGoogle', {});
       let verified = request.auth.token.get('email_verified', false) &&
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com' &&
+        provider() == 'google.com' &&
         known.get(email, '') == request.auth.uid;
       return verified ? policy.get('protectedRoles', {}).get(request.auth.uid, null) : null;
     }
 
     // The policy and grants share one server-only document to stay within Storage's
     // two Firestore reads (policy plus role or managed identity).
+    function gatewayToken() {
+      return request.auth.token.get('hhrGateway', false) == true &&
+        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'custom';
+    }
+    function provider() {
+      return gatewayToken() ? request.auth.token.get('hhrGatewayProvider', '') :
+        request.auth.token.get('firebase', {}).get('sign_in_provider', '');
+    }
+    function loginTime() {
+      return gatewayToken() ? request.auth.token.get('hhrGatewayLogin', 0) :
+        request.auth.token.get('auth_time', 0);
+    }
     function hasDeviceSession(policy) {
       let mode = policy.get('deviceMode', 'off');
       let grant = policy.get('deviceSessions', {}).get(request.auth.uid, {});
-      let login = request.auth.token.get('auth_time', 0);
-      return mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
+      let login = loginTime();
+      let protected = policy.get('networkControls', {}).get('storage', false);
+      return (protected == false || (protected == true && gatewayToken() &&
+        provider() in ['google.com', 'password'] && login is int && login > 0)) &&
+        (mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
         grant.get('authTime', 0) == login && grant.get('expiresAt', 0) is int &&
-        grant.expiresAt > request.time.toMillis());
+        grant.expiresAt > request.time.toMillis()));
     }
     function managedRole() {
       let account = managedAccount();
@@ -62,7 +77,7 @@ service firebase.storage {
 
     function normalizedRole(policy) {
       return !hasDeviceSession(policy) ? null : isManagedIdentity() ? managedRole() :
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' ? null :
+        provider() == 'password' ? null :
         policy.get('enabled', false) ? protectedGoogleRole(policy) : legacyNormalizedRole();
     }
 
@@ -72,7 +87,7 @@ service firebase.storage {
 
     function hasOwnerSession(policy) {
       return hasDeviceSession(policy) && (isManagedIdentity() ? managedRole() != null :
-        (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password' &&
+        (provider() != 'password' &&
           (!policy.get('enabled', false) || protectedGoogleRole(policy) != null)));
     }
 

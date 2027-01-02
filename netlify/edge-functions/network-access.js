@@ -51,6 +51,14 @@ export function networkDecision(ip, mode = 'off', configured) {
 export default async function networkAccess(_request, context) {
   const mode = Netlify.env.get('HHR_NETWORK_MODE') ?? 'off';
   if (mode === 'off') return context.next();
+  if (mode === 'managed') {
+    const { managedAccess } = await import('./firebase-gateway.js');
+    return managedAccess(_request, context, {
+      origin: Netlify.env.get('HHR_DEVICE_ORIGIN'),
+      secret: Netlify.env.get('HHR_DEVICE_BRIDGE_SECRET'),
+      allowedIps: Netlify.env.get('HHR_ALLOWED_IPS'),
+    });
+  }
   const decision = networkDecision(context.ip, mode, Netlify.env.get('HHR_ALLOWED_IPS'));
   if (mode === 'audit' && decision !== 'invalid') {
     console.info('HHR network audit', decision);

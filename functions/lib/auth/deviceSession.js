@@ -37,8 +37,14 @@ const bootstrap = new Set([
  */
 function guardEndpoint(name, handler, services) {
   const endpoint = handler.__endpoint;
-  if (bootstrap.has(name) || !(endpoint?.httpsTrigger || endpoint?.callableTrigger)) {
+  if (name === 'deviceAccessSantiago' || !(endpoint?.httpsTrigger || endpoint?.callableTrigger)) {
     return handler;
+  }
+  const secrets = endpoint.secretEnvironmentVariables ?? [];
+  if (
+    !secrets.some((/** @type {{key: string}} */ item) => item.key === 'HHR_DEVICE_BRIDGE_SECRET')
+  ) {
+    endpoint.secretEnvironmentVariables = [...secrets, { key: 'HHR_DEVICE_BRIDGE_SECRET' }];
   }
 
   // Preserve Firebase discovery, trigger settings and the callable test interface.
@@ -49,13 +55,23 @@ function guardEndpoint(name, handler, services) {
       let allowed = false;
       try {
         const policy = (await services.firestore.doc(POLICY).get()).data() ?? {};
-        if (policy.deviceMode === undefined || policy.deviceMode === 'off') {
+        const { checkFunctionProof, readPolicy } = require('./networkPolicy');
+        const { flags } = readPolicy(policy);
+        if (
+          flags.functions &&
+          !checkFunctionProof(request, name, process.env.HHR_DEVICE_BRIDGE_SECRET ?? '')
+        ) {
+          allowed = false;
+        } else if (bootstrap.has(name) || !flags.device) {
           allowed = true;
         } else {
           const bearer = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
           if (bearer?.[1]) {
             const token = await services.auth.verifyIdToken(bearer[1], true);
-            allowed = hasDeviceSession(policy, token, Date.now());
+            allowed =
+              hasDeviceSession(policy, token, Date.now()) &&
+              (!flags.functions ||
+                policy.deviceSessions[token.uid].ip === request.headers['x-hhr-ip']);
           }
         }
       } catch {

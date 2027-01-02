@@ -18,14 +18,14 @@ service cloud.firestore {
     }
     function hasValidManagedAccountCredentials() {
       let account = managedAccount();
-      let authTime = request.auth.token.get('auth_time', 0);
+      let authTime = loginTime();
       return account.status == 'active' && account.get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == account.version &&
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
+        provider() == 'password' &&
         authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
     }
     function hasCurrentManagedSession() {
-      let authTime = request.auth.token.get('auth_time', 0);
+      let authTime = loginTime();
       return hasValidManagedAccountCredentials() &&
         request.time.toMillis() / 1000 < authTime + 43200;
     }
@@ -33,7 +33,7 @@ service cloud.firestore {
       let email = request.auth.token.get('email', '').lower();
       let known = individualAccessPolicy().get('protectedGoogle', {});
       let verified = request.auth.token.get('email_verified', false) &&
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com' &&
+        provider() == 'google.com' &&
         known.get(email, '') == request.auth.uid;
       return verified ? individualAccessPolicy().get('protectedRoles', {}).get(request.auth.uid, null) : null;
     }
@@ -42,20 +42,35 @@ service cloud.firestore {
     }
     // The policy and grants share one server-only document to stay within Storage's
     // two Firestore reads (policy plus role or managed identity).
+    function gatewayToken() {
+      return request.auth.token.get('hhrGateway', false) == true &&
+        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'custom';
+    }
+    function provider() {
+      return gatewayToken() ? request.auth.token.get('hhrGatewayProvider', '') :
+        request.auth.token.get('firebase', {}).get('sign_in_provider', '');
+    }
+    function loginTime() {
+      return gatewayToken() ? request.auth.token.get('hhrGatewayLogin', 0) :
+        request.auth.token.get('auth_time', 0);
+    }
     function hasDeviceSession() {
       let policy = individualAccessPolicy();
       let mode = policy.get('deviceMode', 'off');
       let grant = policy.get('deviceSessions', {}).get(request.auth.uid, {});
-      let login = request.auth.token.get('auth_time', 0);
-      return mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
+      let login = loginTime();
+      let protected = policy.get('networkControls', {}).get('firestore', false);
+      return (protected == false || (protected == true && gatewayToken() &&
+        provider() in ['google.com', 'password'] && login is int && login > 0)) &&
+        (mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
         grant.get('authTime', 0) == login && grant.get('expiresAt', 0) is int &&
-        grant.expiresAt > request.time.toMillis());
+        grant.expiresAt > request.time.toMillis()));
     }
     function isAuthenticated() {
       return request.auth != null && hasDeviceSession() &&
         (hasManagedAccount() ? hasCurrentManagedSession() :
         (!request.auth.uid.matches('hhrn_.*') && !request.auth.token.keys().hasAny(['hhrAccountVersion']) &&
-          request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password' &&
+          provider() != 'password' &&
           (!isIndividualAccessEnabled() || protectedGoogleRole() != null)));
     }
     function normalizeEmail(email) {
@@ -63,9 +78,6 @@ service cloud.firestore {
     }
     function getUserEmail() {
       return normalizeEmail(request.auth.token.email);
-    }
-    function hasEmail() {
-      return isAuthenticated() && request.auth.token.email != null;
     }
     function getLegacyEffectiveRole() {
       let email = request.auth.token.get('email', null);
@@ -147,9 +159,6 @@ service cloud.firestore {
       let role = getEffectiveRole();
       return role == 'admin' || (canWriteClinicalDocument(role) && preservesClinicalDocumentAuthority());
     }
-    function canDeleteOwnActiveClinicalDocument() {
-      return hasAnyEffectiveRole(['doctor_urgency', 'doctor_specialist']);
-    }
     function hasClinicalDocumentAuthorAudit() {
       return resource.data.keys().hasAny(['audit']) &&
              resource.data.audit is map &&
@@ -163,14 +172,13 @@ service cloud.firestore {
     }
     function isClinicalDocumentAuthorByEmail() {
       return hasClinicalDocumentAuthorAudit() &&
-             hasEmail() &&
+             request.auth.token.email != null &&
              resource.data.audit.createdBy.keys().hasAny(['email']) &&
              resource.data.audit.createdBy.email is string &&
              normalizeEmail(resource.data.audit.createdBy.email) == getUserEmail();
     }
-    function isClinicalDocumentAuthorForActiveEpisode() {
-      return isAuthenticated() &&
-             canDeleteOwnActiveClinicalDocument() &&
+    function isClinicalDocumentAuthorForActiveEpisode(role) {
+      return role in ['doctor_urgency', 'doctor_specialist'] &&
              resource != null &&
              resource.data.isActiveEpisodeDocument == true &&
              resource.data.isLocked == false &&
@@ -180,8 +188,8 @@ service cloud.firestore {
              );
     }
     function canDeleteClinicalDocument() {
-      return isAdmin() ||
-             isClinicalDocumentAuthorForActiveEpisode();
+      let role = getEffectiveRole();
+      return role == 'admin' || isClinicalDocumentAuthorForActiveEpisode(role);
     }
     function canWriteClinicalAttachment() {
       return hasAnyEffectiveRole(['admin', 'nurse_hospital', 'doctor_urgency', 'doctor_specialist', 'editor']);

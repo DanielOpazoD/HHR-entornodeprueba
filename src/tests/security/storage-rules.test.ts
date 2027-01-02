@@ -96,6 +96,44 @@ describe('Storage Security Rules - clinical attachments', () => {
     }
   });
 
+  it('bloquea el acceso directo con Storage protegido y conserva la autorización de la cuenta', async () => {
+    const uid = 'storage-gateway';
+    const email = 'gateway@example.test';
+    const authTime = Math.floor(Date.now() / 1000);
+    const token = { email, auth_time: authTime };
+    const direct = testEnv.authenticatedContext(uid, token).storage();
+    const proxy = testEnv
+      .authenticatedContext(uid, {
+        ...token,
+        firebase: { sign_in_provider: 'custom' },
+        hhrGateway: true,
+        hhrGatewayProvider: 'google.com',
+        hhrGatewayLogin: authTime,
+      })
+      .storage();
+    const path = storagePath.replace('att_1', 'att_gateway');
+    try {
+      await testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'config/roles'), { [email]: 'admin' });
+        await setDoc(doc(admin.firestore(), 'config/individualAccounts'), {
+          networkControls: { storage: true },
+          deviceMode: 'enforce',
+          deviceSessions: { [uid]: { authTime, expiresAt: Date.now() + 600000 } },
+        });
+      });
+      await assertFails(
+        uploadClinicalAttachment(direct, path, new Uint8Array(32), 'application/pdf')
+      );
+      await assertSucceeds(
+        uploadClinicalAttachment(proxy, path, new Uint8Array(32), 'application/pdf')
+      );
+      await assertFails(getBytes(ref(direct, path)));
+      await assertSucceeds(getBytes(ref(proxy, path)));
+    } finally {
+      await testEnv.clearFirestore();
+    }
+  });
+
   it('evalúa el permiso de equipo y la cuenta individual dentro de dos lecturas', async () => {
     const authTime = Math.floor(Date.now() / 1000);
     const uid = 'hhrn_storage_account';

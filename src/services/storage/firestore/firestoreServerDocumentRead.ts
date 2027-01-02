@@ -1,6 +1,7 @@
 import type { Firestore } from 'firebase/firestore';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { firebaseGateway } from '@/services/firebase-runtime/firebaseGateway';
 
 export type FirestoreRestValue = {
   stringValue?: string;
@@ -10,11 +11,11 @@ export type FirestoreRestValue = {
   timestampValue?: string;
 };
 
-const firestoreRestOrigin = (): string => {
+const firestoreRestOrigin = (projectId?: string): string => {
   const emulatorHost = import.meta.env.VITE_FIRESTORE_EMULATOR_HOST;
   return import.meta.env.DEV && emulatorHost
     ? `http://${emulatorHost}`
-    : 'https://firestore.googleapis.com';
+    : (firebaseGateway(projectId, 'firestore') ?? 'https://firestore.googleapis.com');
 };
 
 /** Long enough for a slow connection; short enough that a hung request never holds a screen. */
@@ -45,7 +46,7 @@ export const readFirestoreDocumentFromServer = async (
     throw coded('La sesión cambió mientras se leía el servidor.', 'cancelled');
   }
   const mask = fieldPaths.map(field => `mask.fieldPaths=${encodeURIComponent(field)}`).join('&');
-  const url = `${firestoreRestOrigin()}/v1/projects/${db.app.options.projectId}/databases/(default)/documents/${path}${mask ? `?${mask}` : ''}`;
+  const url = `${firestoreRestOrigin(db.app.options.projectId)}/v1/projects/${db.app.options.projectId}/databases/(default)/documents/${path}${mask ? `?${mask}` : ''}`;
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let answer: ServerAnswer;

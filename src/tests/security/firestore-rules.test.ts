@@ -20,6 +20,48 @@ import { registerEloisaExtensionPolicyRules } from './firestoreRulesEloisaExtens
 import { registerActiveFeaturesPolicyRules } from './firestoreRulesActiveFeaturesPolicy';
 
 registerFirestoreRulesSuite(harness => {
+  it('exige la credencial de la pasarela para Firestore incluso con sesión vigente', async () => {
+    const authTime = Math.floor(harness.NOW_MS / 1000);
+    const uid = 'gateway-admin';
+    const email = 'admin.dynamic@example.com';
+    const grant = { authTime, expiresAt: harness.NOW_MS + 600000 };
+    const token = { email, auth_time: authTime };
+    const db = (claims: Record<string, unknown>) => harness.firestoreForUser(uid, claims);
+    const delegated = {
+      ...token,
+      auth_time: authTime + 1,
+      firebase: { sign_in_provider: 'custom' },
+      hhrGateway: true,
+      hhrGatewayLogin: authTime,
+      hhrGatewayProvider: 'google.com',
+    };
+    await harness.setupDocBypass('config/individualAccounts', {
+      deviceMode: 'enforce',
+      networkControls: { firestore: true },
+      deviceSessions: { [uid]: grant },
+    });
+    await assertFails(db(token).doc('config/roles').get());
+    await assertFails(
+      db({ ...token, hhrGateway: true })
+        .doc('config/roles')
+        .get()
+    );
+    await assertSucceeds(db(delegated).doc('config/roles').get());
+    await assertFails(
+      db({ ...delegated, hhrGatewayLogin: authTime - 1 })
+        .doc('config/roles')
+        .get()
+    );
+    await assertFails(
+      db(delegated).doc('config/individualAccounts').update({ networkControls: {} })
+    );
+    await assertFails(db(delegated).doc('hhr_security_audit/record').set({ enabled: false }));
+    await harness.setupDocBypass('config/individualAccounts', {
+      networkControls: { firestore: false, storage: true },
+      deviceSessions: { [uid]: grant },
+    });
+    await assertSucceeds(db(token).doc('config/roles').get());
+  });
   it('vincula el permiso de equipo a la cuenta y al inicio de sesión y admite revocación', async () => {
     const authTime = Math.floor(harness.NOW_MS / 1000);
     const db = (uid: string, login: number) =>
