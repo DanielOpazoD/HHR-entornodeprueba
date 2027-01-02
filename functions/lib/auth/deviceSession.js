@@ -1,23 +1,4 @@
-const POLICY = 'config/individualAccounts';
-
-// One active login per UID. The grant is checked on each request, including
-// requests with a still-valid Firebase token after a device is revoked.
-/**
- * @param {Record<string, any>} policy
- * @param {import('firebase-admin/auth').DecodedIdToken} token
- * @param {number} now
- */
-function hasDeviceSession(policy, token, now) {
-  const grant = policy.deviceSessions?.[token.uid];
-  return (
-    policy.deviceMode === 'enforce' &&
-    Number.isSafeInteger(token.auth_time) &&
-    token.auth_time > 0 &&
-    grant?.authTime === token.auth_time &&
-    Number.isSafeInteger(grant.expiresAt) &&
-    grant.expiresAt > now
-  );
-}
+const { POLICY, hasDeviceSession, checkFunctionProof, readPolicy } = require('./networkPolicy');
 
 // These endpoints issue or recover credentials, or return public login settings.
 // Authentication alone never creates a grant.
@@ -55,7 +36,6 @@ function guardEndpoint(name, handler, services) {
       let allowed = false;
       try {
         const policy = (await services.firestore.doc(POLICY).get()).data() ?? {};
-        const { checkFunctionProof, readPolicy } = require('./networkPolicy');
         const { flags } = readPolicy(policy);
         if (
           flags.functions &&

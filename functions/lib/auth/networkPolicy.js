@@ -1,6 +1,26 @@
 const { createHmac, timingSafeEqual } = require('node:crypto');
-const { POLICY, hasDeviceSession } = require('./deviceSession');
 const { GENERAL_LOGIN_ROLES } = require('./authConfig');
+
+const POLICY = 'config/individualAccounts';
+
+// One active login per UID. The grant is checked on each request, including
+// requests with a still-valid Firebase token after a device is revoked.
+/**
+ * @param {Record<string, any>} policy
+ * @param {import('firebase-admin/auth').DecodedIdToken} token
+ * @param {number} now
+ */
+function hasDeviceSession(policy, token, now) {
+  const grant = policy.deviceSessions?.[token.uid];
+  return (
+    policy.deviceMode === 'enforce' &&
+    Number.isSafeInteger(token.auth_time) &&
+    token.auth_time > 0 &&
+    grant?.authTime === token.auth_time &&
+    Number.isSafeInteger(grant.expiresAt) &&
+    grant.expiresAt > now
+  );
+}
 
 const switches = ['site', 'device', 'functions', 'firestore', 'storage'];
 const denied = () => {
@@ -191,4 +211,11 @@ function checkFunctionProof(request, name, secret) {
   return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
 }
 
-module.exports = { readPolicy, administer, gatewayCredential, checkFunctionProof };
+module.exports = {
+  POLICY,
+  hasDeviceSession,
+  readPolicy,
+  administer,
+  gatewayCredential,
+  checkFunctionProof,
+};
