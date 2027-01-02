@@ -30,7 +30,7 @@ import { toResolvedAuthSessionState } from '@/services/auth/authSessionState';
 import { getLogoutRevision } from '@/services/auth/authLogoutState';
 import { setOperationalTelemetryAuthTokenProvider } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { markPerf } from '@/shared/runtime/perfAudit';
-import { requireDeviceAccess } from './deviceAccess';
+import { deviceAccessEnabled, requireDeviceAccess } from './deviceAccess';
 
 const syncTelemetryAuthTokenProvider = (firebaseUser: User | null): void => {
   if (firebaseUser && !firebaseUser.isAnonymous && typeof firebaseUser.getIdToken === 'function') {
@@ -110,7 +110,7 @@ export const onAuthSessionStateChange = (
 
         let rememberedRole;
         try {
-          await requireDeviceAccess(firebaseUser);
+          if (deviceAccessEnabled) await requireDeviceAccess(firebaseUser);
           if (!isCurrent()) return;
           syncTelemetryAuthTokenProvider(firebaseUser);
           rememberedRole = getConfirmedAuthRole(firebaseUser);
@@ -270,7 +270,7 @@ export const resolveCurrentAuthSessionState = async (
   }
 
   try {
-    await requireDeviceAccess(firebaseUser);
+    if (deviceAccessEnabled) await requireDeviceAccess(firebaseUser);
     if (!isCurrent()) return null;
     syncTelemetryAuthTokenProvider(firebaseUser);
     const rememberedRole = getConfirmedAuthRole(firebaseUser);

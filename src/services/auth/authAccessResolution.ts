@@ -14,7 +14,7 @@ import {
   rememberConfirmedAuthRole,
 } from '@/services/auth/authRoleLookup';
 import { resolveUserRoleClaim } from '@/services/auth/authClaimSyncService';
-import { requireDeviceAccess } from './deviceAccess';
+import { deviceAccessEnabled, requireDeviceAccess } from './deviceAccess';
 
 const STANDARD_UNAUTHORIZED_MESSAGE =
   'Acceso no autorizado. Tu correo no tiene un rol vigente en Gestión de Roles.';
@@ -44,7 +44,7 @@ export const authorizeFirebaseUser = async (
   options?: AuthRuntimeOptions
 ): Promise<AuthUser> => {
   const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
-  await requireDeviceAccess(user);
+  if (deviceAccessEnabled) await requireDeviceAccess(user);
   const { allowed, role, resolution } = await resolveGeneralLoginAccessForEmail(user.email || '');
   if (options?.isCurrent && !options.isCurrent()) {
     throw createAuthError('auth/cancelled-popup-request', 'Inicio cancelado.');
@@ -101,7 +101,7 @@ export const resolveFirebaseUserRole = async (
   firebaseUser: User,
   isCurrent: () => boolean = () => defaultAuthRuntime.getCurrentUser() === firebaseUser
 ): Promise<UserRole | null> => {
-  await requireDeviceAccess(firebaseUser);
+  if (deviceAccessEnabled) await requireDeviceAccess(firebaseUser);
   try {
     const credentialRole = getCredentialSignInRole(firebaseUser);
     // The RUT sign-in saves this confirmation after releasing the session lock.

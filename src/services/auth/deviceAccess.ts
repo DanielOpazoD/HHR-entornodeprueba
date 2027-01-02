@@ -74,8 +74,10 @@ async function verifyDevice(user: User): Promise<number> {
 // The popup and Firebase observer can resolve the same login concurrently.
 const checks = new WeakMap<User, Promise<number>>();
 
+export const deviceAccessEnabled = import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true';
+
 export async function requireDeviceAccess(user: User): Promise<void> {
-  if (import.meta.env.VITE_HHR_DEVICE_ACCESS !== 'true') return;
+  if (!deviceAccessEnabled) return;
   const existing = checks.get(user);
   if (existing && (await existing) > Date.now()) return;
   const pending = checks.get(user) === existing ? verifyDevice(user) : checks.get(user)!;
