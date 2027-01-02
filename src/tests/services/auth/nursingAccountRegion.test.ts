@@ -1,22 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 
 const mocks = vi.hoisted(() => ({
-  defaultFunctions: { region: 'us-central1' },
-  regionalFunctions: { region: 'southamerica-west1' },
+  defaultFunctions: { region: 'us-central1' } as unknown as Functions,
+  regionalFunctions: { region: 'southamerica-west1' } as unknown as Functions,
   getFunctions: vi.fn(),
   getRegionalFunctions: vi.fn(),
   httpsCallable: vi.fn(),
   invoke: vi.fn(),
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: mocks.httpsCallable }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: mocks.getFunctions,
-    getRegionalFunctions: mocks.getRegionalFunctions,
-  },
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({ defaultAuthRuntime: {} }));
 vi.mock('@/services/auth/authRoleLookup', () => ({ clearRecentAuthRoleLookups: vi.fn() }));
 
 import { callAccount, accountErrorMessage } from '@/services/auth/nursingAccountService';
@@ -27,11 +22,16 @@ describe('Wave 4 nursing account direct Santiago Gen 2 routing', () => {
     vi.resetAllMocks();
     mocks.getFunctions.mockResolvedValue(mocks.defaultFunctions);
     mocks.getRegionalFunctions.mockResolvedValue(mocks.regionalFunctions);
+    vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(mocks.getFunctions);
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+      mocks.getRegionalFunctions
+    );
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
     mocks.invoke.mockResolvedValue({ data: { ok: true } });
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it.each([

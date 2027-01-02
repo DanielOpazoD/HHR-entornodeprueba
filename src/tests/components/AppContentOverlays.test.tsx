@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import React from 'react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import { describe, expect, it, vi, beforeAll, beforeEach } from 'vitest';
 import {
   createShellCensusEmailMock,
@@ -16,19 +17,14 @@ vi.mock('@/components/ui/lazyWithRetry', async () => {
 });
 
 import { AppContentOverlays } from '@/components/layout/app-content/AppContentOverlays';
-import { useReminderCenter } from '@/context/reminderCenterContextContract';
+import {
+  ReminderCenterContext,
+  type ReminderCenterContextValue,
+} from '@/context/reminderCenterContextContract';
 
 vi.mock('@/components/layout/StorageStatusBadge', () => ({
   default: () => <div data-testid="storage-badge">StorageStatusBadge</div>,
 }));
-
-vi.mock('@/context/reminderCenterContextContract', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/context/reminderCenterContextContract')>();
-  return {
-    ...actual,
-    useReminderCenter: vi.fn(),
-  };
-});
 
 const overlayViews = {
   CensusEmailConfigModal: () => <div data-testid="email-modal">EmailModal</div>,
@@ -39,6 +35,17 @@ const overlayViews = {
 beforeAll(flushLazyBypassComponents);
 
 describe('AppContentOverlays', () => {
+  let reminderCenterValue: ReminderCenterContextValue = createShellReminderCenterMock({
+    isOpen: false,
+  });
+
+  const render = (element: React.ReactElement) =>
+    rtlRender(
+      <ReminderCenterContext.Provider value={reminderCenterValue}>
+        {element}
+      </ReminderCenterContext.Provider>
+    );
+
   const buildUi = (overrides?: Parameters<typeof createShellUiMock>[0]) =>
     createShellUiMock(overrides);
 
@@ -49,7 +56,7 @@ describe('AppContentOverlays', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useReminderCenter).mockReturnValue(createShellReminderCenterMock({ isOpen: false }));
+    reminderCenterValue = createShellReminderCenterMock({ isOpen: false });
   });
 
   it('mounts active shell overlays without a second storage warning', () => {
@@ -64,7 +71,7 @@ describe('AppContentOverlays', () => {
   });
 
   it('loads the reminder modal only when the reminder center is open', () => {
-    vi.mocked(useReminderCenter).mockReturnValue(createShellReminderCenterMock({ isOpen: true }));
+    reminderCenterValue = createShellReminderCenterMock({ isOpen: true });
 
     render(
       <AppContentOverlays ui={buildUi()} runtime={buildRuntime()} overlayViews={overlayViews} />

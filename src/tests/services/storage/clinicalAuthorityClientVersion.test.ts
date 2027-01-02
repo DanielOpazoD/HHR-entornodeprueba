@@ -10,9 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { invoke, httpsCallable } = vi.hoisted(() => ({ invoke: vi.fn(), httpsCallable: vi.fn() }));
 vi.mock('firebase/functions', () => ({ httpsCallable }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: async () => ({}) },
-}));
 
 import { CLIENT_RUNTIME_CONTRACT_VERSION } from '@/constants/runtimeContracts';
 import {

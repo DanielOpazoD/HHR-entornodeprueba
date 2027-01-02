@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resetSessionPermissionGuardForTests,
   SESSION_PERMISSIONS_LOST_MESSAGE,
@@ -19,6 +19,7 @@ import {
 } from '@/services/observability/operationalTelemetryRecorder';
 import { beginPendingLogout } from '@/services/auth/authLogoutState';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 const probe = vi.hoisted(() => ({
   outcome: 'denied' as 'readable' | 'denied' | 'timeout' | 'failed',
@@ -27,7 +28,6 @@ const probe = vi.hoisted(() => ({
   calls: 0,
   wait: Promise.resolve(),
 }));
-const reload = vi.hoisted(() => vi.fn());
 
 vi.mock('@/services/auth/sessionPermissionProbe', () => ({
   probeSessionReadPermission: async () => {
@@ -38,12 +38,6 @@ vi.mock('@/services/auth/sessionPermissionProbe', () => ({
   hasRecentRecoveryReload: () => probe.recent,
   markRecoveryReload: () => probe.mark,
 }));
-vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
-  const { createMockBrowserWindowRuntime } = await import('@/tests/utils/browserWindowRuntimeMock');
-  return {
-    defaultBrowserWindowRuntime: createMockBrowserWindowRuntime({ reload }),
-  };
-});
 
 const user = { uid: 'u1', email: 'u1@hospital.test', role: 'nurse' } as unknown as AuthUser;
 const unauthenticated = { status: 'unauthenticated', user: null } as AuthSessionState;
@@ -79,6 +73,8 @@ const storm = async () => {
 const telemetryOperations = () => getOperationalTelemetryEvents().map(event => event.operation);
 
 describe('useSessionPermissionGuard', () => {
+  let reload: ReturnType<typeof vi.spyOn>;
+
   // The verdict is a lazy module: load it once so each storm settles within a few ticks.
   beforeAll(async () => {
     await import('@/services/auth/sessionPermissionStormVerdict');
@@ -95,8 +91,12 @@ describe('useSessionPermissionGuard', () => {
       wait: Promise.resolve(),
     });
     setSessionGeneration('test-guard', 'user:u1');
-    reload.mockReset();
+    reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
     clearOperationalTelemetryEvents();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
   afterAll(() => {
     setSessionGeneration(null);

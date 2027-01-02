@@ -1,17 +1,22 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import type { FirebaseApp } from 'firebase/app';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import {
   getDevelopmentSendDisabledMessage,
   resolveCensusEmailRuntimePolicy,
   resolveDefaultCensusEmailEndpoint,
 } from '@/features/census/email/services/censusEmailService';
 
-vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
-  defaultFirebaseConfigRuntimeAdapter: {
-    getOptionalApp: () => ({ options: { projectId: 'demo-hhr-mail' } }),
-  },
-}));
-
 describe('censusEmailRuntimePolicy', () => {
+  beforeEach(() => {
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getOptionalApp').mockReturnValue({
+      options: { projectId: 'demo-hhr-mail' },
+    } as unknown as FirebaseApp);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('uses default Santiago Gen 2 endpoint when none is provided', () => {
     const policy = resolveCensusEmailRuntimePolicy({
       isDevelopment: false,

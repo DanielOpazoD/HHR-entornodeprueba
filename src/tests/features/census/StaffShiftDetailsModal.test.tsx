@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffShiftDetailsModal } from '@/features/census/components/StaffShiftDetailsModal';
 import { DailyRecordFreshnessGateError } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import type { DailyRecordStaffingDetailsV1 } from '@/types/domain/dailyRecordStaffingDetails';
 import { mergeEloisaStaff } from '@/services/staff/eloisaStaffDiscovery';
 import type { EloisaStaffIdentity } from '@/services/staff/eloisaStaffIdentity';
+import { createStaffRender, createTestStaffValue } from '@/tests/support/staffTestContext';
 
 // The people Eloísa reports, as the header selector reads them from the staff context.
 const staff = vi.hoisted(() => ({ staffIdentities: [] as EloisaStaffIdentity[] }));
-vi.mock('@/context/StaffContext', () => ({ useStaffContext: () => staff }));
+vi.unmock('@/context/StaffContext');
+const render = createStaffRender(() =>
+  createTestStaffValue({ staffIdentities: staff.staffIdentities })
+);
 
 const buildDetail = (): DailyRecordStaffingDetailsV1 => ({
   day: {

@@ -23,10 +23,10 @@ vi.mock('@/services/storage/firestore', () => ({
 }));
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(createTestAuthValue({ remoteSyncStatus: 'local_only' }));
-const eloisa = vi.hoisted(() => ({
+const eloisa = {
   staff: [] as { key: string; role: string; name: string; aliases: string[] }[],
-}));
-vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => eloisa.staff }));
+};
+import * as useEloisaStaffModule from '@/hooks/useEloisaStaff';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import * as local from '@/services/storage/indexeddb/indexedDbCatalogService';
@@ -73,6 +73,9 @@ describe('staff catalog blocked save visible integration', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     eloisa.staff = [];
+    vi.spyOn(useEloisaStaffModule, 'useEloisaStaff').mockImplementation(
+      () => eloisa.staff as never
+    );
     setFirestoreEnabled(true);
     await hospitalDB.open();
     await catalogs.clear();

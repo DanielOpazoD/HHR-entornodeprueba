@@ -17,12 +17,12 @@ export const resolveAuditActor = (currentUser: AuthUser | null): string => {
   return ANONYMOUS_AUDIT_ACTOR;
 };
 
-interface AuditContextValue extends AuditLoggers {
+export interface AuditContextValue extends AuditLoggers {
   /** Who the events are written as (`resolveAuditActor`). */
   userId: string;
 }
 
-const AuditContext = createContext<AuditContextValue | undefined>(undefined);
+export const AuditContext = createContext<AuditContextValue | undefined>(undefined);
 
 interface AuditProviderProps {
   children: ReactNode;

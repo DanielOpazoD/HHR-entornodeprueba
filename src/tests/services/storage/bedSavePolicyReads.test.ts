@@ -1,11 +1,14 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
-const mocks = vi.hoisted(() => ({ reads: [] as string[], patch: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ reads: [] as string[] }));
 // Every read names its document, so the Rayen policy (settings/rayenImportPolicy) can be counted.
 vi.mock('firebase/firestore', async original => {
   const actual = await original<typeof import('firebase/firestore')>();
@@ -28,22 +31,6 @@ vi.mock('firebase/firestore', async original => {
     getDocFromServer: readDoc,
   };
 });
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: Promise.resolve(),
-    getCurrentUser: () => ({ uid: 'synthetic-nurse', isAnonymous: false }),
-  },
-}));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { getDb: () => ({}), ready: Promise.resolve() },
-}));
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async original => ({
-  ...(await original<
-    typeof import('@/services/storage/firestore/dailyRecordAuthorityCallableClient')
-  >()),
-  patchDailyRecordWithClinicalAuthorityCallable: mocks.patch,
-  saveDailyRecordWithClinicalAuthorityCallable: mocks.save,
-}));
 
 const date = '2026-11-20';
 const SAVES = 5;
@@ -54,20 +41,39 @@ const day = () =>
     lastUpdated: `${date}T10:00:00.000Z`,
   });
 
+let patchSpy: ReturnType<typeof vi.spyOn>;
+let saveSpy: ReturnType<typeof vi.spyOn>;
+
 beforeEach(() => {
   mocks.reads.length = 0;
-  mocks.patch.mockResolvedValue({ success: true });
-  mocks.save.mockImplementation(async ({ record }) => ({
-    success: true,
-    recordState: { record, lastUpdated: record.lastUpdated, meta: {} },
-  }));
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+    uid: 'synthetic-nurse',
+    isAnonymous: false,
+  } as unknown as User);
+  patchSpy = vi
+    .spyOn(authorityClient, 'patchDailyRecordWithClinicalAuthorityCallable')
+    .mockResolvedValue({ success: true } as never);
+  saveSpy = vi
+    .spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable')
+    .mockImplementation(async ({ record }) => ({
+      success: true,
+      date: record.date,
+      mode: 'enforced',
+      authorityStatus: 'ok',
+      violations: [],
+      recordState: { record, lastUpdated: record.lastUpdated, meta: {} },
+    }));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 it('saves a bed field without reading the Rayen policy, however many times', async () => {
   for (let index = 0; index < SAVES; index += 1) {
     await updateRecordPartial(date, { 'beds.R1.age': `${41 + index}` }, `${date}T10:00:00.000Z`);
   }
-  expect(mocks.patch).toHaveBeenCalledTimes(SAVES);
+  expect(patchSpy).toHaveBeenCalledTimes(SAVES);
   expect(policyReads()).toBe(0);
 });
 
@@ -88,6 +94,6 @@ it('resends queued days without reading the Rayen policy', async () => {
     };
     await transport.run(task);
   }
-  expect(mocks.save).toHaveBeenCalledTimes(SAVES);
+  expect(saveSpy).toHaveBeenCalledTimes(SAVES);
   expect(policyReads()).toBe(0);
 });

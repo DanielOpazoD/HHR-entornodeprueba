@@ -1,36 +1,27 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context/AuthContext';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import type { AuthUser } from '@/types/authRoleTypes';
 import { AuthProvider } from '@/context/AuthProvider';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
+import * as repositoryConfig from '@/services/repositories/repositoryConfig';
 import {
   getFirestoreSyncState,
   setFirestoreEnabled,
 } from '@/services/repositories/repositoryConfig';
 
-const {
-  mockUseAuth,
-  mockUseDateNavigation,
-  mockUseVersionCheck,
-  mockSetFirestoreSyncState,
-  mockGetOptionalDb,
-  mockRuntimeAdapter,
-} = vi.hoisted(() => {
-  const mockGetOptionalDb = vi.fn(() => null);
-  return {
-    mockUseAuth: vi.fn(),
-    mockUseDateNavigation: vi.fn(),
-    mockUseVersionCheck: vi.fn(),
-    mockSetFirestoreSyncState: vi.fn(),
-    mockGetOptionalDb,
-    mockRuntimeAdapter: {
-      getOptionalDb: () => mockGetOptionalDb(),
-      readyFirestore: Promise.resolve() as Promise<unknown>,
-    },
-  };
-});
+const { mockUseAuth, mockUseDateNavigation, mockUseVersionCheck } = vi.hoisted(() => ({
+  mockUseAuth: vi.fn(),
+  mockUseDateNavigation: vi.fn(),
+  mockUseVersionCheck: vi.fn(),
+}));
+
+const mockGetOptionalDb = vi.fn(() => null);
+const mockRuntimeAdapter = {
+  readyFirestore: Promise.resolve() as Promise<unknown>,
+};
 
 vi.unmock('@/context/AuthContext');
 vi.mock('@/hooks/useAuthClaimRefreshScheduler', () => ({ useAuthClaimRefreshScheduler: vi.fn() }));
@@ -47,21 +38,6 @@ vi.mock('@/hooks/useDateNavigation', () => ({
 
 vi.mock('@/app-shell/bootstrap/useVersionCheck', () => ({
   useVersionCheck: () => mockUseVersionCheck(),
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/repositories/repositoryConfig')>();
-  return {
-    ...actual,
-    setFirestoreSyncState: (state: Parameters<typeof actual.setFirestoreSyncState>[0]) => {
-      mockSetFirestoreSyncState(state);
-      actual.setFirestoreSyncState(state);
-    },
-  };
-});
-
-vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
-  defaultFirebaseConfigRuntimeAdapter: mockRuntimeAdapter,
 }));
 
 import {
@@ -152,6 +128,8 @@ const renderAppBootstrap = () =>
   renderHook(() => useAppBootstrapState('2026-03-27'), { wrapper: AuthProvider });
 
 describe('useAppBootstrapState', () => {
+  let mockSetFirestoreSyncState: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     setFirestoreEnabled(true);
@@ -159,8 +137,19 @@ describe('useAppBootstrapState', () => {
     window.localStorage.clear();
     mockGetOptionalDb.mockReturnValue(null);
     mockRuntimeAdapter.readyFirestore = Promise.resolve();
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getOptionalDb').mockImplementation(
+      () => mockGetOptionalDb() as never
+    );
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'readyFirestore', 'get').mockImplementation(
+      () => mockRuntimeAdapter.readyFirestore
+    );
+    mockSetFirestoreSyncState = vi.spyOn(repositoryConfig, 'setFirestoreSyncState');
     mockUseAuth.mockReturnValue(createAuthState());
     mockUseDateNavigation.mockReturnValue(createDateNavigation());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('returns loading while auth is resolving and keeps migration disabled', async () => {

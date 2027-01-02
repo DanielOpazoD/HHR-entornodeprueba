@@ -34,6 +34,34 @@ export const createSingleAttemptFirestoreMock = () => {
 type AuthorityClient =
   typeof import('@/services/storage/firestore/dailyRecordAuthorityCallableClient');
 
+const executeAuthorityCallableViaSetDoc: AuthorityClient['saveDailyRecordWithClinicalAuthorityCallable'] =
+  async (payload, assertCanPublish) => {
+    assertCanPublish?.();
+    const { getRecordDocRef } = await import('@/services/storage/firestore/firestoreShared');
+    await mockedSetDoc?.(getRecordDocRef(payload.date), payload.record);
+    return {
+      success: true,
+      date: payload.date,
+      mode: 'enforced' as const,
+      authorityStatus: 'ok' as const,
+      violations: [],
+      recordState: {
+        record: payload.record,
+        lastUpdated: payload.record.lastUpdated,
+        meta: {},
+      },
+    };
+  };
+
+/**
+ * Spies on the authority save callable without `vi.mock`, routing writes through
+ * `createSingleAttemptFirestoreMock`'s `setDoc` so failing `setDoc` fails the publish.
+ */
+export const spyAuthorityCallableWithSetDoc = (authorityClient: AuthorityClient) =>
+  vi
+    .spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable')
+    .mockImplementation(executeAuthorityCallableViaSetDoc);
+
 /**
  * Stands in for the authority save callable, which every queue publish of a day uses: it writes
  * the record it is sent through the `setDoc` of createSingleAttemptFirestoreMock, so a test's
@@ -47,22 +75,6 @@ export const createAuthorityCallableMock = async (): Promise<AuthorityClient> =>
     ...actual,
     saveDailyRecordWithClinicalAuthorityCallable: vi.fn<
       AuthorityClient['saveDailyRecordWithClinicalAuthorityCallable']
-    >(async (payload, assertCanPublish) => {
-      assertCanPublish?.();
-      const { getRecordDocRef } = await import('@/services/storage/firestore/firestoreShared');
-      await mockedSetDoc?.(getRecordDocRef(payload.date), payload.record);
-      return {
-        success: true,
-        date: payload.date,
-        mode: 'enforced' as const,
-        authorityStatus: 'ok' as const,
-        violations: [],
-        recordState: {
-          record: payload.record,
-          lastUpdated: payload.record.lastUpdated,
-          meta: {},
-        },
-      };
-    }),
+    >(executeAuthorityCallableViaSetDoc),
   };
 };

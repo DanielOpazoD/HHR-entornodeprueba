@@ -1,18 +1,35 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { isCensusSyncProtected, trackCensusWrite } from '@/hooks/useCensusSyncProtection';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRepositoryContainer, RepositoryProvider } from '@/context/RepositoryContext';
 import {
   RAYEN_EXTENSION_PROTOCOL_VERSION,
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
 } from '@/features/rayen-import/bridge/extensionHealthBridge';
-import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
+import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
+import {
+  mocks,
+  resetRayenButton,
+  createRayenImportState,
+  renderRayenButton,
+} from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
 const readCensus = vi.hoisted(() => vi.fn());
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({ dailyRecord: { getAuthoritativeForDate: readCensus } }),
-}));
+const RepositoryWrapper = ({ children }: { children: React.ReactNode }) => (
+  <RepositoryProvider
+    value={createRepositoryContainer({
+      dailyRecord: createMockDailyRecordRepositoryPort({
+        getAuthoritativeForDate: readCensus,
+      }),
+    })}
+  >
+    {children}
+  </RepositoryProvider>
+);
+const render = (ui: React.ReactElement) => renderRayenButton(ui, { wrapper: RepositoryWrapper });
 
 const warmClinicalBatch = vi.hoisted(() => vi.fn());
 vi.mock('@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient', () => ({

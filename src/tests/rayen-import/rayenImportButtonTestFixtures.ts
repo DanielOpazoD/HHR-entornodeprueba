@@ -1,7 +1,12 @@
+import React from 'react';
+import { render, type RenderOptions } from '@testing-library/react';
 import { vi } from 'vitest';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { RAYEN_EXTENSION_PROTOCOL_VERSION } from '@/features/rayen-import/bridge/extensionHealthBridge';
 import type { RayenExtensionHealthState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 // Importar estas fixtures antes del botón para que Vitest registre sus dependencias.
 const mocks = vi.hoisted(() => ({
@@ -14,9 +19,6 @@ const mocks = vi.hoisted(() => ({
   refreshHealth: vi.fn(),
 }));
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: mocks.useDailyRecordRecord,
-}));
 vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
   useRayenImport: mocks.useRayenImport,
 }));
@@ -31,6 +33,32 @@ vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
 }));
 
 export { mocks };
+
+const DailyRecordProviderCompat = DailyRecordProvider as React.ComponentType<{
+  value: React.ComponentProps<typeof DailyRecordProvider>['value'];
+  children?: React.ReactNode;
+}>;
+
+export const RayenDailyRecordWrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(
+    DailyRecordProviderCompat,
+    {
+      value: createCensusTestDailyRecordValue({
+        record: (mocks.useDailyRecordRecord() as DailyRecord | null | undefined) ?? null,
+      }),
+    },
+    children
+  );
+
+export const renderRayenButton = (
+  ui: React.ReactElement,
+  options?: Omit<RenderOptions, 'queries'>
+) => {
+  const Inner = options?.wrapper ?? React.Fragment;
+  const Wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(RayenDailyRecordWrapper, null, React.createElement(Inner, null, children));
+  return render(ui, { ...options, wrapper: Wrapper });
+};
 
 export const createRayenImportState = (overrides: Record<string, unknown> = {}) => ({
   mode: 'preview',

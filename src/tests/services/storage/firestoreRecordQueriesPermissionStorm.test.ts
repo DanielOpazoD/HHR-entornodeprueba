@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -19,13 +19,9 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
   };
 });
 
-vi.mock('@/services/auth/sessionPermissionStormDetector', () => ({
-  reportBasicReadPermissionDenied: vi.fn(),
-}));
-
 import { getDoc } from 'firebase/firestore';
 import { getRecordFromFirestoreDetailed } from '@/services/storage/firestore/firestoreRecordQueries';
-import { reportBasicReadPermissionDenied } from '@/services/auth/sessionPermissionStormDetector';
+import * as sessionPermissionStormDetector from '@/services/auth/sessionPermissionStormDetector';
 
 /**
  * El embudo de lecturas del censo alimenta el detector de tormenta de
@@ -33,8 +29,17 @@ import { reportBasicReadPermissionDenied } from '@/services/auth/sessionPermissi
  * documento inexistente) no debe contar como pista de sesión rota.
  */
 describe('firestoreRecordQueries → detector de tormenta de permisos', () => {
+  let reportPermissionDeniedSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    reportPermissionDeniedSpy = vi
+      .spyOn(sessionPermissionStormDetector, 'reportBasicReadPermissionDenied')
+      .mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('una lectura del censo denegada por permisos se reporta con su operación', async () => {
@@ -45,7 +50,7 @@ describe('firestoreRecordQueries → detector de tormenta de permisos', () => {
 
     await getRecordFromFirestoreDetailed('2026-09-01');
 
-    expect(reportBasicReadPermissionDenied).toHaveBeenCalledWith('records:getRecord', {
+    expect(reportPermissionDeniedSpy).toHaveBeenCalledWith('records:getRecord', {
       error: expect.objectContaining({ code: 'permission-denied' }),
     });
   });
@@ -55,7 +60,7 @@ describe('firestoreRecordQueries → detector de tormenta de permisos', () => {
 
     await getRecordFromFirestoreDetailed('2026-09-01');
 
-    expect(reportBasicReadPermissionDenied).toHaveBeenCalledWith('records:getRecord', {
+    expect(reportPermissionDeniedSpy).toHaveBeenCalledWith('records:getRecord', {
       error: expect.objectContaining({ code: 'unauthenticated' }),
     });
   });
@@ -65,6 +70,6 @@ describe('firestoreRecordQueries → detector de tormenta de permisos', () => {
 
     await getRecordFromFirestoreDetailed('2026-09-01');
 
-    expect(reportBasicReadPermissionDenied).not.toHaveBeenCalled();
+    expect(reportPermissionDeniedSpy).not.toHaveBeenCalled();
   });
 });

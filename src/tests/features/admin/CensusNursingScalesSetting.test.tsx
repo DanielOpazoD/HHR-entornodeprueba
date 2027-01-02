@@ -1,19 +1,40 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TableConfigContext } from '@/context/TableConfigContext';
 import { CensusNursingScalesSetting } from '@/features/admin/components/ConfigurationView';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import * as tableConfigService from '@/services/storage/tableConfigService';
+import { createCensusTestTableConfigValue } from '@/tests/support/censusTestHarness';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const table = vi.hoisted(() => ({
   config: { pageMargin: 12, nursingScalesVisible: undefined as boolean | undefined },
 }));
 const save = vi.hoisted(() => vi.fn());
 const notify = vi.hoisted(() => vi.fn());
-vi.mock('@/context/TableConfigContext', () => ({ useTableConfig: () => table }));
-vi.mock('@/services/storage/tableConfigService', () => ({ saveTableConfig: save }));
-const render = createUIRender(createTestUIValue({ notify }));
+const UIWrapper = createUIWrapper(createTestUIValue({ notify }));
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <UIWrapper>
+        <TableConfigContext.Provider
+          value={createCensusTestTableConfigValue({ config: table.config as never })}
+        >
+          {children}
+        </TableConfigContext.Provider>
+      </UIWrapper>
+    ),
+  });
 
 describe('Configuración › Braden y Downton en el censo diario', () => {
+  beforeEach(() => {
+    vi.spyOn(tableConfigService, 'saveTableConfig').mockImplementation(save);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('starts on and turns the scales off for everyone in the shared table configuration', () => {
     save.mockResolvedValue(undefined);
     render(<CensusNursingScalesSetting />);

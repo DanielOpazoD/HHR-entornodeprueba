@@ -31,28 +31,19 @@ import {
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import * as pending from '@/hooks/controllers/dailyRecordPendingPatchController';
 import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import { spyAuthorityCallableWithSetDoc } from '@/tests/services/storage/singleAttemptFirestoreTransactionMock';
 
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'C1-A' }) },
-}));
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
   const { createSingleAttemptFirestoreMock } =
     await import('@/tests/services/storage/singleAttemptFirestoreTransactionMock');
-  return { ...actual, ...createSingleAttemptFirestoreMock() };
-});
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (
-    await import('@/tests/services/storage/singleAttemptFirestoreTransactionMock')
-  ).createAuthorityCallableMock()
-);
-vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
-  const actual =
-    await importOriginal<typeof import('@/services/storage/firestore/firestoreShared')>();
   return {
     ...actual,
-    getRecordDocRef: vi.fn(() => ({ id: 'synthetic-doc' })),
-    sanitizeForFirestore: vi.fn(value => value),
+    collection: vi.fn(() => ({ id: 'mock-collection' })),
+    doc: vi.fn(() => ({ id: 'synthetic-doc' })),
+    ...createSingleAttemptFirestoreMock(),
   };
 });
 export const date = '2026-11-11';
@@ -106,6 +97,8 @@ export const value = (client: QueryClient) =>
   client.getQueryData<{ record: typeof base }>(getDailyRecordQueryKey(date))?.record.beds.R1
     .pathology;
 beforeEach(async () => {
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({ uid: 'C1-A' } as never);
+  spyAuthorityCallableWithSetDoc(authorityClient);
   setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
   Object.defineProperty(globalThis, 'localStorage', { value: local, configurable: true });
   Object.defineProperty(globalThis, 'sessionStorage', { value: session, configurable: true });

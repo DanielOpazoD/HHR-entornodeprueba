@@ -7,6 +7,7 @@ import {
   readLastSystemHealthSignature,
 } from '@/hooks/controllers/systemHealthReporterController';
 import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
+import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
@@ -38,10 +39,6 @@ const renderHook = createAuthRenderHook(() =>
 const fakeQueryClient = { isMutating: () => mocks.mutatingCount };
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => fakeQueryClient }));
 vi.mock('@/services/storage/firestore', () => ({ firestoreDb: { setDoc: mocks.write } }));
-vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
-  getErrorLogs: mocks.getErrorLogs,
-  saveErrorLog: vi.fn(),
-}));
 vi.mock('@/services/storage/sync', () => ({
   listRecentSyncQueueOperations: async () => [],
   getSyncQueueTelemetry: async () => ({
@@ -60,6 +57,8 @@ beforeEach(() => {
   localStorage.clear();
   mocks.write.mockReset().mockResolvedValue(undefined);
   mocks.getErrorLogs.mockClear();
+  vi.spyOn(indexedDbErrorLogService, 'getErrorLogs').mockImplementation(mocks.getErrorLogs);
+  vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
   mocks.mutatingCount = 0;
   mocks.auth = {
     ...mocks.auth,

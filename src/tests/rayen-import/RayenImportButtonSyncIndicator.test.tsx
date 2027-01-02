@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
+import {
+  mocks,
+  resetRayenButton,
+  createRayenImportState,
+  renderRayenButton as render,
+} from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
 vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({

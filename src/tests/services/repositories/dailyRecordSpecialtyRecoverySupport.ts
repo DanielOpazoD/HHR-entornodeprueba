@@ -1,9 +1,12 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { SpecialtyManualIntent } from '@/types/domain/specialtyDecision';
 import { Specialty } from '@/types/domain/patientClassification';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import * as recordInvariants from '@/utils/recordInvariants';
+import * as validationHelper from '@/services/repositories/helpers/validationHelper';
 import { buildPatient, buildRecord } from './dailyRecordRepositoryWriteServiceFixtures';
 
 const storage = vi.hoisted(() => ({
@@ -13,7 +16,6 @@ const storage = vi.hoisted(() => ({
   localSave: vi.fn(),
   queue: vi.fn(),
   adopt: vi.fn(),
-  enabled: vi.fn(() => true),
 }));
 export { storage };
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
@@ -35,17 +37,28 @@ vi.mock('@/services/storage/sync', () => ({
   releaseDailyRecordPreOutboxHold: vi.fn(),
   renewDailyRecordPreOutboxHold: vi.fn(),
 }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: storage.enabled,
-}));
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: (record: DailyRecord) => ({ record, patches: {} }),
-}));
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: (record: DailyRecord) => record,
-}));
 
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+
+let specialtySupportSpies: Array<ReturnType<typeof vi.spyOn>> = [];
+
+beforeEach(() => {
+  setFirestoreEnabled(true);
+  specialtySupportSpies = [
+    vi
+      .spyOn(recordInvariants, 'normalizeDailyRecordInvariants')
+      .mockImplementation(record => ({ record, patches: {} })),
+    vi
+      .spyOn(validationHelper, 'validateAndSalvageRecord')
+      .mockImplementation((record: DailyRecord) => record),
+  ];
+});
+
+afterEach(() => {
+  for (const spy of specialtySupportSpies) spy.mockRestore();
+  specialtySupportSpies = [];
+  setFirestoreEnabled(true);
+});
 
 export const date = '2026-02-18';
 export type RevisionRecord = DailyRecord & { meta: { revision: number } };
@@ -110,8 +123,14 @@ export const save = (base: DailyRecord, intent = makeIntent()) =>
   });
 
 export const resetSpecialtyStorage = () => {
-  vi.resetAllMocks();
-  storage.enabled.mockReturnValue(true);
-  storage.localRead.mockResolvedValue(null);
-  storage.adopt.mockImplementation(async (record: DailyRecord) => ({ status: 'adopted', record }));
+  vi.clearAllMocks();
+  setFirestoreEnabled(true);
+  storage.localRead.mockReset().mockResolvedValue(null);
+  storage.read.mockReset();
+  storage.write.mockReset();
+  storage.localSave.mockReset();
+  storage.queue.mockReset();
+  storage.adopt
+    .mockReset()
+    .mockImplementation(async (record: DailyRecord) => ({ status: 'adopted', record }));
 };

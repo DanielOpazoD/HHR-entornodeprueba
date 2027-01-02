@@ -1,21 +1,17 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => null,
-  useDailyRecordMeta: () => ({
-    date: undefined,
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: [],
-  }),
-  useDailyRecordRecord: () => null,
-}));
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 const openDirtyMedif = async () => {
   const onClose = vi.fn();
-  render(<ClinicalLibraryDrawer onClose={onClose} initialToolId="medif" />);
+  render(
+    <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: null })}>
+      <ClinicalLibraryDrawer onClose={onClose} initialToolId="medif" />
+    </DailyRecordProvider>
+  );
   const editor = await screen.findByTestId('library-tool-medif', {}, { timeout: 5000 });
   const input = within(editor).getByLabelText('Nombre completo');
   fireEvent.change(input, { target: { value: 'BORRADOR DE PRUEBA' } });

@@ -1,17 +1,24 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { confirmAdminSession } from '@/features/admin/services/confirmAdminSession';
 
 const mocks = vi.hoisted(() => ({ current: vi.fn(), password: vi.fn(), popup: vi.fn() }));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: mocks.current },
-}));
 vi.mock('firebase/auth', () => ({
   EmailAuthProvider: { credential: (email: string, password: string) => ({ email, password }) },
   GoogleAuthProvider: class {},
   reauthenticateWithCredential: mocks.password,
   reauthenticateWithPopup: mocks.popup,
 }));
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(
+    () => mocks.current() as User | null
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 it('reconfirms a RUT session using its existing Firebase identity', async () => {
   const user = { uid: 'hhrn_synthetic', email: 'test@example.invalid' };
   mocks.current.mockReturnValue(user);

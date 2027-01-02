@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Firestore } from 'firebase/firestore';
 import { waitFor } from '@testing-library/react';
+import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 
-const { mockGetDb, runtimeReady } = vi.hoisted(() => ({
+const { mockGetDb } = vi.hoisted(() => ({
   mockGetDb: vi.fn(() => ({ runtime: 'db' })),
-  runtimeReady: Promise.resolve(),
 }));
 
 vi.mock('firebase/firestore', async () => {
@@ -23,13 +24,6 @@ vi.mock('firebase/firestore', async () => {
     ),
   };
 });
-
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: {
-    getDb: mockGetDb,
-    ready: runtimeReady,
-  },
-}));
 
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   readStringCatalogFromSnapshot: vi.fn(
@@ -69,7 +63,14 @@ import {
 describe('firestoreCatalogService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(defaultFirestoreServiceRuntime, 'getDb').mockImplementation(
+      () => mockGetDb() as unknown as Firestore
+    );
     vi.mocked(getDoc).mockResolvedValue(createMockDocSnapshot(undefined, { exists: false }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('gets nurse and tens catalogs, propagating read errors', async () => {

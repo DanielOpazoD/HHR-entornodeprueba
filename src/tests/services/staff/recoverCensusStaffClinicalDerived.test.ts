@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as eloisaStaffRegistry from '@/services/staff/eloisaStaffRegistry';
 
 const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
@@ -16,14 +17,10 @@ vi.mock('firebase/firestore', () => ({
   startAfter: vi.fn(),
   getDocsFromServer: mocks.pages,
 }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { ready: Promise.resolve(), getDb: vi.fn() },
-}));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   visitLocalRecords: async (visit: (record: unknown) => void) =>
     Object.values(await mocks.local()).forEach(visit),
 }));
-vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ saveDiscoveredStaff: mocks.save }));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDocs: mocks.readDocs,
   readClinicalDerivedEpisodeDoc: mocks.readDoc,
@@ -72,6 +69,11 @@ describe('staff tool on split days (D10)', () => {
     vi.clearAllMocks();
     mocks.local.mockResolvedValue({});
     mocks.save.mockResolvedValue([]);
+    vi.spyOn(eloisaStaffRegistry, 'saveDiscoveredStaff').mockImplementation(mocks.save);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('visits every episode document of a split day, discharged, transferred and CMA included', async () => {

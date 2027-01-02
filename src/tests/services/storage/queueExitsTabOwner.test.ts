@@ -2,6 +2,8 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import {
   clearSessionScopedClientState,
@@ -36,14 +38,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async original => ({
   ...(await original<object>()),
   ensureDbReady: port.ready,
 }));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    getCurrentUser: () => ({
-      uid: 'synthetic-a',
-      getIdTokenResult: async () => ({ claims: { role: 'nurse_hospital' } }),
-    }),
-  },
-}));
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<object>()),
   getRecordDocRef: () => ({}),
@@ -54,9 +48,6 @@ vi.mock('firebase/firestore', async original => ({
     exists: () => true,
     data: () => ({ rayenSync: { runId: 'synthetic-authority' } }),
   }),
-}));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: async () => ({}) },
 }));
 // The transport records whose archive leaves and whom this tab admitted at that moment.
 vi.mock('firebase/functions', () => ({
@@ -123,10 +114,15 @@ beforeEach(async () => {
   await hospitalDB.syncQueue.clear();
   port.sent.mockClear();
   port.ready.mockReset().mockResolvedValue(undefined);
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+    uid: 'synthetic-a',
+    getIdTokenResult: async () => ({ claims: { role: 'nurse_hospital' } }),
+  } as unknown as User);
   await reconcileAuthorizedSessionOwner(A);
 });
 afterEach(() => {
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  vi.restoreAllMocks();
 });
 
 describe('every queue exit acts only for the person this tab admitted', () => {

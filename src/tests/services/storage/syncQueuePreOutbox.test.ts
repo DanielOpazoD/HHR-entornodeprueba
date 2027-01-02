@@ -3,8 +3,10 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
 import { createDailyRecordSyncQueueActions } from '@/services/storage/sync/publicDailyRecordSyncQueueActions';
+import { spyAuthorityCallableWithSetDoc } from './singleAttemptFirestoreTransactionMock';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 vi.mock('firebase/firestore', async importOriginal => {
@@ -13,9 +15,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     await import('./singleAttemptFirestoreTransactionMock');
   return { ...actual, ...createSingleAttemptFirestoreMock() };
 });
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (await import('./singleAttemptFirestoreTransactionMock')).createAuthorityCallableMock()
-);
 
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
   const actual =
@@ -62,6 +61,7 @@ describe('storage/sync pre-outbox guarantees', () => {
     window.__HHR_E2E_OVERRIDE__ = {};
     resetSyncMutationIdentityForTests();
     vi.clearAllMocks();
+    spyAuthorityCallableWithSetDoc(authorityClient);
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
   });
 
@@ -608,4 +608,7 @@ describe('storage/sync pre-outbox guarantees', () => {
 });
 
 // Legacy setDoc fixture, independent of release build configuration.
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});

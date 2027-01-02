@@ -1,37 +1,29 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { User } from 'firebase/auth';
+import { auditUtilsLogger } from '@/services/admin/adminLoggers';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { getCurrentUserEmail, getCurrentUserUid } from '@/services/admin/utils/auditUtils';
-
-const authRuntimeMocks = vi.hoisted(() => ({
-  getCurrentUser: vi.fn(),
-}));
-
-const loggerMocks = vi.hoisted(() => ({
-  warn: vi.fn(),
-}));
-
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: authRuntimeMocks,
-}));
-
-vi.mock('@/services/admin/adminLoggers', () => ({
-  auditUtilsLogger: loggerMocks,
-}));
 
 const defaultLocalStorage = globalThis.localStorage;
 
 describe('auditUtils', () => {
+  let getCurrentUserSpy: ReturnType<typeof vi.spyOn>;
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
   const setCurrentUser = (user: Partial<User> | null) => {
-    authRuntimeMocks.getCurrentUser.mockReturnValue(user as User | null);
+    getCurrentUserSpy.mockReturnValue(user as User | null);
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    getCurrentUserSpy = vi.spyOn(defaultAuthRuntime, 'getCurrentUser');
+    warnSpy = vi.spyOn(auditUtilsLogger, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.stubGlobal('localStorage', defaultLocalStorage);
+    vi.restoreAllMocks();
   });
 
   describe('getCurrentUserEmail', () => {
@@ -66,7 +58,7 @@ describe('auditUtils', () => {
       setCurrentUser({ email: null, displayName: 'Conflict Worker', uid: 'worker-uid' });
 
       expect(getCurrentUserEmail()).toBe('Conflict Worker');
-      expect(loggerMocks.warn).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
     });
 
     it('should still return user email when localStorage throws QuotaExceededError', () => {
@@ -81,7 +73,7 @@ describe('auditUtils', () => {
       setCurrentUser({ email: 'nurse@hospital.cl' });
 
       expect(getCurrentUserEmail()).toBe('nurse@hospital.cl');
-      expect(loggerMocks.warn).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
     });
 
     it('should return uid as last resort', () => {
@@ -97,12 +89,12 @@ describe('auditUtils', () => {
     });
 
     it('should return system_context on error', () => {
-      authRuntimeMocks.getCurrentUser.mockImplementation(() => {
+      getCurrentUserSpy.mockImplementation(() => {
         throw new Error('Auth error');
       });
 
       expect(getCurrentUserEmail()).toBe('system_context');
-      expect(loggerMocks.warn).toHaveBeenCalledWith(
+      expect(warnSpy).toHaveBeenCalledWith(
         'Failed to resolve current user info',
         expect.any(Error)
       );
@@ -117,7 +109,7 @@ describe('auditUtils', () => {
     });
 
     it('should return undefined on error', () => {
-      authRuntimeMocks.getCurrentUser.mockImplementation(() => {
+      getCurrentUserSpy.mockImplementation(() => {
         throw new Error('Error');
       });
 

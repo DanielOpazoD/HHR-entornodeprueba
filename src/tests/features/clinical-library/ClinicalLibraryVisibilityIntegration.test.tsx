@@ -3,6 +3,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import { ScoresTool } from '@/features/clinical-library/components/tools/ScoresTool';
 import { ClinicalFormEditor } from '@/features/clinical-library/components/tools/forms/ClinicalFormEditor';
@@ -11,6 +12,7 @@ import {
   CLINICAL_SCORE_IDS,
   type ClinicalLibraryVisibilitySnapshot,
 } from '@/features/clinical-library/domain/libraryVisibility';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 const serviceMocks = vi.hoisted(() => {
   let subscriberNext:
@@ -65,16 +67,6 @@ vi.mock('@/features/clinical-library/services/libraryVisibilityService', async i
   };
 });
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => null,
-  useDailyRecordMeta: () => ({
-    date: undefined,
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: [],
-  }),
-  useDailyRecordRecord: () => null,
-}));
-
 const authValue = (role: AuthContextType['role'] = 'nurse_hospital'): AuthContextType =>
   ({
     currentUser: { uid: 'user-clinical-1', email: 'clinico@example.test', displayName: 'Clínico' },
@@ -85,7 +77,13 @@ const authValue = (role: AuthContextType['role'] = 'nurse_hospital'): AuthContex
   }) as unknown as AuthContextType;
 
 const renderWithAuth = (ui: React.ReactElement, role: AuthContextType['role'] = 'nurse_hospital') =>
-  render(<AuthContext.Provider value={authValue(role)}>{ui}</AuthContext.Provider>);
+  render(
+    <AuthContext.Provider value={authValue(role)}>
+      <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: null })}>
+        {ui}
+      </DailyRecordProvider>
+    </AuthContext.Provider>
+  );
 
 describe('Clinical library global visibility integration', () => {
   beforeEach(() => {

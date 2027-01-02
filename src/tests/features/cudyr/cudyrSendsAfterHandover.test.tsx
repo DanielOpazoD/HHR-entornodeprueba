@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSessionOwner } from '@/services/session/sessionStorageTransition';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { CudyrCensusApprovalButton } from '@/features/cudyr/components/CudyrCensusApprovalButton';
 import { CudyrMovementsDialog } from '@/features/cudyr/components/CudyrMovementsDialog';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
@@ -25,12 +27,6 @@ const render = createAuthRender(
 );
 vi.mock('@/services/cudyr/cudyrCensusApproval', () => ({
   prepareCudyrCensusApproval: async () => [{ date: '2026-10-01', fingerprint: 'synthetic-a' }],
-}));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: p.runtime },
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => p.firebaseUser },
 }));
 // The transport records BOTH HHR's admitted owner and Firebase Auth's live UID on transmit.
 vi.mock('firebase/functions', () => ({
@@ -163,6 +159,8 @@ const confirmApprovalAs = async (during: () => void) => {
 
 beforeEach(() => {
   p.runtime.mockReset().mockResolvedValue({});
+  vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(p.runtime);
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(() => p.firebaseUser as never);
   p.sent.mockClear();
   p.nextCallableError = null;
   p.onCallableError = null;
@@ -172,6 +170,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clearSyntheticSession();
+  vi.restoreAllMocks();
   p.firebaseUser = null;
   p.nextCallableError = null;
   p.onCallableError = null;

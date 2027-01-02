@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockPrepareClientBootstrap,
@@ -14,17 +14,6 @@ const {
 
 vi.mock('@/services/config/clientBootstrapRecovery', () => ({
   prepareClientBootstrap: (...args: unknown[]) => mockPrepareClientBootstrap(...args),
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
-  defaultFirebaseConfigRuntimeAdapter: {
-    get ready() {
-      return mockGetFirebaseReady();
-    },
-    getApp: () => ({ name: 'app' }),
-    getAuth: () => ({ name: 'auth' }),
-    getOptionalDb: () => ({ name: 'db' }),
-  },
 }));
 
 vi.mock('@/services/auth/firebaseStartupUiPolicy', () => ({
@@ -44,14 +33,40 @@ import {
   reconcileBootstrapRuntime,
   resolveBootstrapFailureResolution,
 } from '@/app-shell/bootstrap/bootstrapAppRuntime';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import { STORAGE_KEYS_KEPT_BY_AUTOMATIC_REPAIR } from '@/services/storage/indexeddb/indexedDbMaintenanceService';
+
+const originalReadyDescriptor = Object.getOwnPropertyDescriptor(
+  defaultFirebaseConfigRuntimeAdapter,
+  'ready'
+);
 
 describe('bootstrapAppRuntime', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    Object.defineProperty(defaultFirebaseConfigRuntimeAdapter, 'ready', {
+      configurable: true,
+      get: () => mockGetFirebaseReady(),
+    });
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getApp').mockReturnValue({
+      name: 'app',
+    } as never);
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getAuth').mockReturnValue({
+      name: 'auth',
+    } as never);
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getOptionalDb').mockReturnValue({
+      name: 'db',
+    } as never);
     mockGetStartupFailureMessage.mockReturnValue('Firebase startup failed');
     mockRepairClientStorage.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    if (originalReadyDescriptor) {
+      Object.defineProperty(defaultFirebaseConfigRuntimeAdapter, 'ready', originalReadyDescriptor);
+    }
+    vi.restoreAllMocks();
   });
 
   it('returns reload when client recovery requires a reload', async () => {

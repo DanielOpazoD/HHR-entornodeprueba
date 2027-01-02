@@ -10,22 +10,6 @@ import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
 import { createMockDailyRecordContext, createMockRecord, render } from '../integration/setup';
 import { DataFactory } from '../factories/DataFactory';
 
-const { mockAlert, mockConfirm } = vi.hoisted(() => ({
-  mockAlert: vi.fn().mockResolvedValue(true),
-  mockConfirm: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('@/context/UIContext', async () => {
-  const actual = await vi.importActual('@/context/UIContext');
-  return {
-    ...actual,
-    useConfirmDialog: () => ({
-      confirm: mockConfirm,
-      alert: mockAlert,
-    }),
-  };
-});
-
 vi.mock('@/features/census/components/demographics/DemographicsModal', () => ({
   DemographicsModal: ({
     isOpen,

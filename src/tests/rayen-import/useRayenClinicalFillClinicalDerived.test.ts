@@ -4,6 +4,7 @@ import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-impor
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
+import * as eloisaStaffRegistry from '@/services/staff/eloisaStaffRegistry';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { ClinicalDerivedEpisodeDoc } from '@/types/domain/clinicalDerived';
@@ -27,7 +28,6 @@ vi.mock('@/features/rayen-import/clinicalFillRunner', async importOriginal => ({
 vi.mock('@/features/rayen-import/workflow/applyClinicalEnrichmentBatch', () => ({
   applyClinicalFillBatch: mocks.applyFillBatch,
 }));
-vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ registerEloisaStaff: vi.fn() }));
 vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
   beginRayenFill: () => true,
   endRayenFill: vi.fn(),
@@ -151,12 +151,14 @@ const batchInput = async () => {
 
 afterEach(() => {
   setFirestoreEnabled(true);
+  vi.restoreAllMocks();
 });
 
 describe('Rayen clinical fill on a split day (D10)', () => {
   beforeEach(() => {
     resetRayenClinicalFillQueueForTests();
     vi.clearAllMocks();
+    vi.spyOn(eloisaStaffRegistry, 'registerEloisaStaff').mockResolvedValue([]);
     setFirestoreEnabled(true);
     mocks.runClinicalFill.mockResolvedValue({ total: 2, patched: 0, errors: [] });
     mocks.applyFillBatch.mockResolvedValue({ patientWrites: 0, historySnapshots: 0 });

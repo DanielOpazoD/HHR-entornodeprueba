@@ -6,6 +6,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const { callable, getDocMock } = vi.hoisted(() => ({
@@ -21,9 +22,6 @@ vi.mock('firebase/firestore', async importOriginal => ({
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: vi.fn(() => ({ id: 'synthetic-doc' })),
-}));
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
-  saveDailyRecordWithClinicalAuthorityCallable: callable,
 }));
 
 const date = '2026-10-10';
@@ -87,6 +85,9 @@ describe('transactional outbox authority ACK', () => {
     vi.restoreAllMocks();
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-10T12:00:00.000Z'));
     callable.mockReset();
+    vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+      callable
+    );
     getDocMock.mockReset().mockResolvedValue({ exists: () => false });
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();

@@ -3,29 +3,25 @@ import '../../setup';
 import { mockAuthContextValue } from '../../setup';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, waitFor } from '@testing-library/react';
-import React from 'react';
 import { HandoffView } from '@/features/handoff/components/HandoffView';
 import {
-  render,
+  render as baseRender,
   createMockRecord,
   createMockPatient,
   createMockDailyRecordContext,
   createMockUIState,
   mockUseAuthState,
 } from '../../integration/setup';
+import { createTestStaffValue } from '@/tests/support/staffTestContext';
 
-vi.mock('@/context/StaffContext', async () => ({
-  StaffContext: (await import('react')).createContext(undefined),
-  useStaffContext: () => ({
-    nursesList: ['Nurse 1', 'Nurse 2', 'Test Nurse'],
-    tensList: ['TENS 1', 'TENS 2'],
-    showNurseManager: false,
-    setShowNurseManager: vi.fn(),
-    showTensManager: false,
-    setShowTensManager: vi.fn(),
-  }),
-  StaffProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.unmock('@/context/StaffContext');
+
+const staffValue = createTestStaffValue({
+  nursesList: ['Nurse 1', 'Nurse 2', 'Test Nurse'],
+  tensList: ['TENS 1', 'TENS 2'],
+});
+
+const render: typeof baseRender = (ui, options = {}) => baseRender(ui, { staffValue, ...options });
 
 describe('HandoffView Component', () => {
   beforeEach(() => {

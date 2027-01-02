@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { CensusView } from '@/features/census/components/CensusView';
@@ -12,10 +12,29 @@ import {
 } from '@/features/rayen-import/hooks/useRayenFillStatus';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import {
   CensusTestHarness,
   createCensusTestContextValue,
   createCensusTestDailyRecordValue,
 } from '@/tests/support/censusTestHarness';
+
+vi.unmock('@/context/AuthContext');
+
+const authorizedUser = createTestAuthUser({ uid: 'user-1' });
+const renderWithAuth = createAuthRender(
+  createTestAuthValue({
+    sessionState: { status: 'authorized', user: authorizedUser },
+    currentUser: authorizedUser,
+    authorizedUser,
+    isAuthenticated: true,
+    isFirebaseConnected: true,
+    remoteSyncStatus: 'ready',
+  })
+);
 
 /**
  * Costura real del arranque desde Eloísa.
@@ -46,15 +65,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/features/census/hooks/useCensusViewScreenModel', () => ({
   useCensusViewScreenModel: () => mocks.screenModel(),
-}));
-
-vi.mock('@/context', () => ({
-  useAuth: () => ({
-    sessionState: { status: 'authorized', user: { uid: 'user-1' } },
-    isAuthenticated: true,
-    isFirebaseConnected: true,
-    remoteSyncStatus: 'ready',
-  }),
 }));
 
 vi.mock('@/hooks/useClinicalToday', () => ({
@@ -201,7 +211,7 @@ const censusElement = (date = CLINICAL_TODAY) => (
     <CensusView selectedDay={Number(date.slice(-2))} selectedMonth={8} currentDateString={date} />
   </CensusTestHarness>
 );
-const renderCensus = (date = CLINICAL_TODAY) => render(censusElement(date));
+const renderCensus = (date = CLINICAL_TODAY) => renderWithAuth(censusElement(date));
 
 const waitForRayenToolbar = async () => {
   // Await the same module used by React.lazy, not a wall-clock timeout for its chunk.

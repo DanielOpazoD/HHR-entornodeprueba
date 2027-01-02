@@ -11,14 +11,6 @@ const mocks = vi.hoisted(() => ({
   clearQueryCache: vi.fn(),
 }));
 
-vi.mock('@/services/auth/authSession', () => ({
-  onAuthSessionStateChange: vi.fn((cb: (state: AuthSessionState) => void) => {
-    mocks.authCallback = cb;
-    return () => {};
-  }),
-  signOut: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('@/services/auth/authFallback', () => ({
   hasActiveFirebaseSession: vi.fn(() => true),
 }));
@@ -61,6 +53,7 @@ vi.mock('@/hooks/useNursingHandoffLogout', () => ({
 }));
 
 import { useAuthState } from '@/hooks/useAuthState';
+import * as authSession from '@/services/auth/authSession';
 
 const makeUser = (uid: string): AuthUser => ({
   uid,
@@ -74,6 +67,11 @@ describe('useAuthState – synchronous same-owner admission fast-path', () => {
     vi.clearAllMocks();
     mocks.authCallback = null;
     mocks.reconcileAuthorizedSessionOwner.mockResolvedValue(undefined);
+    vi.mocked(authSession.onAuthSessionStateChange).mockImplementation(cb => {
+      mocks.authCallback = cb;
+      return () => {};
+    });
+    vi.mocked(authSession.signOut).mockResolvedValue(undefined);
   });
 
   it('commits authorized synchronously for the same owner without invoking async reconciliation', async () => {

@@ -11,8 +11,9 @@
  * key distinction: Uses REAL useDailyRecord hook logic with MOCKED Repository layer.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import * as errorServiceModule from '@/services/utils/errorService';
 import { useDailyRecord } from '@/hooks/useDailyRecord';
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import { AuthProvider } from '@/context/AuthProvider';
@@ -94,18 +95,6 @@ vi.mock('firebase/firestore', async importOriginal => {
   };
 });
 
-vi.mock('@/services/utils/errorService', () => ({
-  // Mock getUserFriendlyErrorMessage to return a simple string
-  getUserFriendlyErrorMessage: (_err: unknown) => 'Error simulado',
-}));
-
-vi.mock('@/services/admin/auditService', () => ({
-  logPatientAdmission: vi.fn(),
-  logPatientDischarge: vi.fn(),
-  logEvent: vi.fn(),
-  logDebouncedEvent: vi.fn(),
-}));
-
 // ============================================================================
 // TEST SETUP w/ REAL LOGIC
 // ============================================================================
@@ -143,6 +132,7 @@ describe('Critical Integration Paths', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(errorServiceModule, 'getUserFriendlyErrorMessage').mockReturnValue('Error simulado');
     localStorage.clear();
 
     // Initialize State
@@ -163,6 +153,10 @@ describe('Critical Integration Paths', () => {
     vi.mocked(mockDailyRecordRepositoryPort.initializeDay).mockImplementation(
       async () => currentRecord
     );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('FLOW 1: Patient Admission (Ingreso)', async () => {

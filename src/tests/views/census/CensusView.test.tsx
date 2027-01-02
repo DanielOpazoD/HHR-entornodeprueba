@@ -5,12 +5,20 @@ import React from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import {
+  createAuthWrapper,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import {
   CensusTestHarness,
   createCensusTestDailyRecordValue,
   createCensusTestUIValue,
 } from '@/tests/support/censusTestHarness';
 
+vi.unmock('@/context/AuthContext');
+
 const ui = createCensusTestUIValue();
+let auth = createTestAuthValue();
 // The view model is stubbed below, so the day itself only supplies its sync state.
 let dailyRecord = createCensusTestDailyRecordValue();
 const setDailyRecordSync = (
@@ -21,27 +29,20 @@ const setDailyRecordSync = (
 };
 const render = (element: React.ReactElement) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return rtlRender(element, {
-    // Read on every render, so a rerender after `setDailyRecordSync` sees the new state.
-    wrapper: ({ children }) => (
+  const wrapper = createAuthWrapper(
+    () => auth,
+    ({ children }) => (
       <CensusTestHarness queryClient={client} ui={ui} dailyRecord={dailyRecord}>
         {children}
       </CensusTestHarness>
-    ),
-  });
+    )
+  );
+  return rtlRender(element, { wrapper });
 };
 import { CensusView } from '@/features/census/components/CensusView';
 import { useCensusViewModel } from '@/features/census/hooks/useCensusViewModel';
 import { BedType } from '@/types/domain/beds';
 import type { BedDefinition } from '@/types/domain/beds';
-
-const { mockUseAuth } = vi.hoisted(() => ({
-  mockUseAuth: vi.fn(),
-}));
-
-vi.mock('@/context', () => ({
-  useAuth: () => mockUseAuth(),
-}));
 
 vi.mock('@/features/census/hooks/useCensusViewModel', () => ({
   useCensusViewModel: vi.fn(),
@@ -116,8 +117,11 @@ describe('CensusView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
-    mockUseAuth.mockReturnValue({
-      sessionState: { status: 'authorized', user: { uid: 'user-1' } },
+    const user = createTestAuthUser({ uid: 'user-1' });
+    auth = createTestAuthValue({
+      sessionState: { status: 'authorized', user },
+      currentUser: user,
+      authorizedUser: user,
       isLoading: false,
       isAuthenticated: true,
       isFirebaseConnected: true,
@@ -151,8 +155,11 @@ describe('CensusView', () => {
 
   it('keeps waiting silently while remote sync is still bootstrapping for an authenticated session', async () => {
     vi.useFakeTimers();
-    mockUseAuth.mockReturnValue({
-      sessionState: { status: 'authorized', user: { uid: 'user-1' } },
+    const user = createTestAuthUser({ uid: 'user-1' });
+    auth = createTestAuthValue({
+      sessionState: { status: 'authorized', user },
+      currentUser: user,
+      authorizedUser: user,
       isLoading: false,
       isAuthenticated: true,
       isFirebaseConnected: false,

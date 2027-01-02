@@ -1,6 +1,7 @@
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import * as discovery from '@/services/staff/eloisaStaffDiscovery';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as eloisaStaffRegistry from '@/services/staff/eloisaStaffRegistry';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ pages: vi.fn(), save: vi.fn(), local: vi.fn() }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
@@ -11,14 +12,10 @@ vi.mock('firebase/firestore', () => ({
   startAfter: vi.fn(),
   getDocsFromServer: mocks.pages,
 }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { ready: Promise.resolve(), getDb: vi.fn() },
-}));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   visitLocalRecords: async (visit: (record: unknown) => void) =>
     Object.values(await mocks.local()).forEach(visit),
 }));
-vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ saveDiscoveredStaff: mocks.save }));
 import { recoverCensusStaff } from '@/features/census/services/recoverCensusStaff';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
@@ -35,6 +32,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.local.mockResolvedValue({ old: { date: '2020-01-01', tensDayShift: ['Berta Historica'] } });
   mocks.save.mockResolvedValue([]);
+  vi.spyOn(eloisaStaffRegistry, 'saveDiscoveredStaff').mockImplementation(mocks.save);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 describe('historical census recovery', () => {
   it('paginates the server, includes local past records and publishes once after a complete read', async () => {

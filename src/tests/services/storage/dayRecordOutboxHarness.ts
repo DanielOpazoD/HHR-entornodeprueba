@@ -2,10 +2,12 @@
  * Synthetic end-to-end harness: the real write service, queue engine, transport and server
  * handler (day tasks publish through it). Only Firestore, Functions and the network state are faked.
  */
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
+import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { processSyncQueue } from '@/services/storage/sync';
 
 type Doc = Record<string, unknown>;
@@ -59,44 +61,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: () => ({}),
 }));
-vi.mock(
-  '@/services/storage/firestore/dailyRecordAuthorityCallableClient',
-  async importOriginal => ({
-    ...(await importOriginal<object>()),
-    saveDailyRecordWithClinicalAuthorityCallable: async (payload: unknown) => {
-      const { createAdminMock, createDailyRecordWriteAuthorityFunctions, makeContext } =
-        await import('@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support');
-      const { admin } = createAdminMock({ remoteData: clone(h.remote) as unknown as Doc });
-      const response = await createDailyRecordWriteAuthorityFunctions({
-        firestore: admin.firestore(),
-        Timestamp: admin.firestore.Timestamp,
-        resolveRoleForEmail: async () => 'admin',
-      })
-        .saveDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...makeContext() })
-        .catch(async (error: unknown) => {
-          const { normalizeDailyRecordAuthorityError } =
-            await importOriginal<
-              typeof import('@/services/storage/firestore/dailyRecordAuthorityCallableClient')
-            >();
-          throw normalizeDailyRecordAuthorityError(error);
-        });
-      const { reconstructAuthorityFullSaveResponse } =
-        await import('@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor');
-      const hydrated = reconstructAuthorityFullSaveResponse(
-        response,
-        (payload as { record?: DailyRecord }).record
-      );
-      h.remote = clone(hydrated.recordState?.record as DailyRecord);
-      return response;
-    },
-  })
-);
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: async () => ({}),
-    getRegionalFunctions: async () => ({}),
-  },
-}));
 vi.mock('firebase/functions', () => ({
   httpsCallable: (_functions: unknown, name: string) => async () => {
     throw new Error(`Synthetic harness: unexpected callable ${name}`);
@@ -106,13 +70,54 @@ vi.mock('@/services/utils/networkUtils', async importOriginal => ({
   ...(await importOriginal<object>()),
   withRetry: (operation: () => unknown) => operation(),
 }));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<object>()),
-  isFirestoreEnabled: vi.fn(() => !h.offline),
-  getFirestoreSyncState: vi.fn(() =>
-    h.offline ? { mode: 'local_only', reason: 'offline' } : { mode: 'enabled', reason: 'ready' }
-  ),
-}));
+
+let offlineState = false;
+Object.defineProperty(h, 'offline', {
+  enumerable: true,
+  configurable: true,
+  get: () => offlineState,
+  set: (value: boolean) => {
+    offlineState = value;
+    setFirestoreSyncState(
+      value ? { mode: 'local_only', reason: 'offline' } : { mode: 'enabled', reason: 'ready' }
+    );
+  },
+});
+
+const runHarnessAuthoritySave: (typeof authorityClient)['saveDailyRecordWithClinicalAuthorityCallable'] =
+  async payload => {
+    const { createAdminMock, createDailyRecordWriteAuthorityFunctions, makeContext } =
+      await import('@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support');
+    const { admin } = createAdminMock({ remoteData: clone(h.remote) as unknown as Doc });
+    const response = await createDailyRecordWriteAuthorityFunctions({
+      firestore: admin.firestore(),
+      Timestamp: admin.firestore.Timestamp,
+      resolveRoleForEmail: async () => 'admin',
+    })
+      .saveDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...makeContext() })
+      .catch((error: unknown) => {
+        throw authorityClient.normalizeDailyRecordAuthorityError(error);
+      });
+    const { reconstructAuthorityFullSaveResponse } =
+      await import('@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor');
+    const hydrated = reconstructAuthorityFullSaveResponse(
+      response,
+      (payload as { record?: DailyRecord }).record
+    );
+    h.remote = clone(hydrated.recordState?.record as DailyRecord);
+    return response;
+  };
+
+beforeEach(() => {
+  vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+    runHarnessAuthoritySave
+  );
+});
+
+afterEach(() => {
+  h.offline = false;
+  vi.restoreAllMocks();
+});
 
 export const T0 = '2026-10-24T10:00:00.000Z';
 export const patient = (bedId: string, name: string, extra: Partial<PatientData> = {}) =>

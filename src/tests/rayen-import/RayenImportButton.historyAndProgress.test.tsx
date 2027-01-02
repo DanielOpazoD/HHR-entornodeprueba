@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
+import {
+  mocks,
+  resetRayenButton,
+  renderRayenButton as render,
+} from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
 const recovery = vi.hoisted(() => ({ load: vi.fn(), render: vi.fn(() => null) }));

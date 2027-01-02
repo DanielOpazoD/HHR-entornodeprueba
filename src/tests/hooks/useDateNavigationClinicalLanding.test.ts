@@ -1,23 +1,19 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const resolveCurrentClinicalDay = vi.fn(() => '2026-06-28');
-vi.mock('@/utils/clinicalDayUtils', () => ({
-  resolveCurrentClinicalDay: () => resolveCurrentClinicalDay(),
-}));
-
 import { resolveOpeningCensusDay } from '@/app-shell/bootstrap/openingCensusDay';
 import { useDateNavigation } from '@/hooks/useDateNavigation';
 
 describe('useDateNavigation — clinical-day landing', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/');
-    resolveCurrentClinicalDay.mockReturnValue('2026-06-28');
+    vi.useFakeTimers();
+    // 2026-06-29 11:00Z = 05:00 in Rapa Nui (calendar day 2026-06-29, clinical day 2026-06-28).
+    vi.setSystemTime(new Date('2026-06-29T11:00:00Z'));
   });
 
   afterEach(() => {
-    resolveCurrentClinicalDay.mockReset();
+    vi.useRealTimers();
   });
 
   it('lands on the clinical day by default (not the raw calendar date)', () => {

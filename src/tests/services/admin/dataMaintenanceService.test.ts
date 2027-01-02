@@ -9,7 +9,6 @@ const {
   mockGetRecordForDate,
   mockAdmitRemoteDailyRecords,
   mockGetRemoteRecordsRange,
-  mockLogAuditEvent,
   mockSaveAs,
   mockRepositorySave,
 } = vi.hoisted(() => ({
@@ -17,11 +16,11 @@ const {
   mockGetRecordForDate: vi.fn(),
   mockAdmitRemoteDailyRecords: vi.fn(),
   mockGetRemoteRecordsRange: vi.fn(),
-  mockLogAuditEvent: vi.fn(),
   mockSaveAs: vi.fn(),
   mockRepositorySave: vi.fn(),
 }));
 
+import { logAuditEvent } from '@/services/admin/auditService';
 import {
   exportMonthRecordsWithOutcome,
   exportYearToDateRecordsWithOutcome,
@@ -45,9 +44,6 @@ vi.mock('@/services/storage/firestore', () => ({
   getRecordsRangeFromFirestore: mockGetRemoteRecordsRange,
 }));
 
-vi.mock('@/services/admin/auditService', () => ({
-  logAuditEvent: mockLogAuditEvent,
-}));
 let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   auditEmailSpy = vi
@@ -131,7 +127,7 @@ describe('dataMaintenanceService', () => {
     expect(mockAdmitRemoteDailyRecords).toHaveBeenCalledTimes(1);
     expect(mockSaveAs).toHaveBeenCalledTimes(1);
     expect(mockSaveAs.mock.calls[0]?.[1]).toContain('Respaldo HHR 2026 hasta Marzo_03.json');
-    expect(mockLogAuditEvent).toHaveBeenCalledWith(
+    expect(vi.mocked(logAuditEvent)).toHaveBeenCalledWith(
       'admin@hanga.roa',
       'DATA_EXPORTED',
       'dailyRecord',
@@ -260,7 +256,7 @@ describe('dataMaintenanceService', () => {
       undefined,
       { authoringSession: captureAuthoringSession(), writeOrigin: 'backup_restore' }
     );
-    expect(mockLogAuditEvent).toHaveBeenCalledWith(
+    expect(vi.mocked(logAuditEvent)).toHaveBeenCalledWith(
       'admin@hanga.roa',
       'DATA_IMPORTED',
       'dailyRecord',

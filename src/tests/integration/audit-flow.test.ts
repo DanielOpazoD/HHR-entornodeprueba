@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { User } from 'firebase/auth';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
@@ -8,6 +8,7 @@ vi.unmock('../../services/admin/auditService');
 import { setDoc } from 'firebase/firestore';
 import { logThrottledViewEvent } from '@/services/admin/auditService';
 import { defaultAuditPort } from '@/application/ports/auditPort';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { auth } from '@/services/firebase-runtime/firebaseConfig';
 
 // Mock Firestore
@@ -46,17 +47,6 @@ const mockAuditState = {
   uid: 'doctor-123',
 };
 
-vi.mock('../../services/admin/utils/auditUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/admin/utils/auditUtils')>()),
-  getCurrentUserEmail: vi.fn(() => mockAuditState.email),
-  getCurrentUserUid: vi.fn(() => mockAuditState.uid),
-  getCurrentAuditSession: vi.fn(() => ({
-    uid: mockAuditState.uid,
-    email: mockAuditState.email,
-    displayName: 'Doctor Account',
-  })),
-}));
-
 // Mock current user
 const mockAuth = vi.mocked(auth);
 const authState = mockAuth as typeof auth & { currentUser: User | null };
@@ -64,6 +54,7 @@ const authState = mockAuth as typeof auth & { currentUser: User | null };
 describe('Audit Flow Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     mockGetAuditLogs.mockResolvedValue([]);
 
     // Mock default user
@@ -73,6 +64,18 @@ describe('Audit Flow Integration', () => {
       email: 'doctor@hospital.cl',
       uid: 'doctor-123',
     } as User;
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(
+      () =>
+        ({
+          uid: mockAuditState.uid,
+          email: mockAuditState.email,
+          displayName: 'Doctor Account',
+        }) as User
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('should log patient admission to Firestore only, with the masked and full document', async () => {

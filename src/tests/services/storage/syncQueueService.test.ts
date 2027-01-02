@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { logError } from '@/services/utils/errorService';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import * as errorServiceModule from '@/services/utils/errorService';
+import { spyAuthorityCallableWithSetDoc } from './singleAttemptFirestoreTransactionMock';
 
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -9,9 +11,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     await import('./singleAttemptFirestoreTransactionMock');
   return { ...actual, ...createSingleAttemptFirestoreMock() };
 });
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (await import('./singleAttemptFirestoreTransactionMock')).createAuthorityCallableMock()
-);
 
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
   const actual =
@@ -20,14 +19,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
     ...actual,
     getRecordDocRef: vi.fn(() => ({ id: 'sync-test-doc-ref' })),
     sanitizeForFirestore: vi.fn(value => value),
-  };
-});
-
-vi.mock('@/services/utils/errorService', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/utils/errorService')>();
-  return {
-    ...actual,
-    logError: vi.fn(),
   };
 });
 
@@ -55,11 +46,15 @@ describe('storage/sync public entrypoint', () => {
     activeExtraBeds: [],
   });
 
+  let logErrorSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(async () => {
     // These setDoc fixtures intentionally exercise the legacy transport lane.
     await hospitalDB.syncQueue.clear();
     resetSyncMutationIdentityForTests();
     vi.clearAllMocks();
+    spyAuthorityCallableWithSetDoc(authorityClient);
+    logErrorSpy = vi.spyOn(errorServiceModule, 'logError').mockImplementation(() => {});
     vi.mocked(getDoc).mockResolvedValue({
       exists: () => false,
       data: () => undefined,
@@ -456,7 +451,7 @@ describe('storage/sync public entrypoint', () => {
     expect(pendingTasks[0].status).toBe('PENDING');
     expect(pendingTasks[0].retryCount).toBe(25);
     expect(pendingTasks[0].nextAttemptAt).toBe(now + 30_000);
-    expect(vi.mocked(logError)).not.toHaveBeenCalled();
+    expect(logErrorSpy).not.toHaveBeenCalled();
 
     // Link recovers -> publishes cleanly without manual intervention
     vi.mocked(setDoc).mockResolvedValue(undefined);
@@ -497,7 +492,7 @@ describe('storage/sync public entrypoint', () => {
     expect(tasks).toHaveLength(1);
     expect(tasks[0].status).toBe('FAILED');
     expect(tasks[0].retryCount).toBe(5);
-    expect(vi.mocked(logError)).toHaveBeenCalledWith(
+    expect(logErrorSpy).toHaveBeenCalledWith(
       'Sync task permanently failed',
       undefined,
       expect.objectContaining({
@@ -536,4 +531,7 @@ describe('storage/sync public entrypoint', () => {
   });
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useRayenImportMode } from '@/features/rayen-import/hooks/useRayenImportMode';
+import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import {
   admitSyntheticSession,
   clearSyntheticSession,
@@ -18,18 +19,20 @@ vi.mock('firebase/firestore', async original => ({
   }),
 }));
 vi.mock('@/services/storage/firestore', () => ({ ensureFirestoreRuntimeReady: async () => {} }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: {
-    getDb: () => ({ app: { options: { projectId: 'demo-hhr' } } }),
-  },
-}));
 vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: async () => ({ Authorization: 'Bearer synthetic-reader-a' }),
 }));
 
+beforeEach(() => {
+  vi.spyOn(defaultFirestoreServiceRuntime, 'getDb').mockReturnValue({
+    app: { options: { projectId: 'demo-hhr' } },
+  } as never);
+});
+
 afterEach(() => {
   clearSyntheticSession();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // The listener reports the policy missing, so the hook confirms it with a REST read only while

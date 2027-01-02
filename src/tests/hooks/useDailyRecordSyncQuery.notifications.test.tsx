@@ -19,11 +19,10 @@ vi.mock('firebase/functions', () => ({
     });
   },
 }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getFunctions: async () => ({}) },
-}));
 vi.mock('firebase/firestore', async importOriginal => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
+  collection: vi.fn(() => ({ id: 'mock-collection' })),
+  doc: vi.fn(() => ({ id: 'synthetic-doc' })),
   getDoc: async () => ({
     exists: () => true,
     data: () => ({
@@ -36,10 +35,6 @@ vi.mock('firebase/firestore', async importOriginal => ({
       },
     }),
   }),
-}));
-vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreShared')>()),
-  getRecordDocRef: () => ({}),
 }));
 
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({

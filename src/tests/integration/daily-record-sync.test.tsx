@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
+import * as errorServiceModule from '@/services/utils/errorService';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createUnconfirmedDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 /**
@@ -61,9 +62,11 @@ beforeEach(() => {
     .mockImplementation(
       mockDispatch as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally
     );
+  vi.spyOn(errorServiceModule, 'getUserFriendlyErrorMessage').mockReturnValue('Friendly Error');
 });
 afterEach(() => {
   telemetryExternalSpy?.mockRestore();
+  vi.restoreAllMocks();
 });
 
 /** The summary the tab would send now: one per action, with its count and unfinished count. */
@@ -75,11 +78,6 @@ const timingsOf = (operation: string) => {
     .filter(event => event.operation === operation)
     .map(({ context }) => ({ count: context?.count, degradedCount: context?.degradedCount }));
 };
-
-// Mock Utils
-vi.mock('../../services/utils/errorService', () => ({
-  getUserFriendlyErrorMessage: vi.fn(_err => 'Friendly Error'),
-}));
 
 // ============================================================================
 // Helper Data

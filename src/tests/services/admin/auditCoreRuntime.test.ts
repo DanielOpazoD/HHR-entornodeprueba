@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@/services/admin/auditService');
 
+import { auditCoreLogger } from '@/services/admin/adminLoggers';
+import * as auditUtils from '@/services/admin/utils/auditUtils';
 import { createAuditCoreService } from '@/services/admin/auditService';
 import {
   enqueueAuditConnectionEntry,
@@ -13,29 +15,19 @@ import { AUDIT_CONNECTION_STORAGE_KEY } from '@/services/admin/auditSession/audi
 import { buildAuditConnectionEntry } from '@/services/admin/auditSession/auditConnectionEntries';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
-const loggerMocks = vi.hoisted(() => ({
+const loggerMocks = {
   error: vi.fn(),
   warn: vi.fn(),
-}));
+};
 
 const DOCTOR = { uid: 'doctor-123', email: 'doctor@hospital.cl', displayName: 'Doctor Account' };
 
-const auditUtilsMocks = vi.hoisted(() => ({
+const auditUtilsMocks = {
   getCurrentUserEmail: vi.fn(() => 'doctor@hospital.cl'),
   getCurrentUserUid: vi.fn<() => string | undefined>(() => 'doctor-123'),
   getCurrentAuditSession:
     vi.fn<() => { uid: string; email?: string; displayName?: string } | null>(),
-}));
-
-vi.mock('@/services/admin/adminLoggers', () => ({
-  auditCoreLogger: loggerMocks,
-}));
-
-// The session helpers are mocked; matching an actor to the session stays real.
-vi.mock('@/services/admin/utils/auditUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/admin/utils/auditUtils')>()),
-  ...auditUtilsMocks,
-}));
+};
 
 const memoryStorage = (): AuditConnectionOutboxStorage => {
   const values = new Map<string, string>();
@@ -87,8 +79,23 @@ describe('auditCore runtime injection', () => {
     storage = memoryStorage();
     auditUtilsMocks.getCurrentUserUid.mockReturnValue('doctor-123');
     auditUtilsMocks.getCurrentAuditSession.mockReturnValue(DOCTOR);
+    vi.spyOn(auditCoreLogger, 'error').mockImplementation(loggerMocks.error);
+    vi.spyOn(auditCoreLogger, 'warn').mockImplementation(loggerMocks.warn);
+    vi.spyOn(auditUtils, 'getCurrentUserEmail').mockImplementation(() =>
+      auditUtilsMocks.getCurrentUserEmail()
+    );
+    vi.spyOn(auditUtils, 'getCurrentUserUid').mockImplementation(() =>
+      auditUtilsMocks.getCurrentUserUid()
+    );
+    vi.spyOn(auditUtils, 'getCurrentAuditSession').mockImplementation(() =>
+      auditUtilsMocks.getCurrentAuditSession()
+    );
     saveAuditLog.mockResolvedValue(undefined);
     setDoc.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('writes compact v2 events stamped with the open connection and the device', async () => {

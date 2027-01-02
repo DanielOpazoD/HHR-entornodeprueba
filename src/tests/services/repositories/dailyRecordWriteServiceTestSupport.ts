@@ -1,8 +1,16 @@
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import type {
   LocalRecordAdmissionCandidate,
   LocalRecordBase,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
+import * as recordInvariants from '@/utils/recordInvariants';
+import * as validationHelper from '@/services/repositories/helpers/validationHelper';
+import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
+import * as repositoryAuditPort from '@/services/repositories/ports/repositoryAuditPort';
+import {
+  dailyRecordWriteLogger,
+  dailyRecordWriteSupportLogger,
+} from '@/services/repositories/repositoryLoggers';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const { mockGetRecordFromIndexedDB, dailyRecordWriteLoggerWarn } = vi.hoisted(() => ({
@@ -71,37 +79,34 @@ vi.mock('@/services/storage/sync', () => ({
   renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
+let supportSpies: Array<ReturnType<typeof vi.spyOn>> = [];
 
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
+beforeEach(() => {
+  supportSpies = [
+    vi
+      .spyOn(recordInvariants, 'normalizeDailyRecordInvariants')
+      .mockImplementation(record => ({ record, patches: {} })),
+    vi
+      .spyOn(validationHelper, 'validateAndSalvageRecord')
+      .mockImplementation((record: DailyRecord) => record),
+    vi.spyOn(PatientMasterRepository, 'batchSyncMasterEntries').mockResolvedValue(undefined),
+    vi.spyOn(repositoryAuditPort, 'logRepositoryConflictAutoMerged').mockResolvedValue(undefined),
+    vi
+      .spyOn(dailyRecordWriteLogger, 'warn')
+      .mockImplementation((...args: unknown[]) => dailyRecordWriteLoggerWarn(...args)),
+    vi.spyOn(dailyRecordWriteLogger, 'error').mockImplementation(() => {}),
+    vi.spyOn(dailyRecordWriteLogger, 'info').mockImplementation(() => {}),
+    vi.spyOn(dailyRecordWriteLogger, 'debug').mockImplementation(() => {}),
+    vi.spyOn(dailyRecordWriteSupportLogger, 'warn').mockImplementation(() => {}),
+    vi.spyOn(dailyRecordWriteSupportLogger, 'error').mockImplementation(() => {}),
+    vi.spyOn(dailyRecordWriteSupportLogger, 'info').mockImplementation(() => {}),
+    vi.spyOn(dailyRecordWriteSupportLogger, 'debug').mockImplementation(() => {}),
+  ];
+});
 
-vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: {
-    batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock('@/services/repositories/repositoryLoggers', () => ({
-  dailyRecordWriteLogger: {
-    warn: (...args: unknown[]) => dailyRecordWriteLoggerWarn(...args),
-    error: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-  dailyRecordWriteSupportLogger: {
-    warn: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
+afterEach(() => {
+  for (const spy of supportSpies) spy.mockRestore();
+  supportSpies = [];
+});
 
 export { dailyRecordWriteLoggerWarn };

@@ -3,29 +3,23 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context/AuthContext';
 import { useClinicalChecklistBridge } from '@/app-shell/runtime/useClinicalChecklistBridge';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 
 const checklistMock = vi.hoisted(() => vi.fn());
-const currentUserMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/clinical-library/services/checklistService', () => ({
   clinicalChecklist: checklistMock,
 }));
 
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: Promise.resolve(),
-    getCurrentUser: () => currentUserMock(),
-  },
-}));
-
 describe('useClinicalChecklistBridge', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     document.documentElement.removeAttribute('data-hhr-checklists-ready');
   });
 
   it('expone data-hhr-checklists-ready, responde solicitudes válidas y rechaza uid distinto', async () => {
-    currentUserMock.mockReturnValue({ uid: 'uid-1' });
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({ uid: 'uid-1' } as never);
     checklistMock.mockResolvedValue({
       templates: [{ id: 't1', title: 'Pauta', version: 1, fields: [] }],
     });

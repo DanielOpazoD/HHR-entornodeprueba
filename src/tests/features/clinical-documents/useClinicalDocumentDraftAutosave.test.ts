@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
 import { act } from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 import { serializeClinicalDocument } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import { useClinicalDocumentDraftAutosave } from '@/features/clinical-documents/hooks/useClinicalDocumentDraftAutosave';
+import * as criticalClinicalActionRecorder from '@/services/observability/criticalClinicalActionRecorder';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
 const executePersistClinicalDocumentEditorDraft = vi.fn();
 const auditContextMocks = vi.hoisted(() => ({
@@ -19,15 +20,10 @@ vi.mock('@/features/clinical-documents/use-cases/clinicalDocumentEditorUseCases'
     executePersistClinicalDocumentEditorDraft(...args),
 }));
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({
-    logClinicalDocumentEdited: auditContextMocks.logClinicalDocumentEdited,
-  }),
-}));
-
-vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
-  recordCriticalClinicalAction: auditContextMocks.recordCriticalClinicalAction,
-}));
+vi.unmock('@/context/AuditContext');
+const renderHook = createAuditRenderHook(
+  createTestAuditValue({ logClinicalDocumentEdited: auditContextMocks.logClinicalDocumentEdited })
+);
 
 const buildDraft = (content: string): ClinicalDocumentRecord => {
   const draft = createClinicalDocumentDraft({
@@ -82,10 +78,14 @@ describe('useClinicalDocumentDraftAutosave', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    vi.spyOn(criticalClinicalActionRecorder, 'recordCriticalClinicalAction').mockImplementation(
+      auditContextMocks.recordCriticalClinicalAction
+    );
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('ignores stale autosave responses when a newer save is already in flight', async () => {

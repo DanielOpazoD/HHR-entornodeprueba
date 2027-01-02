@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { CensusEmailPreSendModal } from '@/features/census/components/CensusEmailPreSendModal';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 const mocks = vi.hoisted(() => ({
   record: null as DailyRecord | null,
@@ -14,19 +17,26 @@ const mocks = vi.hoisted(() => ({
   addDischarge: vi.fn(),
 }));
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.record,
-  useDailyRecordPersistenceActions: () => ({
-    patchRecord: mocks.patchRecord,
-    saveAndUpdate: mocks.saveAndUpdate,
-  }),
-}));
+const DailyRecordWrapper = ({ children }: { children: React.ReactNode }) => (
+  <DailyRecordProvider
+    value={createCensusTestDailyRecordValue({
+      record: mocks.record,
+      overrides: {
+        patchRecord: mocks.patchRecord,
+        saveAndUpdate: mocks.saveAndUpdate,
+      },
+    })}
+  >
+    {children}
+  </DailyRecordProvider>
+);
 
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(
   createTestAuthValue({
     currentUser: { uid: 'doc-1', displayName: 'Dr. Prueba', email: 'doc@hospital.cl' },
-  })
+  }),
+  DailyRecordWrapper
 );
 
 vi.mock('@/features/census/hooks/useCMA', () => ({

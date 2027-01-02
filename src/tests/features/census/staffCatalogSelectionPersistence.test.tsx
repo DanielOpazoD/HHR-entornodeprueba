@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { updatePartial } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { StaffProvider } from '@/context/StaffProvider';
+import * as useEloisaStaffModule from '@/hooks/useEloisaStaff';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { useShiftStaffManagement } from '@/features/census/hooks/useShiftStaffManagement';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
@@ -23,7 +24,6 @@ vi.mock('@/services/storage/firestore', () => ({
 }));
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(createTestAuthValue({ remoteSyncStatus: 'local_only' }));
-vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => [] }));
 const date = '2026-11-11';
 const record: DailyRecord = {
   date,
@@ -81,6 +81,7 @@ const revealNames = () => {
 describe('catalog selection reaches durable daily staffing', () => {
   beforeEach(async () => {
     pendingWrite = undefined;
+    vi.spyOn(useEloisaStaffModule, 'useEloisaStaff').mockReturnValue([]);
     setFirestoreEnabled(true);
     boundary.read.mockReset().mockRejectedValue(new Error('Synthetic unavailable'));
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });

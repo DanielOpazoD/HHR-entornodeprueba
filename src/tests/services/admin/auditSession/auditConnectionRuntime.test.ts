@@ -4,7 +4,7 @@ import {
   flushAuditConnectionOutbox,
   writeAuditConnectionEntry,
 } from '@/services/admin/auditService';
-import { getCurrentUserUid } from '@/services/admin/utils/auditUtils';
+import * as auditUtils from '@/services/admin/utils/auditUtils';
 import { registerPendingAuditFlush } from '@/services/admin/auditPendingEvents';
 import { buildAuditConnectionEntry } from '@/services/admin/auditSession/auditConnectionEntries';
 import {
@@ -19,24 +19,23 @@ import {
 // The setup file replaces the runtime for every other test; this file exercises the real one.
 vi.unmock('@/services/admin/auditSession/auditConnectionRuntime');
 
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserUid: vi.fn(() => 'uid-nurse'),
-}));
-
 const NURSE = { uid: 'uid-nurse', email: 'enfermera@hospital.test', name: 'Enfermera Uno' };
 
 const loadRuntime = () => import('@/services/admin/auditSession/auditConnectionRuntime');
 
 describe('audit connection runtime', () => {
+  let getCurrentUserUidSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(getCurrentUserUid).mockReturnValue('uid-nurse');
+    getCurrentUserUidSpy = vi.spyOn(auditUtils, 'getCurrentUserUid').mockReturnValue('uid-nurse');
     vi.mocked(flushAuditConnectionOutbox).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('opens the connection immediately without external IP lookup and delivers its start', async () => {
@@ -53,7 +52,7 @@ describe('audit connection runtime', () => {
   });
 
   it('opens nothing when the person already signed out', async () => {
-    vi.mocked(getCurrentUserUid).mockReturnValue(undefined);
+    getCurrentUserUidSpy.mockReturnValue(undefined);
     const runtime = await loadRuntime();
     await runtime.beginCurrentAuditConnection(NURSE);
 

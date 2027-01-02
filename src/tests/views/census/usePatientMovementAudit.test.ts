@@ -1,26 +1,24 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
 import { usePatientMovementAudit } from '@/features/census/hooks/usePatientMovementAudit';
-import { useAuditContext } from '@/context/AuditContext';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: vi.fn(),
-}));
+vi.unmock('@/context/AuditContext');
 
 describe('usePatientMovementAudit', () => {
   const mockLogEvent = vi.fn();
   const mockLogPatientDischarge = vi.fn();
   const mockLogPatientTransfer = vi.fn();
+  const auditValue = createTestAuditValue({
+    logEvent: mockLogEvent,
+    logPatientDischarge: mockLogPatientDischarge,
+    logPatientTransfer: mockLogPatientTransfer,
+    userId: 'auditor@hospital.cl',
+  });
+  const renderHook = createAuditRenderHook(auditValue);
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useAuditContext).mockReturnValue({
-      logEvent: mockLogEvent,
-      logPatientDischarge: mockLogPatientDischarge,
-      logPatientTransfer: mockLogPatientTransfer,
-      userId: 'auditor@hospital.cl',
-    } as unknown as ReturnType<typeof useAuditContext>);
   });
 
   it('logs all discharge audit entries', () => {

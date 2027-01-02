@@ -4,20 +4,14 @@ const render = createAuthRender(createTestAuthValue({ role: 'viewer' }));
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalErrorLogsView } from '@/features/admin/components/LocalErrorLogsView';
-import {
-  clearErrorLogs,
-  getErrorLogs,
-} from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
-vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
-  clearErrorLogs: vi.fn(),
-  getErrorLogs: vi.fn(),
-  saveErrorLog: vi.fn(),
-}));
+let getErrorLogsSpy: ReturnType<typeof vi.spyOn>;
+let clearErrorLogsSpy: ReturnType<typeof vi.spyOn>;
 
 const buildLog = (overrides: Partial<ErrorLog> = {}): ErrorLog => ({
   id: 'err-1',
@@ -50,11 +44,11 @@ const startRefreshAndClear = async () => {
   const olderRead = deferred<ErrorLog[]>();
   const clear = deferred<void>();
   const newerRead = deferred<ErrorLog[]>();
-  vi.mocked(getErrorLogs)
+  getErrorLogsSpy
     .mockResolvedValueOnce([buildLog()])
     .mockReturnValueOnce(olderRead.promise)
     .mockReturnValueOnce(newerRead.promise);
-  vi.mocked(clearErrorLogs).mockReturnValueOnce(clear.promise);
+  clearErrorLogsSpy.mockReturnValueOnce(clear.promise);
   render(<LocalErrorLogsView />);
   await screen.findByText('Fallo al guardar respaldo local');
   await user.click(screen.getByRole('button', { name: 'Refrescar' }));
@@ -66,14 +60,23 @@ const startRefreshAndClear = async () => {
 describe('LocalErrorLogsView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getErrorLogs).mockResolvedValue([buildLog()]);
-    vi.mocked(clearErrorLogs).mockResolvedValue(undefined);
+    getErrorLogsSpy = vi
+      .spyOn(indexedDbErrorLogService, 'getErrorLogs')
+      .mockResolvedValue([buildLog()]);
+    clearErrorLogsSpy = vi
+      .spyOn(indexedDbErrorLogService, 'clearErrorLogs')
+      .mockResolvedValue(undefined);
+    vi.spyOn(indexedDbErrorLogService, 'saveErrorLog').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('drops A rendered history and delayed reads when B enters', async () => {
     act(() => setSessionGeneration('synthetic-A'));
     const delayed = deferred<ErrorLog[]>();
-    vi.mocked(getErrorLogs)
+    getErrorLogsSpy
       .mockResolvedValueOnce([buildLog()])
       .mockReturnValueOnce(delayed.promise)
       .mockResolvedValueOnce([]);
@@ -101,7 +104,7 @@ describe('LocalErrorLogsView', () => {
   });
 
   it('shows captured episode and action after more than six technical keys', async () => {
-    vi.mocked(getErrorLogs).mockResolvedValueOnce([
+    getErrorLogsSpy.mockResolvedValueOnce([
       buildLog({
         context: {
           ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`technical${i}`, i])),
@@ -124,7 +127,7 @@ describe('LocalErrorLogsView', () => {
   });
 
   it('shows a clear empty state when there are no local logs', async () => {
-    vi.mocked(getErrorLogs).mockResolvedValueOnce([]);
+    getErrorLogsSpy.mockResolvedValueOnce([]);
 
     render(<LocalErrorLogsView />);
 
@@ -135,7 +138,7 @@ describe('LocalErrorLogsView', () => {
 
   it('refreshes and clears the local log store', async () => {
     const user = userEvent.setup();
-    vi.mocked(getErrorLogs).mockResolvedValueOnce([buildLog()]).mockResolvedValueOnce([]);
+    getErrorLogsSpy.mockResolvedValueOnce([buildLog()]).mockResolvedValueOnce([]);
 
     render(<LocalErrorLogsView />);
 
@@ -143,15 +146,15 @@ describe('LocalErrorLogsView', () => {
 
     await user.click(screen.getByRole('button', { name: /Limpiar/i }));
 
-    await waitFor(() => expect(clearErrorLogs).toHaveBeenCalledTimes(1));
-    expect(getErrorLogs).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(clearErrorLogsSpy).toHaveBeenCalledTimes(1));
+    expect(getErrorLogsSpy).toHaveBeenCalledTimes(2);
     expect(
       await screen.findByText('No hay errores locales registrados para tu usuario.')
     ).toBeInTheDocument();
   });
 
   it('does not pass a failed read off as an empty history', async () => {
-    vi.mocked(getErrorLogs).mockRejectedValueOnce(new Error('Synthetic store failure'));
+    getErrorLogsSpy.mockRejectedValueOnce(new Error('Synthetic store failure'));
 
     render(<LocalErrorLogsView />);
 
@@ -167,7 +170,7 @@ describe('LocalErrorLogsView', () => {
 
   it('says so when the history could not be cleared, and keeps showing it', async () => {
     const user = userEvent.setup();
-    vi.mocked(clearErrorLogs).mockRejectedValueOnce(new Error('Synthetic store failure'));
+    clearErrorLogsSpy.mockRejectedValueOnce(new Error('Synthetic store failure'));
 
     render(<LocalErrorLogsView />);
 

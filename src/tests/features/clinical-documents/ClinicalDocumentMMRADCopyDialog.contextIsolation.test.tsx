@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as browserClipboardRuntime from '@/shared/runtime/browserClipboardRuntime';
 
 const { searchMMRADExams, writeClipboardText } = vi.hoisted(() => ({
   searchMMRADExams: vi.fn(),
   writeClipboardText: vi.fn(),
 }));
 vi.mock('@/features/radiology/services/mmradService', () => ({ searchMMRADExams }));
-vi.mock('@/shared/runtime/browserClipboardRuntime', () => ({ writeClipboardText }));
 
 import { ClinicalDocumentMMRADCopyDialog } from '@/features/clinical-documents/components/ClinicalDocumentMMRADCopyDialog';
 
@@ -42,6 +42,11 @@ describe('ClinicalDocumentMMRADCopyDialog patient context', () => {
     vi.resetAllMocks();
     searchMMRADExams.mockResolvedValue({ examenes: [] });
     writeClipboardText.mockResolvedValue(undefined);
+    vi.spyOn(browserClipboardRuntime, 'writeClipboardText').mockImplementation(writeClipboardText);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it.each(['empty', 'error'] as const)(

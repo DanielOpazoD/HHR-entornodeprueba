@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
+import * as operationalTelemetryExternalAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   recordOperationalErrorTelemetry,
   recordOperationalOutcome,
@@ -14,16 +14,21 @@ import {
 } from '@/services/observability/operationalTelemetryRecorder';
 import { buildOperationalTelemetrySummary } from '@/services/observability/operationalTelemetrySummary';
 
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: vi.fn().mockResolvedValue(false),
-}));
-
 describe('operationalTelemetryService', () => {
+  let dispatchExternalSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-diagnostics');
     setSessionGeneration('user:synthetic-diagnostics', 'user:synthetic-diagnostics');
     clearOperationalTelemetryEvents();
     vi.useRealTimers();
+    dispatchExternalSpy = vi
+      .spyOn(operationalTelemetryExternalAdapter, 'dispatchOperationalTelemetryExternally')
+      .mockResolvedValue(false);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('keeps an in-flight external event unchanged while local readers change owner', async () => {
@@ -31,14 +36,14 @@ describe('operationalTelemetryService', () => {
     const pending = new Promise<boolean>(resolve => {
       finish = resolve;
     });
-    vi.mocked(dispatchOperationalTelemetryExternally).mockReturnValueOnce(pending);
+    dispatchExternalSpy.mockReturnValueOnce(pending);
     recordOperationalTelemetry({
       category: 'sync',
       status: 'failed',
       operation: 'firestore_write',
       context: { actor: 'SYNTHETIC A' },
     });
-    const event = vi.mocked(dispatchOperationalTelemetryExternally).mock.calls.at(-1)?.[0];
+    const event = dispatchExternalSpy.mock.calls.at(-1)?.[0];
     const snapshot = structuredClone(event);
     localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-B');
     setSessionGeneration('user:synthetic-B', 'user:synthetic-B');

@@ -4,13 +4,14 @@ import { queryKeys } from '@/config/queryClient';
 import { getSessionEpoch, setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 import {
   CensusTableHiddenContext,
   useClinicalDocumentPresenceByBed,
 } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import { countClinicalDocuments } from '@/services/repositories/clinicalDocumentStore';
+import { logger } from '@/services/utils/loggerService';
 import {
   createQueryClientTestWrapper,
   alwaysRefetchDefaults,
@@ -21,14 +22,6 @@ const warnMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/services/repositories/clinicalDocumentStore', () => ({
   countClinicalDocuments: vi.fn(),
-}));
-
-vi.mock('@/services/utils/loggerService', () => ({
-  logger: {
-    child: () => ({
-      warn: warnMock,
-    }),
-  },
 }));
 
 describe('useClinicalDocumentPresenceByBed', () => {
@@ -48,7 +41,14 @@ describe('useClinicalDocumentPresenceByBed', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(logger, 'warn').mockImplementation((_context, message) => {
+      warnMock(message);
+    });
     vi.mocked(countClinicalDocuments).mockResolvedValue(0);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('does not query clinical documents when disabled', () => {

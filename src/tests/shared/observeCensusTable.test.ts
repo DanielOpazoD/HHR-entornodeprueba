@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ begin: vi.fn(() => 'visit-1'), mark: vi.fn() }));
-vi.mock('@/shared/runtime/censusStartupPerf', () => ({
-  beginCensusTableObservation: mocks.begin,
-  recordCensusTableMilestone: mocks.mark,
-}));
+import * as censusStartupPerf from '@/shared/runtime/censusStartupPerf';
 import { observeCensusTable } from '@/features/census/hooks/observeCensusTable';
+
+const mocks = {
+  mark: vi.fn() as ReturnType<typeof vi.spyOn>,
+};
 let callbacks: Map<number, FrameRequestCallback>;
 let next: number;
 const frame = () => {
@@ -26,6 +26,10 @@ function table() {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(censusStartupPerf, 'beginCensusTableObservation').mockReturnValue('visit-1');
+  mocks.mark = vi
+    .spyOn(censusStartupPerf, 'recordCensusTableMilestone')
+    .mockImplementation(() => {});
   callbacks = new Map();
   next = 0;
   vi.stubGlobal(
@@ -74,7 +78,9 @@ describe('table commit versus foreground paint opportunity', () => {
     const second = observeCensusTable('a', el);
     frame();
     frame();
-    expect(mocks.mark.mock.calls.filter(c => c[1] === 'table_paint_opportunity')).toHaveLength(1);
+    expect(
+      mocks.mark.mock.calls.filter((c: unknown[]) => c[1] === 'table_paint_opportunity')
+    ).toHaveLength(1);
     second();
   });
   it('does not claim a paint while the document is hidden', () => {

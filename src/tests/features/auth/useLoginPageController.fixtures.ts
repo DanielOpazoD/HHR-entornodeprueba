@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
+import * as authBootstrapState from '@/services/auth/authBootstrapState';
 import { createApplicationSuccess } from '@/shared/contracts/applicationOutcomeFactories';
+import * as censusStartupPerf from '@/shared/runtime/censusStartupPerf';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 
 const {
@@ -48,12 +50,6 @@ export {
   mockRecordAuthPerfEvent,
 };
 
-vi.mock('@/shared/runtime/censusStartupPerf', () => ({
-  beginAuthPerfAttempt: (...args: unknown[]) => mockBeginAuthPerfAttempt(...args),
-  receiveAuthPerfCredential: (...args: unknown[]) => mockReceiveAuthPerfCredential(...args),
-  recordAuthPerfEvent: (...args: unknown[]) => mockRecordAuthPerfEvent(...args),
-}));
-
 vi.mock('@/application/auth/authSessionUseCases', () => ({
   executeGoogleSignIn: (...args: unknown[]) => mockExecuteGoogleSignIn(...args),
   executeGoogleSignInWarmup: (...args: unknown[]) => mockExecuteGoogleSignInWarmup(...args),
@@ -66,11 +62,6 @@ vi.mock('@/services/auth/authErrorPolicy', () => ({
   resolveAuthErrorCode: (...args: unknown[]) => mockResolveAuthErrorCode(...args),
 }));
 
-vi.mock('@/services/auth/authBootstrapState', () => ({
-  isAuthBootstrapPending: (...args: unknown[]) => mockIsAuthBootstrapPending(...args),
-  clearAuthBootstrapPending: (...args: unknown[]) => mockClearAuthBootstrapPending(...args),
-}));
-
 vi.mock('@/services/auth/authSession', () => ({
   getCurrentAuthSessionState: (...args: unknown[]) => mockGetCurrentAuthSessionState(...args),
 }));
@@ -81,6 +72,21 @@ export const setupLoginPageControllerTests = () => {
     mockBeginAuthPerfAttempt.mockReset().mockReturnValue('app-attempt');
     mockReceiveAuthPerfCredential.mockReset().mockReturnValue('credential-attempt');
     mockRecordAuthPerfEvent.mockReset();
+    vi.spyOn(censusStartupPerf, 'beginAuthPerfAttempt').mockImplementation((...args) =>
+      mockBeginAuthPerfAttempt(...args)
+    );
+    vi.spyOn(censusStartupPerf, 'receiveAuthPerfCredential').mockImplementation((...args) =>
+      mockReceiveAuthPerfCredential(...args)
+    );
+    vi.spyOn(censusStartupPerf, 'recordAuthPerfEvent').mockImplementation((...args) =>
+      mockRecordAuthPerfEvent(...args)
+    );
+    vi.spyOn(authBootstrapState, 'isAuthBootstrapPending').mockImplementation((...args) =>
+      mockIsAuthBootstrapPending(...args)
+    );
+    vi.spyOn(authBootstrapState, 'clearAuthBootstrapPending').mockImplementation((...args) =>
+      mockClearAuthBootstrapPending(...args)
+    );
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-30T12:00:00.000Z'));
     window.localStorage.clear();
@@ -110,6 +116,7 @@ export const setupLoginPageControllerTests = () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     window.localStorage.clear();
     window.sessionStorage.clear();
   });

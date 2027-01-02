@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
@@ -8,6 +8,8 @@ import { useClinicalDocumentWorkspaceExportActions } from '@/features/clinical-d
 import { httpsCallable } from 'firebase/functions';
 import { generateClinicalDocumentPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfService';
 import * as browserPrintService from '@/features/clinical-documents/services/clinicalDocumentBrowserPrintService';
+import * as criticalClinicalActionRecorder from '@/services/observability/criticalClinicalActionRecorder';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
 vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
 vi.mock('@/features/clinical-documents/services/clinicalDocumentPdfService', () => ({
@@ -27,13 +29,8 @@ vi.mock('@/features/clinical-documents/services/clinicalDocumentBrowserPrintServ
   };
 });
 
-vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
-  recordCriticalClinicalAction,
-}));
-
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({ logEvent }),
-}));
+vi.unmock('@/context/AuditContext');
+const renderHook = createAuditRenderHook(createTestAuditValue({ logEvent }));
 
 const buildRecord = (): ClinicalDocumentRecord =>
   createClinicalDocumentDraft({
@@ -77,7 +74,14 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(criticalClinicalActionRecorder, 'recordCriticalClinicalAction').mockImplementation(
+      recordCriticalClinicalAction
+    );
     vi.mocked(browserPrintService.openClinicalDocumentBrowserPrintPreview).mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('warns when print preview cannot be prepared', async () => {

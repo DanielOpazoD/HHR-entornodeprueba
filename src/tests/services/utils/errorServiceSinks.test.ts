@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
@@ -8,18 +8,9 @@ import {
   externalTelemetryErrorSink,
   runErrorServiceSinks,
 } from '@/services/utils/errorServiceSinks';
-
-vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
-  saveErrorLog: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: vi.fn().mockResolvedValue(true),
-}));
-
 import { logAuditEvent } from '@/services/admin/auditService';
-import { saveErrorLog } from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
+import * as indexedDbErrorLogService from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import * as operationalTelemetryExternalAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
 
 const buildErrorLog = (severity: ErrorLog['severity'] = 'high'): ErrorLog => ({
   id: 'err-1',
@@ -32,8 +23,21 @@ const buildErrorLog = (severity: ErrorLog['severity'] = 'high'): ErrorLog => ({
 });
 
 describe('errorServiceSinks', () => {
+  let saveErrorLogSpy: ReturnType<typeof vi.spyOn>;
+  let dispatchExternalSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    saveErrorLogSpy = vi
+      .spyOn(indexedDbErrorLogService, 'saveErrorLog')
+      .mockResolvedValue(undefined);
+    dispatchExternalSpy = vi
+      .spyOn(operationalTelemetryExternalAdapter, 'dispatchOperationalTelemetryExternally')
+      .mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('sends high severity errors to external telemetry, never to the clinical audit', async () => {
@@ -42,9 +46,9 @@ describe('errorServiceSinks', () => {
     await runErrorServiceSinks(errorLog, buildDefaultErrorServiceSinks({ allowDevConsole: false }));
     await externalTelemetryErrorSink(errorLog);
 
-    expect(saveErrorLog).toHaveBeenCalledTimes(1);
+    expect(saveErrorLogSpy).toHaveBeenCalledTimes(1);
     expect(logAuditEvent).not.toHaveBeenCalled();
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledWith(
+    expect(dispatchExternalSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'sync',
         status: 'failed',
@@ -59,9 +63,9 @@ describe('errorServiceSinks', () => {
 
     await runErrorServiceSinks(errorLog, sinks);
 
-    expect(saveErrorLog).toHaveBeenCalledTimes(1);
+    expect(saveErrorLogSpy).toHaveBeenCalledTimes(1);
     expect(logAuditEvent).not.toHaveBeenCalled();
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledWith(
+    expect(dispatchExternalSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'degraded',
       })

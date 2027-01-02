@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWoundCareHistory } from '@/features/wound-care/hooks/useWoundCareHistory';
+import { logger } from '@/services/utils/loggerService';
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
@@ -11,11 +12,6 @@ import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/typ
 const { mockWoundCareHistoryLogger } = vi.hoisted(() => ({
   mockWoundCareHistoryLogger: vi.fn(),
 }));
-
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock({ error: mockWoundCareHistoryLogger });
-});
 
 const sampleActor = {
   uid: 'u-1',
@@ -63,6 +59,13 @@ const sampleConsent: WoundCareConsent = {
 describe('useWoundCareHistory', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(logger, 'error').mockImplementation((_context, message, data) => {
+      mockWoundCareHistoryLogger(message, data);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('logs fetch failures through the structured logger, sets photosError, and preserves consents', async () => {

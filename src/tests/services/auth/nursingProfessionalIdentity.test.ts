@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Auth } from 'firebase/auth';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   persistence: vi.fn(),
@@ -17,12 +19,6 @@ vi.mock('firebase/auth', () => ({
   },
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => mocks.callable }));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { ready: Promise.resolve(), auth: mocks.auth },
-}));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getFunctions: async () => ({}) },
-}));
 vi.mock('@/services/auth/authRoleLookup', () => ({
   clearRecentAuthRoleLookups: mocks.clearRoles,
   clearConfirmedAuthRole: vi.fn(),
@@ -49,6 +45,10 @@ describe('professional identity after individual authentication', () => {
       mocks.auth.currentUser = signedInUser;
       return { user: signedInUser };
     });
+    vi.spyOn(defaultAuthRuntime, 'auth', 'get').mockReturnValue(mocks.auth as unknown as Auth);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
   it('captures a valid RUT only after Firebase resolves for the current UID and persists on consumption', async () => {
     mocks.callable.mockResolvedValue({

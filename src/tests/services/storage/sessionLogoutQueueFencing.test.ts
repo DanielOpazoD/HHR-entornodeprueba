@@ -3,10 +3,9 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 /* Synthetic only: a closed session's unsent work must stop competing for the day and the queue. */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const { actor } = vi.hoisted(() => ({ actor: { uid: 'synthetic-original' } }));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: actor.uid }) },
-}));
+import type { User } from 'firebase/auth';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+const actor = { uid: 'synthetic-original' };
 import { listQuarantinedOperations } from '@/features/rayen-import/components/localSyncPresentation';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import {
@@ -88,6 +87,9 @@ const closeSession = () =>
 
 beforeEach(async () => {
   actor.uid = 'synthetic-original';
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(
+    () => ({ uid: actor.uid }) as unknown as User
+  );
   localStorage.clear();
   sessionStorage.clear();
   setSessionGeneration('synthetic-generation');

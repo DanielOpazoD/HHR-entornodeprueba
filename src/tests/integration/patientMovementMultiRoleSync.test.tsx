@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAuditContext } from '@/context/AuditContext';
 import { useCMA } from '@/features/census/hooks/useCMA';
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import { usePatientTransfers } from '@/features/census/hooks/usePatientTransfers';
 import { applyOptimisticDailyRecordPatch } from '@/hooks/controllers/dailyRecordQueryController';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: vi.fn(),
-}));
+vi.unmock('@/context/AuditContext');
+
+let auditValue = createTestAuditValue();
+const renderHook = createAuditRenderHook(() => auditValue);
 
 type ClinicalRole = 'admin' | 'nurse_hospital';
 type MovementScenario = 'cma' | 'discharge' | 'transfer';
@@ -106,11 +107,7 @@ const expectPatientMovedOnce = (
 describe('patient movement multi-role sync contract', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useAuditContext).mockReturnValue({
-      logEvent: vi.fn(),
-      logPatientDischarge: vi.fn(),
-      logPatientTransfer: vi.fn(),
-    } as unknown as ReturnType<typeof useAuditContext>);
+    auditValue = createTestAuditValue();
   });
 
   it.each([

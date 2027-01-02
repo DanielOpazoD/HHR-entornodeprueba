@@ -1,43 +1,33 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import type { StaffContextType } from '@/context/StaffContext';
 import { ClinicalInitialBlockCells } from '@/features/census/components/patient-row/ClinicalInitialBlockCells';
 import { ClinicalInitialBlockEditor } from '@/features/census/components/patient-row/ClinicalInitialBlockEditor';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 import { professionalCatalogKey } from '@/services/staff/treatingPhysicianCatalog';
+import { createStaffRender, createTestStaffValue } from '@/tests/support/staffTestContext';
 
-const mockedStaffContext = vi.hoisted(() => ({ value: {} as StaffContextType }));
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => mockedStaffContext.value,
-}));
+vi.unmock('@/context/StaffContext');
+
+let staffContextValue = createTestStaffValue();
+const render = createStaffRender(() => staffContextValue);
 
 const contextValue = (
   professionalsCatalog: ProfessionalCatalogItem[],
   setProfessionalsCatalog = vi.fn()
-): StaffContextType => ({
-  nursesList: [],
-  setNursesList: vi.fn(),
-  nursesLoading: false,
-  tensList: [],
-  setTensList: vi.fn(),
-  tensLoading: false,
-  professionalsCatalog,
-  setProfessionalsCatalog,
-  professionalsLoading: false,
-  showNurseManager: false,
-  setShowNurseManager: vi.fn(),
-  showTensManager: false,
-  setShowTensManager: vi.fn(),
-});
+) =>
+  createTestStaffValue({
+    professionalsCatalog,
+    setProfessionalsCatalog,
+  });
 
 const renderEditor = (
   catalog: ProfessionalCatalogItem[],
   patientOverrides: Partial<typeof EMPTY_PATIENT> = {}
 ) => {
   const onMultipleUpdate = vi.fn();
-  mockedStaffContext.value = contextValue(catalog);
+  staffContextValue = contextValue(catalog);
   render(
     <ClinicalInitialBlockEditor
       data={{
@@ -108,7 +98,7 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
 
   it('lets a read-only census cell disclose a full diagnosis without edit controls', () => {
     const diagnosis = 'Diagnóstico sintético que ocupa más de dos líneas en el censo';
-    mockedStaffContext.value = contextValue([]);
+    staffContextValue = contextValue([]);
     const onMultipleUpdate = vi.fn();
     render(
       <ClinicalInitialBlockEditor
@@ -341,7 +331,7 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
       rayenPractitionerId: '7947',
       source: 'rayen',
     };
-    mockedStaffContext.value = contextValue([physician], setProfessionalsCatalog);
+    staffContextValue = contextValue([physician], setProfessionalsCatalog);
     const onMultipleUpdate = vi.fn();
     render(
       <ClinicalInitialBlockEditor

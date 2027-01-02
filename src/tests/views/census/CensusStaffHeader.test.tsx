@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { CensusStaffHeader } from '@/features/census/components/CensusStaffHeader';
 import { CENSUS_TABLE_LAYER } from '@/features/census/components/censusLayers';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
+import { createStaffRender, createTestStaffValue } from '@/tests/support/staffTestContext';
 import type { BedDefinition } from '@/types/domain/beds';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
+
+vi.unmock('@/context/StaffContext');
 
 const staffModule = vi.hoisted(() => ({ loaded: false, pending: null as Promise<void> | null }));
 
@@ -36,25 +43,19 @@ vi.mock('@/features/census/components/StaffShiftDetailsModal', () => {
 });
 
 const mockedUseDailyRecordStaffActions = vi.fn();
-const mockedUseDailyRecordStaff = vi.fn();
-const mockedUseDailyRecordMovements = vi.fn();
-const mockedUseDailyRecordBeds = vi.fn();
-const mockedUseDailyRecordData = vi.fn();
-const mockedUseStaffContext = vi.fn();
+let currentRecord: DailyRecord | null = null;
+let staffValue = createTestStaffValue({ nursesList: ['Nurse A'], tensList: ['Tens A'] });
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
-  useDailyRecordBeds: () => mockedUseDailyRecordBeds(),
-  useDailyRecordStaff: () => mockedUseDailyRecordStaff(),
-  useDailyRecordMovements: () => mockedUseDailyRecordMovements(),
-}));
+const DailyRecordTestWrapper = ({ children }: { children: React.ReactNode }) => (
+  <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: currentRecord })}>
+    {children}
+  </DailyRecordProvider>
+);
+
+const render = createStaffRender(() => staffValue, DailyRecordTestWrapper);
 
 vi.mock('@/features/census/hooks/useShiftStaffManagement', () => ({
   useCensusStaffActions: () => mockedUseDailyRecordStaffActions(),
-}));
-
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => mockedUseStaffContext(),
 }));
 
 vi.mock('@/features/census/components/StaffSelector', () => ({
@@ -109,42 +110,33 @@ describe('CensusStaffHeader', () => {
       updateShiftStaff: vi.fn(),
       updateDetailedStaffing: vi.fn(),
     });
-    mockedUseDailyRecordStaff.mockReturnValue({
-      date: '2026-02-15',
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-15', {
       nursesDayShift: ['Nurse A', 'Nurse B'],
       nursesNightShift: ['Nurse C', 'Nurse D'],
       tensDayShift: ['Tens A'],
       tensNightShift: ['Tens B'],
+      discharges: [DataFactory.createMockDischarge({ id: 'd1' })],
+      transfers: [DataFactory.createMockTransfer({ id: 't1' })],
+      cma: [DataFactory.createMockCMA({ id: 'c1' }), DataFactory.createMockCMA({ id: 'c2' })],
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          patientName: 'Paciente 1',
+          admissionDate: '2026-02-15',
+          admissionTime: '10:00',
+        }),
+        R2: DataFactory.createMockPatient('R2', {
+          patientName: 'Paciente 2',
+          admissionDate: '2026-02-16',
+          admissionTime: '07:00',
+        }),
+        R3: DataFactory.createMockPatient('R3', {
+          patientName: 'Paciente 3',
+          admissionDate: '2026-02-16',
+          admissionTime: '10:00',
+        }),
+      },
     });
-    mockedUseDailyRecordMovements.mockReturnValue({
-      discharges: [{ id: 'd1' }],
-      transfers: [{ id: 't1' }],
-      cma: [{ id: 'c1' }, { id: 'c2' }],
-    });
-    mockedUseDailyRecordData.mockReturnValue({
-      record: { date: '2026-02-15' },
-      syncStatus: 'idle',
-      lastSyncTime: null,
-      stabilityRules: null,
-    });
-    mockedUseDailyRecordBeds.mockReturnValue({
-      R1: DataFactory.createMockPatient('R1', {
-        patientName: 'Paciente 1',
-        admissionDate: '2026-02-15',
-        admissionTime: '10:00',
-      }),
-      R2: DataFactory.createMockPatient('R2', {
-        patientName: 'Paciente 2',
-        admissionDate: '2026-02-16',
-        admissionTime: '07:00',
-      }),
-      R3: DataFactory.createMockPatient('R3', {
-        patientName: 'Paciente 3',
-        admissionDate: '2026-02-16',
-        admissionTime: '10:00',
-      }),
-    });
-    mockedUseStaffContext.mockReturnValue({
+    staffValue = createTestStaffValue({
       nursesList: ['Nurse A'],
       tensList: ['Tens A'],
     });
@@ -185,7 +177,7 @@ describe('CensusStaffHeader', () => {
   it('updates movement totals without rebuilding unchanged staffing selectors', () => {
     const { rerender } = render(<CensusStaffHeader stats={DataFactory.createMockStatistics()} />);
     vi.mocked(StaffSelector).mockClear();
-    mockedUseDailyRecordMovements.mockReturnValue({ transfers: [] });
+    currentRecord = { ...currentRecord!, transfers: [] };
     rerender(<CensusStaffHeader stats={DataFactory.createMockStatistics()} />);
     expect(screen.getByTestId('summary-transfers')).toHaveTextContent('0');
     expect(StaffSelector).not.toHaveBeenCalled();
@@ -214,9 +206,7 @@ describe('CensusStaffHeader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar modal' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Detalle TENS' }));
-    mockedUseDailyRecordData.mockReturnValue({ record: { date: '2026-02-16' } });
-    mockedUseDailyRecordStaff.mockReturnValue({ date: '2026-02-16' });
-    // Mocked hooks do not publish context updates; change the actual date prop too.
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-16');
     rerender(<CensusStaffHeader stats={null} selectedDate="2026-02-16" />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await act(async () => {
@@ -241,15 +231,7 @@ describe('CensusStaffHeader', () => {
   });
 
   it('passes readOnly class to selectors and hides summary when stats are null', () => {
-    mockedUseDailyRecordStaff.mockReturnValue(null);
-    mockedUseDailyRecordMovements.mockReturnValue(null);
-    mockedUseDailyRecordData.mockReturnValue({
-      record: null,
-      syncStatus: 'idle',
-      lastSyncTime: null,
-      stabilityRules: null,
-    });
-    mockedUseDailyRecordBeds.mockReturnValue(null);
+    currentRecord = null;
 
     render(<CensusStaffHeader stats={null} readOnly={true} />);
 
@@ -276,11 +258,8 @@ describe('CensusStaffHeader', () => {
       patientName: 'Paciente para entrega',
       clinicalEpisodeId: 'episode-1',
     });
-    mockedUseDailyRecordData.mockReturnValue({
-      record: { date: '2026-02-15', beds: { R1: patient } },
-      syncStatus: 'idle',
-      lastSyncTime: null,
-      stabilityRules: null,
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-15', {
+      beds: { R1: patient },
     });
     const renderMedicalHandoffAction = vi.fn(({ record, visibleBeds }) => (
       <button

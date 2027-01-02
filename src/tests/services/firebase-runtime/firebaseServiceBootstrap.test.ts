@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirebaseOptions } from 'firebase/app';
+import * as firebaseEnvironmentPolicy from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
+import { firebaseBootstrapLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 
 // ── Mocks (vi.hoisted ensures availability inside hoisted vi.mock factories) ──
 
@@ -30,7 +32,9 @@ const {
   persistentMultipleTabManagerMock: vi.fn(() => 'multi-tab'),
   persistentSingleTabManagerMock: vi.fn(() => 'single-tab'),
   parseEmulatorHostMock: vi.fn(),
-  resolveFirestoreLocalCacheModeMock: vi.fn(() => 'memory'),
+  resolveFirestoreLocalCacheModeMock: vi.fn(
+    (): firebaseEnvironmentPolicy.FirestoreLocalCacheMode => 'memory'
+  ),
 }));
 
 vi.mock('firebase/app', () => ({
@@ -54,15 +58,6 @@ vi.mock('firebase/firestore', () => ({
   persistentLocalCache: persistentLocalCacheMock,
   persistentMultipleTabManager: persistentMultipleTabManagerMock,
   persistentSingleTabManager: persistentSingleTabManagerMock,
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseEnvironmentPolicy', () => ({
-  parseEmulatorHost: parseEmulatorHostMock,
-  resolveFirestoreLocalCacheMode: resolveFirestoreLocalCacheModeMock,
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
-  firebaseBootstrapLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 import {
@@ -104,15 +99,27 @@ const setDevMode = (isDev: boolean) => {
 describe('firebaseServiceBootstrap', () => {
   const savedEnv = { ...import.meta.env };
 
+  let loggerWarnSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     Object.assign(import.meta.env, savedEnv);
+    vi.spyOn(firebaseEnvironmentPolicy, 'parseEmulatorHost').mockImplementation(
+      parseEmulatorHostMock
+    );
+    vi.spyOn(firebaseEnvironmentPolicy, 'resolveFirestoreLocalCacheMode').mockImplementation(
+      resolveFirestoreLocalCacheModeMock
+    );
+    vi.spyOn(firebaseBootstrapLogger, 'info').mockImplementation(() => {});
+    loggerWarnSpy = vi.spyOn(firebaseBootstrapLogger, 'warn').mockImplementation(() => {});
+    vi.spyOn(firebaseBootstrapLogger, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.useRealTimers();
     setDevMode(true);
+    vi.restoreAllMocks();
   });
 
   // ── initializeFirebaseServices ───────────────────────────────────
@@ -341,13 +348,9 @@ describe('firebaseServiceBootstrap', () => {
       (import.meta.env as Record<string, string>).VITE_FIRESTORE_EMULATOR_HOST = 'bad-format';
       parseEmulatorHostMock.mockReturnValue(null);
 
-      const { firebaseBootstrapLogger } = vi.mocked(
-        await import('@/services/firebase-runtime/firebaseRuntimeLoggers')
-      );
-
       await connectFirebaseEmulators({ auth: mockAuth, db: mockDb });
 
-      expect(firebaseBootstrapLogger.warn).toHaveBeenCalledWith(
+      expect(loggerWarnSpy).toHaveBeenCalledWith(
         '[FirebaseConfig] Invalid Firestore emulator host:',
         'bad-format'
       );

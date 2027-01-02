@@ -1,5 +1,6 @@
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import {
   RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
   warmRayenClinicalEnrichmentBatch,
@@ -12,9 +13,6 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
 }));
 
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: mocks.getRegionalFunctions },
-}));
 vi.mock('firebase/functions', () => ({ httpsCallable: mocks.httpsCallable }));
 
 describe('clinical batch warm-up', () => {
@@ -22,12 +20,16 @@ describe('clinical batch warm-up', () => {
     setSessionGeneration('session-a');
     vi.resetAllMocks();
     mocks.getRegionalFunctions.mockResolvedValue(mocks.regionalInstance);
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+      mocks.getRegionalFunctions
+    );
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
   });
 
   afterEach(() => {
     setSessionGeneration(null);
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('skips only recent successful warm-ups in the same session', async () => {

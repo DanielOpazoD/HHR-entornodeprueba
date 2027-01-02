@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RayenClinicalPanelResult } from '@/features/rayen-import/bridge/clinicalPanelBridge';
+import * as dailyActionTiming from '@/services/observability/dailyActionTiming';
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), timing: vi.fn() }));
-vi.mock('@/services/observability/dailyActionTiming', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/observability/dailyActionTiming')>()),
-  recordDailyActionTiming: (...args: unknown[]) => mocks.timing(...args),
-}));
 vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/rayen-import/clinical-panel')>()),
   requestClinicalPanel: (...args: unknown[]) => mocks.request(...args),
@@ -42,6 +39,13 @@ describe('clinical panel snapshot ownership', () => {
   beforeEach(() => {
     mocks.request.mockReset();
     mocks.timing.mockReset();
+    vi.spyOn(dailyActionTiming, 'recordDailyActionTiming').mockImplementation((...args) =>
+      mocks.timing(...args)
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('shows the panel before asking for documents and reads them when the manager opens', async () => {
