@@ -27,23 +27,31 @@ type Policy = { flags: Record<Control, boolean>; revision: number };
 
 export function NetworkSecurityPanel() {
   const { role, authorizedUser } = useAuth();
+  if (!isAdminAppRole(role)) return null;
+  if (import.meta.env.VITE_HHR_GATEWAY !== 'true' || import.meta.env.DEV)
+    return (
+      <p className="p-3 text-sm text-slate-600">
+        La pasarela de pruebas está deshabilitada en esta versión.
+      </p>
+    );
+  const uid = authorizedUser?.uid;
+  if (!uid || defaultAuthRuntime.getCurrentUser()?.uid !== uid)
+    return (
+      <p className="p-3 text-sm text-slate-600">
+        Vuelve a iniciar sesión para administrar el acceso.
+      </p>
+    );
+  return <NetworkControls key={uid} uid={uid} />;
+}
+
+function NetworkControls({ uid }: { uid: string }) {
   const { confirm } = useConfirmDialog();
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const uid = authorizedUser?.uid;
-  const admin = isAdminAppRole(role);
-  const enabled = import.meta.env.VITE_HHR_GATEWAY === 'true' && !import.meta.env.DEV;
-
   useEffect(() => {
-    setPolicy(null);
-    setMessage('');
-    if (!enabled || !admin || !uid) return;
     const user = defaultAuthRuntime.getCurrentUser();
-    if (!user || user.uid !== uid) {
-      setMessage('Vuelve a iniciar sesión para administrar el acceso.');
-      return;
-    }
+    if (!user || user.uid !== uid) return;
     let current = true;
     void exchange<Policy>(user, { action: 'settings' }).then(
       result => {
@@ -56,15 +64,7 @@ export function NetworkSecurityPanel() {
     return () => {
       current = false;
     };
-  }, [admin, enabled, uid]);
-
-  if (!admin) return null;
-  if (!enabled)
-    return (
-      <p className="p-3 text-sm text-slate-600">
-        La pasarela de pruebas está deshabilitada en esta versión.
-      </p>
-    );
+  }, [uid]);
 
   const update = async (control: Control, title: string, next: boolean) => {
     const user = defaultAuthRuntime.getCurrentUser();

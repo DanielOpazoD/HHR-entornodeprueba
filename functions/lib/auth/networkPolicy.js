@@ -1,5 +1,6 @@
 const { createHmac, timingSafeEqual } = require('node:crypto');
 const { GENERAL_LOGIN_ROLES } = require('./authConfig');
+const { isAdminRole } = require('./rolePredicates');
 
 const POLICY = 'config/individualAccounts';
 
@@ -68,7 +69,7 @@ async function administer(services, token, ip, payload) {
     { auth: { uid, token } },
     { bypassRolesCache: true }
   );
-  if (role !== 'admin') denied();
+  if (!isAdminRole(role)) denied();
   const db = services.firestore;
   const ref = db.doc(POLICY);
   return db.runTransaction(
