@@ -1,6 +1,11 @@
 // Who may write a daily record, which paths a patch may touch and what a write may never erase.
 const { HttpsError } = require('firebase-functions/v2/https');
-const { hospitalDayStart } = require('../hospitalCalendarDay');
+const {
+  addCalendarDays,
+  hospitalCalendarDay,
+  hospitalDayStart,
+  isCalendarDay,
+} = require('../hospitalCalendarDay');
 const { requireAuthenticatedEmail } = require('../auth/authPolicies');
 const {
   ADMIN_OR_HOSPITAL_NURSE_ROLES,
@@ -588,6 +593,52 @@ const assertNoRayenClinicalOwnedPatch = patch => {
   );
 };
 
+const HISTORICAL_WRITE_FREEZE_FLOOR_DATE = '2026-11-15';
+const HISTORICAL_WRITE_FREEZE_WINDOW_DAYS = 60;
+
+/**
+ * Resolves the oldest YYYY-MM-DD census date still open for writes on `referenceDate`.
+ * On or after the floor date, the cutoff is max(floor, referenceDate - 60d).
+ * For historical clocks before the floor date (e.g. deterministic fake-clock tests),
+ * the rolling 60-day window applies relative to `referenceDate`.
+ *
+ * @param {string} [referenceDate]
+ * @returns {string}
+ */
+const resolveHistoricalWriteFreezeCutoffDate = (referenceDate = hospitalCalendarDay()) => {
+  if (!isCalendarDay(referenceDate)) return HISTORICAL_WRITE_FREEZE_FLOOR_DATE;
+  const rollingCutoff = addCalendarDays(referenceDate, -HISTORICAL_WRITE_FREEZE_WINDOW_DAYS);
+  if (referenceDate >= HISTORICAL_WRITE_FREEZE_FLOOR_DATE) {
+    return rollingCutoff > HISTORICAL_WRITE_FREEZE_FLOOR_DATE
+      ? rollingCutoff
+      : HISTORICAL_WRITE_FREEZE_FLOOR_DATE;
+  }
+  return rollingCutoff;
+};
+
+/**
+ * @param {string | null | undefined} date
+ * @param {string} [referenceDate]
+ * @returns {boolean}
+ */
+const isHistoricalWriteFrozenDate = (date, referenceDate = hospitalCalendarDay()) =>
+  isCalendarDay(date) && date < resolveHistoricalWriteFreezeCutoffDate(referenceDate);
+
+/**
+ * @param {string} date
+ * @param {number} [nowMs]
+ * @returns {void}
+ */
+const assertHistoricalWriteNotFrozen = (date, nowMs = Date.now()) => {
+  const referenceDate = hospitalCalendarDay(nowMs);
+  if (isHistoricalWriteFrozenDate(date, referenceDate)) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Registro histórico congelado (>60 días). Solo se permite lectura o restauración PITR.'
+    );
+  }
+};
+
 // From 24 hours before to 48 hours after the day's hospital midnight (TIME-02), as the Firestore
 // rules allow. The Admin SDK skips those rules, so the day's date sets that midnight: never a
 // dateTimestamp, which the client sends and a full save stores as sent.
@@ -600,12 +651,14 @@ const isWithinNurseEditingWindow = dayStart => {
 };
 
 // Every non-admin patch keeps to the editing window (SAVE-04), clinical fields included,
-// preventing doctors/editors from mutating closed historical days. Only admin has no window.
+// preventing doctors/editors from mutating closed historical days. Even admin writes are capped
+// by the 60-day historical write freeze (PITR restore is the sole emergency recovery path).
 /**
  * @param {{ date: string, role: string | null | undefined }} params
  * @returns {void}
  */
 const assertNursePatchWindow = ({ date, role }) => {
+  assertHistoricalWriteNotFrozen(date);
   if (isAdminRole(role) || isWithinNurseEditingWindow(hospitalDayStart(date))) return;
   throw new HttpsError(
     'permission-denied',
@@ -636,6 +689,7 @@ const assertStructuralPatchPolicy = ({ policySnapshot }) => {
  * @returns {void}
  */
 const assertFullRecordWritePolicy = ({ date, snapshot, record, role }) => {
+  assertHistoricalWriteNotFrozen(date);
   if (!snapshot.exists) {
     if (isAdminRole(role)) return;
     if (isHospitalNurseRole(role) && isWithinNurseEditingWindow(hospitalDayStart(date))) return;
@@ -796,16 +850,21 @@ const rayenCheckpointPatch = ({ date, snapshot, role, patch }) => {
 };
 
 module.exports = {
+  HISTORICAL_WRITE_FREEZE_FLOOR_DATE,
+  HISTORICAL_WRITE_FREEZE_WINDOW_DAYS,
   rayenCheckpointPatch,
   STRUCTURAL_DAILY_RECORD_PATCH_ROLES,
   assertAuthorizedDailyRecordWriter,
   assertClinicalAuthority,
   assertFullRecordWritePolicy,
+  assertHistoricalWriteNotFrozen,
   assertNoPatientErasures,
   assertNoPersistedEpisodeDowngrades,
   assertNoRayenClinicalOwnedPatch,
   assertNursePatchWindow,
   assertStructuralPatchPolicy,
   inspectAuthorizedPatch,
+  isHistoricalWriteFrozenDate,
+  resolveHistoricalWriteFreezeCutoffDate,
   specialtyEpisodeEnabled,
 };

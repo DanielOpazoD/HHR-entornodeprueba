@@ -461,38 +461,40 @@ describe('foreignPatientIdentitySync', () => {
       }
     });
 
-    it('keeps a known numeric passport when the bridge provides no document type', () => {
+    it('keeps a manually overridden numeric passport when the bridge provides no document type', () => {
       const first = synchronize(record(), encounter('9876543')).result.record;
-      first.beds.R2 = { ...first.beds.R2, rut: '9876543', documentType: 'Pasaporte' };
+      first.beds.R2 = {
+        ...first.beds.R2,
+        rut: '9876543',
+        documentType: 'Pasaporte',
+        documentManualOverride: true,
+      };
       const { diff, result } = synchronize(first, encounter('9876543'));
       expect(result.record.beds.R2).toMatchObject({ rut: '9876543', documentType: 'Pasaporte' });
       expect(diff.updates).toEqual([]);
     });
 
-    it.each([undefined, 'Pasaporte'] as const)(
-      'links a legacy numeric passport with compatible source type %s',
-      documentType => {
-        const source = { ...encounter('123456785'), documentType };
-        const occupant: PatientData = {
-          ...EMPTY_PATIENT,
-          bedId: 'R2',
-          patientName: 'Paciente Sintético',
-          rut: source.run,
-          documentType: 'Pasaporte',
-          admissionDate: '2026-10-17',
-          admissionTime: '10:00',
-          handoffNote: 'Entrega del mismo paciente',
-        };
-        const { diff, result } = synchronize(record(occupant), source);
-        expect(diff.conflicts).toEqual([]);
-        expect(result.record.beds.R2).toMatchObject({
-          clinicalEpisodeId: source.encounterId,
-          documentType: 'Pasaporte',
-          pathology: source.diagnosis,
-          handoffNote: occupant.handoffNote,
-        });
-      }
-    );
+    it('links a numeric passport when source type is explicitly Pasaporte', () => {
+      const source = { ...encounter('123456785'), documentType: 'Pasaporte' as const };
+      const occupant: PatientData = {
+        ...EMPTY_PATIENT,
+        bedId: 'R2',
+        patientName: 'Paciente Sintético',
+        rut: source.run,
+        documentType: 'Pasaporte',
+        admissionDate: '2026-10-17',
+        admissionTime: '10:00',
+        handoffNote: 'Entrega del mismo paciente',
+      };
+      const { diff, result } = synchronize(record(occupant), source);
+      expect(diff.conflicts).toEqual([]);
+      expect(result.record.beds.R2).toMatchObject({
+        clinicalEpisodeId: source.encounterId,
+        documentType: 'Pasaporte',
+        pathology: source.diagnosis,
+        handoffNote: occupant.handoffNote,
+      });
+    });
 
     it('does not match a legacy passport to another identifier with the same digits', () => {
       const current = record({

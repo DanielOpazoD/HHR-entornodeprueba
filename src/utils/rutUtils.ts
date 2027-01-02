@@ -135,39 +135,6 @@ export const documentIdentityKey = (
 };
 
 /**
- * A leading letter or two letters in a row: what HHR read as a passport until letters made a
- * document a passport (2026-11-12). Not a passport detector, use hasNonRutLetter. It only keeps
- * the decisions taken before that rule as they were: stored documents on sync, the discharge
- * report routes, the newborn's own document and a lone K, which stays a passport and is never
- * looked up.
- */
-export const hasPassportShapeBeforeLetterRule = (value: string): boolean => {
-  if (!value) return false;
-  const cleaned = value.replace(/[\s-.]/g, '');
-  return /^[A-Za-z]/.test(cleaned) || /[A-Za-z]{2,}/.test(cleaned);
-};
-
-/**
- * The same document as HHR read documents before letters made one a passport: a passport it
- * always read as one (P123456785) is only that passport, never the RUT its digits form. Any other
- * value compares by its digits, because HHR stored a document such as 1234567A as 123.456-7 and
- * that patient keeps it. For the discharge report routes and the historical reconstruction; a
- * new comparison uses isSameDocument.
- */
-export const isSameDocumentBeforeLetterRule = (left = '', right = ''): boolean =>
-  /\d/.test(left) &&
-  /\d/.test(right) &&
-  (hasPassportShapeBeforeLetterRule(left) || hasPassportShapeBeforeLetterRule(right))
-    ? isSameDocument(left, right)
-    : normalizeRut(left) === normalizeRut(right);
-
-/** Map/Set key: two keys are equal exactly when isSameDocumentBeforeLetterRule holds. */
-export const documentKeyBeforeLetterRule = (value = ''): string =>
-  /\d/.test(value) && hasPassportShapeBeforeLetterRule(value)
-    ? documentIdentityKey(value)
-    : normalizeRut(value);
-
-/**
  * The same RUT number registered with another, mistyped check digit, as MMRAD keeps some exams
  * (observed 2026-11-03). Only RUT-shaped values qualify: a passport is never read as a RUT.
  */

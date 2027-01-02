@@ -89,7 +89,7 @@ const fixture = () => {
   } as unknown as DailyRecordRepositoryPort;
   const fetchStatisticalDischarge = vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' });
   const extractText = vi.fn().mockResolvedValue('');
-  const prepare = (baseRecord = record(), source = snapshot, historical = false) =>
+  const prepare = (baseRecord = record(), source = snapshot) =>
     prepareRayenStructuralPlan({
       baseRecord,
       planningSnapshot: source,
@@ -105,7 +105,6 @@ const fixture = () => {
         sourceSkewMs: 0,
         egresoRows: [],
       },
-      isHistoricalDay: historical,
       invalidEpisodeIds: new Set<string>(),
       reportDate: baseRecord.date,
       dailyRecord,
@@ -114,7 +113,6 @@ const fixture = () => {
       measureEvidence: operation => operation(),
       extractStatisticalText: extractText,
       evidenceClient: {
-        lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
         lookupEgresos,
         fetchStatisticalDischarge,
         fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
@@ -133,28 +131,25 @@ const apply = (
   }).record;
 
 describe('D-1 departure absent from both live census and bulk report', () => {
-  it.each(['recovered', 'absent', 'historical'])(
-    'reconciles once per revision (%s)',
-    async scenario => {
-      const { prepare, dailyRecord } = fixture();
-      if (scenario === 'absent')
-        vi.mocked(dailyRecord.getAuthoritativeForDate).mockResolvedValue(null);
-      const plan = vi.spyOn(planner, 'planRayenCensusImport');
-      try {
-        const { diff, replanDiff } = await prepare(record(), snapshot, scenario === 'historical');
-        expect(dailyRecord.getAuthoritativeForDate).toHaveBeenCalledOnce();
-        expect(plan).toHaveBeenCalledOnce();
-        if (scenario === 'recovered') expect(diff.reportEgresos).toHaveLength(1);
-        const changed = { ...record(), lastUpdated: 'next-revision' };
-        await replanDiff(changed);
-        expect(dailyRecord.getAuthoritativeForDate).toHaveBeenCalledTimes(2);
-        expect(plan).toHaveBeenCalledTimes(2);
-        expect(plan.mock.calls[1][0].current).toBe(changed);
-      } finally {
-        plan.mockRestore();
-      }
+  it.each(['recovered', 'absent'])('reconciles once per revision (%s)', async scenario => {
+    const { prepare, dailyRecord } = fixture();
+    if (scenario === 'absent')
+      vi.mocked(dailyRecord.getAuthoritativeForDate).mockResolvedValue(null);
+    const plan = vi.spyOn(planner, 'planRayenCensusImport');
+    try {
+      const { diff, replanDiff } = await prepare(record(), snapshot);
+      expect(dailyRecord.getAuthoritativeForDate).toHaveBeenCalledOnce();
+      expect(plan).toHaveBeenCalledOnce();
+      if (scenario === 'recovered') expect(diff.reportEgresos).toHaveLength(1);
+      const changed = { ...record(), lastUpdated: 'next-revision' };
+      await replanDiff(changed);
+      expect(dailyRecord.getAuthoritativeForDate).toHaveBeenCalledTimes(2);
+      expect(plan).toHaveBeenCalledTimes(2);
+      expect(plan.mock.calls[1][0].current).toBe(changed);
+    } finally {
+      plan.mockRestore();
     }
-  );
+  });
 
   it.each(['P123456785', '1234567A', '12A3456785'])(
     'recovers a passport holder through the letterless echo of the exact episode: %s',
@@ -502,15 +497,6 @@ No de Pasaporte u otro documento
       expect(diff.conflicts.length).toBeGreaterThan(0);
     }
   );
-  it('leaves historical reconstruction in its existing evidence path', async () => {
-    const { prepare, lookupEgresos } = fixture();
-    const { diff } = await prepare(record(), snapshot, true);
-    expect(lookupEgresos.mock.calls.flatMap(([targets]) => targets)).toEqual([]);
-    expect(diff.reportEgresos ?? []).toEqual([]);
-    expect(diff.conflicts).toEqual([
-      expect.objectContaining({ code: 'previous-census-continuity' }),
-    ]);
-  });
 });
 
 it('uses preserved maternal identity and the exact PDF after the mother has already left', async () => {

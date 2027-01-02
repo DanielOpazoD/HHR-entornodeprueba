@@ -352,7 +352,6 @@ export const chunkForModule = (
     return 'rayenSyncRules';
   if (
     has('/src/features/rayen-import/workflow/enrichReportOnlyDischarges.ts') ||
-    has('/src/features/rayen-import/domain/historicalReportEpisodeRecovery.ts') ||
     has('/src/services/cudyr/cudyrMonthlyReportCapture.ts')
   ) {
     return 'replanRayenStructure';

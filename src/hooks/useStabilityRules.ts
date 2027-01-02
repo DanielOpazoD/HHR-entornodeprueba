@@ -61,10 +61,12 @@ const useNurseWindowCloseTimer = (
  *
  * Centralizes the logic for data stability and editing restrictions.
  * Rules:
- * 1. Admin bypass: Admins can always edit everything.
- * 2. Date Lock: a past day locks for non-admins when the nurse editing window closes, also while
+ * 1. Historical Freeze: Records older than the 60-day freeze cutoff are read-only for all roles
+ *    (except when `e2eEditableOverride` unlocks E2E preview fixtures).
+ * 2. Admin Active Window: Admins can edit any unfrozen day.
+ * 3. Date Lock: a past day locks for non-admins when the nurse editing window closes, also while
  *    the census stays open.
- * 3. Manual Lock: If dayShiftLocked or nightShiftLocked is true,
+ * 4. Manual Lock: If dayShiftLocked or nightShiftLocked is true,
  *    corresponding fields are locked.
  */
 export const useStabilityRules = (record: DailyRecordDateRef | null): StabilityRules => {
@@ -78,10 +80,12 @@ export const useStabilityRules = (record: DailyRecordDateRef | null): StabilityR
 
   // Recompute lock status on the hospital clock each render so a timer wake or clock correction
   // flips isDateLockedNow without rebuilding rules on unrelated edits to the same day's record.
-  const isDateLockedNow = resolveStabilityDateLocked(
-    recordDate !== null ? { date: recordDate } : null,
-    { isAdmin, isEditor: canEdit }
-  );
+  const isDateLockedNow = e2eEditableOverride
+    ? false
+    : resolveStabilityDateLocked(recordDate !== null ? { date: recordDate } : null, {
+        isAdmin,
+        isEditor: canEdit,
+      });
 
   const rules = useMemo(
     () =>

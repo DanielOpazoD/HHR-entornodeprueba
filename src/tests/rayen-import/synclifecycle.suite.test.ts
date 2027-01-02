@@ -19,10 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 describe('syncLifecycleReplay', () => {
   const day = '2026-08-15';
   const noChanges = { admissions: 0, updates: 0, moves: 0, discharges: 0 };
-  const clocks = [
-    ['hoy', '2026-08-15T20:00:00-06:00'],
-    ['ayer', '2026-08-16T12:00:00-06:00'],
-  ] as const;
+  const clocks = [['hoy', '2026-08-15T20:00:00-06:00']] as const;
   const discharge = (patient: RayenEncounter, bedLabel: string): EgresoReportRow => ({
     run: patient.run,
     encounterId: patient.encounterId,
@@ -198,8 +195,8 @@ describe('syncLifecycleReplay', () => {
     expect(repeated.terminalEvent.status).toBe('complete');
   });
 
-  it('records mother and newborn own midnight outcomes on yesterday and preserves actual calendar dates', async () => {
-    const now = new Date('2026-08-16T12:00:00-06:00');
+  it('records mother and newborn own midnight outcomes during the overnight shift and preserves actual calendar dates', async () => {
+    const now = new Date('2026-08-16T03:00:00-06:00');
     const mother = syntheticEncounter('mother', { room: 'H5', bed: 'C1' });
     const newborn = syntheticEncounter('newborn', {
       run: '',

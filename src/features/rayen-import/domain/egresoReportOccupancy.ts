@@ -1,11 +1,7 @@
 import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
-import {
-  documentKeyBeforeLetterRule,
-  isSameDocumentBeforeLetterRule,
-  normalizeRut,
-} from '@/utils/rutUtils';
+import { documentIdentityKey, isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import { recordedOutcomeEpisodeId, recordedOutcomes } from './censusDischargeHistory';
 
 export interface OccupiedBedEvidence {
@@ -28,7 +24,7 @@ export interface OccupiedClinicalCrib {
 export const indexPrincipalBeds =
   (diff: CensusImportDiff, occupied: ReadonlyMap<string, OccupiedBedEvidence>) =>
   (document: string): string | undefined => {
-    const sameDocument = (rut?: string) => isSameDocumentBeforeLetterRule(rut, document);
+    const sameDocument = (rut?: string) => isSameDocument(rut, document);
     return (
       diff.moves.findLast(entry => sameDocument(entry.rut))?.toBedId ??
       diff.admissions.findLast(entry => sameDocument(entry.patient.rut))?.bedId ??
@@ -47,7 +43,7 @@ export const hasRecordedDifferentEpisode = (
     Boolean(activeEpisode) &&
     recordedOutcomes(record).some(
       movement =>
-        isSameDocumentBeforeLetterRule(movement.rut, run) &&
+        isSameDocument(movement.rut, run) &&
         Boolean(movement.clinicalEpisodeId) &&
         movement.clinicalEpisodeId !== activeEpisode
     )
@@ -64,14 +60,14 @@ export const hasRecordedMovement = (
       !movement.deletedAt &&
       (encounterId
         ? recordedOutcomeEpisodeId(movement) === encounterId
-        : isSameDocumentBeforeLetterRule(movement.rut, run))
+        : isSameDocument(movement.rut, run))
   );
 };
 
 const occupancyKey = (patient: DailyRecord['beds'][string]) =>
   patient.clinicalEpisodeId
     ? `episode:${patient.clinicalEpisodeId}`
-    : documentKeyBeforeLetterRule(patient.rut);
+    : documentIdentityKey(patient.rut);
 
 export const indexReportOccupancy = (record: DailyRecord) => {
   const occupied = new Map<string, OccupiedBedEvidence>();
@@ -115,7 +111,7 @@ export const findOccupiedBed = (
     ? [...index.values()].find(entry => entry.clinicalEpisodeId === episodeId)
     : undefined) ??
   (normalizeRut(run)
-    ? [...index.values()].find(entry => isSameDocumentBeforeLetterRule(entry.rut, run))
+    ? [...index.values()].find(entry => isSameDocument(entry.rut, run))
     : undefined);
 
 export const findOccupiedClinicalCrib = (
@@ -129,7 +125,7 @@ export const findOccupiedClinicalCrib = (
     ? [...index.values()].find(entry => entry.patient.clinicalEpisodeId === episodeId)
     : undefined) ??
   (normalizeRut(run)
-    ? [...index.values()].find(entry => isSameDocumentBeforeLetterRule(entry.patient.rut, run))
+    ? [...index.values()].find(entry => isSameDocument(entry.patient.rut, run))
     : undefined) ??
   (parentBedId ? index.get(`parent:${parentBedId}`) : undefined) ??
   (parentBedId ? [...index.values()].find(entry => entry.parentBedId === parentBedId) : undefined);

@@ -186,5 +186,33 @@ describe.each(['Pacific/Easter', 'America/Santiago', 'UTC', 'Pacific/Auckland'])
       view.rerender({ current: { date: DAY } });
       expect(view.result.current).toBe(initialRules);
     });
+
+    it('locks frozen historical days even for admin, while keeping e2e editable override unlocked', async () => {
+      process.env.TZ = timezone;
+      auth.role = 'admin';
+      const useStabilityRules = await loadHook();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.setSystemTime(new Date('2027-01-02T17:00:00.000Z'));
+
+      const frozenView = renderHook(({ current }) => useStabilityRules(current), {
+        initialProps: { current: { date: '2026-11-14' } as DailyRecordDateRef },
+      });
+      expect(frozenView.result.current.isDateLocked).toBe(true);
+      expect(frozenView.result.current.canEditField('beds')).toBe(false);
+      expect(frozenView.result.current.lockReason).toBe(
+        'Este registro histórico está congelado (>60 días) en modo solo lectura.'
+      );
+
+      window.localStorage.setItem('hhr_e2e_force_editable_record', 'true');
+      try {
+        const overrideView = renderHook(({ current }) => useStabilityRules(current), {
+          initialProps: { current: { date: '2026-11-14' } as DailyRecordDateRef },
+        });
+        expect(overrideView.result.current.isDateLocked).toBe(false);
+        expect(overrideView.result.current.canEditField('beds')).toBe(true);
+      } finally {
+        window.localStorage.removeItem('hhr_e2e_force_editable_record');
+      }
+    });
   }
 );

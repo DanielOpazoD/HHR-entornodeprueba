@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   createAdminMock,
   createDailyRecordWriteAuthorityFunctions,
@@ -6,7 +6,11 @@ import {
   makeRecord,
   makeCanonicalEmptyBed,
 } from './dailyRecordWriteAuthorityFunctions.test-support';
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-13T14:00:00.000Z') });
+});
 afterEach(() => {
+  vi.useRealTimers();
   delete process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT;
 });
 it.each([false, true])(

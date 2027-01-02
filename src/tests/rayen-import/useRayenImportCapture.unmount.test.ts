@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createExecutionHarness } from './support/executionHarness';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
@@ -58,7 +58,15 @@ const setup = () => {
   return { ...hook, resolve, reject, execution, start, failRun, setState };
 };
 
-afterEach(() => setSessionGeneration(null));
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-08-02T18:00:00.000Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  setSessionGeneration(null);
+});
 
 describe('capture preparation ownership', () => {
   it.each(['resolve', 'reject'] as const)(

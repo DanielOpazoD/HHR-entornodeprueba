@@ -6,7 +6,19 @@
  * the function stays pure and testable.
  */
 
+import { diffCalendarDays } from '@/utils/clinicalDateUtils';
 import type { CensusImportDiff, PreviousDayEdit } from '../contracts/censusImportDiff';
+
+export const MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS = 30;
+
+export const isWithinCrossDayLookback = (
+  day: string | undefined,
+  censusDay: string
+): day is string => {
+  if (!day) return false;
+  const delta = diffCalendarDays(day, censusDay);
+  return delta !== null && delta >= 1 && delta <= MAX_CROSS_DAY_CORRECTION_LOOKBACK_DAYS;
+};
 
 export interface PreviousDayProbes {
   /** Whether a daily record already exists for `day`. */
@@ -47,14 +59,14 @@ export const planPreviousDayEdits = (
   const heldReviewDays = new Set(
     (diff.maternalDischargeReviews ?? [])
       .map(review => review.maternalDischarge.correctedDay)
-      .filter((day): day is string => Boolean(day && day < censusDay))
+      .filter((day): day is string => isWithinCrossDayLookback(day, censusDay))
   );
 
   const subjectsByDay = new Map<string, NonNullable<PreviousDayEdit['dischargeSubjects']>>();
   for (const candidate of candidates) {
     const day = candidate.correctedDay;
-    // Only island days strictly earlier than the day being synced (string ISO order is chronological).
-    if (!day || day >= censusDay) continue;
+    // Only island days strictly earlier than the day being synced and within the 30-day lookback window.
+    if (!isWithinCrossDayLookback(day, censusDay)) continue;
     // Skip a patient whose egreso is ALREADY consigned in that day's HHR record (verified by RUT):
     // re-adding it would be a no-op, so the "falta el egreso de X" message makes no sense.
     if (probes.alreadyDischarged(day, candidate.rut, candidate.encounterId)) continue;

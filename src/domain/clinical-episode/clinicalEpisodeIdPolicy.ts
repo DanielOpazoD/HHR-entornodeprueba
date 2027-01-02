@@ -1,9 +1,5 @@
 import type { PatientEpisodeContract } from '@/domain/clinical-episode/clinicalEpisodeContracts';
-import {
-  buildClinicalEpisodeKey,
-  normalizeClinicalEpisodeId,
-  resolveClinicalEpisodeAdmissionDate,
-} from '@/domain/clinical-episode/clinicalEpisode';
+import { normalizeClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisode';
 
 const CANONICAL_EPISODE_ID_PREFIX = 'ep_';
 export const LEGACY_EPISODE_ID_PREFIX = 'legacy_ep_';
@@ -32,15 +28,6 @@ const createDefaultRandomId = (): string => {
   }
 
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-};
-
-const stableHash = (value: string): string => {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
 };
 
 const hasClinicalEpisodeContent = (
@@ -87,27 +74,10 @@ export const resolveAccreditedClinicalEpisodeId = (
   return id && !id.startsWith(LEGACY_EPISODE_ID_PREFIX) ? (id as AccreditedEpisodeId) : undefined;
 };
 
-export const buildLegacyClinicalEpisodeId = (
-  patient: PatientEpisodeContract
-): string | undefined => {
-  const episodeKey = buildClinicalEpisodeKey(
-    patient.rut || patient.patientName || '',
-    resolveClinicalEpisodeAdmissionDate(patient),
-    patient.admissionTime
-  );
-
-  if (!episodeKey || episodeKey === 'sin-rut__sin-ingreso') {
-    return undefined;
-  }
-
-  return `${LEGACY_EPISODE_ID_PREFIX}${stableHash(episodeKey.toLowerCase())}`;
-};
-
 export const ensurePatientClinicalEpisodeId = <T extends EpisodePatient>(
   patient: T,
   options: {
     createId?: () => string;
-    mode?: 'admission' | 'legacy';
   } = {}
 ): T => {
   const existing = normalizeClinicalEpisodeId(patient.clinicalEpisodeId);
@@ -121,12 +91,8 @@ export const ensurePatientClinicalEpisodeId = <T extends EpisodePatient>(
     return patient;
   }
 
-  const clinicalEpisodeId =
-    options.mode === 'admission'
-      ? resolveClinicalEpisodeIdForAdmission(patient, options.createId)
-      : buildLegacyClinicalEpisodeId(patient);
-
-  return clinicalEpisodeId ? { ...patient, clinicalEpisodeId } : patient;
+  const clinicalEpisodeId = resolveClinicalEpisodeIdForAdmission(patient, options.createId);
+  return { ...patient, clinicalEpisodeId };
 };
 
 const ensurePatientTreeClinicalEpisodeId = <T extends EpisodePatient>(patient: T): T => {

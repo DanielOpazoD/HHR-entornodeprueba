@@ -19,7 +19,12 @@ import {
   CLINICAL_DERIVED_LAYOUT_FIELD,
   CLINICAL_DERIVED_MOVED_FIELDS,
 } from '@/constants/clinicalDerived';
-import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import {
+  buildClinicalEpisodeKey,
+  normalizeClinicalEpisodeId,
+  resolveClinicalEpisodeAdmissionDate,
+} from '@/domain/clinical-episode/clinicalEpisode';
+import type { PatientEpisodeContract } from '@/domain/clinical-episode/clinicalEpisodeContracts';
 
 type PlainObject = Record<string, unknown>;
 
@@ -49,26 +54,53 @@ const clonePlain = (value: unknown): unknown => {
 export const carriesClinicalDerivedLayout = (record: unknown): boolean =>
   isPlainObject(record) && record[CLINICAL_DERIVED_LAYOUT_FIELD] !== undefined;
 
-// The episode id, or for a holder without one the id the legacy backfill of every client save
-// (ensureDailyRecordClinicalEpisodeIds) gives it: a stored id-less patient still matches its local
-// copy, and nobody else's. An empty holder has no key.
-const episodeKeyOf = (holder: PlainObject): string =>
-  String(
-    ensurePatientClinicalEpisodeId(holder as Parameters<typeof ensurePatientClinicalEpisodeId>[0])
-      .clinicalEpisodeId ?? ''
-  ).trim();
+const explicitEpisodeIdOf = (holder: PlainObject): string =>
+  normalizeClinicalEpisodeId(
+    typeof holder.clinicalEpisodeId === 'string' ? holder.clinicalEpisodeId : undefined
+  );
+
+// In-memory deterministic key for historical holders saved without a `clinicalEpisodeId`.
+// Never persisted: only matches an id-less stored holder to its local copy (whether still id-less
+// or freshly backfilled with an accredited `ep_*` id during save preparation).
+const deterministicUnaccreditedKey = (holder: PlainObject): string => {
+  const patient = holder as PatientEpisodeContract;
+  const episodeKey = buildClinicalEpisodeKey(
+    String(patient.rut || patient.patientName || '').trim(),
+    resolveClinicalEpisodeAdmissionDate(patient),
+    patient.admissionTime
+  );
+  if (!episodeKey || episodeKey === 'sin-rut__sin-ingreso') {
+    return '';
+  }
+  return `unaccredited:${episodeKey.toLowerCase()}`;
+};
 
 interface StoredHolder extends Holder {
-  key: string;
+  episodeId: string;
+  unaccreditedKey: string;
 }
 
 const holdersOf = (record: PlainObject): StoredHolder[] =>
   Object.entries(isPlainObject(record.beds) ? record.beds : {}).flatMap(([bedId, bed]) => {
     if (!isPlainObject(bed)) return [];
-    const holders: StoredHolder[] = [{ bedId, target: 'bed', holder: bed, key: episodeKeyOf(bed) }];
+    const holders: StoredHolder[] = [
+      {
+        bedId,
+        target: 'bed',
+        holder: bed,
+        episodeId: explicitEpisodeIdOf(bed),
+        unaccreditedKey: deterministicUnaccreditedKey(bed),
+      },
+    ];
     if (isPlainObject(bed.clinicalCrib)) {
       const crib = bed.clinicalCrib;
-      holders.push({ bedId, target: 'clinicalCrib', holder: crib, key: episodeKeyOf(crib) });
+      holders.push({
+        bedId,
+        target: 'clinicalCrib',
+        holder: crib,
+        episodeId: explicitEpisodeIdOf(crib),
+        unaccreditedKey: deterministicUnaccreditedKey(crib),
+      });
     }
     return holders;
   });
@@ -87,11 +119,27 @@ const sameSlotOf = (
 const findStoredHolder = (stored: StoredHolder[], local: Holder): PlainObject | undefined => {
   const sameSlot = sameSlotOf(stored, local);
   if (local.holder.isBlocked) return sameSlot?.holder.isBlocked ? sameSlot.holder : undefined;
-  const key = episodeKeyOf(local.holder);
-  if (!key) return undefined;
-  const matches = stored.filter(candidate => !candidate.holder.isBlocked && candidate.key === key);
-  if (matches.length === 1) return matches[0]?.holder;
-  return matches.find(candidate => candidate === sameSlot)?.holder;
+
+  const localEpisodeId = explicitEpisodeIdOf(local.holder);
+  if (localEpisodeId) {
+    const exactMatches = stored.filter(
+      candidate => !candidate.holder.isBlocked && candidate.episodeId === localEpisodeId
+    );
+    if (exactMatches.length === 1) return exactMatches[0]?.holder;
+    if (exactMatches.length > 1)
+      return exactMatches.find(candidate => candidate === sameSlot)?.holder;
+  }
+
+  const localUnaccreditedKey = deterministicUnaccreditedKey(local.holder);
+  if (!localUnaccreditedKey) return undefined;
+  const unaccreditedMatches = stored.filter(
+    candidate =>
+      !candidate.holder.isBlocked &&
+      !candidate.episodeId &&
+      candidate.unaccreditedKey === localUnaccreditedKey
+  );
+  if (unaccreditedMatches.length === 1) return unaccreditedMatches[0]?.holder;
+  return unaccreditedMatches.find(candidate => candidate === sameSlot)?.holder;
 };
 
 const withStoredMovedFields = (

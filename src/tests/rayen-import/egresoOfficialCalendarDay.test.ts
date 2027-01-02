@@ -21,14 +21,9 @@ import {
   correctedStamp,
   selectReportRowsByEpisode,
 } from '@/features/rayen-import/domain/egresoReportPolicy';
-import {
-  latestReportRowsByEpisode,
-  reportClinicalStamp,
-} from '@/features/rayen-import/domain/historicalAdministrativeEvidence';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
-import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/workflow/historicalSnapshotReconstruction';
 import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { recoverPreviousCensusDischarges } from '@/features/rayen-import/workflow/recoverPreviousCensusDischarges';
 import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
@@ -169,7 +164,6 @@ function planStructural(options: {
     baseRecord: options.baseRecord,
     planningSnapshot,
     bundle,
-    isHistoricalDay: false,
     reportDate,
     isAdmin: options.isAdmin ?? false,
     invalidEpisodeIds: new Set(),
@@ -178,7 +172,6 @@ function planStructural(options: {
     dailyRecord: options.dailyRecord ?? createDefaultDailyRecordPort(),
     evidenceClient: {
       lookupEgresos: async () => [],
-      lookupHospitalizations: async () => ({ ok: false }),
       fetchPatientFlowReport: async () => ({ base64: '' }),
       fetchStatisticalDischarge: async () => ({ base64: '' }),
       ...options.evidenceClient,
@@ -194,14 +187,13 @@ describe('ordenación de medianoche, controles ordinarios y consulta exacta', ()
     const { events, diff, saved } = await flow(rows);
     return {
       events: events.map(event => [event.movementDate, event.time]),
-      historyTime: latestReportRowsByEpisode(rows).get(episode.encounterId)?.fechaEgreso,
       conflicts: diff.conflicts.length,
       bedOccupied: Boolean(saved.beds.R2?.patientName),
       verified: diff.discharges[0]?.verification?.hospitalDischarge,
     };
   };
 
-  // Row selection is main's (census day + time; history: its calendar key), in both orders.
+  // Row selection is main's (census day + time), in both orders.
   it.each([false, true])('medianoche con fechas acreditadas, invertir=%s', async reverse => {
     const friday = row('06-11-2026 23:00');
     const saturday = row('07-11-2026 01:00');
@@ -211,7 +203,6 @@ describe('ordenación de medianoche, controles ordinarios y consulta exacta', ()
     const facts = await evaluate(reverse ? [saturday, friday] : [friday, saturday]);
     expect(facts).toMatchObject({
       events: [['2026-11-06', '23:00']],
-      historyTime: saturday.fechaEgreso,
       conflicts: 0,
     });
   });
@@ -236,20 +227,6 @@ describe('ordenación de medianoche, controles ordinarios y consulta exacta', ()
     );
     const facts = await evaluate(reverse ? rows.reverse() : rows);
     expect(facts.events).toEqual([['2026-11-07', '07:00']]);
-  });
-
-  it('fila heredada con mes imposible no interrumpe la reconstrucción histórica', async () => {
-    // Like main: the malformed census day is kept as is and the row reaches review.
-    const source = row('06-11-2026 23:00', { correctedDay: '2026-13-06', correctedTime: '07:00' });
-    const result = await reconstructHistoricalSnapshotAtClose(
-      census,
-      { capturedAt: ctx.now.toISOString(), facilityId: 1342, isComplete: true, encounters: [] },
-      record(),
-      [source],
-      { fetchReport: async () => ({ base64: '', error: 'sin trazabilidad adicional' }) }
-    );
-    expect(result.snapshot).toBeDefined();
-    expect(result.conflicts.length).toBeGreaterThan(0);
   });
 
   it.each([
@@ -538,43 +515,39 @@ describe('recién nacidos, paridad de minutos, enriquecimiento y planes estructu
         bedLabel: 'Cuna H5C1',
         exactEpisodeVerification: 'unverified',
       });
-      for (const historical of [false, true]) {
-        let current = await reread(base);
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          const rows = twins ? [legacy, { ...legacy, run: '7654322' }] : [legacy];
-          const diff = await replanRayenStructure(
-            current,
-            {
-              reportDate: census,
-              egresoRows: rows,
-              isHistoricalDay: historical,
-              invalidEpisodeIds: new Set(),
-              sourceSnapshot: {
-                capturedAt: ctx.now.toISOString(),
-                facilityId: 1342,
-                isComplete: true,
-                encounters: [],
-              },
+      let current = await reread(base);
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const rows = twins ? [legacy, { ...legacy, run: '7654322' }] : [legacy];
+        const diff = await replanRayenStructure(
+          current,
+          {
+            reportDate: census,
+            egresoRows: rows,
+            invalidEpisodeIds: new Set(),
+            sourceSnapshot: {
+              capturedAt: ctx.now.toISOString(),
+              facilityId: 1342,
+              isComplete: true,
+              encounters: [],
             },
-            {
-              dailyRecord: {
-                getAuthoritativeForDate: async () => null,
-              } as unknown as DailyRecordRepositoryPort,
-              isAdmin: false,
-              lookupEgresos: async () => [],
-              fetchPatientFlowReport: async () => ({ base64: '' }),
-              fetchStatisticalDischarge: async () => ({ base64: '' }),
-            }
-          );
-          current = await reread(applyCensusImportDiff(current, diff, ctx).record);
-          expect(movements(current).map(m => [m.id, m.movementDate, m.time])).toEqual([
-            ['rn-guardado', day, time],
-          ]);
-          // Same as main: the historical plan keeps its review for a legacy dawn row.
-          if (minimumConflicts || historical)
-            expect(diff.conflicts.length).toBeGreaterThanOrEqual(minimumConflicts || 1);
-          else expect(diff.conflicts).toHaveLength(0);
-        }
+          },
+          {
+            dailyRecord: {
+              getAuthoritativeForDate: async () => null,
+            } as unknown as DailyRecordRepositoryPort,
+            isAdmin: false,
+            lookupEgresos: async () => [],
+            fetchPatientFlowReport: async () => ({ base64: '' }),
+            fetchStatisticalDischarge: async () => ({ base64: '' }),
+          }
+        );
+        current = await reread(applyCensusImportDiff(current, diff, ctx).record);
+        expect(movements(current).map(m => [m.id, m.movementDate, m.time])).toEqual([
+          ['rn-guardado', day, time],
+        ]);
+        if (minimumConflicts)
+          expect(diff.conflicts.length).toBeGreaterThanOrEqual(minimumConflicts);
+        else expect(diff.conflicts).toHaveLength(0);
       }
     }
   );
@@ -773,23 +746,23 @@ describe('casos malformados, duplicados, límites de entrega y solapamientos', (
 
   // Measured on main (191aeb154) with this same matrix.
   const SINGLE_ROW_MAIN_RESULTS: unknown[] = [
-    [['2026-11-07 08:30'], 0, false, 0, 0],
-    [['2026-11-07 08:30'], 0, false, 0, 0],
-    [['2026-11-07 08:30'], 0, false, 0, 0],
-    [['2026-11-07 08:30'], 0, false, 0, 0],
-    [['2026-11-06 23:00'], 0, false, 1, 0],
-    [['2026-11-06 23:00'], 0, false, 1, 0],
-    [['2026-11-06 23:00'], 0, false, 0, 0],
-    [['2026-11-06 23:00'], 0, false, 0, 0],
-    [[], 1, true, 1, 0],
-    [[], 1, true, 1, 0],
-    [[], 1, true, 1, 0],
-    [[], 1, true, 1, 0],
-    [[], 1, true, 1, 0],
-    [[], 1, true, 1, 0],
+    [['2026-11-07 08:30'], 0, false],
+    [['2026-11-07 08:30'], 0, false],
+    [['2026-11-07 08:30'], 0, false],
+    [['2026-11-07 08:30'], 0, false],
+    [['2026-11-06 23:00'], 0, false],
+    [['2026-11-06 23:00'], 0, false],
+    [['2026-11-06 23:00'], 0, false],
+    [['2026-11-06 23:00'], 0, false],
+    [[], 1, true],
+    [[], 1, true],
+    [[], 1, true],
+    [[], 1, true],
+    [[], 1, true],
+    [[], 1, true],
   ];
 
-  it('matriz A/B de una fila inválida en censo e histórico', async () => {
+  it('matriz A/B de una fila inválida en censo', async () => {
     const cases = [
       row('', { correctedDay: census, correctedTime: '08:30', correctedCalendarDay: '2026-11-31' }),
       row('', { correctedDay: census, correctedTime: '08:30', correctedCalendarDay: '2026-11-08' }),
@@ -814,23 +787,14 @@ describe('casos malformados, duplicados, límites de entrega y solapamientos', (
       row('ilegible'),
       row('', { correctedDay: '2026-13-06', correctedTime: '07:00' }),
     ];
-    // Each malformed row alone gives main's result: movements, conflicts, occupancy and history.
+    // Each malformed row alone gives main's result: movements, conflicts, and occupancy.
     const observed: unknown[] = [];
     for (const source of cases) {
       const { saved, diff } = await flow([source]);
-      const hist = await reconstructHistoricalSnapshotAtClose(
-        census,
-        { capturedAt: ctx.now.toISOString(), facilityId: 1342, isComplete: true, encounters: [] },
-        record(),
-        [source],
-        { fetchReport: async () => ({ base64: '', error: 'sin informe adicional' }) }
-      );
       observed.push([
         movements(saved).map(m => `${m.movementDate} ${m.time}`),
         diff.conflicts.length,
         Boolean(saved.beds.R2?.patientName),
-        hist.conflicts.length,
-        hist.snapshot.encounters.length,
       ]);
     }
     expect(observed).toEqual(SINGLE_ROW_MAIN_RESULTS);
@@ -969,7 +933,7 @@ describe('validación de paquetes, recuperación D-1 y matrices A/B y fuzz', () 
     expect(saved.discharges).toHaveLength(1);
   });
 
-  it('A/B de orden por episodio en el censo y el historial, en ambas permutaciones', () => {
+  it('A/B de orden por episodio en el censo, en ambas permutaciones', () => {
     const contenders: EgresoReportRow[] = [];
     for (const time of ['01:00', '07:59', '08:00', '08:30', '08:59', '09:00', '17:45', '23:00']) {
       for (const dd of ['06', '07']) {
@@ -982,37 +946,22 @@ describe('validación de paquetes, recuperación D-1 y matrices A/B y fuzz', () 
         }
       }
     }
-    // Main's key: census day + time (census) and the history key of the row read without the new
-    // field. Main keeps the first row on equal keys, so only different keys are a firm choice of main
-    // that must hold in both orders; only main's ties may be broken by a valid calendar day.
     const censusKey = (r: EgresoReportRow) => {
       const stamp = correctedStamp(r.fechaEgreso, r.correctedDay, r.correctedTime);
       return `${stamp.correctedDay}T${stamp.correctedTime}`;
     };
-    const historyKey = (r: EgresoReportRow) => {
-      const stamp = reportClinicalStamp({ ...r, correctedCalendarDay: undefined });
-      return stamp ? `${stamp.calendarIso}T${stamp.hhmm}` : null;
-    };
-    type Winner = (p: EgresoReportRow[]) => EgresoReportRow | undefined;
-    const censusWinner: Winner = (p: EgresoReportRow[]) =>
+    const censusWinner = (p: EgresoReportRow[]) =>
       Array.from(selectReportRowsByEpisode(p, () => episode.encounterId).values())[0];
-    const historicalWinner = (p: EgresoReportRow[]) =>
-      latestReportRowsByEpisode(p).get(episode.encounterId);
     let firm = 0;
     const changed: string[] = [];
     for (let i = 0; i < contenders.length; i++)
       for (let j = i + 1; j < contenders.length; j++) {
         const [a, b] = [contenders[i], contenders[j]];
-        const checks: [Winner, EgresoReportRow | undefined][] = [];
         const [ca, cb] = [censusKey(a), censusKey(b)];
-        if (ca !== cb) checks.push([censusWinner, cb > ca ? b : a]);
-        const [ha, hb] = [historyKey(a), historyKey(b)];
-        if (ha === null || hb === null)
-          checks.push([historicalWinner, (ha ?? hb) ? (ha ? a : b) : undefined]);
-        else if (ha !== hb) checks.push([historicalWinner, hb > ha ? b : a]);
-        for (const [winner, expected] of checks) {
+        if (ca !== cb) {
+          const expected = cb > ca ? b : a;
           firm++;
-          if (winner([a, b]) !== expected || winner([b, a]) !== expected)
+          if (censusWinner([a, b]) !== expected || censusWinner([b, a]) !== expected)
             changed.push(
               JSON.stringify(
                 [a, b].map(r => [
@@ -1025,20 +974,9 @@ describe('validación de paquetes, recuperación D-1 y matrices A/B y fuzz', () 
             );
         }
       }
-    expect(firm).toBeGreaterThan(30000);
+    expect(firm).toBeGreaterThan(15000);
     expect(changed.slice(0, 5)).toEqual([]);
   }, 120000);
-
-  it.each([false, true])(
-    'historial con dos instantes distintos del mismo episodio, invertir=%s',
-    reverse => {
-      const early = row('2026-11-06T18:20:00Z');
-      const late = row('2026-11-06t20:20:00z');
-      const rows = reverse ? [late, early] : [early, late];
-      const winner = latestReportRowsByEpisode(rows).get(episode.encounterId);
-      expect(winner).toBe(late);
-    }
-  );
 
   it.each([
     '2026-11-06T20:20:00Z',
@@ -1086,18 +1024,11 @@ describe('validación de paquetes, recuperación D-1 y matrices A/B y fuzz', () 
     expect(diff.conflicts).toEqual([]);
   });
 
-  /** Everything a user or the history can observe from one report row. */
+  /** Everything a user can observe from one report row. */
   const observe = async (source: EgresoReportRow) => {
     const current = record();
     const diff = applyEgresoReport(plan(current), [source], current);
     const saved = await reread(applyCensusImportDiff(current, diff, ctx).record);
-    const history = await reconstructHistoricalSnapshotAtClose(
-      census,
-      { capturedAt: ctx.now.toISOString(), facilityId: 1342, isComplete: true, encounters: [] },
-      record(),
-      [source],
-      { fetchReport: async () => ({ base64: '', error: 'sin informe adicional' }) }
-    );
     const stamp = correctedStamp(
       source.fechaEgreso,
       source.correctedDay,
@@ -1106,13 +1037,9 @@ describe('validación de paquetes, recuperación D-1 y matrices A/B y fuzz', () 
     );
     return {
       stamp: [stamp.correctedDay ?? null, stamp.correctedTime ?? null],
-      clinical: reportClinicalStamp(source),
-      latest: latestReportRowsByEpisode([source]).has(episode.encounterId),
       movements: movements(saved).map(m => [m.movementDate, m.time, m.movementDateSource ?? null]),
       conflicts: diff.conflicts.map(c => c.reason),
       occupied: Boolean(saved.beds.R2?.patientName),
-      historyConflicts: history.conflicts.length,
-      historyEncounters: history.snapshot.encounters.length,
     };
   };
 
@@ -1157,79 +1084,51 @@ describe('validación de paquetes, recuperación D-1 y matrices A/B y fuzz', () 
   const FIELD_FUZZ_MAIN_RESULTS: Record<string, unknown> = {
     'antigua 08:30': {
       stamp: ['2026-11-06', '08:30'],
-      clinical: { iso: '2026-11-06', calendarIso: '2026-11-06', hhmm: '08:30' },
-      latest: true,
       movements: [['2026-11-07', '08:30']],
       conflicts: [],
       occupied: false,
-      historyConflicts: 0,
-      historyEncounters: 0,
     },
     'antigua 15:20': {
       stamp: ['2026-11-06', '15:20'],
-      clinical: { iso: '2026-11-06', calendarIso: '2026-11-06', hhmm: '15:20' },
-      latest: true,
       movements: [['2026-11-06', '15:20']],
       conflicts: [],
       occupied: false,
-      historyConflicts: 0,
-      historyEncounters: 0,
     },
     'masiva sábado 08:30': {
       stamp: ['2026-11-06', '08:30'],
-      clinical: { iso: '2026-11-06', calendarIso: '2026-11-07', hhmm: '08:30' },
-      latest: true,
       movements: [['2026-11-07', '08:30']],
       conflicts: [],
       occupied: false,
-      historyConflicts: 0,
-      historyEncounters: 0,
     },
     'mes 13': {
       stamp: ['2026-11-06', '12:15'],
-      clinical: { iso: '2026-13-06', calendarIso: '2026-13-06', hhmm: '07:00' },
-      latest: true,
       movements: [['2026-11-06', '12:15']],
       conflicts: [],
       occupied: false,
-      historyConflicts: 1,
-      historyEncounters: 0,
     },
     'instante día 6': {
       stamp: [null, null],
-      clinical: { iso: '2026-11-06', calendarIso: '2026-11-06', hhmm: '15:20' },
-      latest: true,
       movements: [],
       conflicts: [
         'El informe de Gestión de Camas contiene una fecha/hora de egreso inválida para el RUN 123456785; no se aplicó.',
       ],
       occupied: true,
-      historyConflicts: 0,
-      historyEncounters: 0,
     },
     'instante día 06': {
       stamp: [null, null],
-      clinical: { iso: '2026-11-06', calendarIso: '2026-11-06', hhmm: '15:20' },
-      latest: true,
       movements: [],
       conflicts: [
         'El informe de Gestión de Camas contiene una fecha/hora de egreso inválida para el RUN 123456785; no se aplicó.',
       ],
       occupied: true,
-      historyConflicts: 0,
-      historyEncounters: 0,
     },
     'instante día 006': {
       stamp: [null, null],
-      clinical: { iso: '2026-11-06', calendarIso: '2026-11-06', hhmm: '15:20' },
-      latest: true,
       movements: [],
       conflicts: [
         'El informe de Gestión de Camas contiene una fecha/hora de egreso inválida para el RUN 123456785; no se aplicó.',
       ],
       occupied: true,
-      historyConflicts: 0,
-      historyEncounters: 0,
     },
   };
 

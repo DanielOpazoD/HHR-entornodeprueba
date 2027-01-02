@@ -149,7 +149,6 @@ afterAll(async () => {
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { DEFAULT_COLUMN_WIDTHS } from '@/services/storage/tableConfigService';
@@ -178,21 +177,19 @@ vi.mock('@/context/VersionContext', () => ({
 }));
 const bed = BEDS.find(b => b.id === 'R1')!;
 const date = today;
-const provisionalNewborn = (clinicalEpisodeId?: string) =>
-  ensurePatientClinicalEpisodeId(
-    DataFactory.createMockPatient(bed.id, {
-      patientName: 'RN PROVISIONAL SINTETICO',
-      firstName: '',
-      lastName: '',
-      secondLastName: '',
-      rut: '',
-      identityStatus: 'provisional',
-      clinicalEpisodeId,
-      admissionDate: date,
-      firstSeenDate: date,
-      admissionTime: '07:20',
-    })
-  );
+const provisionalNewborn = (clinicalEpisodeId = 'legacy_ep_provisional_rn') =>
+  DataFactory.createMockPatient(bed.id, {
+    patientName: 'RN PROVISIONAL SINTETICO',
+    firstName: '',
+    lastName: '',
+    secondLastName: '',
+    rut: '',
+    identityStatus: 'provisional',
+    clinicalEpisodeId,
+    admissionDate: date,
+    firstSeenDate: date,
+    admissionTime: '07:20',
+  });
 
 /** The census as the app wires it: the real day hook, provider, bed row and its crib row. */
 const Census = () => {

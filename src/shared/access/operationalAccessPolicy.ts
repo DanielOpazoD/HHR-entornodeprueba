@@ -14,6 +14,7 @@ import {
   type CensusAccessProfile,
 } from '@/shared/access/censusAccessProfile';
 import { isUserRole } from '@/shared/access/roleAccessMatrix';
+import { isHistoricalWriteFrozenDate } from '@/shared/access/censusDayWriteAccessPolicy';
 import { getPreviousDay, normalizeDateOnly } from '@/utils/clinicalDayUtils';
 
 const ADMIN_MAINTENANCE_MODULES = new Set<ModuleType>([
@@ -149,6 +150,16 @@ export const canEditCudyrForDate = ({
     return false;
   }
 
+  const normalizedRecordDate = normalizeDateOnly(recordDate);
+  const normalizedTodayISO = normalizeDateOnly(todayISO);
+
+  if (
+    normalizedRecordDate &&
+    isHistoricalWriteFrozenDate(normalizedRecordDate, normalizedTodayISO)
+  ) {
+    return false;
+  }
+
   if (role === 'admin') {
     return true;
   }
@@ -157,8 +168,6 @@ export const canEditCudyrForDate = ({
     return false;
   }
 
-  const normalizedRecordDate = normalizeDateOnly(recordDate);
-  const normalizedTodayISO = normalizeDateOnly(todayISO);
   if (!normalizedRecordDate || !normalizedTodayISO) {
     return false;
   }

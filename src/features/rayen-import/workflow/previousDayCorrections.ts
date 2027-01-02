@@ -8,7 +8,7 @@ import type { PatientData } from '@/types/domain/patient';
  * Applies verified night admissions after ordinary sync confirmation; other corrections need acknowledgment.
  */
 import { assertPreviousCensusDate, RayenPlanningStop } from '../domain/rayenPlanningStop';
-import { planPreviousDayEdits } from '../domain/planPreviousDayEdits';
+import { isWithinCrossDayLookback, planPreviousDayEdits } from '../domain/planPreviousDayEdits';
 import {
   buildHistoricalAdmissionPatch,
   buildHistoricalAdmissionDiagnosisPatch,
@@ -35,11 +35,7 @@ import {
   planPreviousDayAdmissionEdits,
   previousDayAdmissionDays,
 } from './previousDayAdmissionCorrections';
-import {
-  documentKeyBeforeLetterRule,
-  isSameDocumentBeforeLetterRule,
-  normalizeRut,
-} from '@/utils/rutUtils';
+import { documentIdentityKey, isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 
 export { verifyPreviousDayAdmissionPlacements } from './previousDayAdmissionEvidence';
@@ -57,7 +53,7 @@ const findRecordedEgreso = (
   rut: string,
   encounterId?: string
 ) => {
-  const norm = documentKeyBeforeLetterRule(rut);
+  const norm = documentIdentityKey(rut);
   if (!record || (!norm && !encounterId)) return undefined;
   const episode = encounterId?.trim();
   const movements = [...record.discharges, ...record.transfers, ...record.cma];
@@ -66,7 +62,7 @@ const findRecordedEgreso = (
       !movement.deletedAt &&
       (episode
         ? recordedOutcomeEpisodeId(movement) === episode
-        : documentKeyBeforeLetterRule(movement.rut) === norm)
+        : documentIdentityKey(movement.rut) === norm)
   );
 };
 
@@ -88,7 +84,7 @@ const previousDays = (diff: CensusImportDiff, censusDay: string): string[] => [
         ...(diff.maternalDischargeReviews ?? []).map(review => review.maternalDischarge),
       ].map(entry => entry.correctedDay),
       ...previousDayAdmissionDays(diff, censusDay),
-    ].filter((day): day is string => !!day && day < censusDay)
+    ].filter((day): day is string => isWithinCrossDayLookback(day, censusDay))
   ),
 ];
 
@@ -133,7 +129,7 @@ export const computePreviousDayEdits = async (
           Boolean(patient?.patientName) &&
           (encounterId
             ? patient?.clinicalEpisodeId === encounterId
-            : Boolean(normalizeRut(rut)) && isSameDocumentBeforeLetterRule(patient?.rut, rut))
+            : Boolean(normalizeRut(rut)) && isSameDocument(patient?.rut, rut))
       );
 
   const dischargeEdits = planPreviousDayEdits(diff, censusDay, {
@@ -163,8 +159,7 @@ export const computePreviousDayEdits = async (
   const cleanedReportEgresos = reportEgresos.filter(
     egreso =>
       !(
-        egreso.correctedDay &&
-        egreso.correctedDay < censusDay &&
+        isWithinCrossDayLookback(egreso.correctedDay, censusDay) &&
         alreadyDischarged(egreso.correctedDay, egreso.run, egreso.encounterId) &&
         !hasOccupiedCopy(egreso.correctedDay, egreso.run, egreso.encounterId)
       )
@@ -174,10 +169,9 @@ export const computePreviousDayEdits = async (
     ...diff.discharges,
     ...(diff.maternalDischargeReviews ?? []).map(review => review.maternalDischarge),
   ].flatMap(entry => {
-    const recorded =
-      entry.correctedDay && entry.correctedDay < censusDay
-        ? findRecordedEgreso(records.get(entry.correctedDay), entry.rut, entry.encounterId)
-        : undefined;
+    const recorded = isWithinCrossDayLookback(entry.correctedDay, censusDay)
+      ? findRecordedEgreso(records.get(entry.correctedDay), entry.rut, entry.encounterId)
+      : undefined;
     return recorded
       ? [
           {
@@ -231,8 +225,7 @@ export const fileCrossDayCorrections = async (
     // isOccupied (not just `patient != null`): mirror the primary discharge loop so a blocked or
     // nameless bed is never filed to the historical day with garbage data.
     if (
-      !day ||
-      day >= censusDay ||
+      !isWithinCrossDayLookback(day, censusDay) ||
       !confirmedDischargeDays.has(day) ||
       !canWriteCensusDay(day, isAdmin) ||
       !isOccupied(patient)
@@ -391,8 +384,7 @@ export const fileCrossDayCorrections = async (
             !actual.patientName ||
             (expected.clinicalEpisodeId
               ? actual.clinicalEpisodeId !== expected.clinicalEpisodeId
-              : !normalizeRut(expected.rut) ||
-                !isSameDocumentBeforeLetterRule(actual.rut, expected.rut))
+              : !normalizeRut(expected.rut) || !isSameDocument(actual.rut, expected.rut))
           ) {
             throw new Error(
               'El paciente del ingreso histórico cambió antes de copiar el diagnóstico.'

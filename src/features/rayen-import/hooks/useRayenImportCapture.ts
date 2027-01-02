@@ -48,7 +48,10 @@ import {
   prepareRayenSyncTemporalContext,
   type PreparedRayenSyncContext,
 } from '../workflow/rayenSyncTemporalContext';
-import { toIsoReportDate } from '../workflow/reportDateHelpers';
+import {
+  HISTORICAL_SYNC_UNSUPPORTED_MESSAGE,
+  toIsoReportDate,
+} from '../workflow/reportDateHelpers';
 import {
   isRayenSyncExecutionCancellableBeforeCommit,
   isRayenSyncExecutionCurrent,
@@ -317,14 +320,17 @@ export const useRayenImportCapture = ({
             runId: run.id,
             loadFreshRecord: date => options?.census ?? loadFreshRecord(date),
           });
-          // Reject unsupported historical targets before starting the extension request. Keeping
+          // Reject non-current targets before starting the extension request. Keeping
           // this validation inside the preparation boundary also guarantees a terminal execution
           // state instead of leaving an orphan request in `preparing_context`.
+          if (preparedContext.target.kind === 'historical') {
+            throw new Error(HISTORICAL_SYNC_UNSUPPORTED_MESSAGE);
+          }
           if (
-            preparedContext.target.kind === 'unsupported' ||
+            preparedContext.target.kind !== 'current' ||
             preparedContext.target.lookbackDays === null
           ) {
-            throw new Error('Selecciona una fecha de censo válida, actual o pasada.');
+            throw new Error('Selecciona una fecha de censo válida para el día actual.');
           }
         } catch (error) {
           if (!isPreparationCurrent()) {
@@ -356,7 +362,7 @@ export const useRayenImportCapture = ({
         recordRunPerformance(
           {
             coordination: {
-              target: preparedContext.target.kind === 'current' ? 'current' : 'historical',
+              target: 'current',
             },
           },
           run.id

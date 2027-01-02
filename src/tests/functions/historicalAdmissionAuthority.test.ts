@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { buildHistoricalAdmissionPatch } from '@/features/rayen-import/workflow/historicalAdmissionPatch';
@@ -23,7 +23,10 @@ import {
   makeRecord,
 } from './dailyRecordWriteAuthorityFunctions.test-support';
 
+afterEach(() => vi.useRealTimers());
+
 it('accepts a historical admission into an empty bed through the actual server authority', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-13T12:00:00.000Z') });
   const record = makeRecord();
   const remote: DailyRecord = normalizeDailyRecordInvariants({
     date: record.date,
@@ -88,6 +91,7 @@ it('accepts a historical admission into an empty bed through the actual server a
 it.each([false, true])(
   'confirms historical diagnosis through server authority (crib: %s)',
   async withCrib => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-26T12:00:00.000Z') });
     let remote = normalizeDailyRecordInvariants({
       ...historicalRecord,
       lastUpdated: '2026-07-25T12:00:00.000Z',

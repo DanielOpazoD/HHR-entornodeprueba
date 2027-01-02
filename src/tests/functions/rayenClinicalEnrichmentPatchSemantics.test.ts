@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clinicalEnrichmentMatches,
   createClinicalAdminMock,
@@ -17,7 +17,11 @@ const createApi = (admin: ReturnType<typeof createClinicalAdminMock>) =>
   });
 
 describe('Rayen clinical enrichment patch semantics', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-28T12:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('requires exact canonical values for complete clinical fields', () => {
     const record = makeClinicalRecord();

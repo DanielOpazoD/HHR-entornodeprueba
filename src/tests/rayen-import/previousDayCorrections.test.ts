@@ -298,6 +298,79 @@ describe('previousDayCorrectionSplit', () => {
       expect(result).toEqual({ confirmed: 1, durablyQueued: 0, omitted: [] });
     });
 
+    it('accepts D-30 cross-day discharges and ignores D-31+ lookbacks in computePreviousDayEdits and fileCrossDayCorrections', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-07-26T18:00:00.000Z'));
+      const d30Record: DailyRecord = { ...historicalRecord, date: '2026-06-26' };
+      const d31Record: DailyRecord = { ...historicalRecord, date: '2026-06-25' };
+      vi.mocked(repository.getAuthoritativeForDate).mockImplementation(async day => {
+        if (day === '2026-06-26') return d30Record;
+        if (day === '2026-06-25') return d31Record;
+        return null;
+      });
+      const diff: CensusImportDiff = {
+        ...motherAndNewbornDiff,
+        admissions: [],
+        discharges: [
+          {
+            bedId: 'H2C1',
+            rut: '10.000.134-9',
+            patientName: 'Paciente D30',
+            kind: 'alta',
+            status: 'Vivo',
+            correctedDay: '2026-06-26',
+            correctedTime: '18:00',
+          } as CensusImportDiff['discharges'][number],
+          {
+            bedId: 'H2C2',
+            rut: '10.000.135-7',
+            patientName: 'Paciente D31',
+            kind: 'alta',
+            status: 'Vivo',
+            correctedDay: '2026-06-25',
+            correctedTime: '18:00',
+          } as CensusImportDiff['discharges'][number],
+        ],
+        summary: { ...motherAndNewbornDiff.summary, admissions: 0, discharges: 2 },
+      };
+
+      const plan = await computePreviousDayEdits(repository, diff, '2026-07-26', true);
+      expect(plan.edits.map(edit => edit.day)).toEqual(['2026-06-26']);
+      expect(vi.mocked(repository.getAuthoritativeForDate)).toHaveBeenCalledWith('2026-06-26');
+      expect(vi.mocked(repository.getAuthoritativeForDate)).not.toHaveBeenCalledWith('2026-06-25');
+
+      const result = await fileCrossDayCorrections(
+        repository,
+        {
+          ...historicalRecord,
+          date: '2026-07-26',
+          beds: {
+            H2C1: {
+              ...EMPTY_PATIENT,
+              bedId: 'H2C1',
+              patientName: 'Paciente D30',
+              rut: '10.000.134-9',
+            },
+            H2C2: {
+              ...EMPTY_PATIENT,
+              bedId: 'H2C2',
+              patientName: 'Paciente D31',
+              rut: '10.000.135-7',
+            },
+          },
+        },
+        { ...diff, previousDayEdits: plan.edits },
+        '2026-07-26',
+        true,
+        () => 'movement-id',
+        { actor: 'Admin prueba', syncRunId: 'sync-run-lookback' }
+      );
+
+      expect(result).toEqual({ confirmed: 1, durablyQueued: 0, omitted: [] });
+      const patchedDays = vi.mocked(repository.updatePartial).mock.calls.map(([day]) => day);
+      expect(patchedDays).toEqual(['2026-06-26']);
+    });
+
     it('writes historical mother/newborn episodes separately and preserves the RN nested scope', async () => {
       const sharedRun = '11.111.111-1';
       const reportEgresos: NonNullable<CensusImportDiff['reportEgresos']> = [

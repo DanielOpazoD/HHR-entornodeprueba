@@ -134,7 +134,9 @@ export const EmptyDayPrompt: React.FC<EmptyDayPromptProps> = ({
                 ? onCreateDay(copySourceDate)
                 : Promise.resolve(false)
             }
-            onReady={() => onRayenBootstrapReady?.()}
+            onReady={() => {
+              if (rayenTarget.kind === 'current') onRayenBootstrapReady?.();
+            }}
           />
           {!creationLocked && copySource.status === 'unavailable' && (
             <button

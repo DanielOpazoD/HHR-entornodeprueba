@@ -54,6 +54,8 @@ const setup = (
   return { ...view, load };
 };
 beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-10-15T18:00:00.000Z'));
   vi.clearAllMocks();
   vi.spyOn(eloisaStaffRegistry, 'registerEloisaStaff').mockImplementation(mocks.register);
   setSessionGeneration('session-a');
@@ -61,6 +63,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

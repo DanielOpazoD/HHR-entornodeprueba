@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ChangeEvent } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePatientRowEditingHandlers } from '@/features/census/components/patient-row/usePatientRowModel';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
@@ -63,6 +63,10 @@ const renderCribRow = (crib: PatientData) => {
 };
 
 describe('editing from the crib row (ID-03, ID-05)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-17T15:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
   it('drops a crib edit issued for a newborn who is no longer in the crib', () => {
     const { result, rerender, dependencies } = renderCribRow(
       newborn('episode-newborn-a', 'RN DE MADRE SINTETICA')

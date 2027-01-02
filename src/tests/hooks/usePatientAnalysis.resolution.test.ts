@@ -55,6 +55,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2025-01-05T15:00:00.000Z') });
     dailyRecordAnalysisPort.getAvailableDates.mockImplementation(
       dailyRecordReadPort.getAvailableDates
     );
@@ -70,6 +71,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
     );
     dailyRecordAnalysisPort.updatePartial.mockImplementation(dailyRecordWritePort.updatePartial);
   });
+  afterEach(() => vi.useRealTimers());
 
   it.each(['none', 'same day', 'different day'])('harmonizes with extra save: %s', async extra => {
     const days = ['2025-01-01', '2025-01-02'];

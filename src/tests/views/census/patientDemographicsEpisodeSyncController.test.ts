@@ -1,5 +1,5 @@
 import type { PatientData } from '@/types/domain/patient';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   harmonizeEpisodeDemographicsHistory,
   harmonizeEpisodeDemographicsHistorySafely,
@@ -13,6 +13,10 @@ const confirmed = async (date: string) => ({
   savedHere: true,
 });
 describe('patientDemographicsEpisodeSyncController', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-04-15T15:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
   it('propagates demographic changes to previous episode days matched by rut', async () => {
     const sourcePatient = DataFactory.createMockPatient('R2', {
       patientName: 'Nombre Antiguo',
@@ -490,6 +494,7 @@ describe('patientDemographicsEpisodeSyncController', () => {
     // Across Rapa Nui's April daylight-saving change: still one read per calendar day.
     ['2026-04-03', '2026-04-07', ['2026-04-03', '2026-04-04', '2026-04-05', '2026-04-06']],
   ])('walks %s to %s one calendar day at a time', async (firstSeenDate, currentDate, days) => {
+    vi.setSystemTime(new Date(`${currentDate}T15:00:00.000Z`));
     const getForDate = vi.fn().mockResolvedValue(null);
 
     await harmonizeEpisodeDemographicsHistory({
@@ -538,6 +543,23 @@ describe('patientDemographicsEpisodeSyncController', () => {
     });
 
     expect(updatePartial).not.toHaveBeenCalled();
+  });
+
+  it('skips frozen historical dates (< cutoff) without reading or updating them', async () => {
+    vi.setSystemTime(new Date('2027-01-02T17:00:00.000Z'));
+    const getForDate = vi.fn(async (date: string) => dayWith(date, '2026-11-13'));
+    const updatePartial = vi.fn().mockImplementation(confirmed);
+
+    await harmonizeEpisodeDemographicsHistory({
+      currentDate: '2026-11-17',
+      sourcePatient: episodePatient('2026-11-13'),
+      updatedFields: { patientName: 'Nombre Corregido' },
+      dailyRecordReadRepository: { getAvailableDates: vi.fn(), getForDate },
+      dailyRecordWriteRepository: { updatePartial },
+    });
+
+    expect(getForDate.mock.calls.map(([date]) => date)).toEqual(['2026-11-15', '2026-11-16']);
+    expect(updatePartial.mock.calls.map(([date]) => date)).toEqual(['2026-11-15', '2026-11-16']);
   });
 
   it('wraps propagation failures without throwing to the UI', async () => {

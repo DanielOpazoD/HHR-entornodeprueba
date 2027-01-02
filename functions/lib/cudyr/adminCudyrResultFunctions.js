@@ -9,6 +9,7 @@ const { requireAuthenticatedEmail } = require('../auth/authPolicies');
 const { isAdminRole } = require('../auth/rolePredicates');
 const { sanitizeLogValue } = require('../logging/redaction');
 const { wholeRecordFieldWrites } = require('../daily-record/dailyRecordFieldWrites');
+const { assertHistoricalWriteNotFrozen } = require('../daily-record/dailyRecordWritePolicy');
 
 const VALID_CUDYR_CATEGORIES = new Set([
   'A1',
@@ -244,6 +245,7 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
     }
 
     const payload = parsePayload(data);
+    assertHistoricalWriteNotFrozen(payload.date);
     const hospitalRef = getHospitalRef(firestore);
     const recordRef = hospitalRef.collection('dailyRecords').doc(payload.date);
     const historyRef = recordRef.collection('history').doc();

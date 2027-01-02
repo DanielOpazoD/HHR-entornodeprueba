@@ -362,6 +362,45 @@ describe('stabilityRulesController', () => {
       expect(rules.canEditField('handoffNoteDayShift')).toBe(true);
     });
 
+    it('locks frozen historical records (>60d / before 2026-11-15) even for admins with distinct reason', () => {
+      const frozenRecord = createRecord('2026-11-14');
+      const now = new Date('2027-01-02T17:00:00.000Z');
+      const adminFrozen = buildStabilityRules(frozenRecord, {
+        isAdmin: true,
+        isEditor: true,
+        todayISO: '2027-01-02',
+        now,
+      });
+
+      expect(adminFrozen.isDateLocked).toBe(true);
+      expect(adminFrozen.canPerformActions).toBe(false);
+      expect(adminFrozen.canEditField('handoffNoteDayShift')).toBe(false);
+      expect(adminFrozen.lockReason).toBe(
+        'Este registro histórico está congelado (>60 días) en modo solo lectura.'
+      );
+
+      const cutoffRecord = createRecord('2026-11-15');
+      const adminActive = buildStabilityRules(cutoffRecord, {
+        isAdmin: true,
+        isEditor: true,
+        todayISO: '2027-01-02',
+        now,
+      });
+      expect(adminActive.isDateLocked).toBe(false);
+      expect(adminActive.canEditField('handoffNoteDayShift')).toBe(true);
+
+      const nurseActive = buildStabilityRules(cutoffRecord, {
+        isAdmin: false,
+        isEditor: true,
+        todayISO: '2027-01-02',
+        now,
+      });
+      expect(nurseActive.isDateLocked).toBe(true);
+      expect(nurseActive.lockReason).toBe(
+        'Este es un registro histórico (>48h). Solo administradores pueden editar.'
+      );
+    });
+
     it('unlocks historical record within grace period', () => {
       const record = createRecord('2025-01-10');
       const rules = buildStabilityRules(record, {

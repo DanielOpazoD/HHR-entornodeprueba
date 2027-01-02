@@ -35,7 +35,6 @@ vi.mock('@/features/rayen-import/workflow/rayenSnapshotEvidenceClient', () => ({
     lookupEgresos: evidence.lookupEgresos,
     fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
     fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
-    lookupHospitalizations: vi.fn().mockResolvedValue([]),
   }),
 }));
 
@@ -48,7 +47,6 @@ vi.mock(
     >()),
     prepareRayenSnapshotEvidence: () => ({
       valid: true,
-      isHistoricalDay: false,
       reportDate: '2026-07-08',
     }),
   })

@@ -1,9 +1,8 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { getActiveHospitalId } from '@/constants/activeHospital';
 import { readCudyrEpisodeCaptures } from '@/services/cudyr/cudyrHistoryService';
-import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
+import { decodePdfBase64, extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import { requestPatientFlowReport } from './patientFlowBridge';
-import { decodePdfBase64 } from '../domain/historicalStatisticalDischargeRecovery';
 import {
   CUDYR_PATIENT_FLOW_SOURCE,
   cudyrPlacementsFromPatientFlow,

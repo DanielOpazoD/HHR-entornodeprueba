@@ -287,7 +287,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     expect(mocks.refreshHealth).toHaveBeenCalledTimes(1);
   });
 
-  it('starts the reviewed import for a missing historical census older than two months', async () => {
+  it('copies a missing historical census without starting an Eloísa auto-sync', async () => {
     vi.setSystemTime(new Date('2026-09-23T17:00:00.000Z'));
     const historicalDay = '2026-07-09';
     const world = createCensusWorld(historicalDay, '2026-07-08');
@@ -300,13 +300,8 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
 
     view.rerender(censusElement(historicalDay));
     await waitForRayenToolbar();
-    await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1), { timeout: 10000 });
     expect(world.createDayCalls).toEqual([['2026-07-08']]);
-    expect(mocks.readCensus).toHaveBeenCalledExactlyOnceWith(historicalDay);
-    await expect(mocks.triggerImport.mock.calls[0][2].census).resolves.toEqual({
-      date: historicalDay,
-    });
-    expect(mocks.triggerImport).toHaveBeenCalledWith(...bootstrapArgs);
+    expect(mocks.triggerImport).not.toHaveBeenCalled();
   });
 
   it('does not create the day when the extension cannot sync', async () => {
@@ -572,8 +567,9 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
   });
 
   it("starts a day copied while another copied day's sync is still running", async () => {
-    // Copy today and its sync starts; while it runs, copy another empty day that waits for Eloísa.
-    const SECOND_DAY = '2026-09-08';
+    // Copy today and its sync starts; after midnight rollover, copy the new current day while
+    // the previous sync is still running and Eloísa temporarily disconnects.
+    const SECOND_DAY = '2026-09-11';
     const hasRecord: Record<string, boolean> = {};
     let visibleDate = CLINICAL_TODAY;
     mocks.screenModel.mockImplementation(() => {
@@ -601,7 +597,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
                 currentDateString: date,
                 copySource: {
                   status: 'available',
-                  date: date === CLINICAL_TODAY ? '2026-09-09' : '2026-09-07',
+                  date: date === CLINICAL_TODAY ? '2026-09-09' : CLINICAL_TODAY,
                 },
                 emptyStateDiagnostic: { source: 'date_mismatch', message: 'No hay censo.' },
                 onCreateDay: async () => {
@@ -641,6 +637,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     const view = renderCensus();
     await copyShownDay(view, CLINICAL_TODAY);
     await waitFor(() => expect(startedFor).toEqual([CLINICAL_TODAY]));
+    vi.setSystemTime(new Date('2026-09-11T17:00:00.000Z'));
     const offline = {
       connection: 'offline',
       report: null,

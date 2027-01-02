@@ -68,8 +68,7 @@ const occupantIdentityWithoutDay = (
 export const previousCensusEgresoCandidates = (
   previous: DailyRecord | null | undefined,
   rows: readonly EgresoReportRow[],
-  reportDate: string,
-  historicalPresence = false
+  reportDate: string
 ): PreviousCensusEgresoCandidate[] => {
   if (!previous || ![reportDate, getPreviousDay(reportDate)].includes(previous.date)) return [];
   // One bulk row per person across all eligible days. A second row makes the match ambiguous.
@@ -79,7 +78,7 @@ export const previousCensusEgresoCandidates = (
     if (!day) continue;
     const eligible =
       previous.date === reportDate
-        ? day === reportDate || (historicalPresence && getPreviousDay(day) === reportDate)
+        ? day === reportDate
         : day === previous.date || day === reportDate;
     if (!eligible) continue;
     const identity = occupantIdentityWithoutDay({ rut: row.run, patientName: row.patientName });

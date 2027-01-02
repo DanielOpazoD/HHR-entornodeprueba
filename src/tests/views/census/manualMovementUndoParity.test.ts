@@ -87,9 +87,14 @@ const motherWithReadmittedCrib = (earlierStay: 'with-episode' | 'without-episode
   return save(record);
 };
 
-/** Mother and newborn sharing the maternal document and the episode derived on save. */
+/** Pre-F5 mother and newborn sharing the maternal document and a legacy episode ID. */
 const sharedDocumentDyad = (): DailyRecord => {
-  const shared = { rut: MOTHER_RUT, admissionDate: DATE, admissionTime: '11:05' };
+  const shared = {
+    rut: MOTHER_RUT,
+    admissionDate: DATE,
+    admissionTime: '11:05',
+    clinicalEpisodeId: 'legacy_ep_shared_dyad',
+  };
   return save(
     DataFactory.createMockDailyRecord(DATE, {
       beds: {

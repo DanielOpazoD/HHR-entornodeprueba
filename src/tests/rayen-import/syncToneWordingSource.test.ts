@@ -123,9 +123,6 @@ const DOMAIN_FEEDING_DIALOGS = [
   'domain/reconcileCensus.ts',
   'domain/applyEgresoReport.ts',
   'domain/egresoReportEligibility.ts',
-  'domain/historicalReconstructionConflicts.ts',
-  'workflow/historicalSnapshotReconstruction.ts',
-  'domain/historicalStatisticalDischargeRecovery.ts',
 ];
 
 describe('sync box source wording', () => {

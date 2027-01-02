@@ -17,6 +17,7 @@ import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecor
 import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
 import { assertRayenCensusPersistenceConfirmed } from './rayenCensusPersistenceGuard';
 import { matchesDischargeSubject } from '../domain/dischargeSubjectIdentity';
+import { isWithinCrossDayLookback } from '../domain/planPreviousDayEdits';
 import { recordedOutcomeMatchesDischarge } from '../domain/censusDischargeHistory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeEntry } from '../contracts/censusImportDiff';
@@ -58,7 +59,7 @@ export const finalizeRayenHistoricalDischarges = async (
     let confirmed = result.record;
     for (const entry of entries) {
       const day = entry.correctedDay;
-      if (!day || day >= result.record.date) throw conflict();
+      if (!isWithinCrossDayLookback(day, result.record.date)) throw conflict();
       const original = result.record.beds[entry.bedId];
       if (!original || !matchesDischargeSubject(original, entry)) throw conflict();
       const readHistory = async () => {
@@ -89,8 +90,7 @@ export const finalizeRayenHistoricalDischarges = async (
         if (!expectedCribEpisode || crib.clinicalEpisodeId !== expectedCribEpisode) return false;
         if (matchesCribMovement(history, crib, expectedCribEpisode)) return true;
         if (
-          independentCribDay &&
-          independentCribDay < result.record.date &&
+          isWithinCrossDayLookback(independentCribDay, result.record.date) &&
           independentCribDay !== history.date
         ) {
           session.check();

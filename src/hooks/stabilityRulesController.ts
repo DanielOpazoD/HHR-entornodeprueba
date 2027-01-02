@@ -1,6 +1,10 @@
 import type { DailyRecordDateRef } from '@/types/domain/dailyRecordSlices';
 import { resolveCurrentClinicalDay } from '@/utils/clinicalDayUtils';
-import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
+import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import {
+  canWriteCensusDay,
+  isHistoricalWriteFrozenDate,
+} from '@/shared/access/censusDayWriteAccessPolicy';
 
 export interface StabilityRules {
   isDateLocked: boolean;
@@ -86,8 +90,8 @@ export const buildStabilityRules = (
   const isNightShiftLocked = false;
 
   const canEditField = (fieldName: string): boolean => {
-    if (isAdmin) return true;
     if (isDateLocked) return false;
+    if (isAdmin) return true;
 
     if (startsWithAny(fieldName, DAY_SHIFT_FIELD_PREFIXES) && isDayShiftLocked) {
       return false;
@@ -102,7 +106,12 @@ export const buildStabilityRules = (
 
   let lockReason: string | undefined;
   if (isDateLocked) {
-    lockReason = 'Este es un registro histórico (>48h). Solo administradores pueden editar.';
+    const isFrozenHistory =
+      isHistoricalWriteFrozenDate(record.date, todayISO) ||
+      (isAdmin && isHistoricalWriteFrozenDate(record.date, getClinicalCalendarDateISO(now)));
+    lockReason = isFrozenHistory
+      ? 'Este registro histórico está congelado (>60 días) en modo solo lectura.'
+      : 'Este es un registro histórico (>48h). Solo administradores pueden editar.';
   } else if (isDayShiftLocked || isNightShiftLocked) {
     lockReason = 'Este turno ha sido cerrado manualmente.';
   }

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   presentRayenCoverageIssue,
   presentRayenDeferredHistoricalAdmissionNote,
-  presentRayenLegacyCoverageGap,
   presentRayenStructuralIssue,
   presentRayenStructuralReviewDetails,
   formatRayenSyncDuration,
@@ -52,36 +51,6 @@ describe('rayen sync presentation', () => {
         true
       ).label
     ).toBe('3/3 · fuente parcial');
-  });
-
-  it('describes legacy coverage gaps with the counter that actually failed', () => {
-    expect(
-      presentRayenLegacyCoverageGap({
-        total: 3,
-        completed: 2,
-        errors: 1,
-        sourceErrors: 0,
-        completedAt: 'now',
-      })
-    ).toContain('1 paciente con información clínica incompleta');
-    expect(
-      presentRayenLegacyCoverageGap({
-        total: 3,
-        completed: 2,
-        errors: 0,
-        sourceErrors: 2,
-        completedAt: 'now',
-      })
-    ).toContain('2 lecturas de fuente pendientes');
-    expect(
-      presentRayenLegacyCoverageGap({
-        total: 3,
-        completed: 2,
-        errors: 0,
-        sourceErrors: 1,
-        completedAt: 'now',
-      })
-    ).toContain('1 lectura de fuente pendiente,');
   });
 
   it('names the action the current extension state can actually perform', () => {

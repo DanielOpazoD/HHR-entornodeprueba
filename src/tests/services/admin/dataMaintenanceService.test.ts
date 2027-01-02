@@ -70,7 +70,7 @@ afterEach(() => {
 describe('dataMaintenanceService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T15:00:00.000Z') });
     mockAdmitRemoteDailyRecords.mockImplementation(async candidates =>
       candidates.map(({ record }: { record: DailyRecord }) => ({ record, status: 'admitted' }))
     );
@@ -330,6 +330,48 @@ describe('dataMaintenanceService', () => {
       records: [backupDay('2026-03-04')],
     });
     expect(unreadable).toEqual({ success: 0, failed: 1, repaired: 0, outcome: 'blocked' });
+    expect(mockRepositorySave).not.toHaveBeenCalled();
+  });
+
+  it('rejects frozen historical dates (< cutoff) during JSON backup import', async () => {
+    vi.setSystemTime(new Date('2027-01-02T17:00:00.000Z'));
+    const backupDay = (date: string) =>
+      ({
+        date,
+        beds: {},
+        discharges: [],
+        transfers: [],
+        cma: [],
+        activeExtraBeds: [],
+        lastUpdated: `${date}T09:00:00.000Z`,
+      }) satisfies DailyRecord;
+
+    const mixed = await importRecordsFromBackup({
+      version: '1.0',
+      exportDate: '2026-11-16T10:00:00.000Z',
+      year: 2026,
+      month: 11,
+      recordCount: 2,
+      records: [backupDay('2026-11-14'), backupDay('2026-11-15')],
+    });
+    expect(mixed).toEqual({ success: 1, failed: 1, repaired: 0, outcome: 'partial' });
+    expect(mockRepositorySave).toHaveBeenCalledTimes(1);
+    expect(mockRepositorySave).toHaveBeenCalledWith(
+      expect.objectContaining({ date: '2026-11-15' }),
+      undefined,
+      { authoringSession: captureAuthoringSession(), writeOrigin: 'backup_restore' }
+    );
+
+    mockRepositorySave.mockClear();
+    const frozenOnly = await importRecordsFromBackup({
+      version: '1.0',
+      exportDate: '2026-11-14T10:00:00.000Z',
+      year: 2026,
+      month: 11,
+      recordCount: 1,
+      records: [backupDay('2026-11-14')],
+    });
+    expect(frozenOnly).toEqual({ success: 0, failed: 1, repaired: 0, outcome: 'blocked' });
     expect(mockRepositorySave).not.toHaveBeenCalled();
   });
 });

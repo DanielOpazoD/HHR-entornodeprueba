@@ -3,15 +3,14 @@ import {
   type RayenCensusSnapshot,
   type RayenSyncBundle,
 } from '../contracts/rayenSnapshot';
-import { toIsoReportDate } from './reportDateHelpers';
+import { HISTORICAL_SYNC_UNSUPPORTED_MESSAGE, toIsoReportDate } from './reportDateHelpers';
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 import {
   validatePreparedRayenSyncContextAtCompletion,
   type PreparedRayenSyncContext,
 } from './rayenSyncTemporalContext';
 
-type EvidencePreparation =
-  { valid: false; error: string } | { valid: true; isHistoricalDay: boolean; reportDate: string };
+type EvidencePreparation = { valid: false; error: string } | { valid: true; reportDate: string };
 
 export const createRayenPlanningMetrics = () => {
   let historicalEvidenceMs = 0;
@@ -42,13 +41,14 @@ export const prepareRayenSnapshotEvidence = (
       error:
         temporalValidation.reason === 'clinical_day_changed'
           ? 'El turno de enfermería cambió durante la captura. Vuelve a sincronizar para usar un único corte temporal.'
-          : 'Selecciona una fecha de censo válida, actual o pasada.',
+          : temporalValidation.completedTarget.kind === 'historical'
+            ? HISTORICAL_SYNC_UNSUPPORTED_MESSAGE
+            : 'Selecciona una fecha de censo válida para el día actual.',
     };
   }
   return matchesCensusCapture(snapshot, bundle, context.range)
     ? {
         valid: true,
-        isHistoricalDay: context.target.kind === 'historical',
         reportDate: toIsoReportDate(context.record),
       }
     : {

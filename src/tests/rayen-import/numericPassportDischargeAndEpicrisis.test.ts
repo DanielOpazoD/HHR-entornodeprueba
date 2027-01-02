@@ -147,7 +147,6 @@ describe('numeric passport administrative discharge verification (ID-01)', () =>
         sourceSkewMs: 0,
         egresoRows: [bulkRow(doc)],
       },
-      isHistoricalDay: false,
       invalidEpisodeIds: new Set<string>(),
       reportDate: DAY,
       dailyRecord: repository,
@@ -155,7 +154,6 @@ describe('numeric passport administrative discharge verification (ID-01)', () =>
       counters: { requests: 0, cacheHits: 0, timeouts: 0 },
       measureEvidence: operation => operation(),
       evidenceClient: {
-        lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
         lookupEgresos,
         fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: 'cGRm' }),
         fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),

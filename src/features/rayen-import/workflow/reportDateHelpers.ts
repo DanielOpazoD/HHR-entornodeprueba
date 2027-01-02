@@ -1,11 +1,14 @@
 /**
  * Persisted record timestamps identify a UTC calendar date. Live clinical-day resolution remains
- * in Rapa Nui through historicalCensusSync, independently of the device clock.
+ * in Rapa Nui through censusSyncTarget, independently of the device clock.
  */
 
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { resolveCensusSyncTarget, type CensusSyncTarget } from '../domain/historicalCensusSync';
+import { resolveCensusSyncTarget, type CensusSyncTarget } from '@/shared/census/censusSyncTarget';
+
+export const HISTORICAL_SYNC_UNSUPPORTED_MESSAGE =
+  'La sincronización con Eloísa solo está disponible para el censo del día actual. Para corregir egresos de días previos, sincroniza desde el censo de hoy.';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -32,11 +35,13 @@ export const syncReportRange = (
   dateStart: string,
   target: CensusSyncTarget
 ): { dateStart: string; dateEnd: string } => {
+  if (target.kind === 'historical') {
+    throw new Error(HISTORICAL_SYNC_UNSUPPORTED_MESSAGE);
+  }
   if (
-    target.kind === 'unsupported' ||
+    target.kind !== 'current' ||
     target.lookbackDays === null ||
-    (dateStart > target.clinicalDay &&
-      !(target.kind === 'current' && dateStart === target.calendarDay))
+    (dateStart > target.clinicalDay && dateStart !== target.calendarDay)
   ) {
     throw new Error('El intervalo administrativo solicitado no es válido.');
   }
@@ -50,7 +55,11 @@ export const resolveSyncReportRequest = (
 ): { target: CensusSyncTarget; range: { dateStart: string; dateEnd: string } } => {
   const reportDate = toIsoReportDate(record);
   const target = resolveCensusSyncTarget(reportDate, now);
-  if (target.kind === 'unsupported')
-    throw new Error('Selecciona una fecha de censo válida, actual o pasada.');
+  if (target.kind === 'historical') {
+    throw new Error(HISTORICAL_SYNC_UNSUPPORTED_MESSAGE);
+  }
+  if (target.kind !== 'current') {
+    throw new Error('Selecciona una fecha de censo válida para el día actual.');
+  }
   return { target, range: syncReportRange(reportDate, target) };
 };

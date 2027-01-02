@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const {
@@ -107,7 +107,11 @@ const runAdjust = (
 ) => functionsApi.setAdminCudyrResultSantiago.run({ data, ...context });
 
 describe('setAdminCudyrResultSantiago', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-27T00:00:20.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('updates from the controlled category set and preserves adjacent clinical scales', async () => {
     const { functionsApi, payload, set, recordRef, auditRef } = createHarness();
@@ -465,5 +469,48 @@ describe('setAdminCudyrResultSantiago', () => {
       code: 'permission-denied',
     });
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('rejects frozen historical dates (>60 days or before 2026-11-15) even for administrators', async () => {
+    vi.setSystemTime(new Date('2027-01-02T15:00:00.000Z'));
+    const frozenFloor = createHarness({
+      remote: {
+        ...makeRemoteRecord(),
+        date: '2026-11-14',
+        lastUpdated: '2026-11-14T22:30:00.000Z',
+      },
+    });
+
+    await expect(
+      runAdjust(frozenFloor.functionsApi, {
+        ...frozenFloor.payload,
+        date: '2026-11-14',
+        expectedLastUpdated: '2026-11-14T22:30:00.000Z',
+      })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringContaining('Registro histórico congelado'),
+    });
+    expect(frozenFloor.set).not.toHaveBeenCalled();
+
+    vi.setSystemTime(new Date('2027-02-01T15:00:00.000Z'));
+    const frozenRolling = createHarness({
+      remote: {
+        ...makeRemoteRecord(),
+        date: '2026-12-02',
+        lastUpdated: '2026-12-02T22:30:00.000Z',
+      },
+    });
+    await expect(
+      runAdjust(frozenRolling.functionsApi, {
+        ...frozenRolling.payload,
+        date: '2026-12-02',
+        expectedLastUpdated: '2026-12-02T22:30:00.000Z',
+      })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringContaining('Registro histórico congelado'),
+    });
+    expect(frozenRolling.set).not.toHaveBeenCalled();
   });
 });

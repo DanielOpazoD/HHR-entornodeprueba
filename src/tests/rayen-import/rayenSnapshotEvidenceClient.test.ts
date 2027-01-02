@@ -34,9 +34,9 @@ const healthyReport: RayenExtensionHealthReport = {
   gestionCamas: { status: 'ready', message: 'Conectado' },
 };
 
-const setup = (historical = false) => {
+const setup = () => {
   const counters = { requests: 0, cacheHits: 0, timeouts: 0 };
-  return { counters, client: createRayenSnapshotEvidenceClient(historical, counters) };
+  return { counters, client: createRayenSnapshotEvidenceClient(counters) };
 };
 
 const expectNoPatientReads = () => {
@@ -57,7 +57,7 @@ describe('createRayenSnapshotEvidenceClient', () => {
   it('uses only this capture’s live bridge check, then renews once for both reports', async () => {
     vi.useFakeTimers();
     const counters = { requests: 0, cacheHits: 0, timeouts: 0 };
-    const client = createRayenSnapshotEvidenceClient(false, counters, new Date().toISOString());
+    const client = createRayenSnapshotEvidenceClient(counters, new Date().toISOString());
     await Promise.all([
       client.fetchPatientFlowReport('101'),
       client.fetchStatisticalDischarge('101'),
@@ -81,7 +81,7 @@ describe('createRayenSnapshotEvidenceClient', () => {
         resolve = settle;
       })
     );
-    const { client, counters } = setup(true);
+    const { client, counters } = setup();
     const first = client.fetchStatisticalDischarge('101');
     const second = client.fetchStatisticalDischarge('101');
     expect(second).toBe(first);
@@ -94,7 +94,7 @@ describe('createRayenSnapshotEvidenceClient', () => {
 
     await client.fetchPatientFlowReport('101');
     await client.fetchStatisticalDischarge('102');
-    await setup(true).client.fetchStatisticalDischarge('101');
+    await setup().client.fetchStatisticalDischarge('101');
     expect(requestPatientFlowReport).toHaveBeenCalledTimes(1);
     expect(vi.mocked(requestStatisticalDischargeEvidence).mock.calls).toEqual([
       ['101'],
@@ -109,7 +109,7 @@ describe('createRayenSnapshotEvidenceClient', () => {
     { base64: 'partial-pdf', error: 'Lectura incompleta' },
   ])('does not preserve failed or empty discharge evidence: %j', async failure => {
     vi.mocked(requestStatisticalDischargeEvidence).mockResolvedValueOnce(failure);
-    const { client } = setup(true);
+    const { client } = setup();
     expect(await client.fetchStatisticalDischarge('101')).toEqual(failure);
     expect(await client.fetchStatisticalDischarge('101')).toEqual({ base64: 'discharge-pdf' });
     expect(requestStatisticalDischargeEvidence).toHaveBeenCalledTimes(2);
@@ -117,41 +117,38 @@ describe('createRayenSnapshotEvidenceClient', () => {
 
   it('releases a rejected discharge read so the same run can retry', async () => {
     vi.mocked(requestStatisticalDischargeEvidence).mockRejectedValueOnce(new Error('interrupted'));
-    const { client } = setup(true);
+    const { client } = setup();
     await expect(client.fetchStatisticalDischarge('101')).rejects.toThrow('interrupted');
     expect(await client.fetchStatisticalDischarge('101')).toEqual({ base64: 'discharge-pdf' });
     expect(requestStatisticalDischargeEvidence).toHaveBeenCalledTimes(2);
   });
 
-  it.each([false, true])(
-    'recovers one transient report timeout without duplicating concurrent work (historical=%s)',
-    async historical => {
-      vi.mocked(requestPatientFlowReport).mockResolvedValueOnce({
-        base64: '',
-        error: 'Tiempo de espera agotado.',
-      });
-      const { client, counters } = setup(historical);
-      const [first, duplicate] = await Promise.all([
-        client.fetchPatientFlowReport('101'),
-        client.fetchPatientFlowReport('101'),
-      ]);
-      expect(first).toEqual({ base64: 'patient-flow-pdf' });
-      expect(duplicate).toEqual(first);
-      expect(await client.fetchPatientFlowReport('101')).toEqual(first);
-      expect(vi.mocked(requestPatientFlowReport).mock.calls).toEqual([
-        ['101', historical ? 15_000 : 30_000],
-        ['101', 30_000],
-      ]);
-      expect(counters).toEqual({ requests: 3, cacheHits: 2, timeouts: 1 });
-    }
-  );
+  it('recovers one transient report timeout without duplicating concurrent work', async () => {
+    vi.mocked(requestPatientFlowReport).mockResolvedValueOnce({
+      base64: '',
+      error: 'Tiempo de espera agotado.',
+    });
+    const { client, counters } = setup();
+    const [first, duplicate] = await Promise.all([
+      client.fetchPatientFlowReport('101'),
+      client.fetchPatientFlowReport('101'),
+    ]);
+    expect(first).toEqual({ base64: 'patient-flow-pdf' });
+    expect(duplicate).toEqual(first);
+    expect(await client.fetchPatientFlowReport('101')).toEqual(first);
+    expect(vi.mocked(requestPatientFlowReport).mock.calls).toEqual([
+      ['101', 30_000],
+      ['101', 30_000],
+    ]);
+    expect(counters).toEqual({ requests: 3, cacheHits: 2, timeouts: 1 });
+  });
 
   it('stops after two report timeouts and leaves the error reviewable', async () => {
     vi.mocked(requestPatientFlowReport).mockResolvedValue({
       base64: '',
       error: 'Tiempo de espera agotado.',
     });
-    const { client, counters } = setup(true);
+    const { client, counters } = setup();
     expect((await client.fetchPatientFlowReport('101')).error).toContain('Tiempo de espera');
     expect(requestPatientFlowReport).toHaveBeenCalledTimes(2);
     expect(counters).toEqual({ requests: 3, cacheHits: 0, timeouts: 2 });
@@ -162,56 +159,50 @@ describe('createRayenSnapshotEvidenceClient', () => {
       base64: '',
       error: 'Ficha Médico requiere iniciar sesión.',
     });
-    const { client } = setup(true);
+    const { client } = setup();
     expect((await client.fetchPatientFlowReport('101')).error).toContain('iniciar sesión');
     expect(requestPatientFlowReport).toHaveBeenCalledTimes(1);
   });
 
-  it.each([false, true])(
-    'recovers after the first blocking timeout and shares both health attempts (historical=%s)',
-    async historical => {
-      vi.useFakeTimers();
-      vi.mocked(requestRayenExtensionHealth).mockImplementationOnce(
-        timeoutMs =>
-          new Promise(resolve => {
-            setTimeout(
-              () => resolve({ report: null, error: 'Tiempo de espera agotado.' }),
-              timeoutMs
-            );
-          })
-      );
-      const { client, counters } = setup(historical);
-      const first = client.fetchPatientFlowReport('101');
-      const duplicate = client.fetchPatientFlowReport('101');
-      const discharge = client.fetchStatisticalDischarge('101');
-      expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(1);
-      expectNoPatientReads();
+  it('recovers after the first blocking timeout and shares both health attempts', async () => {
+    vi.useFakeTimers();
+    vi.mocked(requestRayenExtensionHealth).mockImplementationOnce(
+      timeoutMs =>
+        new Promise(resolve => {
+          setTimeout(
+            () => resolve({ report: null, error: 'Tiempo de espera agotado.' }),
+            timeoutMs
+          );
+        })
+    );
+    const { client, counters } = setup();
+    const first = client.fetchPatientFlowReport('101');
+    const duplicate = client.fetchPatientFlowReport('101');
+    const discharge = client.fetchStatisticalDischarge('101');
+    expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(1);
+    expectNoPatientReads();
 
-      await vi.advanceTimersByTimeAsync(RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS - 1);
-      expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(1);
-      expectNoPatientReads();
-      await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS - 1);
+    expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(1);
+    expectNoPatientReads();
+    await vi.advanceTimersByTimeAsync(1);
 
-      expect(await first).toEqual({ base64: 'patient-flow-pdf' });
-      expect(await duplicate).toEqual(await first);
-      expect(await discharge).toEqual({ base64: 'discharge-pdf' });
-      expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(2);
-      expect(vi.mocked(requestRayenExtensionHealth).mock.calls).toEqual([
-        [RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS],
-        [RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS],
-      ]);
-      expect(requestPatientFlowReport).toHaveBeenCalledExactlyOnceWith(
-        '101',
-        historical ? 15_000 : 30_000
-      );
-      expect(requestStatisticalDischargeEvidence).toHaveBeenCalledExactlyOnceWith('101');
-      await client.fetchPatientFlowReport('101');
-      await client.fetchPatientFlowReport('102');
-      expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(2);
-      expect(counters).toEqual({ requests: 5, cacheHits: 2, timeouts: 1 });
-      expect(vi.getTimerCount()).toBe(0);
-    }
-  );
+    expect(await first).toEqual({ base64: 'patient-flow-pdf' });
+    expect(await duplicate).toEqual(await first);
+    expect(await discharge).toEqual({ base64: 'discharge-pdf' });
+    expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(requestRayenExtensionHealth).mock.calls).toEqual([
+      [RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS],
+      [RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS],
+    ]);
+    expect(requestPatientFlowReport).toHaveBeenCalledExactlyOnceWith('101', 30_000);
+    expect(requestStatisticalDischargeEvidence).toHaveBeenCalledExactlyOnceWith('101');
+    await client.fetchPatientFlowReport('101');
+    await client.fetchPatientFlowReport('102');
+    expect(requestRayenExtensionHealth).toHaveBeenCalledTimes(2);
+    expect(counters).toEqual({ requests: 5, cacheHits: 2, timeouts: 1 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
   it.each(['null', 'error', 'rejection', 'report-with-error'])(
     'bounds failed %s verification to two shared probes, then permits same-encounter recovery',

@@ -31,6 +31,7 @@ beforeEach(() => {
     );
 });
 afterEach(() => {
+  vi.useRealTimers();
   auditEmailSpy?.mockRestore();
 });
 
@@ -61,6 +62,7 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T15:00:00.000Z') });
   mocks.getLocal.mockResolvedValue(null);
   mocks.saveMany.mockResolvedValue({ ok: true });
 });

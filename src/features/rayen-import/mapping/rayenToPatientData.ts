@@ -15,17 +15,17 @@ import { PatientStatus } from '@/types/domain/patientClassification';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import { mapRayenBed } from './bedMapping';
 import { encounterWallClockInRapaNui } from './encounterWallClock';
-import { hasNonRutLetter, hasPassportShapeBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
+import { hasNonRutLetter, normalizeRut } from '@/utils/rutUtils';
 
 /**
  * Any letter other than a final K check digit (or an explicit source Pasaporte type) makes the
- * source document a passport. A lone K keeps its earlier passport shape: Laboratorio, Eloísa form
+ * source document a passport. A lone K keeps its passport shape: Laboratorio, Eloísa form
  * recovery and CUDYR recovery read that type.
  */
 const isSourcePassport = (raw?: string, documentType?: 'RUT' | 'Pasaporte'): boolean =>
   documentType === 'Pasaporte' ||
   hasNonRutLetter(raw ?? '') ||
-  hasPassportShapeBeforeLetterRule(raw ?? '');
+  (!/\d/.test(raw ?? '') && /[kK]/.test(raw ?? ''));
 
 /** Format a RUN as "10.000.131-4" from raw ("100001314") or already-formatted input. */
 export const formatRun = (raw?: string, documentType?: 'RUT' | 'Pasaporte'): string => {

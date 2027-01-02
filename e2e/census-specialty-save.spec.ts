@@ -6,8 +6,9 @@ import {
 } from './fixtures/auth';
 import { installDailyRecordAuthorityRoute } from './fixtures/dailyRecordAuthorityRoute';
 import { createSpecialtyAuthority } from './fixtures/specialtyAuthority';
+import { getTodayISO } from '../src/utils/dateCoreUtils';
 
-const E2E_DATE = process.env.E2E_FIXED_DATE ?? '2026-02-20';
+const E2E_DATE = process.env.E2E_FIXED_DATE ?? getTodayISO();
 const SAVE_ERROR = 'No se pudo confirmar el cambio. Revisa el dato e inténtalo de nuevo.';
 let server: Awaited<ReturnType<typeof createSpecialtyAuthority>>;
 

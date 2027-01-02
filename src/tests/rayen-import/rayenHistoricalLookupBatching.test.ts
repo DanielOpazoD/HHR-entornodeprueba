@@ -20,7 +20,7 @@ const resultFor = (target: string | EgresoLookupTarget) => ({
 });
 const setup = () => {
   const counters = { requests: 0, cacheHits: 0, timeouts: 0 };
-  return { counters, client: createRayenSnapshotEvidenceClient(true, counters) };
+  return { counters, client: createRayenSnapshotEvidenceClient(counters) };
 };
 
 describe('historical discharge lookup batching', () => {

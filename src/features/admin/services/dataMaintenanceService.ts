@@ -15,6 +15,8 @@ import { hasStructuralRepairs, parseDailyRecordWithDefaultsReport } from '@/sche
 import { dataMaintenanceLogger } from '@/services/admin/adminLoggers';
 import { getRecordForDateStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { isClinicalDerivedLayoutRegression } from '@/services/storage/clinicalDerivedImportGuard';
+import { isHistoricalWriteFrozenDate } from '@/shared/access/censusDayWriteAccessPolicy';
+import { getTodayISO } from '@/utils/dateCoreUtils';
 import {
   createApplicationFailed,
   createApplicationPartial,
@@ -283,6 +285,12 @@ export const importRecordsFromBackup = async (
     try {
       const parsed = parseDailyRecordWithDefaultsReport(record, record.date);
       const hadRepairs = hasStructuralRepairs(parsed.report);
+
+      if (isHistoricalWriteFrozenDate(parsed.record.date, getTodayISO())) {
+        throw new Error(
+          'El día histórico está congelado (>60 días) y no admite sobrescritura por respaldo JSON. Usa restauración PITR para recuperación de emergencia.'
+        );
+      }
 
       // A local split day is never replaced by a copy that is not newer and lost (or changed) its
       // marker (D10). The date counts as failed, as does one whose local copy cannot be read.

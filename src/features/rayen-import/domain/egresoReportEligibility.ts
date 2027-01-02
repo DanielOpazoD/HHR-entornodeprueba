@@ -3,12 +3,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { EgresoReportRow } from '../contracts/egresoReport';
 import { normalizedName } from './previousCensusEgresoCandidates';
-import {
-  isValidRut,
-  isSameDocument,
-  isSameDocumentBeforeLetterRule,
-  normalizeRut,
-} from '@/utils/rutUtils';
+import { isValidRut, isSameDocument, normalizeRut } from '@/utils/rutUtils';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
 import {
@@ -53,7 +48,7 @@ const resolveLocalBedTurnoverEgreso = (
     cribOccupied ||
     rowsSharingRun !== 1 ||
     (reportedEpisode && reportedEpisode !== current.clinicalEpisodeId) ||
-    !isSameDocumentBeforeLetterRule(row.run, current.rut) ||
+    !isSameDocument(row.run, current.rut) ||
     reportedBedId !== current.bedId ||
     reportPredatesAdmission(stamp, current)
   ) {
@@ -78,7 +73,7 @@ const resolveLocalBedTurnoverEgreso = (
   if (
     !normalizeRut(incomingDocument) ||
     !normalizeRut(current.rut) ||
-    isSameDocumentBeforeLetterRule(incomingDocument, current.rut)
+    isSameDocument(incomingDocument, current.rut)
   )
     return null;
 
@@ -140,7 +135,7 @@ const isAppliedDischargeOfEarlierEpisode = (
     return (
       !movement.deletedAt &&
       (movement.isNested === true) === activeSubject.isNested &&
-      isSameDocumentBeforeLetterRule(movement.rut, row.run) &&
+      isSameDocument(movement.rut, row.run) &&
       movement.bedId === activeSubject.bedId &&
       Boolean(episode) &&
       episode !== activeEpisode &&
@@ -183,7 +178,7 @@ const resolveRowContext = (
   const stamp = iso && hhmm ? { iso, hhmm, calendarIso } : null;
   const matches = (entry: PromotionCandidate) =>
     (Boolean(reportedEpisode) && entry.source?.encounterId === reportedEpisode) ||
-    (Boolean(run) && isSameDocumentBeforeLetterRule(entry.patient.rut, row.run));
+    (Boolean(run) && isSameDocument(entry.patient.rut, row.run));
   const activeCrib = diff.activeClinicalCribs?.find(matches);
   const provisional = diff.admissions.find(matches);
   return {

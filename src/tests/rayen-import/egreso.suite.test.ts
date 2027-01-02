@@ -23,10 +23,6 @@ import {
   reportPredatesAdmission,
 } from '@/features/rayen-import/domain/egresoReportPolicy';
 import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
-import {
-  latestReportRowsByEpisode,
-  reportClinicalStamp,
-} from '@/features/rayen-import/domain/historicalAdministrativeEvidence';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import { reportEgresoEntry } from '@/features/rayen-import/mapping/reportEgresoMapping';
@@ -498,11 +494,6 @@ describe('egresoOfficialCalendarDay', () => {
     });
 
     it('ignores an official calendar day that is impossible or outside its census shift', () => {
-      const legacy = {
-        ...row('06-11-2026 08:30'),
-        correctedDay: '2026-11-06',
-        correctedTime: '08:30',
-      };
       // Sunday 8 is outside Friday's census at 08:30; 31 November does not exist. Both rows read
       // exactly like a row without a calendar day, as on main.
       for (const correctedCalendarDay of ['2026-11-08', '2026-11-31']) {
@@ -510,15 +501,7 @@ describe('egresoOfficialCalendarDay', () => {
           correctedDay: '2026-11-06',
           correctedTime: '08:30',
         });
-        expect(reportClinicalStamp({ ...legacy, correctedCalendarDay })).toEqual(
-          reportClinicalStamp(legacy)
-        );
       }
-      expect(reportClinicalStamp(legacy)).toEqual({
-        iso: '2026-11-06',
-        calendarIso: '2026-11-06',
-        hhmm: '08:30',
-      });
     });
 
     it('orders two rows of one episode by calendar day and time, whichever comes first', () => {
@@ -528,7 +511,6 @@ describe('egresoOfficialCalendarDay', () => {
         [friday, saturday],
         [saturday, friday],
       ]) {
-        expect(latestReportRowsByEpisode(rows).get('91001')).toBe(saturday);
         expect(fileAndReread('2026-11-06', ...rows).movement).toMatchObject({
           movementDate: '2026-11-07',
           movementDateSource: 'official',
@@ -536,7 +518,7 @@ describe('egresoOfficialCalendarDay', () => {
       }
     });
 
-    it('compares the admission on the official calendar day and keeps the history choice', () => {
+    it('compares the admission on the official calendar day', () => {
       const friday = correctedStamp('06-11-2026 08:30');
       expect(
         reportPredatesAdmission(
@@ -544,19 +526,6 @@ describe('egresoOfficialCalendarDay', () => {
           { admissionDate: '2026-11-06', admissionTime: '12:00' }
         )
       ).toBe(true);
-
-      const late = row('04-11-2026 21:30');
-      const early = {
-        ...row('05-11-2026 00:30'),
-        ...correctedStamp('05-11-2026 00:30'),
-      };
-      expect(reportClinicalStamp(early)).toEqual({
-        iso: '2026-11-04',
-        calendarIso: '2026-11-05',
-        hhmm: '00:30',
-      });
-      // The history keeps main's choice between rows; the calendar day only breaks its ties.
-      expect(latestReportRowsByEpisode([late, early]).get('91001')).toBe(late);
     });
   });
 });

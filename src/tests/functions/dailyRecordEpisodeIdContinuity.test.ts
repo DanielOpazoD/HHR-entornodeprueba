@@ -98,17 +98,28 @@ describe.each([
   { label: 'unmarked day', marked: false },
   { label: 'marked day with an unsplit episode', marked: true },
 ])('opaque full-save episode continuity on $label', ({ marked }) => {
-  it('rejects a generated replacement without writes', async () => {
+  it('rejects a legacy downgrade and an unrelated generated replacement without writes', async () => {
     const remote = storedDay(marked);
     const idlessCopy = {
       ...structuredClone(remote),
       beds: { R1: { ...structuredClone(remote.beds.R1), clinicalEpisodeId: undefined } },
     };
-    const incoming = ensureDailyRecordClinicalEpisodeIds(idlessCopy);
-    expect(incoming.beds.R1.clinicalEpisodeId).toMatch(/^legacy_ep_[a-z0-9]+$/);
-    expect(incoming.beds.R1.clinicalEpisodeId).not.toBe('ep_saved');
+    const generated = ensureDailyRecordClinicalEpisodeIds(idlessCopy);
+    expect(generated.beds.R1.clinicalEpisodeId).toMatch(/^ep_/);
+    expect(generated.beds.R1.clinicalEpisodeId).not.toBe('ep_saved');
+
+    const legacyDowngrade = {
+      ...structuredClone(remote),
+      beds: {
+        R1: {
+          ...structuredClone(remote.beds.R1),
+          clinicalEpisodeId: 'legacy_ep_synthetic_downgrade',
+        },
+      },
+    };
     const { save, set, update, historySet } = setup(remote);
-    await expect(save(incoming)).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(save(legacyDowngrade)).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(save(generated)).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(set).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     expect(historySet).not.toHaveBeenCalled();
@@ -175,8 +186,14 @@ describe('episode continuity of sibling and restore paths', () => {
       ...structuredClone(remote),
       beds: { R1: { ...structuredClone(remote.beds.R1), clinicalEpisodeId: undefined } },
     }).beds.R1.clinicalEpisodeId;
+    expect(generated).toMatch(/^ep_/);
     const { patch, set, update, historySet } = setup(remote, true);
 
+    await expect(
+      patch({ 'beds.R1.clinicalEpisodeId': 'legacy_ep_synthetic_downgrade' })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
     await expect(patch({ 'beds.R1.clinicalEpisodeId': generated })).rejects.toMatchObject({
       code: 'failed-precondition',
     });

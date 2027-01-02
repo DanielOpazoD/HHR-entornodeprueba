@@ -20,7 +20,7 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-10-06T18:19:20.120Z'));
+    vi.setSystemTime(new Date('2026-07-29T18:19:20.120Z'));
   });
   afterEach(() => vi.useRealTimers());
 

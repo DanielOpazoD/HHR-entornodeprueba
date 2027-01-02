@@ -483,8 +483,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
       const { admin, set } = createAdminMock({
         remoteData: {
           ...makeRecord(),
-          date: '2026-01-10',
-          lastUpdated: '2026-01-10T10:00:00.000Z',
+          date: '2026-05-01',
+          lastUpdated: '2026-05-01T10:00:00.000Z',
         },
       });
       const functionsApi = createDailyRecordWriteAuthorityFunctions({
@@ -496,8 +496,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
       await expect(
         functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
           data: {
-            expectedLastUpdated: '2026-01-10T10:00:00.000Z',
-            date: '2026-01-10',
+            expectedLastUpdated: '2026-05-01T10:00:00.000Z',
+            date: '2026-05-01',
             mode: 'enforced',
             origin: 'direct_partial_update',
             patch: { 'beds.R1.pathology': 'Cambio historico indebido' },

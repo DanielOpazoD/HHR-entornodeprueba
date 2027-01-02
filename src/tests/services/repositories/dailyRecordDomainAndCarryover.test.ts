@@ -722,7 +722,7 @@ describe('dailyRecordPersistencePreparation', () => {
 
       const prepared = prepareDailyRecordForPersistence(record, '2026-02-18');
 
-      expect(prepared.beds.R1.clinicalEpisodeId).toMatch(/^legacy_ep_/);
+      expect(prepared.beds.R1.clinicalEpisodeId).toMatch(/^ep_/);
     });
   });
 });

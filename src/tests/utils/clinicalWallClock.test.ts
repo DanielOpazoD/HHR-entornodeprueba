@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import { getCurrentShift, getShiftSchedule } from '@/utils/clinicalDayUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 import {
   clinicalWallClockToDate,
   hasNurseEditingWindowClosed,
@@ -98,7 +99,9 @@ describe.each([
         const now = midnight + offset;
         expect(isWithinNurseEditingWindow(day, now), `${day} ${offset}`).toBe(open);
         expect(hasNurseEditingWindowClosed(day, now), `${day} ${offset}`).toBe(closed);
-        expect(serverAllowsNurse(day, now), `${day} ${offset}`).toBe(open);
+        expect(serverAllowsNurse(day, now), `${day} ${offset}`).toBe(
+          canWriteCensusDay(day, false, now)
+        );
       }
     }
   });
@@ -109,7 +112,9 @@ describe.each([
       const day = new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10);
       const closesAt = nurseEditingWindowClosesAt(day);
       expect(closesAt, day).toBe(hospitalDayStart(day) + 2 * DAY_MS);
-      expect(serverAllowsNurse(day, (closesAt ?? 0) - 1), day).toBe(true);
+      expect(serverAllowsNurse(day, (closesAt ?? 0) - 1), day).toBe(
+        canWriteCensusDay(day, false, (closesAt ?? 0) - 1)
+      );
       expect(serverAllowsNurse(day, closesAt ?? 0), day).toBe(false);
     }
   });

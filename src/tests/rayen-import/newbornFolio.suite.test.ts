@@ -503,13 +503,14 @@ describe('newbornFolioRetainedRecords', () => {
       expect(first.record.beds.H5C1.clinicalCrib?.rut).toBe('22.222.222-2');
       expect(later.record.beds.H5C1.clinicalCrib?.rut).toBe('22.222.222-2');
     });
-    it('keeps a known numeric passport for the same newborn episode and queries it as its own document', async () => {
+    it('keeps a manually confirmed numeric passport for the same newborn episode and queries it as its own document', async () => {
       const child = independent();
       const current = record({
         NEO1: {
           ...seed(child),
           rut: '7906953',
           documentType: 'Pasaporte',
+          documentManualOverride: true,
           neonatalMaternalRut: seed(mother()).rut,
         },
       });

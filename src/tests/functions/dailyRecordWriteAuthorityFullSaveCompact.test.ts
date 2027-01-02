@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAdminMock,
   createDailyRecordWriteAuthorityFunctions,
@@ -31,6 +31,10 @@ const buildLargeSyntheticDay = (date: string): DailyRecord => {
 };
 
 describe('PR 12: lightweight compact fullSave authority response', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-10T12:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
   it('returns a < 5 KB compact response when server accepts without additional mutations and reconstructs identically on client', async () => {
     const date = '2026-05-10';
     const remoteDay = buildLargeSyntheticDay(date);

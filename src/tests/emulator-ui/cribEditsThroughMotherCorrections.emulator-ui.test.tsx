@@ -116,7 +116,6 @@ afterAll(async () => {
 
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { DEFAULT_COLUMN_WIDTHS } from '@/services/storage/tableConfigService';
@@ -145,21 +144,19 @@ vi.mock('@/context/VersionContext', () => ({
 }));
 const bed = BEDS.find(b => b.id === 'R1')!;
 const date = today;
-const provisionalNewborn = () =>
-  ensurePatientClinicalEpisodeId(
-    DataFactory.createMockPatient(bed.id, {
-      patientName: 'RN PROVISIONAL SINTETICO',
-      firstName: '',
-      lastName: '',
-      secondLastName: '',
-      rut: '',
-      identityStatus: 'provisional',
-      clinicalEpisodeId: undefined,
-      admissionDate: date,
-      firstSeenDate: date,
-      admissionTime: '07:20',
-    })
-  );
+const provisionalNewborn = (clinicalEpisodeId = 'legacy_ep_rn_sintetico') =>
+  DataFactory.createMockPatient(bed.id, {
+    patientName: 'RN PROVISIONAL SINTETICO',
+    firstName: '',
+    lastName: '',
+    secondLastName: '',
+    rut: '',
+    identityStatus: 'provisional',
+    clinicalEpisodeId,
+    admissionDate: date,
+    firstSeenDate: date,
+    admissionTime: '07:20',
+  });
 
 /** The census as the app wires it: the real day hook, provider, bed row and its crib row. */
 const Census = () => {
@@ -201,21 +198,18 @@ async function start(motherLegacy: boolean, newbornLegacy = true) {
   await admin
     .doc('hospitals/hanga_roa/settings/rayenImportPolicy')
     .set({ schemaVersion: 2, clinicalBatchMode: 'enforced' });
-  const crib = provisionalNewborn();
-  if (!newbornLegacy) crib.clinicalEpisodeId = 'ep_rn_sintetico';
+  const crib = provisionalNewborn(newbornLegacy ? 'legacy_ep_rn_sintetico' : 'ep_rn_sintetico');
   crib.pathology = 'DX INICIAL RN';
-  const mother = ensurePatientClinicalEpisodeId(
-    DataFactory.createMockPatient('R1', {
-      patientName: 'MADRE SINTETICA',
-      rut: '11.111.111-1',
-      clinicalEpisodeId: motherLegacy ? undefined : 'ep_madre_a',
-      firstSeenDate: date,
-      admissionDate: date,
-      admissionTime: '05:40',
-      pathology: 'DX INICIAL MADRE',
-      clinicalCrib: crib,
-    })
-  );
+  const mother = DataFactory.createMockPatient('R1', {
+    patientName: 'MADRE SINTETICA',
+    rut: '11.111.111-1',
+    clinicalEpisodeId: motherLegacy ? 'legacy_ep_madre_a' : 'ep_madre_a',
+    firstSeenDate: date,
+    admissionDate: date,
+    admissionTime: '05:40',
+    pathology: 'DX INICIAL MADRE',
+    clinicalCrib: crib,
+  });
   const seed = DataFactory.createMockDailyRecord(date, {
     // A whole day, as the server stores it: a retry rebased on a newer version keeps its beds.
     beds: { ...DataFactory.createMockDailyRecord(date).beds, R1: mother },

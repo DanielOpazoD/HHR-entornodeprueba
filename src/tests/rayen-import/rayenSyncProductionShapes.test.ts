@@ -93,7 +93,6 @@ const sync = async (
       sourceSkewMs: 0,
       egresoRows,
     },
-    isHistoricalDay: false,
     invalidEpisodeIds: new Set<string>(),
     reportDate: current.date,
     dailyRecord,
@@ -102,7 +101,6 @@ const sync = async (
     measureEvidence: operation => operation(),
     extractStatisticalText: vi.fn().mockResolvedValue(''),
     evidenceClient: {
-      lookupHospitalizations: vi.fn().mockResolvedValue({ ok: false }),
       lookupEgresos: vi.fn().mockResolvedValue([]),
       fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
       fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),

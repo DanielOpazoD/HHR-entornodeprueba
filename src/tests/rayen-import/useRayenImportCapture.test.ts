@@ -27,6 +27,8 @@ vi.mock('@/features/rayen-import/bridge/rayenSnapshotBridge', () => ({
 }));
 
 vi.mock('@/features/rayen-import/workflow/reportDateHelpers', () => ({
+  HISTORICAL_SYNC_UNSUPPORTED_MESSAGE:
+    'La sincronización con Eloísa solo está disponible para el censo del día actual. Para corregir egresos de días previos, sincroniza desde el censo de hoy.',
   toIsoReportDate: (candidate: DailyRecord) => candidate.date,
   resolveSyncReportRequest: (candidate: DailyRecord) =>
     candidate.date === '2026-08-03'
@@ -420,7 +422,7 @@ describe('useRayenImportCapture', () => {
     ) => typeof INITIAL_RAYEN_IMPORT_STATE;
     expect(stateUpdater(INITIAL_RAYEN_IMPORT_STATE)).toEqual(
       expect.objectContaining({
-        error: expect.stringContaining('Selecciona una fecha de censo válida, actual o pasada.'),
+        error: expect.stringContaining('Selecciona una fecha de censo válida para el día actual.'),
       })
     );
   });

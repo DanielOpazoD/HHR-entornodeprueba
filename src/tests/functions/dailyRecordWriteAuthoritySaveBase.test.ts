@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAdminMock,
   createDailyRecordWriteAuthorityFunctions,
@@ -28,6 +28,10 @@ const setup = (remoteData: Record<string, unknown> | undefined) => {
   };
 };
 describe('existing-record full-save base used by outbox replay', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(stamp) });
+  });
+  afterEach(() => vi.useRealTimers());
   describe.each([
     { label: 'omitted paths', paths: {} },
     { label: 'empty paths', paths: { changedPaths: [] } },

@@ -1221,11 +1221,6 @@ var documentIdentityKey = (value, documentType) => {
   }
   return normalizeRut(text);
 };
-var hasPassportShapeBeforeLetterRule = (value) => {
-  if (!value) return false;
-  const cleaned = value.replace(/[\s-.]/g, "");
-  return /^[A-Za-z]/.test(cleaned) || /[A-Za-z]{2,}/.test(cleaned);
-};
 
 // src/domain/clinical-episode/clinicalEpisode.ts
 var normalizeClinicalEpisodeId = (clinicalEpisodeId) => String(clinicalEpisodeId || "").trim();
@@ -2393,7 +2388,7 @@ var normalizeOptionalPersonName = (value) => {
 };
 
 // src/domain/patient/neonatalIdentityPrimitives.ts
-var isUnusableNewbornRun = (run) => Boolean(run.trim()) && !hasPassportShapeBeforeLetterRule(run) && !isValidRut(run);
+var isUnusableNewbornRun = (run) => Boolean(run.trim()) && !hasNonRutLetter(run) && !isValidRut(run);
 var normalizeNeonatalLabel = (value) => (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 var PLACEHOLDER_LABELS = /* @__PURE__ */ new Set([
   "",
@@ -9236,7 +9231,7 @@ var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
   }
   const previousIdentityStatus = patient.identityStatus;
   const isNeonatal = patient.bedMode === "Cuna" || Boolean(patient.neonatalPlacementDecision || patient.neonatalMaternalRut) || /^\s*R\.?\s*N\.?\s+de\b/i.test(patient.patientName ?? "") || /^\d+d$/.test(patient.age ?? "");
-  const hasUnusableNeonatalDoc = isNeonatal && Boolean(patient.rut?.trim()) && patient.documentType !== "Pasaporte" && !hasPassportShapeBeforeLetterRule(patient.rut) && !isValidRut(patient.rut);
+  const hasUnusableNeonatalDoc = isNeonatal && Boolean(patient.rut?.trim()) && patient.documentType !== "Pasaporte" && !hasNonRutLetter(patient.rut) && !isValidRut(patient.rut);
   if (!patient.rut || hasUnusableNeonatalDoc) {
     patient.identityStatus = "provisional";
   } else if (!patient.identityStatus || patient.identityStatus === "provisional") {

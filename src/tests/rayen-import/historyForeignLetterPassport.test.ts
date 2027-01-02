@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { recoverHistoricalReportEpisodes } from '@/features/rayen-import/domain/historicalReportEpisodeRecovery';
 import { enrichReportOnlyDischarges } from '@/features/rayen-import/workflow/enrichReportOnlyDischarges';
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
@@ -23,18 +22,6 @@ const row = (run: string): EgresoReportRow => ({
   correctedTime: '14:00',
 });
 const dependencies = (run: string) => ({
-  lookupHospitalizations: vi.fn().mockResolvedValue({
-    ok: true,
-    episodes: [
-      {
-        encId: '900001',
-        patientName: 'Amalia Inventada',
-        startDate: '2024-09-10',
-        endDate: '2024-09-21',
-        active: false,
-      },
-    ],
-  }),
   lookupEgresos: vi
     .fn()
     .mockResolvedValue([{ run, encounterId: '900001', egreso: { id: '900001' } }]),
@@ -58,41 +45,6 @@ const pairs = [
 const runs = ['12.345.678-5', '123456785', '123.456-7', '1234567', '10.000.013-K', '10000013k'];
 
 describe('history passport isolation', () => {
-  it.each(pairs)(
-    'does not share a cached episode between %s and %s in either order',
-    async (passport, run) => {
-      for (const passportFirst of [false, true]) {
-        const h = dependencies(run);
-        h.lookupHospitalizations.mockImplementation(async (value: string) =>
-          value === passport
-            ? { ok: false }
-            : {
-                ok: true,
-                episodes: [
-                  {
-                    encId: '900001',
-                    patientName: 'Amalia Inventada',
-                    startDate: '2024-09-10',
-                    endDate: '2024-09-21',
-                    active: false,
-                  },
-                ],
-              }
-        );
-        const source = passportFirst ? [row(passport), row(run)] : [row(run), row(passport)];
-        const result = await recoverHistoricalReportEpisodes(source, '2024-09-15', h);
-        expect(result.find(r => r.run === passport)).toEqual(row(passport));
-        if (run === '12.345.678-5')
-          expect(result.find(r => r.run === run)).toMatchObject({
-            encounterId: '900001',
-            exactEpisodeVerification: 'verified',
-          });
-        else expect(result.find(r => r.run === run)).toEqual(row(run));
-        expect(h.lookupHospitalizations).toHaveBeenCalledExactlyOnceWith(run);
-      }
-    }
-  );
-
   for (const exact of [false, true]) {
     it.each(pairs)(
       `never looks passport %s up by the digits of RUN %s (own census episode=${exact})`,
@@ -115,17 +67,9 @@ describe('history passport isolation', () => {
             : {}),
         });
         if (exact) {
-          // The census's own episode for this person is asked by episode, as before. The
-          // statistical report of the seven-digit pair does not confirm it, as before too.
-          expect(result).toEqual([
-            passport === '12A3456785'
-              ? expect.objectContaining({
-                  run: passport,
-                  encounterId: '900001',
-                  exactEpisodeVerification: 'verified',
-                })
-              : { ...row(passport), exactEpisodeVerification: 'unverified' },
-          ]);
+          // The census's own episode is queried by episode, but a lookup/PDF carrying only
+          // Chilean RUN digits never verifies a distinct passport document.
+          expect(result).toEqual([{ ...row(passport), exactEpisodeVerification: 'unverified' }]);
           expect(h.lookupEgresos.mock.calls.flat(2)).toEqual([
             expect.objectContaining({ run: passport, encounterId: '900001' }),
           ]);
@@ -138,60 +82,49 @@ describe('history passport isolation', () => {
     );
   }
 
-  it.each(runs)(
-    'preserves historical recovery and both enrichment routes for RUN %s',
-    async run => {
+  it.each(runs)('preserves both enrichment routes for RUN %s', async run => {
+    for (const exact of [false, true]) {
       expect(
-        await recoverHistoricalReportEpisodes([row(run)], '2024-09-15', dependencies(run))
+        await enrichReportOnlyDischarges([row(run)], '2024-09-21', {
+          ...dependencies(run),
+          ...(exact
+            ? {
+                previousCensusCandidates: [
+                  {
+                    run,
+                    patientName: 'Amalia Inventada',
+                    encounterId: '900001',
+                    dischargeDay: '2024-09-21',
+                    fromClinicalCrib: false,
+                  },
+                ],
+              }
+            : {}),
+        })
       ).toEqual([
         run.replace(/[.-]/g, '') === '1234567'
-          ? row(run)
+          ? { ...row(run), exactEpisodeVerification: 'unverified' }
           : expect.objectContaining({
               run,
               encounterId: '900001',
               exactEpisodeVerification: 'verified',
             }),
       ]);
-      for (const exact of [false, true]) {
-        expect(
-          await enrichReportOnlyDischarges([row(run)], '2024-09-21', {
-            ...dependencies(run),
-            ...(exact
-              ? {
-                  previousCensusCandidates: [
-                    {
-                      run,
-                      patientName: 'Amalia Inventada',
-                      encounterId: '900001',
-                      dischargeDay: '2024-09-21',
-                      fromClinicalCrib: false,
-                    },
-                  ],
-                }
-              : {}),
-          })
-        ).toEqual([
-          run.replace(/[.-]/g, '') === '1234567'
-            ? { ...row(run), exactEpisodeVerification: 'unverified' }
-            : expect.objectContaining({
-                run,
-                encounterId: '900001',
-                exactEpisodeVerification: 'verified',
-              }),
-        ]);
-      }
     }
-  );
+  });
 
-  it.each(['K', ' k ', 'P123456785', 'AB1234567'])(
-    'retains existing passport rejection for %s',
-    async run => {
+  it.each([
+    ['K', false],
+    [' k ', false],
+    ['P123456785', true],
+    ['AB1234567', true],
+  ] as const)(
+    'never looks passport %s up by digits (marks digit-bearing passports unverified)',
+    async (run, hasDigits) => {
       const h = dependencies(run);
-      expect(await recoverHistoricalReportEpisodes([row(run)], '2024-09-15', h)).toEqual([
-        row(run),
+      expect(await enrichReportOnlyDischarges([row(run)], '2024-09-21', h)).toEqual([
+        hasDigits ? { ...row(run), exactEpisodeVerification: 'unverified' } : row(run),
       ]);
-      expect(await enrichReportOnlyDischarges([row(run)], '2024-09-21', h)).toEqual([row(run)]);
-      expect(h.lookupHospitalizations).not.toHaveBeenCalled();
       expect(h.lookupEgresos).not.toHaveBeenCalled();
     }
   );
@@ -306,11 +239,11 @@ describe('a report row whose document has a letter in the middle, once applied',
     }
   );
 
-  it('keeps the policy of a document that starts as a passport and of a plain RUN', async () => {
+  it('keeps passports and plain RUNs unverified when no exact episode is proven', async () => {
     expect(await apply('P123456785', occupant('P123456785', 'AMALIA', '700001'))).toEqual({
       episodes: [undefined],
-      discharges: ['P123456785'],
-      conflicts: [],
+      discharges: [],
+      conflicts: ['P123456785'],
     });
     expect(await apply('12.345.678-5', occupant('12.345.678-5', 'AMALIA', '700001'))).toEqual({
       episodes: [undefined],

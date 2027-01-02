@@ -1,6 +1,6 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyConfirmedRayenImport,
   RayenStructuralPlanChangedError,
@@ -50,6 +50,12 @@ const createApplyResult = (resultRecord: DailyRecord): ApplyResult => ({
   skipped: [],
 });
 describe('applyConfirmedRayenImport', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-26T12:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('finalizes a carried occupant even when the historical movement already exists', async () => {
     const base = record('confirmed');
     const applied = createApplyResult(base);

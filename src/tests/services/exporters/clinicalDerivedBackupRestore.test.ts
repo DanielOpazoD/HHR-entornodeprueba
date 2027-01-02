@@ -35,6 +35,7 @@ beforeEach(() => {
     );
 });
 afterEach(() => {
+  vi.useRealTimers();
   auditEmailSpy?.mockRestore();
 });
 
@@ -112,6 +113,7 @@ const serverDocsOf = (day: DailyRecord) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T15:00:00.000Z') });
   serverDay = null;
   serverDocs = [];
   mocks.getLocal.mockResolvedValue(null);

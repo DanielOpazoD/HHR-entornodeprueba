@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createClinicalAdminMock,
   createRayenClinicalEnrichmentFunctions,
@@ -16,7 +16,11 @@ const createApi = (admin: ReturnType<typeof createClinicalAdminMock>) =>
   });
 
 describe('applyRayenClinicalEnrichmentBatch chunking', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-28T12:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('accepts a distinct mutation as another bounded chunk of the same run', async () => {
     const remote = makeClinicalRecord();

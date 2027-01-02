@@ -304,21 +304,15 @@ describe('newbornUnusableRun', () => {
       ).toBe('22.222.222-2');
     });
 
-    // #1508 and #1530: a newborn whose source document has a letter in the middle stays provisional
-    // without it, until the owner decides otherwise. That document may be its mother's passport.
     it.each(['12A3456785', '1234567A'])(
-      'leaves the newborn provisional without the source document %j',
+      'keeps own non-RUT-letter passport %j under the unified passport rule',
       passport => {
         const ownCrib = syncedCrib(record({ H5C1: seed(mother()) }), [mother(), newborn(passport)]);
-        const passportMother = { ...mother(), run: passport };
-        const motherPassportCrib = syncedCrib(record({ H5C1: seed(passportMother) }), [
-          passportMother,
-          newborn(passport),
-        ]);
-
-        for (const crib of [ownCrib, motherPassportCrib]) {
-          expect(crib).toMatchObject({ rut: '', identityStatus: 'provisional' });
-        }
+        expect(ownCrib).toMatchObject({
+          rut: passport,
+          documentType: 'Pasaporte',
+          identityStatus: 'official',
+        });
       }
     );
 

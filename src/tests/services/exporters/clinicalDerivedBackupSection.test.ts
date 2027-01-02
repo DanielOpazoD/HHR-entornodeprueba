@@ -125,9 +125,11 @@ const blobJson = (blob: Blob) =>
 describe('clinicalDerived section of the JSON backups (D10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T15:00:00.000Z') });
     mocks.saveRecordsStrict.mockResolvedValue({ ok: true });
     mocks.repositorySave.mockResolvedValue(undefined);
   });
+  afterEach(() => vi.useRealTimers());
 
   it('lists every marked day: its server documents, or why it could not be read', async () => {
     mocks.readBackup.mockImplementation(async (date: string) =>

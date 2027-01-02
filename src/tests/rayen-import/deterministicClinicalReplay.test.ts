@@ -132,31 +132,6 @@ describe('deterministic sanitized clinical replay', () => {
     });
   });
 
-  it.each([
-    ['D-1', '2026-08-14', 1],
-    ['D-7', '2026-08-08', 7],
-  ])(
-    'runs the complete %s flow against its frozen historical record',
-    async (_label, date, days) => {
-      const admission = syntheticEncounter('admission', {
-        admissionDatetime: `${date}T10:00:00-06:00`,
-      });
-      const result = await replay(emptyRecordFor(date), captureFor(date, [admission]), {
-        historyByEpisode: { [admission.encounterId]: [bradenHistoryEvent(date)] },
-        formsByEpisode: { [admission.encounterId]: [vitalSignsForm(date, 1100 + days)] },
-      });
-
-      expect(result.target).toMatchObject({ kind: 'historical', lookbackDays: days });
-      expect(result.record.date).toBe(date);
-      expect(result.clinical).toMatchObject({ patched: 1, errors: [] });
-      expect(result.record.beds.H1C1).toMatchObject({
-        clinicalEpisodeId: admission.encounterId,
-        vitalSigns: { systolic: 118, diastolic: 72, heartRate: 76, spo2: 98 },
-        evaluationScores: { braden: { total: 17 } },
-      });
-    }
-  );
-
   it('persists a typed clinical failure and offers only the safe clinical retry', async () => {
     const admission = syntheticEncounter('admission');
     const result = await replay(

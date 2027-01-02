@@ -727,4 +727,106 @@ describe('historical discharge structural-to-clinical handoff', () => {
       discharges: 1,
     });
   });
+
+  it('defers prior-day discharges within the 30-day lookback window and skips lookbacks beyond 30 days', async () => {
+    const date = '2026-09-27';
+    const run: RayenSyncRun = {
+      id: 'synthetic-lookback-cap-run',
+      sourceDate: date,
+      startedAt: '2026-09-27T18:00:00.000Z',
+      by: 'Test',
+    };
+    const withinWindow = {
+      ...buildPatient('R3', 'Paciente D30 sintético'),
+      clinicalEpisodeId: 'episode-d30',
+    };
+    const beyondWindow = {
+      ...buildPatient('R4', 'Paciente D31 sintético'),
+      clinicalEpisodeId: 'episode-d31',
+    };
+    const active = {
+      ...buildPatient('R2', 'Paciente activo sintético'),
+      clinicalEpisodeId: 'episode-active',
+    };
+    let remote: DailyRecord = {
+      ...buildRecord(date),
+      beds: { R3: withinWindow, R4: beyondWindow, R2: active },
+    };
+    const diff: CensusImportDiff = {
+      admissions: [],
+      updates: [],
+      moves: [],
+      discharges: [
+        {
+          bedId: 'R3',
+          rut: withinWindow.rut,
+          patientName: withinWindow.patientName,
+          encounterId: withinWindow.clinicalEpisodeId,
+          kind: 'alta',
+          status: 'Vivo',
+          reason: 'administrative-discharge',
+          correctedDay: '2026-08-28',
+          correctedTime: '15:00',
+        },
+        {
+          bedId: 'R4',
+          rut: beyondWindow.rut,
+          patientName: beyondWindow.patientName,
+          encounterId: beyondWindow.clinicalEpisodeId,
+          kind: 'alta',
+          status: 'Vivo',
+          reason: 'administrative-discharge',
+          correctedDay: '2026-08-27',
+          correctedTime: '15:00',
+        },
+      ],
+      pendingAdministrativeDischarges: [],
+      conflicts: [],
+      unchangedCount: 1,
+      summary: {
+        admissions: 0,
+        updates: 0,
+        moves: 0,
+        discharges: 2,
+        pendingAdministrativeDischarges: 0,
+        conflicts: 0,
+        unchanged: 1,
+      },
+    };
+    const stamp = (record: DailyRecord) => ({
+      record: {
+        ...record,
+        rayenSync: { at: run.startedAt, by: run.by, runId: run.id, status: 'applied' },
+        rayenSyncHistory: [{ ...run, completedAt: run.startedAt, status: 'applied' }],
+      } as DailyRecord,
+    });
+    const applyDiff = createRayenCensusDiffApplication({
+      ensureRun: () => run,
+      applyRunToRecord: stamp,
+      saveDailyRecord: async record => {
+        remote = { ...record, lastUpdated: '2026-09-27T18:01:00.000Z' };
+        return { record: remote, result: makeConfirmedResult(remote) };
+      },
+      checkpointRepository: {
+        updatePartial: async (_d, partial) => {
+          remote = { ...remote, ...(partial as Partial<DailyRecord>) };
+          return makeConfirmedResult(remote);
+        },
+      },
+      queryClient: new QueryClient(),
+      loadAuthoritativeRecord: async () => remote,
+      loadLocalRecord: async () => ({
+        record: remote,
+        hasPendingWrites: false,
+        hasPendingWritesForDate: false,
+        writeState: 'none' as const,
+      }),
+      recordRunPerformance: vi.fn(),
+    });
+
+    const applied = await applyDiff(remote, diff, date, guardAuthoringSession());
+
+    expect(applied.deferredHistoricalDischarges?.map(entry => entry.bedId)).toEqual(['R3']);
+    expect(applied.record.beds.R3.clinicalEpisodeId).toBe('episode-d30');
+  });
 });

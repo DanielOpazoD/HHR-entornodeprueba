@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
@@ -27,6 +27,11 @@ describe('newborn specialty through persisted census and clinical synchronizatio
     app = initializeApp({ projectId: 'demo-hhr-newborn-specialty-sync' }, 'newborn-specialty-sync');
     db = getFirestore(app);
   });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-14T16:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
 
   afterAll(async () => {
     if (db) await db.terminate();

@@ -166,9 +166,7 @@ export const createRayenSnapshotPreview =
           raceWithTimeout(
             Promise.all([
               readExclusions(),
-              evidence.isHistoricalDay
-                ? null
-                : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
+              dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
               import('./prepareRayenStructuralPlan'),
             ]),
             PLANNING_INPUT_TIMEOUT_MS,
@@ -183,7 +181,6 @@ export const createRayenSnapshotPreview =
         baseRecord: authoritativeBaseRecord,
         planningSnapshot,
         bundle,
-        isHistoricalDay: evidence.isHistoricalDay,
         reportDate: evidence.reportDate,
         dailyRecord,
         isAdmin,

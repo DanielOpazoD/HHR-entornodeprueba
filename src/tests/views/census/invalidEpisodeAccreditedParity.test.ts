@@ -23,10 +23,7 @@ vi.mock('firebase/firestore', async importOriginal => ({
   ...firestore,
 }));
 
-import {
-  ensurePatientClinicalEpisodeId,
-  resolveAccreditedClinicalEpisodeId,
-} from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { executeRowActionController } from '@/features/census/controllers/censusRowActionRuntimeController';
 import { cleanAndDescribePreviousDay } from '@/features/census/controllers/invalidEpisodePreviousDayCleanup';
 import { buildDischargeRowActions } from '@/features/census/controllers/censusDischargesTableController';
@@ -43,19 +40,15 @@ const adapter = {
   getAuth: () => ({ currentUser: { uid: 'usuario_sintetico' } }),
 } as unknown as FirebaseConfigRuntimeAdapter;
 
-const newbornSavedAsRn = (bedId: string, name: string): PatientData => {
-  const saved = ensurePatientClinicalEpisodeId(
-    DataFactory.createMockPatient(bedId, {
-      patientName: 'RN',
-      rut: '',
-      age: '1d',
-      admissionDate: '2026-11-04',
-      admissionTime: '',
-      clinicalEpisodeId: undefined,
-    })
-  );
-  return { ...saved, patientName: name };
-};
+const newbornSavedAsRn = (bedId: string, name: string): PatientData =>
+  DataFactory.createMockPatient(bedId, {
+    patientName: name,
+    rut: '',
+    age: '1d',
+    admissionDate: '2026-11-04',
+    admissionTime: '',
+    clinicalEpisodeId: 'legacy_ep_rn_2026_11_04',
+  });
 const legacyAlfa = newbornSavedAsRn('NEO1', 'RN Alfa');
 const legacyBeta = newbornSavedAsRn('NEO2', 'RN Beta');
 

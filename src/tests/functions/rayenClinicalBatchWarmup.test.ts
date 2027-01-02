@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createRayenClinicalEnrichmentFunctions,
   makeContext,
@@ -70,6 +70,10 @@ const googleContext = () => ({
 });
 
 describe('clinical batch warm-up on the server', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-28T12:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
   it('answers a signed-in writer after reading only access and role documents', async () => {
     const { api, reads, otherAccess } = createApi({ 'nurse@example.com': 'nurse_hospital' });
 
