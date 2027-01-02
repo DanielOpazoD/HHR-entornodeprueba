@@ -21,7 +21,12 @@ const READ_TIMEOUT_MS = 5_000;
 /** Eloísa closes its window at midnight on its own clock, up to six hours ahead of Rapa Nui. */
 const LAST_COMPLETE_HOUR = '18:00';
 
-export type FluidDays = Record<string, FluidBalanceRecord[]>;
+/** A day as it was last read, and the hospital moment until which that read could see it. */
+export interface FluidDay {
+  records: FluidBalanceRecord[];
+  until: number;
+}
+export type FluidDays = Record<string, FluidDay>;
 
 export interface FluidBalanceReading {
   /** Oldest first. */
@@ -35,13 +40,15 @@ export interface FluidBalanceReading {
 export interface StoredFluidBalance {
   days: FluidDays;
   unread: number;
-  /** When these days last changed, or `null` when only a weight was saved. */
-  savedAt: Date | null;
   weightKg: number | null;
 }
 
 // clinical-clock-allow instant-calendar-slice: a balance hour is the hospital wall clock anchored in UTC.
 const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
+
+const endOf = (day: string): number => Date.parse(`${day}T00:00:00Z`) + DAY_MS;
+const isComplete = (day: string, saved: FluidDay | undefined): boolean =>
+  saved !== undefined && saved.until >= endOf(day);
 
 /** The days a read covers whole; one it could only see in part never replaces a saved day. */
 export const groupCompleteFluidDays = (
@@ -54,27 +61,39 @@ export const groupCompleteFluidDays = (
   const last =
     censusDate > today ? today : next === today && hhmm < LAST_COMPLETE_HOUR ? next : censusDate;
   const days: FluidDays = {};
-  for (let day = windowStart; day <= last; day = addCalendarDays(day, 1)) days[day] = [];
-  for (const record of records) days[dayOf(record.at)]?.push(record);
+  const clock = Date.parse(`${today}T${hhmm}:00Z`);
+  for (let day = windowStart; day <= last; day = addCalendarDays(day, 1)) {
+    days[day] = { records: [], until: Math.min(clock, endOf(day)) };
+  }
+  for (const record of records) days[dayOf(record.at)]?.records.push(record);
   return days;
 };
 
-/** Saved days without a gap up to `lastDay`; a day nobody read must not look like an empty one. */
-const savedRun = (days: FluidDays, lastDay: string): string | null => {
+/**
+ * Saved days up to `lastDay` without a gap: a day nobody read, or read only until noon, must not
+ * look like one without records.
+ */
+const savedRun = (days: FluidDays, lastDay: string): { first: string; last: string } | null => {
   const last = Object.keys(days)
     .filter(day => day <= lastDay)
     .sort()
     .at(-1);
   if (!last) return null;
   let first = last;
-  while (days[addCalendarDays(first, -1)]) first = addCalendarDays(first, -1);
-  return first;
+  for (
+    let eve = addCalendarDays(first, -1);
+    isComplete(eve, days[eve]);
+    eve = addCalendarDays(eve, -1)
+  ) {
+    first = eve;
+  }
+  return { first, last };
 };
 const recordsBetween = (days: FluidDays, from: string, before: string): FluidBalanceRecord[] =>
   Object.keys(days)
     .filter(day => day >= from && day < before)
     .sort()
-    .flatMap(day => days[day]!);
+    .flatMap(day => days[day]!.records);
 
 /** Eloísa gives up to a month; the saved days that end right where a read starts go before it. */
 export const extendWithSavedDays = (
@@ -83,7 +102,7 @@ export const extendWithSavedDays = (
 ): FluidBalanceReading => {
   const { windowStart } = reading;
   const eve = addCalendarDays(windowStart, -1);
-  const first = stored?.days[eve] && savedRun(stored.days, eve);
+  const first = stored && isComplete(eve, stored.days[eve]) && savedRun(stored.days, eve)?.first;
   if (!stored || !first) return reading;
   return {
     ...reading,
@@ -98,19 +117,13 @@ export const readingFromSavedDays = (
   censusDate: string
 ): (FluidBalanceReading & { readUntil: number }) | null => {
   const closing = addCalendarDays(censusDate, 1);
-  const windowStart = stored?.savedAt && savedRun(stored.days, closing);
-  if (!stored?.savedAt || !windowStart) return null;
-  const records = recordsBetween(stored.days, windowStart, addCalendarDays(closing, 1));
-  const last = Object.keys(stored.days)
-    .filter(day => day <= closing)
-    .sort()
-    .at(-1)!;
-  const { iso, hhmm } = calendarStampInClinicalTimeZone(stored.savedAt);
+  const run = stored && savedRun(stored.days, closing);
+  if (!stored || !run) return null;
   return {
-    records,
+    records: recordsBetween(stored.days, run.first, addCalendarDays(closing, 1)),
     unread: stored.unread,
-    windowStart,
-    readUntil: Math.min(Date.parse(`${iso}T${hhmm}:00Z`), Date.parse(`${last}T00:00:00Z`) + DAY_MS),
+    windowStart: run.first,
+    readUntil: stored.days[run.last]!.until,
   };
 };
 
@@ -127,15 +140,16 @@ const isRecord = (value: unknown): value is FluidBalanceRecord => {
 };
 const parseStored = (data: Record<string, unknown>): StoredFluidBalance => {
   const days: FluidDays = {};
-  for (const [day, records] of Object.entries((data.days as object | undefined) ?? {})) {
+  for (const [day, value] of Object.entries((data.days as object | undefined) ?? {})) {
+    const { records, until } = (value ?? {}) as Partial<FluidDay>;
     // A day with an unreadable record is left out whole: a shorter sum would pass for the real one.
-    if (Array.isArray(records) && records.every(isRecord)) days[day] = records;
+    if (Array.isArray(records) && records.every(isRecord) && Number.isFinite(until)) {
+      days[day] = { records, until: until! };
+    }
   }
-  const savedAt = (data.readAt as { toDate?: () => Date } | undefined)?.toDate?.() ?? null;
   return {
     days,
     unread: typeof data.unread === 'number' ? data.unread : 0,
-    savedAt,
     weightKg: typeof data.weightKg === 'number' ? data.weightKg : null,
   };
 };
@@ -187,10 +201,10 @@ const write = async (
   );
 };
 
-const signature = (records: FluidBalanceRecord[] | undefined): string =>
+const signature = (day: FluidDay | undefined): string =>
   JSON.stringify(
-    records
-      ?.map(({ key, at, kind, name, isUrine, ml }) => [key, at, kind, name, isUrine, ml].join('|'))
+    day?.records
+      .map(({ key, at, kind, name, isUrine, ml }) => [key, at, kind, name, isUrine, ml].join('|'))
       .sort()
   ) ?? '';
 
@@ -208,27 +222,28 @@ export const saveFluidBalanceReading = async (
     : await readSavedFluidBalance(encounterId, adapter);
   const read = Object.keys(days);
   // A stay without any balance needs no document.
-  if (!stored && !reading.unread && read.every(day => days[day]!.length === 0)) return;
-  const changed = read.filter(day => signature(days[day]) !== signature(stored?.days[day]));
+  if (!stored && !reading.unread && read.every(day => days[day]!.records.length === 0)) return;
+  // An open day without changes is not written again; once it ends it is, a single time.
+  const changed = read.filter(
+    day =>
+      signature(days[day]) !== signature(stored?.days[day]) ||
+      (isComplete(day, days[day]) && !isComplete(day, stored?.days[day]))
+  );
   const coversAll = Object.keys(stored?.days ?? {}).every(day => day in days);
   const unread = coversAll ? reading.unread : Math.max(reading.unread, stored?.unread ?? 0);
   if ((!changed.length && unread === stored?.unread) || !session.isCurrent()) return;
+  const written: FluidDays = Object.fromEntries(changed.map(day => [day, days[day]!]));
   await write(
     encounterId,
-    {
-      days: Object.fromEntries(changed.map(day => [day, days[day]])),
-      unread,
-      readAt: serverTimestamp(),
-    },
+    { days: written, unread, readAt: serverTimestamp() },
     [...changed.map(day => `days.${day}`), 'unread', 'readAt'],
     adapter
   );
   if (!session.isCurrent()) return;
   const latest = known.get(encounterId) ?? stored;
   known.set(encounterId, {
-    days: { ...latest?.days, ...days },
+    days: { ...latest?.days, ...written },
     unread,
-    savedAt: new Date(),
     weightKg: latest?.weightKg ?? null,
   });
 };

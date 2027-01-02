@@ -462,7 +462,12 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] tabular-nums text-slate-500 sm:ml-auto">
             <DayHoursControl hours={dayHours} />
             {windows.urine !== null && (
-              <WeightControl weightKg={weightKg} isKept={weight.isKept} onChange={weight.save} />
+              <WeightControl
+                weightKg={weightKg}
+                isKept={weight.isKept}
+                hasFailed={weight.hasFailed}
+                onChange={weight.save}
+              />
             )}
           </div>
         </div>

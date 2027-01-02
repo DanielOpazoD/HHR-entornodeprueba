@@ -518,21 +518,22 @@ describe('fluid balance read from Eloísa', () => {
   describe('balance kept in HHR', () => {
     const SAVED = {
       days: {
-        '2026-03-09': [],
-        '2026-03-10': [
-          {
-            key: '9',
-            at: Date.parse('2026-03-10T09:00:00Z'),
-            kind: 'out',
-            name: 'Diuresis',
-            isUrine: true,
-            ml: 480,
-          },
-        ],
+        '2026-03-09': { records: [], until: Date.parse('2026-03-10T00:00:00Z') },
+        '2026-03-10': {
+          records: [
+            {
+              key: '9',
+              at: Date.parse('2026-03-10T09:00:00Z'),
+              kind: 'out',
+              name: 'Diuresis',
+              isUrine: true,
+              ml: 480,
+            },
+          ],
+          until: Date.parse('2026-03-10T12:00:00Z'),
+        },
       },
       unread: 0,
-      // 12:00 in Rapa Nui, UTC-5 in March.
-      readAt: { toDate: () => new Date('2026-03-10T17:00:00Z') },
       weightKg: 60,
     };
     const openAs = (role: 'nurse_hospital' | 'viewer', encounterId: string) => {
@@ -602,9 +603,77 @@ describe('fluid balance read from Eloísa', () => {
       await waitFor(() => expect(writes()).toHaveLength(1));
       expect(writes()[0]).toMatchObject({
         encounterId: '142051',
-        days: { '2026-03-10': [{ ml: 600 }, { ml: 250 }, { ml: 100 }] },
+        days: { '2026-03-10': { records: [{ ml: 600 }, { ml: 250 }, { ml: 100 }] } },
       });
       expect(JSON.stringify(writes())).not.toMatch(/Paciente/);
+    });
+
+    it.each(['first', 'last'] as const)(
+      'joins the saved days Eloísa no longer gives when Firebase answers %s',
+      async order => {
+        const old = { ...SAVED.days['2026-03-10'].records[0]!, key: '1' };
+        const at = Date.parse('2026-03-01T09:00:00Z');
+        const stored = {
+          exists: () => true,
+          data: () => ({
+            ...SAVED,
+            days: {
+              '2026-03-01': {
+                records: [{ ...old, at }],
+                until: Date.parse('2026-03-02T00:00:00Z'),
+              },
+            },
+          }),
+        };
+        let answerStored: (value: unknown) => void = () => undefined;
+        vi.mocked(getDoc).mockReturnValue(
+          new Promise(resolve => {
+            answerStored = resolve;
+          }) as never
+        );
+        const bridge = answerAsExtension({
+          entries: [ENTRIES[2]],
+          windowStartIsoDay: '2026-03-02',
+        });
+        const answer = bridge.getMockImplementation()!;
+        const waiting: unknown[][] = [];
+        if (order === 'first')
+          bridge.mockImplementation(((...call: unknown[]) => void waiting.push(call)) as never);
+        openAs('viewer', order === 'first' ? '142054' : '142055');
+        press('Todo');
+        if (order === 'last') await screen.findByRole('button', { name: 'Actualizar' });
+        await act(async () => answerStored(stored));
+        if (order === 'first') {
+          expect(await screen.findByText('Actualizando…')).toBeVisible();
+          bridge.mockImplementation(answer);
+          await act(async () =>
+            waiting.forEach(call => answer(...(call as Parameters<typeof answer>)))
+          );
+          await screen.findByRole('button', { name: 'Actualizar' });
+        }
+        // 480 ml of the saved 1st and 250 ml of the 10th, which Eloísa still gives.
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis730ml'));
+      }
+    );
+
+    it('says when the weight could not be saved and tries again', async () => {
+      keep(null);
+      answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+      vi.mocked(setDoc).mockRejectedValue(new Error('permission-denied'));
+      openAs('nurse_hospital', '142056');
+      fireEvent.click(await screen.findByRole('button', { name: 'Opciones' }));
+      press('Agregar peso');
+      fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '71' } });
+      press('Usar');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Peso sin guardar');
+      expect(screen.getByRole('button', { name: 'Peso 71 kg' })).toHaveAttribute(
+        'title',
+        expect.stringContaining('Solo lo ves tú')
+      );
+      vi.mocked(setDoc).mockResolvedValue(undefined);
+      await act(async () => press('Reintentar'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(writes().at(-1)).toMatchObject({ encounterId: '142056', weightKg: 71 });
     });
 
     it.each(['nurse_hospital', 'viewer'] as const)(

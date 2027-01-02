@@ -16,8 +16,10 @@ export const WeightControl: React.FC<{
   weightKg: number | null;
   /** Whether it stays with the patient's balance or only in this session. */
   isKept: boolean;
+  /** It should have been saved and it was not. */
+  hasFailed: boolean;
   onChange: (weightKg: number | null) => void;
-}> = ({ weightKg, isKept, onChange }) => {
+}> = ({ weightKg, isKept, hasFailed, onChange }) => {
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const shown = weightKg?.toLocaleString('es-CL', { maximumFractionDigits: 3 }) ?? '';
@@ -27,12 +29,20 @@ export const WeightControl: React.FC<{
   };
   if (draft === null) {
     return (
-      <TextAction
-        title={`Para ver la diuresis en ml/kg/h. ${isKept ? 'Se guarda con el balance del paciente.' : 'Solo lo ves tú, en esta sesión.'}`}
-        onClick={() => setDraft(shown)}
-      >
-        {weightKg ? `Peso ${shown} kg` : 'Agregar peso'}
-      </TextAction>
+      <>
+        <TextAction
+          title={`Para ver la diuresis en ml/kg/h. ${isKept && !hasFailed ? 'Se guarda con el balance del paciente.' : 'Solo lo ves tú, en esta sesión.'}`}
+          onClick={() => setDraft(shown)}
+        >
+          {weightKg ? `Peso ${shown} kg` : 'Agregar peso'}
+        </TextAction>
+        {hasFailed && (
+          <span role="alert" className="text-amber-800">
+            {weightKg ? 'Peso sin guardar' : 'Cambio sin guardar'} ·{' '}
+            <TextAction onClick={() => onChange(weightKg)}>Reintentar</TextAction>
+          </span>
+        )}
+      </>
     );
   }
   return (

@@ -30,9 +30,13 @@ export type FluidBalanceState =
 const isEncounter = (encounterId: string | undefined): encounterId is string =>
   /^\d+$/.test(encounterId ?? '');
 
-/** Weights by encounter, for this session; `unsaved` are the ones only this tab knows. */
+/**
+ * Weights by encounter, for this session; `unsaved` are the ones only this tab knows, and `failed`
+ * the ones that should have been saved.
+ */
 const weights = new Map<string, number | null>();
 const unsaved = new Set<string>();
+const failed = new Set<string>();
 const weightListeners = new Set<() => void>();
 const announceWeights = () => weightListeners.forEach(listener => listener());
 const onWeightChange = (listener: () => void) => {
@@ -42,6 +46,7 @@ const onWeightChange = (listener: () => void) => {
 onSessionChange(() => {
   weights.clear();
   unsaved.clear();
+  failed.clear();
   announceWeights();
 });
 
@@ -84,6 +89,7 @@ export const useFluidBalance = ({
       );
 
       let live: FluidBalanceReading | null = null;
+      let kept: StoredFluidBalance | null = null;
       const showSaved = (stored: StoredFluidBalance | null, rest: object): boolean => {
         const saved = readingFromSavedDays(stored, censusDate);
         if (saved) settle({ phase: 'ready', lookbackDays, ...saved, ...rest });
@@ -94,6 +100,7 @@ export const useFluidBalance = ({
       const saved = readSavedFluidBalance(encounterId)
         .catch(() => null)
         .then(stored => {
+          kept = stored;
           if (!isShown()) return stored;
           if (stored && !unsaved.has(encounterId)) {
             weights.set(encounterId, stored.weightKg);
@@ -127,7 +134,8 @@ export const useFluidBalance = ({
         if (!showSaved(stored, { failure })) settle({ phase: 'error', message: failure });
         return;
       }
-      showLive(live, null);
+      // Whichever answers last joins both: the saved days go before what Eloísa still gives.
+      showLive(live, kept);
       await saved;
       if (!canSave || !isShown()) return;
       // Best effort: the next read saves what this one could not.
@@ -144,19 +152,25 @@ export const useFluidBalance = ({
 export const usePatientWeight = (encounterId = '') => {
   const isKept = canSaveFluidBalance(useContext(AuthContext)?.role);
   const weightKg = useSyncExternalStore(onWeightChange, () => weights.get(encounterId) ?? null);
+  const hasFailed = useSyncExternalStore(onWeightChange, () => failed.has(encounterId));
   const save = (next: number | null) => {
     if (!encounterId) return;
     weights.set(encounterId, next);
     unsaved.add(encounterId);
+    failed.delete(encounterId);
     announceWeights();
     if (!isKept) return;
+    const isSameSession = sessionEpochGuard();
     savePatientWeight(encounterId, next).then(
       () => {
-        if (weights.get(encounterId) === next) unsaved.delete(encounterId);
+        if (isSameSession() && weights.get(encounterId) === next) unsaved.delete(encounterId);
       },
-      // It stays in this tab, and the next person is asked for it again.
-      () => undefined
+      () => {
+        if (!isSameSession() || weights.get(encounterId) !== next) return;
+        failed.add(encounterId);
+        announceWeights();
+      }
     );
   };
-  return { weightKg, save, isKept };
+  return { weightKg, save, isKept, hasFailed };
 };

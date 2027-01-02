@@ -12,9 +12,11 @@ const entry = {
   isUrine: true,
   ml: 300,
 };
+const day = { records: [entry], until: 1_773_144_000_000 };
+const empty = { records: [], until: 1_773_273_600_000 };
 const balance = (uid: string, over: Record<string, unknown> = {}) => ({
   encounterId: '900001',
-  days: { '2026-03-10': [entry] },
+  days: { '2026-03-10': day },
   unread: 0,
   readAt: serverTimestamp(),
   updatedAt: serverTimestamp(),
@@ -75,7 +77,9 @@ export const registerFluidBalanceRules = ({
         'updatedBy',
       ];
       await assertSucceeds(
-        document.set(balance('user_nurse', { days: { '2026-03-11': [] } }), { mergeFields: fields })
+        document.set(balance('user_nurse', { days: { '2026-03-11': empty } }), {
+          mergeFields: fields,
+        })
       );
       await assertSucceeds(
         document.set(weight('user_nurse', 70), {
@@ -84,10 +88,10 @@ export const registerFluidBalanceRules = ({
       );
       const data = (await document.get()).data();
       expect(data).toMatchObject({
-        days: { '2026-03-10': [entry], '2026-03-11': [] },
+        days: { '2026-03-10': day, '2026-03-11': empty },
         weightKg: 70,
       });
-      await assertFails(document.set(balance('user_nurse', { days: { '2026-03-11': [] } })));
+      await assertFails(document.set(balance('user_nurse', { days: { '2026-03-11': empty } })));
       await assertFails(document.set(weight('user_nurse', 70)));
       await assertFails(document.delete());
       await assertFails(admin().doc(path).delete());
