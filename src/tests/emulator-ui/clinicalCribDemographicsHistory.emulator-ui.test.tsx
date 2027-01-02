@@ -1,7 +1,7 @@
 import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /**
  * A demographic correction saved from a crib row reaches only that newborn's episode on earlier
- * days (ID-03, ID-05), through the real port, queue and authority handlers on the emulator.
+ * days (ID-03, ID-05), through the real port and authority handlers on the emulator.
  */
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,6 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { processSyncQueue } from '@/services/storage/sync';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -75,8 +74,6 @@ beforeAll(async () => {
     })
     .firestore();
   setFirestoreEnabled(true);
-  // Offline: the correction waits in the queue and each test sends it with processSyncQueue.
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const context = () => ({
     auth: { uid: 'synthetic-B', token: { email: 'synthetic-B@example.invalid' } },
   });
@@ -183,7 +180,6 @@ it.each([
       });
       await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 10_000 });
       await update.mock.results[0].value.catch(() => undefined);
-      await processSyncQueue();
 
       const remote = (await admin.doc(path).get()).data() as DailyRecord;
       expect(remote.beds.R1.age).toBe('30');

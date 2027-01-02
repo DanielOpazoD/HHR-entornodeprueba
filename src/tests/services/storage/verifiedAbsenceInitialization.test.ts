@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { A, clone, day, harnessState } from './dayRecordOutboxHarness';
+import { A, clone, day, harnessState, installOnlineDayHarness } from './dayRecordDaySupport';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { initializeDay } from '@/services/repositories/dailyRecordRepositoryInitializationService';
 import { executeSendCensusEmail } from '@/features/census/email/use-cases/sendCensusEmailUseCases';
@@ -41,12 +43,17 @@ const send = () =>
     }
   );
 beforeEach(async () => {
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  localStorage.clear();
+  localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-verified-absence');
+  setSessionGeneration('user:synthetic-verified-absence', 'user:synthetic-verified-absence');
   harnessState().offline = false;
   harnessState().remote = null;
   await hospitalDB.dailyRecords.clear();
   await hospitalDB.syncQueue.clear();
   await hospitalDB.dailyRecords.put(clone(previous));
   vi.clearAllMocks();
+  installOnlineDayHarness();
 });
 afterEach(async () => {
   await hospitalDB.dailyRecords.clear();
@@ -90,11 +97,8 @@ it.each(['failed lookup', 'cached absence'])(
     expect(result.issues.length).toBeGreaterThan(0);
     expect(delivery.sendEmailWithResult).not.toHaveBeenCalled();
     await noCreation();
-    vi.mocked(sdk.getDoc).mockResolvedValue({
-      exists: () => false,
-      metadata: { fromCache: false, hasPendingWrites: false },
-    } as never);
     harnessState().remote = null;
+    installOnlineDayHarness();
     expect((await send()).status).toBe('success');
     expect(delivery.sendEmailWithResult).toHaveBeenCalledTimes(1);
   }

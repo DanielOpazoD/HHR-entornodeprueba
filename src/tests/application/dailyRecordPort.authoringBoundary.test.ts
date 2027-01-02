@@ -40,8 +40,8 @@ beforeEach(async () => {
   local.clear();
   session.clear();
   const { setSessionGeneration } = await import('@/services/session/sessionStorageTransition');
-  const { setFirestoreEnabled } = await import('@/services/repositories/repositoryConfig');
-  setFirestoreEnabled(false);
+  const { setFirestoreSyncState } = await import('@/services/repositories/repositoryConfig');
+  setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' });
   setSessionGeneration('synthetic-A');
   local.setItem(SESSION_OWNER_KEY, 'user:synthetic-A');
   await hospitalDB.open();
@@ -91,13 +91,13 @@ it.each([
     const nextTask = {
       id: 800,
       opId: 'synthetic-B-existing',
-      type: 'UPDATE_DAILY_RECORD' as const,
-      payload: nextRecord,
+      type: 'ARCHIVE_CUDYR' as const,
+      payload: { date, beds: {} },
       timestamp: 1,
       retryCount: 0,
       status: 'PENDING' as const,
       ownerKey: 'user:synthetic-B',
-      key: `daily:${date}`,
+      key: `cudyr:${date}`,
     };
     const writing = port.updatePartial(date, patch, options);
     await entered;
@@ -112,24 +112,20 @@ it.each([
     const tasks = await hospitalDB.syncQueue.toArray();
     const stored = await hospitalDB.dailyRecords.get(date);
     const retained = change;
-    expect(tasks).toHaveLength(change ? 2 : 1);
-    if (change) expect(tasks.find(task => task.id === 800)).toEqual(nextTask);
-    const authoredTask = tasks.find(task => task.ownerKey === 'user:synthetic-A');
-    expect(authoredTask?.ownerKey).toBe('user:synthetic-A');
+    expect(tasks).toEqual(change ? [nextTask] : []);
     expect(stored?.beds.R1.pathology).toBe(
       retained ? 'SYNTHETIC B BASE' : patch['beds.R1.pathology']
     );
     if (change) {
       expect(stored).toEqual(nextRecord);
-      expect(authoredTask?.projectionReleased).toBe(true);
     }
     expect(result).toMatchObject(
       retained
-        ? { state: 'not_saved', reason: 'session_changed' }
-        : { state: 'local', cause: 'stored' }
+        ? { savedHere: false, state: 'not_saved', reason: 'session_changed' }
+        : { savedHere: true, state: 'local', cause: 'stored' }
     );
     process.stdout.write(
-      `N2a ${JSON.stringify({ captureAtEntry, change, owner: authoredTask?.ownerKey, state: result.state, pathology: stored?.beds.R1.pathology })}\n`
+      `N2a ${JSON.stringify({ captureAtEntry, change, state: result.state, pathology: stored?.beds.R1.pathology })}\n`
     );
   }
 );

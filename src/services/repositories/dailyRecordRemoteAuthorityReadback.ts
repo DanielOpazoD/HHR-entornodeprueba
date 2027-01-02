@@ -10,12 +10,6 @@ export interface RemoteAuthorityWriteResult {
   };
 }
 
-/** Renews the pre-outbox hold every `everyMs` while the remote step is in flight. */
-export interface PreOutboxHoldRenewal {
-  renewLocalPreOutboxHold: () => Promise<void>;
-  everyMs: number;
-}
-
 /**
  * `missing`: the server has no confirmed version of this write yet. `unavailable`: the readback
  * itself failed, so nothing is known about the server copy. Both keep the edit blocked.
@@ -24,27 +18,6 @@ export type RemoteAuthorityReadback =
   | { kind: 'confirmed'; record: DailyRecord }
   | { kind: 'missing' }
   | { kind: 'unavailable'; error: unknown };
-
-export const runWithOptionalPreOutboxRenewal = async <T>(
-  remoteStep: () => Promise<T>,
-  renewal?: PreOutboxHoldRenewal
-): Promise<T> => {
-  if (!renewal || !(renewal.everyMs > 0)) {
-    return remoteStep();
-  }
-
-  const intervalId = globalThis.setInterval(() => {
-    renewal
-      .renewLocalPreOutboxHold()
-      .catch(error => logger.warn('Failed to renew local pre-outbox hold', error));
-  }, renewal.everyMs);
-
-  try {
-    return await remoteStep();
-  } finally {
-    globalThis.clearInterval(intervalId);
-  }
-};
 
 const applyRemoteAuthorityState = (
   record: DailyRecord,
@@ -78,19 +51,6 @@ const isSameVersion = (left: string, right: string | undefined): boolean =>
 
 const wait = (ms: number) => new Promise<void>(resolve => globalThis.setTimeout(resolve, ms));
 
-/**
- * Prefer the record the write itself returned. Older authority callables, the direct updateDoc
- * path and an atomic patch whose commit could not be projected return none, so read the committed
- * document instead. That server read can be answered by an attached listener that has not seen
- * this commit yet: a readback still at the write's base version is retried briefly, then rejected
- * so the caller fails closed instead of adopting the pre-write record.
- *
- * Only that exact version is rejected, because lastUpdated comes from client clocks and cannot be
- * ordered safely. Two stale views still pass when the write returned no record: a listener view
- * older than the base, and, after a stale-version rebase, one at the retried write's own base
- * (callers pass the original expectedVersion). Rebase is not offered to atomic or
- * remote-authority-first writes, so the second needs a callable that returns no recordState.
- */
 export const resolveRemoteAuthorityRecord = async (
   record: DailyRecord,
   result: RemoteAuthorityWriteResult | void,
@@ -124,10 +84,6 @@ export const resolveRemoteAuthorityRecord = async (
   }
 };
 
-/**
- * The read failure travels as `cause` of a code-less error, so the save keeps the same blocked,
- * non-retryable classification it had when this failure was reported as a missing version.
- */
 export const unconfirmedRemoteAuthorityError = (
   readback: Exclude<RemoteAuthorityReadback, { kind: 'confirmed' }>
 ): Error =>

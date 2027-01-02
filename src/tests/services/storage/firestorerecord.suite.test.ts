@@ -1,4 +1,3 @@
-import { capturePatchBaseContext } from '@/services/storage/sync/dailyRecordPatchBase';
 import {
   prepareFirestorePartialData,
   stripInheritedAuthorityRepair,
@@ -13,18 +12,6 @@ import {
   createIndexedDbDatabaseOrFallback,
   recoverIndexedDbInitialOpenFailure,
 } from '@/services/storage/indexeddb/indexedDbRecovery';
-import {
-  buildPatchRebase,
-  foldWriteIntoOutbox,
-} from '@/services/storage/sync/dexieDailyRecordOutbox';
-import { plainDayFieldReplayPaths } from '@/services/storage/sync/plainDayFieldReplay';
-import { resolveSyncDomainRetryProfile } from '@/services/storage/sync/syncDomainPolicy';
-import { UNKNOWN_SERVER_VERSION } from '@/services/storage/sync/syncTaskContractPolicy';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import { applyPatches } from '@/utils/patchUtils';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('firestoreRecordWritePatchPolicy', () => {
@@ -258,96 +245,6 @@ describe('firestoreRecordWritePatchPolicy', () => {
   });
 });
 
-it('keeps a crib note independently and ignores a hydrated bed with only its default document type', () => {
-  const context = capturePatchBaseContext(
-    asStoredDailyRecordShape({
-      beds: { R1: { documentType: 'RUT', clinicalCrib: { medicalHandoffNote: 'Nota sintética' } } },
-    })
-  );
-  expect(context['beds.R1.clinicalCrib.medicalHandoffNote']).toBe('Nota sintética');
-  expect(context).not.toHaveProperty(['beds.R1.documentType']);
-});
-
-describe('foldVacatedBedHeldEdits', () => {
-  /**
-   * A write folded into the day's task that empties a bed (a discharge or transfer) strips any
-   * unsent diagnosis written for the patient who leaves (ID-05) without fabricating `:detached:`
-   * conflicts while preserving the original base version; a RUT correction keeps it in the day task.
-   */
-  const date = '2026-11-16';
-  const stored = (): DailyRecord =>
-    DataFactory.createMockDailyRecord(date, {
-      lastUpdated: '2026-11-16T12:00:00.000Z',
-      beds: {
-        R4: DataFactory.createMockPatient('R4', {
-          patientName: 'PACIENTE SINTETICO A',
-          rut: '11111111-1',
-          clinicalEpisodeId: 'episode-a',
-          pathology: 'B4',
-        }),
-      },
-    });
-  const heldDiagnosis = (record: DailyRecord): SyncTask =>
-    ({
-      id: 7,
-      opId: `UPDATE_DAILY_RECORD:daily:${date}`,
-      type: 'UPDATE_DAILY_RECORD',
-      key: `daily:${date}`,
-      ownerKey: 'user:synthetic-B',
-      status: 'PENDING',
-      payload: record,
-      patchBaseValues: { 'beds.R4.pathology': '' },
-      syncContract: {
-        mutationId: 'm-diagnosis',
-        expectedVersion: '2026-11-16T11:00:00.000Z',
-        changedPaths: ['beds.R4.pathology'],
-      },
-    }) as unknown as SyncTask;
-
-  const fold = (patch: DailyRecordPatch) => {
-    const day = stored();
-    const existing = heldDiagnosis(day);
-    const patchWrite = { baseRecord: day, patch, prepare: applyPatches };
-    return foldWriteIntoOutbox({
-      task: {
-        ...existing,
-        id: undefined,
-        payload: applyPatches(day, patch),
-        syncContract: { mutationId: 'm-write', changedPaths: Object.keys(patch) },
-      } as SyncTask,
-      existing,
-      stored: day,
-      unresolved: [existing],
-      rebase: buildPatchRebase(patchWrite),
-      patchWrite,
-    });
-  };
-
-  describe('a write folded into the day task holding an unsent diagnosis', () => {
-    it('that empties the bed strips the stale diagnosis and keeps the pre-edit base', () => {
-      const empty = DataFactory.createMockPatient('R4', {
-        patientName: '',
-        rut: '',
-        clinicalEpisodeId: '',
-      });
-      const task = fold({ 'beds.R4': empty, discharges: [] } as DailyRecordPatch);
-
-      expect(task.syncContract?.changedPaths).not.toContain('beds.R4.pathology');
-      // Its version stays the held write's; its base for the bed is not the unsent text.
-      expect(task.syncContract?.expectedVersion).toBe('2026-11-16T11:00:00.000Z');
-      expect((task.patchBaseValues?.['beds.R4'] as { pathology?: string }).pathology).toBe('');
-    });
-
-    it('that corrects the RUT of the same patient keeps the diagnosis in the day task', () => {
-      const task = fold({ 'beds.R4.rut': '12345678-5' } as DailyRecordPatch);
-
-      expect(task.syncContract?.changedPaths).toEqual(
-        expect.arrayContaining(['beds.R4.pathology', 'beds.R4.rut'])
-      );
-    });
-  });
-});
-
 describe('indexedDbDatabaseLifecycle', () => {
   const createTable = (name: string) => ({ name });
 
@@ -490,110 +387,5 @@ describe('indexedDbWarningBindings', () => {
       'indexeddb_blocked',
       'indexeddb_unexpected_close',
     ]);
-  });
-});
-
-describe('plainDayFieldReplay', () => {
-  /** A queued day write of `changes`, each with its captured base, from a known server version. */
-  const dayTask = (
-    changes: Record<string, unknown>,
-    overrides: Partial<SyncTask> = {}
-  ): SyncTask => ({
-    opId: 'synthetic-op',
-    type: 'UPDATE_DAILY_RECORD',
-    payload: {},
-    timestamp: 0,
-    retryCount: 0,
-    status: 'PENDING',
-    patchBaseValues: changes,
-    syncContract: {
-      expectedVersion: '2026-11-15T12:00:00.000Z',
-      changedPaths: Object.keys(changes),
-    },
-    ...overrides,
-  });
-
-  describe('which queued day writes resend through the per-field check', () => {
-    it('takes plain day fields that carry their base and a known version', () => {
-      expect(
-        plainDayFieldReplayPaths(
-          dayTask({ handoffNovedadesDayShift: 'BASE', activeExtraBeds: [], dateTimestamp: 1 })
-        )
-      ).toEqual(['handoffNovedadesDayShift', 'activeExtraBeds', 'dateTimestamp']);
-    });
-
-    // A bed may hold another patient or episode by now (ID-01): never accepted by value.
-    it.each([
-      ['a bed field', { 'beds.R1.age': '40' }],
-      [
-        'a bed field next to a plain one',
-        { 'beds.R1.pathology': 'BASE', handoffNovedadesDayShift: '' },
-      ],
-      ['a whole bed', { 'beds.R1': {} }],
-      ['a bed type override', { 'bedTypeOverrides.R1': 'UTI' }],
-      ['staffing', { nursesDayShift: ['ENFERMERA BASE', ''] }],
-      ['a movement list', { discharges: [] }],
-      ['an entry of a movement list', { 'transfers.0': {} }],
-      ['the CMA list', { cma: [] }],
-    ])('keeps %s on its own version check', (_label, changes) => {
-      expect(plainDayFieldReplayPaths(dayTask(changes))).toBeUndefined();
-    });
-
-    it('keeps the old route without a base for every field or a known version', () => {
-      expect(
-        plainDayFieldReplayPaths(
-          dayTask(
-            { handoffNovedadesDayShift: 'BASE' },
-            { patchBaseValues: {}, syncContract: { changedPaths: ['handoffNovedadesDayShift'] } }
-          )
-        )
-      ).toBeUndefined();
-      for (const expectedVersion of [undefined, UNKNOWN_SERVER_VERSION, 'not a date'])
-        expect(
-          plainDayFieldReplayPaths(
-            dayTask(
-              { handoffNovedadesDayShift: 'BASE' },
-              {
-                syncContract: { expectedVersion, changedPaths: ['handoffNovedadesDayShift'] },
-              }
-            )
-          )
-        ).toBeUndefined();
-      expect(plainDayFieldReplayPaths(dayTask({ '*': null }))).toBeUndefined();
-      expect(
-        plainDayFieldReplayPaths(
-          dayTask({ handoffNovedadesDayShift: 'BASE' }, { nursingHandoffRecovery: true })
-        )
-      ).toBeUndefined();
-    });
-  });
-});
-
-describe('syncDomainPolicy', () => {
-  describe('syncDomainPolicy', () => {
-    it('assigns stricter retry budget to metadata-only tasks', () => {
-      const metadataProfile = resolveSyncDomainRetryProfile(['metadata']);
-      const clinicalProfile = resolveSyncDomainRetryProfile(['clinical']);
-
-      expect(metadataProfile.id).toBe('metadata_remote_priority');
-      expect(metadataProfile.retryBudget).toBeLessThan(clinicalProfile.retryBudget);
-      expect(metadataProfile.delayMultiplier).toBeGreaterThan(clinicalProfile.delayMultiplier);
-    });
-
-    it('assigns movement and handoff retry profiles by clinical intent', () => {
-      expect(resolveSyncDomainRetryProfile(['movements'])).toMatchObject({
-        id: 'movements_priority',
-        retryBudget: 4,
-        delayMultiplier: 1.2,
-      });
-      expect(resolveSyncDomainRetryProfile(['staffing', 'handoff'])).toMatchObject({
-        id: 'staffing_handoff_priority',
-        retryBudget: 4,
-        delayMultiplier: 1.35,
-      });
-      expect(resolveSyncDomainRetryProfile(undefined)).toMatchObject({
-        id: 'default_domain_retry',
-      });
-    });
   });
 });

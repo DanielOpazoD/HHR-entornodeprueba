@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import './dailyRecordWriteServiceTestSupport';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import {
@@ -7,6 +7,10 @@ import {
   updatePartial,
   updatePartialDetailed,
 } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 import {
   admitLocalRecords,
   getRecordForDateStrict as getRecordFromIndexedDB,
@@ -18,12 +22,6 @@ import {
   updateRecordPartial as updateRecordPartialToFirestore,
 } from '@/services/storage/firestore/firestoreRecordWrites';
 import {
-  ackDailyRecordSyncTask,
-  isRetryableSyncError,
-  queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask,
-  releaseDailyRecordPreOutboxHold,
-} from '@/services/storage/sync';
-import {
   buildPatient,
   buildRecord,
 } from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
@@ -31,6 +29,7 @@ import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils'
 
 const expectSyncContract = (expectedVersion: string, changedPaths: string[]) =>
   expect.objectContaining({
+    allowDeltaResponse: true,
     syncContract: expect.objectContaining({
       expectedVersion,
       changedPaths,
@@ -38,71 +37,52 @@ const expectSyncContract = (expectedVersion: string, changedPaths: string[]) =>
     }),
   });
 
-const expectDurableRetry = (expectedVersion: string, paths: string[], remoteCallOrder: number) => {
-  expect(queueSyncTask).toHaveBeenCalledOnce();
-  const [record, metadata = {}] = vi.mocked(queueSyncTask).mock.calls[0];
-  expect(metadata).toEqual(expectSyncContract(expectedVersion, paths));
-  expect(metadata.syncContract?.mutationId).toEqual(expect.any(String));
-  expect(releaseDailyRecordPreOutboxHold).toHaveBeenCalledExactlyOnceWith(
-    record,
-    metadata.syncContract
-  );
-  expect(vi.mocked(queueSyncTask).mock.invocationCallOrder[0]).toBeLessThan(remoteCallOrder);
-  expect(ackDailyRecordSyncTask).not.toHaveBeenCalled();
-};
-
-describe('dailyRecordRepositoryWriteService outbox fallback', () => {
+describe('dailyRecordRepositoryWriteService online-first writes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(queueSyncTask).mockResolvedValue({
-      accepted: true,
-      mode: 'created',
-      pendingTasks: 1,
-      maxPendingTasks: 192,
-    });
-    vi.mocked(ackDailyRecordSyncTask).mockResolvedValue(true);
+    setFirestoreEnabled(true);
   });
 
-  it('retains the single durable full record after a retryable remote failure', async () => {
-    vi.mocked(saveRecordToFirestore).mockRejectedValueOnce(new Error('Network timeout'));
-    vi.mocked(isRetryableSyncError).mockReturnValue(true);
+  afterEach(() => {
+    setFirestoreEnabled(true);
+  });
+
+  it('blocks a full save without writing IndexedDB after a network remote failure', async () => {
+    const networkError = Object.assign(new Error('Network timeout'), { code: 'unavailable' });
+    vi.mocked(saveRecordToFirestore).mockRejectedValueOnce(networkError);
 
     const record = buildRecord('2026-02-19');
     const result = await saveDetailed(record, undefined, {
       authoringSession: captureAuthoringSession(),
     });
-    expect(result).toMatchObject({ state: 'local', cause: 'retrying' });
 
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.objectContaining({ date: '2026-02-19' }),
-      expect.objectContaining({
-        contexts: ['clinical', 'staffing', 'movements', 'handoff', 'metadata'],
-      }),
-      expect.objectContaining({ deferProcessing: true, preOutboxHoldReason: 'awaiting_remote_ack' })
-    );
-    expectDurableRetry(
-      record.lastUpdated,
-      ['*'],
-      vi.mocked(saveRecordToFirestore).mock.invocationCallOrder[0]
-    );
+    expect(result).toMatchObject({
+      savedHere: false,
+      state: 'not_saved',
+      reason: 'blocked',
+      blockingError: networkError,
+      userSafeMessage:
+        'Sin conexión con el servidor. El cambio no se guardó; reintenta cuando vuelva la red.',
+    });
+    expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
 
-  it('surfaces sync queue saturation as unrecoverable instead of pretending the retry was queued', async () => {
-    vi.mocked(saveRecordToFirestore).mockRejectedValueOnce(new Error('Network timeout'));
-    vi.mocked(isRetryableSyncError).mockReturnValue(true);
-    vi.mocked(queueSyncTask).mockResolvedValueOnce({
-      accepted: false,
-      mode: 'rejected_backpressure',
-      pendingTasks: 192,
-      maxPendingTasks: 192,
-    });
-
-    const result = await saveDetailed(buildRecord('2026-02-20'), undefined, {
+  it('blocks a full save when Firestore is disabled without manual_override, and saves locally only in manual_override', async () => {
+    setFirestoreEnabled(false);
+    const blocked = await saveDetailed(buildRecord('2026-02-20'), undefined, {
       authoringSession: captureAuthoringSession(),
     });
+    expect(blocked).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
+    expect(saveRecordToFirestore).not.toHaveBeenCalled();
+    expect(saveToIndexedDB).not.toHaveBeenCalled();
 
-    expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'local_failed' });
-    expect(result.userSafeMessage).toContain('cola de sincronización alcanzó su límite');
+    setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' });
+    const localOnly = await saveDetailed(buildRecord('2026-02-20'), undefined, {
+      authoringSession: captureAuthoringSession(),
+    });
+    expect(localOnly).toMatchObject({ savedHere: true, state: 'local', cause: 'stored' });
+    expect(saveRecordToFirestore).not.toHaveBeenCalled();
+    expect(saveToIndexedDB).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-02-20' }));
   });
 
   it('blocks full save when admissionDate falls outside the first-seen window', async () => {
@@ -123,43 +103,27 @@ describe('dailyRecordRepositoryWriteService outbox fallback', () => {
     expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
 
-  it('retains the single durable patched record after a retryable remote failure', async () => {
+  it('blocks a partial update without writing IndexedDB after a remote network failure', async () => {
     const existing = buildRecord('2026-02-18');
     existing.beds = {
       R1: buildPatient('R1', 'Paciente Anterior'),
     };
+    const networkError = Object.assign(new Error('Network unavailable'), { code: 'unavailable' });
 
     vi.mocked(getRecordFromIndexedDB).mockResolvedValueOnce(existing);
-    vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce(
-      new Error('Network unavailable')
-    );
-    vi.mocked(isRetryableSyncError).mockReturnValue(true);
+    vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce(networkError);
 
-    await updatePartial(
-      '2026-02-18',
-      {
-        'beds.R1.patientName': 'Paciente Nuevo',
-      },
-      { authoringSession: captureAuthoringSession() }
-    );
+    await expect(
+      updatePartial(
+        '2026-02-18',
+        {
+          'beds.R1.patientName': 'Paciente Nuevo',
+        },
+        { authoringSession: captureAuthoringSession() }
+      )
+    ).rejects.toBe(networkError);
 
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        date: '2026-02-18',
-        beds: expect.objectContaining({
-          R1: expect.objectContaining({ patientName: 'Paciente Nuevo' }),
-        }),
-      }),
-      expect.objectContaining({
-        contexts: ['clinical'],
-      }),
-      expect.objectContaining({ deferProcessing: true, preOutboxHoldReason: 'awaiting_remote_ack' })
-    );
-    expectDurableRetry(
-      existing.lastUpdated,
-      ['beds.R1.patientName'],
-      vi.mocked(updateRecordPartialToFirestore).mock.invocationCallOrder[0]
-    );
+    expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
 
   it('returns blocked outcome when partial update has no local record', async () => {
@@ -232,20 +196,6 @@ describe('dailyRecordRepositoryWriteService outbox fallback', () => {
         expectedBase: { kind: 'stored', record: null },
       }),
     ]);
-    expect(queueSyncTask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        date: '2026-02-18',
-        beds: expect.objectContaining({
-          R2: expect.objectContaining({ patientName: 'Paciente Nuevo' }),
-        }),
-      }),
-      expect.objectContaining({
-        contexts: ['clinical'],
-        origin: 'direct_queue',
-        syncContract: expect.objectContaining({ changedPaths: ['beds.R2.patientName'] }),
-      }),
-      expect.objectContaining({ deferProcessing: true, holdForMs: expect.any(Number) })
-    );
     expect(updateRecordPartialToFirestore).toHaveBeenCalledWith(
       '2026-02-18',
       expect.objectContaining({
@@ -253,6 +203,14 @@ describe('dailyRecordRepositoryWriteService outbox fallback', () => {
       }),
       '2026-02-18T09:00:00.000Z',
       expectSyncContract('2026-02-18T09:00:00.000Z', ['beds.R2.patientName'])
+    );
+    expect(saveToIndexedDB).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: '2026-02-18',
+        beds: expect.objectContaining({
+          R2: expect.objectContaining({ patientName: 'Paciente Nuevo' }),
+        }),
+      })
     );
   });
 
@@ -374,21 +332,20 @@ describe('dailyRecordRepositoryWriteService outbox fallback', () => {
     );
   });
 
-  it('does not add a retry queue task when Firestore error is non-retryable', async () => {
-    vi.mocked(saveRecordToFirestore).mockRejectedValueOnce({
-      code: 'permission-denied',
-      message: 'Missing or insufficient permissions',
-    });
-    vi.mocked(isRetryableSyncError).mockReturnValue(false);
-
-    await save(buildRecord('2026-02-17'), undefined, {
-      authoringSession: captureAuthoringSession(),
-    });
-
-    expect(queueSyncTask).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(queueSyncTask).mock.calls[0]?.[1]).toEqual(
-      expect.objectContaining({ origin: 'direct_queue' })
+  it('rejects save and leaves IndexedDB untouched when Firestore rejects with permission-denied', async () => {
+    vi.mocked(saveRecordToFirestore).mockRejectedValueOnce(
+      Object.assign(new Error('Missing or insufficient permissions'), {
+        code: 'permission-denied',
+      })
     );
+
+    await expect(
+      save(buildRecord('2026-02-17'), undefined, {
+        authoringSession: captureAuthoringSession(),
+      })
+    ).rejects.toThrow('Missing or insufficient permissions');
+
+    expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
 
   it('passes local lastUpdated as concurrency base for partial remote update', async () => {

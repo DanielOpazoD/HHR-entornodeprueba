@@ -36,7 +36,6 @@ import {
   countRayenSyncIssueCauses,
 } from '@/features/rayen-import/workflow/rayenSyncHistory';
 import { DischargeDataSchema } from '@/schemas/zod/movements';
-import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';
 import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -374,16 +373,6 @@ describe('clinicalCribDischargeRepairs', () => {
       );
       expect(retry.skipped).toEqual([]);
       expect(retry.discharges).toEqual(result.record.discharges);
-      for (const preferLocal of [true, false]) {
-        for (const [remote, local] of [
-          [record.discharges, result.record.discharges],
-          [result.record.discharges, record.discharges],
-        ]) {
-          expect(
-            getActiveDischarges(mergeMovementArrayById(remote, local, preferLocal))
-          ).toHaveLength(2);
-        }
-      }
     });
 
     it.each(['11:21', '11:20'])(

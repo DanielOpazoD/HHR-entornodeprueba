@@ -11,11 +11,9 @@ import {
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getRecordFromFirestoreDetailed } from '@/services/storage/firestore/firestoreRecordQueries';
-import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync/publicSyncQueue';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
-import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 let activeDb: unknown;
@@ -226,15 +224,11 @@ describe('daily record read service against the real server and local store', ()
     });
   });
 
-  it('returns the exact server census for structural planning while a local edit is pending', async () => {
+  it('returns the exact server census for structural planning without mutating the local cache', async () => {
     const local = buildRecord('2026-03-19T12:00:05.000Z', {
       R1: { bedId: 'R1', patientName: 'PATIENT', clinicalEpisodeId: 'episode-move' },
     });
-    const accepted = await queueDailyRecordSyncTaskWithLocalRecord(local, undefined, {
-      authoringSession: captureAuthoringSession(),
-      deferProcessing: true,
-    });
-    expect(accepted.accepted).toBe(true);
+    await hospitalDB.dailyRecords.put(local);
     await seedServer(
       buildRecord('2026-03-19T12:00:00.000Z', {
         R4: { bedId: 'R4', patientName: 'PATIENT', clinicalEpisodeId: 'episode-move' },
@@ -246,12 +240,14 @@ describe('daily record read service against the real server and local store', ()
     expect(authoritative?.beds.R4.clinicalEpisodeId).toBe('episode-move');
     expect(authoritative?.beds.R1?.clinicalEpisodeId).not.toBe('episode-move');
     expect(await storedLocal()).toEqual(local);
-    expect(await hospitalDB.syncQueue.count()).toBe(1);
-    // The ordinary read keeps the pending edit, which is why structural planning cannot use it.
+    // Online-first ordinary read hydrates the server-confirmed record into the local cache.
     const ordinary = await getForDateWithMeta(date);
-    expect(ordinary.record?.beds.R1.clinicalEpisodeId).toBe('episode-move');
-    expect(ordinary.record?.beds.R4).toBeUndefined();
-    expect(await storedLocal()).toEqual(local);
+    expect(ordinary.source).toBe('firestore');
+    expect(ordinary.serverConfirmed).toBe(true);
+    expect(ordinary.record?.beds.R4.clinicalEpisodeId).toBe('episode-move');
+    expect(ordinary.record?.beds.R1?.clinicalEpisodeId).not.toBe('episode-move');
+    expect(ordinary.record?.beds.R1?.patientName).toBe('');
+    expect((await storedLocal())?.beds.R4.clinicalEpisodeId).toBe('episode-move');
   });
 
   it('never answers structural planning from the offline cache', async () => {

@@ -9,7 +9,6 @@ import {
   getDailyRecordQueryKey,
   setDailyRecordQueryData,
 } from '@/hooks/controllers/dailyRecordQueryController';
-import { setRemoteConfirmedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import {
   getDailyRecordLastRemoteConfirmedAt,
   resetDailyRecordFreshnessGateForTests,
@@ -70,14 +69,13 @@ const startSave = async () => {
     });
     return client.getQueryData<DailyRecordQueryResult>(getDailyRecordQueryKey(date));
   };
-  const finish = (confirmedRecord: DailyRecord, localProjectionRecord?: DailyRecord) =>
+  const finish = (confirmedRecord: DailyRecord) =>
     settle({
       date,
       savedHere: true,
       state: 'confirmed',
       localCopy: 'current',
       confirmedRecord,
-      localProjectionRecord,
     });
   return { client, finish, settle, pending };
 };
@@ -89,41 +87,19 @@ describe('full-save mutation acknowledgement', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['09', '10', '11'])(
-    'publishes retained B as local with timestamp %s and no B in this tab',
-    async hour => {
-      const { finish, pending } = await startSave();
-      const confirmed = { ...record(), nursesDayShift: ['NORMALIZED A'] };
-      const retained = {
-        ...record(),
-        tensDayShift: ['SYNTHETIC B'],
-        lastUpdated: `${date}T${hour}:00:00.000Z`,
-      };
-      expect(await finish(confirmed, retained)).toMatchObject({
-        record: retained,
-        runtime: { sourceOfTruth: 'local', consistencyState: 'local_only' },
-      });
-      expect((await pending).record).toEqual(confirmed);
-    }
-  );
-
-  it.each([false, true])(
-    'preserves C published while the ACK is in flight, retained B=%s',
-    async withB => {
-      const { client, finish } = await startSave();
-      const c = {
-        ...record(),
-        tensDayShift: withB ? ['SYNTHETIC B'] : [],
-        tensNightShift: ['SYNTHETIC C'],
-      };
-      setDailyRecordQueryData(client, date, c);
-      const b = { ...record(), tensDayShift: ['SYNTHETIC B'] };
-      expect(await finish(record(), withB ? b : undefined)).toMatchObject({
-        record: c,
-        runtime: { sourceOfTruth: 'local' },
-      });
-    }
-  );
+  it('preserves C published while the ACK is in flight', async () => {
+    const { client, finish } = await startSave();
+    const c = {
+      ...record(),
+      tensDayShift: [],
+      tensNightShift: ['SYNTHETIC C'],
+    };
+    setDailyRecordQueryData(client, date, c);
+    expect(await finish(record())).toMatchObject({
+      record: c,
+      runtime: { sourceOfTruth: 'local' },
+    });
+  });
 
   it('preserves same-millisecond C that arrives while cancelling an old query before ACK publication', async () => {
     const { client, finish } = await startSave();
@@ -133,44 +109,46 @@ describe('full-save mutation acknowledgement', () => {
       await cancel(filters);
       setDailyRecordQueryData(client, date, c);
     });
-    expect(await finish(record(), { ...record(), tensDayShift: ['SYNTHETIC B'] })).toMatchObject({
+    expect(await finish(record())).toMatchObject({
       record: c,
       runtime: { sourceOfTruth: 'local' },
     });
   });
 
-  it('publishes retained work even when this tab received A from the server in the meantime', async () => {
-    const { client, finish } = await startSave();
-    const confirmed = {
-      ...record(),
-      nursesDayShift: ['NORMALIZED A'],
-      lastUpdated: `${date}T11:00:00.000Z`,
-    };
-    await setRemoteConfirmedDailyRecordQueryData(client, date, confirmed);
-    const retained = { ...record(), tensDayShift: ['SYNTHETIC B'] };
-    expect(await finish(confirmed, retained)).toMatchObject({
-      record: retained,
-      runtime: { sourceOfTruth: 'local', consistencyState: 'local_only' },
-    });
-  });
-
   // The freshness gate trusts this mark to skip a server read before the next edit.
   it.each([
-    ['waits in the queue without network', { state: 'local', cause: 'retrying' }, false],
-    ['is saved on this computer only', { state: 'local', cause: 'stored' }, false],
+    [
+      'is blocked without server confirmation',
+      { savedHere: false, state: 'not_saved', reason: 'blocked' },
+      false,
+    ],
+    ['is saved on this computer only', { savedHere: true, state: 'local', cause: 'stored' }, false],
     [
       'is confirmed by the server without its version',
-      { state: 'confirmed', localCopy: 'current' },
+      { savedHere: true, state: 'confirmed', localCopy: 'current' },
       true,
     ],
   ] as const)(
     'a whole-day save that %s counts as server-confirmed only if the server holds it',
     async (_label, write, marked) => {
       const { settle } = await startSave();
-      await settle({ date, savedHere: true, ...write });
+      await settle({ date, ...write });
       expect(getDailyRecordLastRemoteConfirmedAt(date) !== undefined).toBe(marked);
     }
   );
+
+  it('rolls back the optimistic record when the server blocks a whole-day save', async () => {
+    const { settle } = await startSave();
+    expect(
+      await settle({
+        date,
+        savedHere: false,
+        state: 'not_saved',
+        reason: 'blocked',
+      })
+    ).toMatchObject({ record: null });
+    expect(getDailyRecordLastRemoteConfirmedAt(date)).toBeUndefined();
+  });
 
   it('adopts normalized A when no intervening edit is pending', async () => {
     const { finish } = await startSave();

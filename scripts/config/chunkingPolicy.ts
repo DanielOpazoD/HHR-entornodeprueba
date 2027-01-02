@@ -321,7 +321,7 @@ export const chunkForModule = (
   if (
     normalizedId.endsWith('/src/services/storage/syncErrorCatalog.ts') ||
     normalizedId.endsWith('/src/services/repositories/conflictResolutionUtils.ts') ||
-    normalizedId.endsWith('/src/services/repositories/conflictResolutionMovementMergePolicy.ts') ||
+    normalizedId.endsWith('/src/services/repositories/repositoryLoggers.ts') ||
     normalizedId.endsWith('/src/services/repositories/dailyRecordClinicalDomainService.ts') ||
     normalizedId.endsWith('/src/services/repositories/dailyRecordClinicalAuthorityPolicy.ts')
   ) {
@@ -382,7 +382,6 @@ export const chunkForModule = (
     has('/src/components/layout/app-content/') ||
     has('/src/components/AppProviders.tsx') ||
     has('/src/hooks/useMoaVisibility.ts') ||
-    has('/src/hooks/useSyncQueueAlertCounts.ts') ||
     has('/src/context/CensusContext.tsx')
   ) {
     return 'app-authenticated-shell';

@@ -621,24 +621,8 @@ describe('rayenStructuralPersistenceClinicalDerived', () => {
     { meta: { revision: 3 } }
   );
 
-  const build = (authoritative: DailyRecord) =>
-    buildRayenStructuralPersistenceBase(authoritative, pendingLocal, createStructuralDiff(), {
-      localWriteState: 'active',
-    });
-
   describe('buildRayenStructuralPersistenceBase on a split day', () => {
-    it('fails closed when an active unconfirmed local write is still pending', () => {
-      expect(() =>
-        build(
-          record({ R4: patient() }, `${date}T20:00:00.000Z`, {
-            clinicalDerivedLayout: marker,
-            meta: { revision: 9 },
-          })
-        )
-      ).toThrow('Hay cambios locales sin confirmar. Actualiza el censo antes de continuar.');
-    });
-
-    it('uses the authoritative day with its split marker and meta when no local write is pending', () => {
+    it('uses the authoritative day directly with its split marker and meta', () => {
       const authoritative = record({ R4: patient() }, `${date}T20:00:00.000Z`, {
         clinicalDerivedLayout: marker,
         meta: { revision: 9 },

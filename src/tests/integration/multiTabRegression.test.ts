@@ -13,8 +13,8 @@ import type {
  * system either:
  *   - rejects the stale write with a typed error
  *     (DataRegressionError / VersionMismatchError), OR
- *   - auto-merges into the queue (the legitimate concurrency path),
- *     OR
+ *   - fails closed (`not_saved / blocked`) with `concurrencyConflict`
+ *     when Firestore rejects a concurrent same-field partial update, OR
  *   - blocks field-shrinkage writes so a stale diagnosis snapshot cannot
  *     replace a longer current value.
  *
@@ -69,25 +69,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
   updateRecordPartial: vi.fn(),
 }));
 
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn().mockResolvedValue(true),
-  isRetryableSyncError: vi.fn(() => false),
-  queueSyncTask: vi.fn().mockResolvedValue({
-    accepted: true,
-    mode: 'created',
-    pendingTasks: 1,
-    maxPendingTasks: 1000,
-  }),
-  queueDailyRecordSyncTaskWithLocalRecord: vi.fn().mockResolvedValue({
-    accepted: true,
-    mode: 'created',
-    pendingTasks: 1,
-    maxPendingTasks: 1000,
-  }),
-  releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-  renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-}));
-
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: {
     batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
@@ -102,7 +83,11 @@ import {
   updatePartial,
   updatePartialDetailed,
 } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
+import {
+  getRecordForDateStrict as getRecordFromIndexedDB,
+  saveRecordStrict,
+} from '@/services/storage/indexeddb/indexedDbRecordService';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -298,7 +283,7 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
     });
   });
 
-  it('holds concurrent same-field partial updates for review when Firestore raises ConcurrencyError', async () => {
+  it('blocks concurrent same-field partial updates without overwriting IndexedDB when Firestore raises ConcurrencyError', async () => {
     const date = '2026-02-19';
     const baseline = buildDenseRecord(date);
     const remoteFromTabB = {
@@ -312,8 +297,7 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
 
     vi.mocked(getRecordFromIndexedDB).mockResolvedValueOnce(baseline);
     vi.mocked(getRecordFromFirestore).mockResolvedValue(remoteFromTabB);
-    const concurrencyError = new Error('Concurrency conflict');
-    concurrencyError.name = 'ConcurrencyError';
+    const concurrencyError = new ConcurrencyError('Concurrency conflict');
     vi.mocked(updateRecordPartialToFirestore).mockReset();
     vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce(concurrencyError);
 
@@ -326,9 +310,11 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
     );
 
     expect(result).toMatchObject({
-      state: 'held',
-      reason: 'needs_review',
+      state: 'not_saved',
+      reason: 'blocked',
+      savedHere: false,
       concurrencyConflict: true,
     });
+    expect(saveRecordStrict).not.toHaveBeenCalled();
   });
 });

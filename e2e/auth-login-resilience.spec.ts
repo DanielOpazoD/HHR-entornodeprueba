@@ -354,7 +354,7 @@ test.describe('Auth login resilience matrix', () => {
     await expectLoginIdle(page);
   });
 
-  test('manual logout preserves the original owned send for review instead of deleting it', async ({
+  test('manual logout preserves owned CUDYR archive tasks for the original owner instead of deleting them', async ({
     page,
   }) => {
     const date = process.env.E2E_FIXED_DATE ?? '2026-02-20';
@@ -371,22 +371,17 @@ test.describe('Auth login resilience matrix', () => {
     if (!ownerKey) throw new Error('Expected the authenticated synthetic session owner');
     expect(ownerKey).not.toContain('hhrn_');
     const task: SyncTask = {
-      opId: 'synthetic-logout-owned-send',
+      opId: 'synthetic-logout-owned-cudyr',
       ownerKey,
-      type: 'UPDATE_DAILY_RECORD',
-      key: `daily:${date}`,
-      payload: { date, beds: {}, nurses: ['SYNTHETIC LOGOUT WORK'] },
+      type: 'ARCHIVE_CUDYR',
+      key: `cudyr:${date}`,
+      payload: { id: `synthetic-${date}`, date, synthetic: 'preserved archive' },
       timestamp: Date.now(),
       retryCount: 0,
       status: 'PROCESSING',
       leaseOwner: 'synthetic-old-worker',
       attemptId: 'synthetic-old-attempt',
       leaseUntil: Date.now() + 60_000,
-      syncContract: {
-        expectedVersion: 'synthetic-original-version',
-        changedPaths: ['nurses'],
-        mutationId: 'synthetic-logout-mutation',
-      },
     };
     const id = await page.evaluate(async pending => {
       const request = indexedDB.open('HangaRoaDB');
@@ -428,38 +423,18 @@ test.describe('Auth login resilience matrix', () => {
         }
       }, id);
     // The login form appears before asynchronous storage cleanup finishes.
-    await expect
-      .poll(readStored)
-      .toMatchObject({ status: 'FAILED', lastErrorCode: 'session_owner_logged_out' });
+    await expect.poll(readStored).toMatchObject({ status: 'PENDING' });
     const stored = await readStored();
     expect(stored).toMatchObject({
       id,
       ownerKey,
+      type: 'ARCHIVE_CUDYR',
       payload: task.payload,
-      syncContract: task.syncContract,
-      status: 'FAILED',
-      lastErrorCode: 'session_owner_logged_out',
+      status: 'PENDING',
     });
+    expect(typeof stored.retainedAt).toBe('number');
     expect(stored.leaseOwner).toBeUndefined();
     expect(stored.attemptId).toBeUndefined();
-    await bootstrapSeededRecord(page, {
-      role: 'admin',
-      date,
-      record: buildCanonicalE2ERecord(date),
-      useRuntimeOverride: false,
-      forceLocalOnlySync: true,
-    });
-    await page.goto(`/census?date=${date}`);
-    await expect(page.getByTestId('census-table')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /Guardado pendiente|Ver cola local/ })
-    ).toHaveCount(0);
-    await page.getByTestId('rayen-connection-monitor-trigger').click();
-    await page.getByText('Recuperar ediciones', { exact: true }).click();
-    const detail = page.getByTestId('rayen-local-sync-details');
-    await expect(detail.getByText('Sesión cerrada', { exact: true })).toBeVisible();
-    await expect(detail.getByText(/Este envío quedó pendiente al cerrar sesión/)).toBeVisible();
-    expect(await readStored()).toEqual(stored);
   });
 
   test('reload preserves local work and returns to a usable login', async ({ page: warmup }) => {
@@ -503,8 +478,9 @@ test.describe('Auth login resilience matrix', () => {
     const pendingTask = {
       opId: 'synthetic-reload-unconfirmed',
       ownerKey: 'synthetic-reload-owner',
-      type: 'UPDATE_DAILY_RECORD',
-      payload: { date: '2026-02-20' },
+      type: 'ARCHIVE_CUDYR',
+      key: 'cudyr:2026-02-20',
+      payload: { id: 'synthetic-reload', date: '2026-02-20' },
       timestamp: Date.now(),
       retryCount: 3,
       status: 'FAILED',

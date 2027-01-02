@@ -13,7 +13,7 @@ import {
 } from '@/features/census/services/transfer-paperwork/catalog';
 import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/templateValues';
 import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';
-import { fieldValueDigest } from '@/services/storage/sync/fieldWriteAttribution';
+import { fieldValueDigest } from '@/services/storage/sync/fieldValueDigest';
 import {
   getTransferPaperworkDocumentConfiguration,
   type TransferPaperworkConfiguration,

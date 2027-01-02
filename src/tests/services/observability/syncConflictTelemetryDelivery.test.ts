@@ -1,17 +1,12 @@
 /**
- * What the production log can count about sync conflicts and sync notices: each event goes the
- * whole way, from the producer through the browser sanitizer and the beacon to the Netlify ingest
- * policy, and only closed values survive.
+ * What the production log can count about sync notices: each event goes the whole way, from the
+ * producer through the browser sanitizer and the beacon to the Netlify ingest policy, and only
+ * closed values survive.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recordSyncQueueConflictTelemetry } from '@/services/storage/sync/syncQueueTelemetryController';
-import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
-import type { CreateSyncQueueEngineOptions } from '@/services/storage/sync/syncQueuePorts';
-import { createFieldChangedElsewhereError } from '@/services/storage/syncErrorCatalog';
 import { presentSyncOutcomeFeedback } from '@/hooks/controllers/dailyRecordSyncNotificationController';
 import { parseOperationalTelemetryBody } from '@/shared/observability/operationalTelemetryIngestPolicy';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 const beacons: Blob[] = [];
 
@@ -24,21 +19,7 @@ const ingestedEvents = async () =>
     })
   );
 
-const conflictTask = (overrides: Partial<SyncTask> = {}): SyncTask => ({
-  id: 7,
-  opId: 'UPDATE_DAILY_RECORD:daily:2026-11-15:1',
-  type: 'UPDATE_DAILY_RECORD',
-  key: 'daily:2026-11-15',
-  payload: { date: '2026-11-15' },
-  timestamp: Date.parse('2026-11-15T12:00:00.000Z'),
-  retryCount: 0,
-  status: 'CONFLICT',
-  origin: 'conflict_auto_merge',
-  contexts: ['clinical'],
-  ...overrides,
-});
-
-describe('sync conflicts and notices reach the production log as countable values', () => {
+describe('sync notices reach the production log as countable values', () => {
   beforeEach(() => {
     beacons.length = 0;
     vi.stubEnv('VITE_OPERATIONAL_TELEMETRY_ENDPOINT', '/.netlify/functions/operational-telemetry');
@@ -50,69 +31,6 @@ describe('sync conflicts and notices reach the production log as countable value
 
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  it('counts a queue task that became CONFLICT by its origin, without its key or patient', async () => {
-    recordSyncQueueConflictTelemetry(
-      conflictTask(),
-      'Ana Pérez 12.345.678-5: la versión del servidor cambió'
-    );
-
-    await vi.waitFor(() => expect(beacons).toHaveLength(1));
-    const [event] = await ingestedEvents();
-    expect(event).toMatchObject({
-      category: 'sync',
-      status: 'degraded',
-      operation: 'sync_queue_task_conflict',
-      context: { origin: 'conflict_auto_merge' },
-    });
-    expect(event.date).toBeUndefined();
-    const wire = JSON.stringify(event);
-    expect(wire).not.toContain('12.345.678');
-    expect(wire).not.toContain('Ana');
-    expect(wire).not.toContain('daily:');
-  });
-
-  it('counts a queue task held in CONFLICT when transport reports a field changed elsewhere', async () => {
-    let first = true;
-    const engine = createSyncQueueEngine({
-      store: {
-        claimReadyPending: async () =>
-          first
-            ? ((first = false),
-              [
-                conflictTask({
-                  origin: 'direct_queue',
-                  status: 'PROCESSING',
-                  leaseOwner: 'worker',
-                  leaseUntil: Date.now() + 30_000,
-                  attemptId: 'attempt',
-                }),
-              ])
-            : [],
-        updateClaimed: async () => true,
-        deleteClaimed: async () => true,
-      },
-      runtime: { isOnline: () => true, onOnline: () => {}, getOwnerKey: () => null },
-      transport: {
-        run: async () => {
-          throw createFieldChangedElsewhereError();
-        },
-      },
-      batchSize: 25,
-      maxPendingTasks: 100,
-      maxRetries: 3,
-      baseRetryDelayMs: 1000,
-      maxRetryDelayMs: 30000,
-    } as unknown as CreateSyncQueueEngineOptions);
-
-    await engine.processQueue();
-    await vi.waitFor(() => expect(beacons).toHaveLength(1));
-    const events = await ingestedEvents();
-    expect(events.filter(event => event.operation === 'sync_queue_task_conflict')).toHaveLength(1);
-    expect(events.find(event => event.operation === 'sync_queue_task_conflict')?.context).toEqual({
-      origin: 'direct_queue',
-    });
   });
 
   it('counts the sync notice shown to the person by its kind, never by its text', async () => {
@@ -163,26 +81,22 @@ describe('sync conflicts and notices reach the production log as countable value
     expect(beacons).toHaveLength(0);
   });
 
-  it('drops a notice kind or origin that is not a closed value', async () => {
+  it('drops a notice kind that is not a closed value', async () => {
     presentSyncOutcomeFeedback(
       {
         channel: 'warning',
         // A crafted kind must not reach the log as free text.
-        kind: 'Ana Pérez' as 'auto_merged',
+        kind: 'Persona Sintetica' as 'auto_merged',
         title: 'x',
         message: 'y',
       },
       'Actualización',
       { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
     );
-    recordSyncQueueConflictTelemetry(
-      conflictTask({ origin: 'Ana Pérez' as SyncTask['origin'] }),
-      'x'
-    );
 
-    await vi.waitFor(() => expect(beacons).toHaveLength(2));
+    await vi.waitFor(() => expect(beacons).toHaveLength(1));
     const events = await ingestedEvents();
-    expect(events.map(event => event.context)).toEqual([{}, {}]);
-    expect(JSON.stringify(events)).not.toContain('Ana');
+    expect(events.map(event => event.context)).toEqual([{}]);
+    expect(JSON.stringify(events)).not.toContain('Persona');
   });
 });

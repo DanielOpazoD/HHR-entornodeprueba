@@ -14,9 +14,7 @@ import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { SystemHealthIncidentDetailPanel } from './SystemHealthIncidentDetailPanel';
 import { SystemHealthIncidentQueue } from './SystemHealthIncidentQueue';
-import { SystemHealthSyncConvergencePanel } from './SystemHealthSyncConvergencePanel';
 import { SystemHealthTriageToolbar } from './SystemHealthTriageToolbar';
-import { buildSystemHealthSyncConvergencePanelModel } from './systemHealthSyncConvergenceModel';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import {
   buildSystemHealthTriageModel,
@@ -104,10 +102,6 @@ export const SystemHealthDashboard = () => {
     [dateRange, eventType, resolutionState, searchTerm, selectedDate, selectedUid, severity, stats]
   );
   const { filteredUsers, selectedUser, selectedIncidents, incidentQueue } = triageModel;
-  const syncConvergenceModel = useMemo(
-    () => buildSystemHealthSyncConvergencePanelModel(filteredUsers),
-    [filteredUsers]
-  );
   const canManageSystemHealthOperations = canUseAdminMaintenanceActions(role);
 
   const formatOperationError = (operationError: unknown): string =>
@@ -352,8 +346,6 @@ export const SystemHealthDashboard = () => {
         </div>
       ) : (
         <div className="space-y-4">
-          <SystemHealthSyncConvergencePanel model={syncConvergenceModel} />
-
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_410px]">
             <SystemHealthIncidentQueue
               incidents={incidentQueue}

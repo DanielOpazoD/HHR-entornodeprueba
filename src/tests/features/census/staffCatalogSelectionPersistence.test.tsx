@@ -14,7 +14,10 @@ import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
-import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 vi.unmock('@/context/StaffContext');
 const boundary = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@/services/storage/firestore', () => ({
@@ -133,7 +136,7 @@ describe('catalog selection reaches durable daily staffing', () => {
       );
       revealNames();
       expect(screen.queryAllByRole('option', { name: placeholder })).toHaveLength(0);
-      setFirestoreEnabled(false);
+      setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' });
       fireEvent.change(screen.getAllByRole('combobox')[0], {
         target: { value: 'Personal Sintético' },
       });
@@ -142,9 +145,7 @@ describe('catalog selection reaches durable daily staffing', () => {
       expect((await hospitalDB.dailyRecords.get(date))?.[`${role}DayShift`]).toContain(
         'Personal Sintético'
       );
-      expect((await hospitalDB.syncQueue.toArray())[0].payload).toMatchObject({
-        [`${role}DayShift`]: expect.arrayContaining(['Personal Sintético']),
-      });
+      expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     });
     it(`${role}: selecting a grouped variant persists the accented spelling`, async () => {
       boundary.read.mockResolvedValue(['Ana Peña', 'Ana Pena']);
@@ -155,7 +156,7 @@ describe('catalog selection reaches durable daily staffing', () => {
       expect(select.querySelectorAll('option[value="Ana Peña"]')).toHaveLength(1);
       expect(select.querySelector('option[value="Ana Pena"]')).toBeNull();
       expect(pendingWrite).toBeUndefined();
-      setFirestoreEnabled(false);
+      setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' });
       fireEvent.change(select, { target: { value: 'Ana Peña' } });
       await pendingWrite;
       expect((await hospitalDB.dailyRecords.get(date))?.[`${role}DayShift`]).toContain('Ana Peña');
@@ -168,16 +169,12 @@ describe('catalog selection reaches durable daily staffing', () => {
       expect(screen.getAllByRole('option', { name: 'Asignada Sintética' }).length).toBeGreaterThan(
         0
       );
-      setFirestoreEnabled(false);
+      setFirestoreSyncState({ mode: 'local_only', reason: 'manual_override' });
       fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'Vacante' } });
       expect(pendingWrite).toBeDefined();
       await pendingWrite;
       expect((await hospitalDB.dailyRecords.get(date))?.[`${role}DayShift`]).toContain('Vacante');
-      const tasks = await hospitalDB.syncQueue.toArray();
-      expect(tasks).toHaveLength(1);
-      expect(tasks[0].payload).toMatchObject({
-        [`${role}DayShift`]: expect.arrayContaining(['Vacante']),
-      });
+      expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     });
   }
 });

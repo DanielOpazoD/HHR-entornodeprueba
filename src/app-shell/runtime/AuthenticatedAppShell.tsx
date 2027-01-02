@@ -1,5 +1,4 @@
 import { eloisaConnectionPath } from '@/shared/handoff/eloisaConnection';
-import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
 import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import { useCensusStartupReady, useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
@@ -166,7 +165,6 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     fallbackMs: 4_000,
     idleTimeoutMs: 1_500,
   });
-  useWarmDailyRecordSavePath({ ready: isPostRemoteStartupReady });
   const isLocalHygieneEligible =
     isPostRemoteStartupReady &&
     hasOpeningDayRemoteConfirmed &&

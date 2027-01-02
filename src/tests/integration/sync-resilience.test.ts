@@ -5,8 +5,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
-const mockSaveDailyRecordWithClinicalAuthorityCallable = vi.fn();
-
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
   const { createSingleAttemptFirestoreMock } =
@@ -43,16 +41,19 @@ vi.mock('@/services/storage/firestore', async importOriginal => {
   };
 });
 
-import { setDoc } from 'firebase/firestore';
-import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveRecord as saveRecordLocal } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
-import { getSyncQueueTelemetry, processSyncQueue } from '@/services/storage/sync';
-import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
-import { updatePartial } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import {
+  updatePartial,
+  updatePartialDetailed,
+} from '@/services/repositories/dailyRecordRepositoryWriteService';
+import {
+  setFirestoreEnabled,
+  setFirestoreSyncState,
+} from '@/services/repositories/repositoryConfig';
 
 const buildPatient = (bedId: string, overrides: Partial<PatientData> = {}): PatientData => ({
   bedId,
@@ -66,6 +67,7 @@ const buildPatient = (bedId: string, overrides: Partial<PatientData> = {}): Pati
   specialty: Specialty.MEDICINA,
   status: PatientStatus.ESTABLE,
   admissionDate: '2026-02-19',
+  clinicalEpisodeId: `ep-${bedId}`,
   hasWristband: false,
   devices: [],
   surgicalComplication: false,
@@ -73,13 +75,13 @@ const buildPatient = (bedId: string, overrides: Partial<PatientData> = {}): Pati
   ...overrides,
 });
 
-const buildRecord = (date: string): DailyRecord => ({
+const buildRecord = (date: string, lastUpdated = '2026-02-19T10:00:00.000Z'): DailyRecord => ({
   date,
   beds: {},
   discharges: [],
   transfers: [],
   cma: [],
-  lastUpdated: '2026-02-19T10:00:00.000Z',
+  lastUpdated,
   nurses: ['', ''],
   nursesDayShift: ['', ''],
   nursesNightShift: ['', ''],
@@ -92,68 +94,61 @@ const buildRecord = (date: string): DailyRecord => ({
   handoffNightChecklist: {},
 });
 
-describe('Sync resilience integration', () => {
+describe('Online-first sync resilience integration', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
-      (...args) => mockSaveDailyRecordWithClinicalAuthorityCallable(...args)
-    );
-    // The authority commits the day it is sent.
-    mockSaveDailyRecordWithClinicalAuthorityCallable.mockImplementation(
-      async ({ record }: { record: DailyRecord }) => ({
-        success: true,
-        recordState: { record, lastUpdated: record.lastUpdated },
-      })
-    );
     await clearAllRecordsForTests();
     await hospitalDB.syncQueue.clear();
-    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    setFirestoreEnabled(true);
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
   });
 
   afterEach(() => {
+    setFirestoreEnabled(true);
     vi.restoreAllMocks();
   });
 
-  // The queue publishes a day through the authority callable, never a direct write.
-  const expectOnePublishAttempt = () => {
-    expect(mockSaveDailyRecordWithClinicalAuthorityCallable).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(setDoc)).not.toHaveBeenCalled();
-  };
+  it('blocks writes while offline without enqueueing or mutating local state', async () => {
+    const date = '2026-02-19';
+    const base = buildRecord(date);
+    base.beds.R1 = buildPatient('R1');
+    await saveRecordLocal(base);
 
-  it('queues while offline and flushes successfully when back online', async () => {
-    const record = buildRecord('2026-02-19');
-    record.beds.R1 = buildPatient('R1');
+    setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
 
-    await queueSyncTask('UPDATE_DAILY_RECORD', record);
+    const result = await updatePartialDetailed(
+      date,
+      { 'beds.R1.pathology': 'Cambio sin red' },
+      { authoringSession: captureAuthoringSession(), baseRecord: base }
+    );
 
-    let telemetry = await getSyncQueueTelemetry();
-    expect(telemetry.pending).toBe(1);
-    expect(mockSaveDailyRecordWithClinicalAuthorityCallable).not.toHaveBeenCalled();
-
-    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
-    await processSyncQueue();
-
-    telemetry = await getSyncQueueTelemetry();
-    expectOnePublishAttempt();
-    expect(telemetry.pending).toBe(0);
-    expect(telemetry.failed).toBe(0);
+    expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
+    expect(vi.mocked(updateRecordPartialToFirestore)).not.toHaveBeenCalled();
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('Diagnostico');
   });
 
-  it('marks permission-denied as FAILED without retry loop', async () => {
-    mockSaveDailyRecordWithClinicalAuthorityCallable.mockRejectedValue({
+  it('blocks permission-denied remote failures without enqueueing in syncQueue', async () => {
+    const date = '2026-02-18';
+    const base = buildRecord(date);
+    base.beds.R1 = buildPatient('R1');
+    await saveRecordLocal(base);
+
+    vi.mocked(updateRecordPartialToFirestore).mockRejectedValueOnce({
       code: 'permission-denied',
       message: 'Missing or insufficient permissions',
     });
 
-    await queueSyncTask('UPDATE_DAILY_RECORD', buildRecord('2026-02-18'));
-    await processSyncQueue();
-    await processSyncQueue();
+    const result = await updatePartialDetailed(
+      date,
+      { 'beds.R1.pathology': 'Sin permisos' },
+      { authoringSession: captureAuthoringSession(), baseRecord: base }
+    );
 
-    const tasks = await hospitalDB.syncQueue.toArray();
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0].status).toBe('FAILED');
-    expect(tasks[0].retryCount).toBe(0);
-    expectOnePublishAttempt();
+    expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
+    expect(vi.mocked(updateRecordPartialToFirestore)).toHaveBeenCalledTimes(1);
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('Diagnostico');
   });
 
   it('fails closed on concurrent same-field edits without client-side 3-way auto-merge', async () => {
@@ -165,7 +160,7 @@ describe('Sync resilience integration', () => {
       bedMode: 'Cuna',
     });
 
-    const remote = buildRecord(date);
+    const remote = buildRecord(date, '2026-02-17T10:05:00.000Z');
     remote.beds.R1 = buildPatient('R1', {
       pathology: 'Diagnostico remoto',
       bedMode: 'Cama',
@@ -183,10 +178,63 @@ describe('Sync resilience integration', () => {
       updatePartial(
         date,
         {
-          'beds.R1.pathology': 'Diagnostico local',
+          'beds.R1.pathology': 'Diagnostico nuevo local',
         },
-        { authoringSession: captureAuthoringSession() }
+        { authoringSession: captureAuthoringSession(), baseRecord: local }
       )
     ).rejects.toThrow('Concurrency conflict');
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+  });
+
+  it('rebases a disjoint stale-version edit once onto the fresh remote record', async () => {
+    const date = '2026-02-16';
+    const base = buildRecord(date, '2026-02-16T10:00:00.000Z');
+    base.beds.R1 = buildPatient('R1', { pathology: 'Diagnostico base', age: '40a' });
+    await saveRecordLocal(base);
+
+    const remote = buildRecord(date, '2026-02-16T10:05:00.000Z');
+    remote.beds.R1 = buildPatient('R1', { pathology: 'Diagnostico base', age: '41a' });
+
+    const conflictError = new Error('Concurrency conflict');
+    conflictError.name = 'ConcurrencyError';
+
+    vi.mocked(updateRecordPartialToFirestore)
+      .mockRejectedValueOnce(conflictError)
+      .mockResolvedValueOnce({
+        success: true,
+        date,
+        mode: 'enforced',
+        authorityStatus: 'ok',
+        recordState: {
+          lastUpdated: '2026-02-16T10:06:00.000Z',
+          meta: { revision: 3 },
+          record: {
+            ...remote,
+            lastUpdated: '2026-02-16T10:06:00.000Z',
+            beds: {
+              ...remote.beds,
+              R1: { ...remote.beds.R1, pathology: 'Diagnostico actualizado' },
+            },
+          },
+        },
+        violations: [],
+      });
+    vi.mocked(getRecordFromFirestore).mockResolvedValue(remote);
+
+    await expect(
+      updatePartial(
+        date,
+        { 'beds.R1.pathology': 'Diagnostico actualizado' },
+        { authoringSession: captureAuthoringSession(), baseRecord: base }
+      )
+    ).resolves.toBeUndefined();
+
+    expect(vi.mocked(updateRecordPartialToFirestore)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(updateRecordPartialToFirestore).mock.calls[1]?.[2]).toBe(remote.lastUpdated);
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1).toMatchObject({
+      pathology: 'Diagnostico actualizado',
+      age: '41a',
+    });
   });
 });

@@ -14,7 +14,7 @@ import {
   getErrorLogs,
   saveErrorLog,
 } from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import { startBrowserSyncWakeup } from '@/services/storage/sync/browserSyncRuntime';
+import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import * as telemetryRecorder from '@/services/observability/operationalTelemetryRecorder';
 import {
   buildOperationalTelemetryAlert,
@@ -99,40 +99,18 @@ describe('indexedDbAdmissionResilience', () => {
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
-  it('records degraded recoverable telemetry (never a failed email alert) in fallback mode', async () => {
+  it('admits confirmed records into localPersistence fallback without throwing or alerting telemetry', async () => {
     const record = DataFactory.createMockDailyRecord(DATE);
     vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);
     const telemetrySpy = vi.spyOn(telemetryRecorder, 'recordOperationalTelemetry');
 
-    await expect(admitLocalRecords([{ record, serverConfirmed: true }])).rejects.toThrow(
-      'La admisión remota requiere IndexedDB y evidencia de cola.'
-    );
+    const results = await admitLocalRecords([
+      { record, remoteRecord: record, serverConfirmed: true },
+    ]);
 
-    expect(telemetrySpy).toHaveBeenCalledTimes(1);
-    const recordedEvent = telemetrySpy.mock.calls[0][0];
-    expect(recordedEvent).toMatchObject({
-      category: 'indexeddb',
-      operation: 'indexeddb_save_records',
-      status: 'degraded',
-      runtimeState: 'recoverable',
-      date: DATE,
-    });
-    expect(recordedEvent.context).toMatchObject({
-      count: 1,
-      fallbackUsed: true,
-      errorName: 'InvalidStateError',
-    });
-
-    const sanitized = sanitizeOperationalTelemetryEvent({
-      ...recordedEvent,
-      timestamp: '2026-12-08T01:39:49.653Z',
-    });
-    expect(shouldAlertOperationalTelemetry(sanitized)).toBe(false);
-    expect(sanitized.context).toMatchObject({
-      count: 1,
-      fallbackUsed: true,
-      errorName: 'InvalidStateError',
-    });
+    expect(results).toEqual([{ date: DATE, status: 'admitted', record }]);
+    expect(localPersistence.records.getForDate(DATE)).toEqual(record);
+    expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
   it('recovers once via forceHealthCheck on transient DatabaseClosedError during admission', async () => {
@@ -250,27 +228,30 @@ describe('indexedDbAdmissionResilience', () => {
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
-  it('removes orphaned UPDATE_DAILY_RECORD syncQueue tasks atomically when deleting a day', async () => {
+  it('deletes a daily record cleanly without touching ARCHIVE_CUDYR rows in syncQueue', async () => {
     const record = DataFactory.createMockDailyRecord(DATE, {
       lastUpdated: '2026-03-19T12:00:00.000Z',
     });
     await saveRecordStrict(record);
-    await indexedDbCore.hospitalDB.syncQueue.add({
-      opId: 'orphan-delete-op-1',
-      type: 'UPDATE_DAILY_RECORD',
+    const archiveId = await indexedDbCore.hospitalDB.syncQueue.add({
+      opId: 'ARCHIVE_CUDYR:cudyr:cap-delete-check:1',
+      type: 'ARCHIVE_CUDYR',
       status: 'PENDING',
-      payload: record,
+      payload: { id: 'cap-delete-check' },
       timestamp: Date.now(),
       retryCount: 0,
-      key: `daily:${DATE}`,
+      key: 'cudyr:cap-delete-check',
+      ownerKey: 'user:clinician-a',
     });
 
     const deleteResult = await deleteRecordStrict(DATE);
     expect(deleteResult.ok).toBe(true);
     expect(await indexedDbCore.hospitalDB.dailyRecords.get(DATE)).toBeUndefined();
-    expect(
-      await indexedDbCore.hospitalDB.syncQueue.where('key').equals(`daily:${DATE}`).count()
-    ).toBe(0);
+    expect(await indexedDbCore.hospitalDB.syncQueue.get(archiveId)).toMatchObject({
+      id: archiveId,
+      type: 'ARCHIVE_CUDYR',
+      status: 'PENDING',
+    });
   });
 
   it('does not emit indexeddb_get_error_logs telemetry when session changes mid-read', async () => {
@@ -295,26 +276,5 @@ describe('indexedDbAdmissionResilience', () => {
       'La sesión cambió durante la lectura de errores locales.'
     );
     expect(telemetrySpy).not.toHaveBeenCalled();
-  });
-
-  it('does not throw in browserSyncRuntime wakeups if document is torn down', () => {
-    vi.useFakeTimers();
-    const callback = vi.fn();
-    const stop = startBrowserSyncWakeup(callback, () => true);
-
-    const originalDocument = globalThis.document;
-    try {
-      Object.defineProperty(globalThis, 'document', {
-        value: undefined,
-        configurable: true,
-      });
-      expect(() => vi.advanceTimersByTime(60_000)).not.toThrow();
-    } finally {
-      Object.defineProperty(globalThis, 'document', {
-        value: originalDocument,
-        configurable: true,
-      });
-      stop();
-    }
   });
 });

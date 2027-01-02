@@ -21,27 +21,16 @@ afterEach(async () => {
   await hospitalDB.syncQueue.clear();
 });
 
-describe('authority readback preserves pending edits', () => {
+describe('authority readback failure handling', () => {
   it.each([false, true])(
-    'retains the original read error (remote first: %s)',
+    'retains the original read error and leaves the cached local copy untouched (remote first: %s)',
     async remoteAuthorityFirst => {
       const record = DataFactory.createMockDailyRecord('2026-04-01');
       await hospitalDB.dailyRecords.put(record);
-      await hospitalDB.syncQueue.add({
-        opId: 'synthetic-readback',
-        key: `daily:${record.date}`,
-        type: 'UPDATE_DAILY_RECORD',
-        status: 'PENDING',
-        payload: record,
-        timestamp: 1,
-        retryCount: 0,
-      });
-      const pending = await hospitalDB.syncQueue.toArray();
       // Shaped like the SDK's offline read failure, which the sync catalog would treat as network.
       const error = Object.assign(new Error('synthetic readback offline'), {
         code: 'unavailable',
       });
-      const ack = vi.fn();
       const { next: result, result: state } = await persistLocalAndAttemptRemoteSync({
         authoringSession: captureAuthoringSession(),
         change: { date: record.date, record, changedPaths: ['beds.R1.status'] },
@@ -53,22 +42,12 @@ describe('authority readback preserves pending edits', () => {
           },
         },
         policy: { remoteAuthorityFirst, requireConfirmedRecord: true },
-        outbox: {
-          ackLocalAfterRemote: ack,
-          queueLocalBeforeRemote: async () => ({
-            accepted: true,
-            mode: 'created',
-            pendingTasks: 1,
-            maxPendingTasks: 10,
-          }),
-        },
       });
       expect(result).toBe('return');
       expect(state.confirmedRecord).toBeUndefined();
       expect(state).toMatchObject({ savedHere: false, state: 'confirmed', localCopy: 'stale' });
-      expect(ack).not.toHaveBeenCalled();
       expect(await hospitalDB.dailyRecords.get(record.date)).toEqual(record);
-      expect(await hospitalDB.syncQueue.toArray()).toEqual(pending);
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
       expect(state.blockingError?.cause).toBe(error);
       expect(state.blockingError?.message).not.toBe(MISSING_MESSAGE);
       // The read failure must not turn a blocked save into an automatic network retry.
@@ -86,7 +65,7 @@ describe('authority readback preserves pending edits', () => {
         onRemoteFailure: vi.fn(),
         readRemoteConfirmedRecord: async () => null,
       },
-      policy: { remoteAuthorityFirst: true },
+      policy: { remoteAuthorityFirst: true, requireConfirmedRecord: true },
     });
     expect(result).toBe('return');
     expect(state.confirmedRecord).toBeUndefined();

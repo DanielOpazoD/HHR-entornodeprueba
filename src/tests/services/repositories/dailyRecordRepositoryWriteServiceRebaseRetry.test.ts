@@ -5,7 +5,6 @@ import { updatePartial } from '@/services/repositories/dailyRecordRepositoryWrit
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask } from '@/services/storage/sync';
 import {
   buildPatient,
   buildRecord,
@@ -22,12 +21,6 @@ const buildConcurrencyError = (): Error => {
 describe('dailyRecordRepositoryWriteService · retry re-basado por versión vieja', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(queueSyncTask).mockResolvedValue({
-      accepted: true,
-      mode: 'created',
-      pendingTasks: 1,
-      maxPendingTasks: 192,
-    });
   });
 
   it('reintenta una vez con la versión fresca cuando el remoto no tocó los campos del patch', async () => {

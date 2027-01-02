@@ -658,9 +658,7 @@ describe('rayenEpisodeReferenceCompatibility', () => {
       snapshot: { capturedAt: reference.toISOString(), facilityId: 1342, encounters },
       reference,
     });
-    const base = buildRayenStructuralPersistenceBase(current, current, diff, {
-      localWriteState: 'none',
-    });
+    const base = buildRayenStructuralPersistenceBase(current, current, diff);
     const applied = applyCensusImportDiff(base, diff, context);
     return { diff, base, applied, candidate: ensureDailyRecordClinicalEpisodeIds(applied.record) };
   };

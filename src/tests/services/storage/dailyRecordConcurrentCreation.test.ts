@@ -1,7 +1,13 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { harnessState, reconnect } from '@/tests/services/storage/dayRecordOutboxHarness';
-import { queue, remote, resetDay, DATE } from '@/tests/services/storage/dayRecordDaySupport';
+import {
+  harnessState,
+  queue,
+  remote,
+  resetDay,
+  DATE,
+} from '@/tests/services/storage/dayRecordDaySupport';
+import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { initializeDay } from '@/services/repositories/dailyRecordRepositoryInitializationService';
 import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
@@ -65,31 +71,17 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-it('retains a refused creation when another tab creates the day at the same millisecond', async () => {
+it('rejects a concurrent creation without overwriting the winner or queueing a daily task', async () => {
   race = true;
-  await initializeDay(DATE);
+  await expect(initializeDay(DATE)).rejects.toThrow();
   expect(remote().nursesDayShift).toEqual(['ENFERMERIA SINTETICA A']);
-  const tasks = await queue();
-  expect(tasks).toHaveLength(1);
-  expect(tasks[0].syncContract?.expectedVersion).toBe('');
-  expect(tasks[0].payload).toMatchObject({ date: DATE });
-  expect(
-    (tasks[0].payload as { nursesDayShift: string[] }).nursesDayShift.every(value => !value)
-  ).toBe(true);
-  const winner = structuredClone(remote());
-  await reconnect();
-  expect(remote().nursesDayShift).toEqual(['ENFERMERIA SINTETICA A']);
-  expect(remote()).toEqual(winner);
-  expect(await queue()).toMatchObject([
-    { id: tasks[0].id, opId: tasks[0].opId, status: 'CONFLICT' },
-  ]);
-  const [retained] = await queue();
-  expect(retained.payload).toEqual(tasks[0].payload);
-  expect(retained.syncContract).toEqual(tasks[0].syncContract);
+  expect(await queue()).toHaveLength(0);
+  expect(await hospitalDB.dailyRecords.get(DATE)).toBeUndefined();
 });
 it('creates a genuinely absent day with no invented remote base', async () => {
   await expect(initializeDay(DATE)).resolves.toMatchObject({ date: DATE });
   expect(remote().date).toBe(DATE);
   expect((remote() as unknown as { meta: { revision: number } }).meta.revision).toBe(1);
   expect(await queue()).toHaveLength(0);
+  expect(await hospitalDB.dailyRecords.get(DATE)).toMatchObject({ date: DATE });
 });

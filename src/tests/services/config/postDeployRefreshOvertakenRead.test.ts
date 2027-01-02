@@ -28,7 +28,6 @@ import { fetchRemoteDailyRecordQuery } from '@/hooks/controllers/dailyRecordQuer
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 // Remote sync on for this file through the real runtime switch, not a module double.
@@ -57,19 +56,6 @@ const run = (clearMarker = vi.fn()) => {
       fetchRemoteDailyRecordQuery(queryClient, { getForDateWithMeta }, date),
   }).then(result => ({ result, clearMarker }));
 };
-
-const addPending = (day: ReturnType<typeof serverDay>, overrides: Partial<SyncTask> = {}) =>
-  hospitalDB.syncQueue.add({
-    opId: 'synthetic-held',
-    ownerKey: 'user:synthetic-other',
-    type: 'UPDATE_DAILY_RECORD',
-    key: `daily:${day.date}`,
-    payload: day,
-    timestamp: 1,
-    retryCount: 0,
-    status: 'PENDING',
-    ...overrides,
-  });
 
 beforeEach(async () => {
   localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-current');
@@ -135,39 +121,10 @@ it('keeps the local copy when the server confirms absence and refreshes the othe
   expect((await hospitalDB.dailyRecords.get(yesterday))?.lastUpdated).toBe(remote.lastUpdated);
 });
 
-it.each(['before', 'during'] as const)(
-  "keeps another user's pending day and send added %s the read",
-  async timing => {
-    const local = serverDay(today, '2026-10-29T11:00:00.000Z');
-    const remote = serverDay(today, '2026-10-29T12:00:00.000Z');
-    await hospitalDB.dailyRecords.put(local);
-    if (timing === 'before') await addPending(local);
-    loadRemoteRecordWithFallback.mockImplementation(async () => {
-      if (timing === 'during') await addPending(local);
-      return { record: remote, serverConfirmed: true };
-    });
-
-    const { result, clearMarker } = await run();
-    expect(result.status).toBe('failed');
-    expect(clearMarker).not.toHaveBeenCalled();
-    expect(await hospitalDB.dailyRecords.get(today)).toEqual(local);
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-      {
-        key: `daily:${today}`,
-        ownerKey: 'user:synthetic-other',
-        status: 'PENDING',
-        payload: local,
-      },
-    ]);
-  }
-);
-
-it('updates the local copy when the only send left has released its projection', async () => {
+it('updates the local copy and clears the marker when the server confirms a newer record', async () => {
   const local = serverDay(today, '2026-10-29T11:00:00.000Z');
   const remote = serverDay(today, '2026-10-29T12:00:00.000Z');
   await hospitalDB.dailyRecords.put(local);
-  const id = await addPending(local, { status: 'FAILED', projectionReleased: true });
-  const before = await hospitalDB.syncQueue.get(id);
   loadRemoteRecordWithFallback.mockImplementation(async (date: string) => ({
     record: date === today ? remote : null,
     serverConfirmed: true,
@@ -177,5 +134,4 @@ it('updates the local copy when the only send left has released its projection',
   expect(result.status).toBe('completed');
   expect(clearMarker).toHaveBeenCalledOnce();
   expect((await hospitalDB.dailyRecords.get(today))?.lastUpdated).toBe(remote.lastUpdated);
-  expect(await hospitalDB.syncQueue.get(id)).toEqual(before);
 });

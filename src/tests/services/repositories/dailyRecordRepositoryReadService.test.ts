@@ -9,9 +9,7 @@ import {
 } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync/publicSyncQueue';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 // Local-only reads against the real Dexie store (fake-indexeddb). Reads that involve Firestore
@@ -42,15 +40,6 @@ const buildRecord = (lastUpdated: string, beds: Record<string, unknown> = {}): D
     medicalHandoffNovedades: '',
     schemaVersion: 1,
   });
-
-/** An unsynced edit as the app stores it: the local copy and its outbox task, never processed. */
-const queueLocalEdit = async (record: DailyRecord) => {
-  const result = await queueDailyRecordSyncTaskWithLocalRecord(record, undefined, {
-    authoringSession: captureAuthoringSession(),
-    deferProcessing: true,
-  });
-  expect(result.accepted).toBe(true);
-};
 
 describe('dailyRecordRepositoryReadService on the real local store', () => {
   beforeEach(async () => {
@@ -99,44 +88,25 @@ describe('dailyRecordRepositoryReadService on the real local store', () => {
     );
   });
 
-  it('reports active outbox proof for the exact local record version', async () => {
+  it('returns stored local record with no pending-write metadata in online-first mode', async () => {
     const local = buildRecord('2026-03-19T12:00:05.000Z');
-    await queueLocalEdit(local);
+    await hospitalDB.dailyRecords.put(local);
 
     await expect(getLocalForDateWithMeta(date)).resolves.toEqual({
       record: local,
-      hasPendingWrites: true,
-      hasPendingWritesForDate: true,
-      writeState: 'active',
-    });
-  });
-
-  it('reports a pending write for the date even when the local revision does not match it', async () => {
-    await queueLocalEdit(buildRecord('2026-03-19T12:00:05.000Z'));
-    const newer = buildRecord('2026-03-19T12:00:09.000Z');
-    await hospitalDB.dailyRecords.put(newer);
-
-    await expect(getLocalForDateWithMeta(date)).resolves.toEqual({
-      record: newer,
       hasPendingWrites: false,
-      hasPendingWritesForDate: true,
+      hasPendingWritesForDate: false,
       writeState: 'none',
     });
   });
 
-  it('keeps a failed write for the exact version visible without calling it in flight', async () => {
-    const local = buildRecord('2026-03-19T12:00:05.000Z');
-    await queueLocalEdit(local);
-    const [task] = await hospitalDB.syncQueue.toArray();
-    await hospitalDB.syncQueue.update(task.id!, { status: 'FAILED' });
-
+  it('returns null record with no pending-write metadata when the date is absent locally', async () => {
     await expect(getLocalForDateWithMeta(date)).resolves.toEqual({
-      record: local,
+      record: null,
       hasPendingWrites: false,
-      hasPendingWritesForDate: true,
-      writeState: 'failed',
+      hasPendingWritesForDate: false,
+      writeState: 'none',
     });
-    expect(await hospitalDB.syncQueue.count()).toBe(1);
   });
 
   it('uses the E2E runtime override as the remote record over a stale local copy', async () => {
@@ -173,5 +143,37 @@ describe('dailyRecordRepositoryReadService on the real local store', () => {
     expect(result.record?.beds.R1.patientName).toBe('REMOTE CANONICAL');
     expect(result.record?.beds.R1.pathology).toBe('REMOTE DX');
     expect(result.record?.beds.R1.handoffNote).toBe('');
+  });
+
+  it('scopes legacy UPDATE_DAILY_RECORD pending flags strictly to the matching date', async () => {
+    const ownerKey = 'user:synthetic-legacy-scope';
+    const { SESSION_OWNER_KEY } = await import('@/services/session/sessionOwnerKey');
+    const { setSessionGeneration } = await import('@/services/session/sessionStorageTransition');
+    localStorage.setItem(SESSION_OWNER_KEY, ownerKey);
+    setSessionGeneration('gen-scope', ownerKey, 'nurse_hospital');
+    await hospitalDB.syncQueue.add({
+      opId: 'legacy-other-day',
+      type: 'UPDATE_DAILY_RECORD',
+      key: 'daily:2026-03-18',
+      ownerKey,
+      payload: { date: '2026-03-18' },
+      timestamp: Date.now(),
+      retryCount: 0,
+      status: 'PENDING',
+    } as unknown as import('@/services/storage/syncQueueTypes').SyncTask);
+
+    const unrelatedDay = await getLocalForDateWithMeta('2026-03-19');
+    expect(unrelatedDay).toMatchObject({
+      hasPendingWrites: false,
+      hasPendingWritesForDate: false,
+      writeState: 'none',
+    });
+
+    const matchingDay = await getLocalForDateWithMeta('2026-03-18');
+    expect(matchingDay).toMatchObject({
+      hasPendingWrites: true,
+      hasPendingWritesForDate: true,
+      writeState: 'failed',
+    });
   });
 });

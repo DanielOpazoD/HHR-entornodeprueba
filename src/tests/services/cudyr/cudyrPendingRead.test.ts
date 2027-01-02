@@ -37,11 +37,16 @@ afterEach(clearSyntheticSession);
 
 it('reads only the matching CUDYR payload while keeping failed sends visible', async () => {
   await hospitalDB.syncQueue.bulkAdd([
-    ...Array.from({ length: 497 }, (_, i) => ({
+    ...Array.from({ length: 496 }, (_, i) => ({
       ...row,
       opId: String(i),
-      type: 'UPDATE_DAILY_RECORD' as const,
+      ownerKey: `other-${i}`,
     })),
+    {
+      ...row,
+      opId: 'legacy-daily-residue',
+      type: 'UPDATE_DAILY_RECORD',
+    } as unknown as SyncTask,
     { ...row, ownerKey: 'other' },
     { ...row, ownerKey: undefined },
     row,

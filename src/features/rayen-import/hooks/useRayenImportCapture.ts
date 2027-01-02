@@ -308,7 +308,7 @@ export const useRayenImportCapture = ({
           import('../clinicalFillRunner'),
           loadClinicalFillTools(),
           import('../services/cudyrArchiveQueue'),
-          import('@/services/storage/sync/enqueueStandaloneSyncTask'),
+          import('@/services/storage/sync/cudyrArchiveOutbox'),
         ]).catch(() => undefined);
         let preparedContext: PreparedRayenSyncContext;
         try {

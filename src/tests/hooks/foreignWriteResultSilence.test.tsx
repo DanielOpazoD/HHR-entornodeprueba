@@ -61,13 +61,13 @@ const nextRow = () => ({ ...base, nursesDayShift: ['SYNTHETIC B ROW'] });
 const nextTask = () => ({
   id: 800,
   opId: 'synthetic-b-pending',
-  type: 'UPDATE_DAILY_RECORD' as const,
-  payload: nextRow(),
+  type: 'ARCHIVE_CUDYR' as const,
+  payload: { id: 'synthetic-b-pending', request: { authorityDate: date } },
   timestamp: 1,
   retryCount: 0,
   status: 'PENDING' as const,
   ownerKey: 'user:synthetic-B',
-  key: `daily:${date}`,
+  key: 'cudyr:synthetic-b-pending',
 });
 const changeSession = async () => {
   await clearSessionScopedClientState('manual');
@@ -223,10 +223,7 @@ async function runCase(outcome: string, change: boolean, whole: boolean) {
       await waitFor(() => expect(hook.result.current.syncStatus).toBe('saved'));
       Object.values(notices).forEach(n => expect(n).not.toHaveBeenCalled());
     } else if (whole) {
-      expect(notices.warning).toHaveBeenCalledWith(
-        'Guardado local sin sincronización',
-        expect.any(String)
-      );
+      expect(notices.error).toHaveBeenCalledWith('Guardado bloqueado', expect.any(String));
     } else {
       expect(notices.error).toHaveBeenCalledWith(
         outcome === 'conflict' ? 'Conflicto de Edición' : 'Cambio no guardado',

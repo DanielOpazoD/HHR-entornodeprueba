@@ -28,7 +28,6 @@ afterEach(() => {
 import { parseOperationalTelemetryBody } from '@/shared/observability/operationalTelemetryIngestPolicy';
 import { clearOperationalTelemetryEvents } from '@/services/observability/operationalTelemetryRecorder';
 import { classifyRayenApplyFailureReason } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
-import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/workflow/rayenStructuralPersistenceBase';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import type { RayenExtensionHealthState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import type { RayenExtensionHealthReport } from '@/features/rayen-import/bridge/extensionHealthBridge';
@@ -107,16 +106,12 @@ const received = () => {
 };
 
 describe('Eloísa run telemetry · installed extension', () => {
-  it('reports a held local write as a conflict without retrying it as a stale server version', async () => {
+  it('reports a held local write conflict code without retrying it as a stale server version', async () => {
     const { result } = renderAudit();
     act(() => void result.current.startRun(health()));
-    const error = await Promise.resolve()
-      .then(() =>
-        buildRayenStructuralPersistenceBase(record(), record(), diff(), {
-          localWriteState: 'conflict',
-        })
-      )
-      .catch((cause: Error) => cause);
+    const error = Object.assign(new Error('Hay cambios locales que no pudieron guardarse.'), {
+      code: 'local_write_conflict',
+    });
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toHaveProperty('name', 'ConcurrencyError');
     await act(async () =>

@@ -64,7 +64,6 @@ export interface PruneOldLocalDailyRecordsOptions {
  * `HangaRoaDB` so long-lived clinical workstations keep month scans fast.
  *
  * Clinical safety invariants:
- * - Never deletes any date present in `syncQueue` (pending, retrying or held).
  * - Never deletes any date referenced in `hhr_pending_daily_record_patches_v1`.
  * - Never deletes the currently open `activeDate`.
  * - Historical days remain transparently readable on demand from Firestore.
@@ -99,8 +98,7 @@ export const pruneOldSyncedLocalDailyRecords = async (
     }
 
     const cutoffDate = addCalendarDays(todayIso, -Math.max(1, retentionDays));
-    // Serialize with an edit that saves its day and enqueues its write together.
-    const count = await db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
+    const count = await db.transaction('rw', db.dailyRecords, async () => {
       const oldKeys = await db.dailyRecords
         .where('date')
         .between('0000-01-01', cutoffDate, true, false)
@@ -110,12 +108,6 @@ export const pruneOldSyncedLocalDailyRecords = async (
       );
       if (activeDate) candidates.delete(activeDate);
       if (!candidates.size) return 0;
-      // The key and payload can protect different days, even on retained or legacy tasks.
-      await db.syncQueue.toCollection().each(task => {
-        for (const date of extractCalendarDates(task.key)) candidates.delete(date);
-        for (const date of extractCalendarDates((task.payload as { date?: unknown } | null)?.date))
-          candidates.delete(date);
-      });
       for (const date of collectProtectedDatesFromPendingPatches()) candidates.delete(date);
       if (candidates.size) await db.dailyRecords.bulkDelete([...candidates]);
       return candidates.size;

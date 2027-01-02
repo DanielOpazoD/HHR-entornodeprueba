@@ -56,21 +56,21 @@ const emptyDiff: CensusImportDiff = {
 
 describe('buildRayenStructuralPersistenceBase', () => {
   it.each([
-    ['without a local record', null, undefined],
-    ['without an active local write', record({}, '2026-08-17T20:01:00.000Z'), undefined],
-  ])('rejects duplicate authoritative episodes %s', (_label, local, localWriteState) => {
+    ['without a local record', null],
+    ['with a local record', record({}, '2026-08-17T20:01:00.000Z')],
+  ])('rejects duplicate authoritative episodes %s', (_label, local) => {
     const duplicated = patient('R4');
     const authoritative = record(
       { R4: duplicated, R1: { ...duplicated, bedId: 'R1' } },
       '2026-08-17T20:00:00.000Z'
     );
 
-    expect(() =>
-      buildRayenStructuralPersistenceBase(authoritative, local, emptyDiff, { localWriteState })
-    ).toThrow('El censo autoritativo contiene el episodio episode-move-r4-r1 en R4 y R1');
+    expect(() => buildRayenStructuralPersistenceBase(authoritative, local, emptyDiff)).toThrow(
+      'El censo autoritativo contiene el episodio episode-move-r4-r1 en R4 y R1'
+    );
   });
 
-  it('uses the authoritative remote record when there is no pending local write', () => {
+  it('always returns the authoritative remote record directly without merging local state', () => {
     const authoritativePatient = { ...patient('R1'), medicalHandoffNote: 'Nota confirmada' };
     const authoritative = record({ R1: authoritativePatient }, '2026-08-17T20:01:00.000Z');
     const staleLocal = record(
@@ -83,31 +83,5 @@ describe('buildRayenStructuralPersistenceBase', () => {
     expect(base).toBe(authoritative);
     expect(base.beds.R4).toBeUndefined();
     expect(base.beds.R1?.medicalHandoffNote).toBe('Nota confirmada');
-  });
-
-  it.each(['failed', 'conflict'] as const)(
-    'blocks a %s local write instead of silently discarding its edits',
-    localWriteState => {
-      const authoritative = record({ R4: patient('R4') }, '2026-08-17T20:00:00.000Z');
-      const local = record({ R4: patient('R4', 'Nota local') }, '2026-08-17T20:01:00.000Z');
-
-      expect(() =>
-        buildRayenStructuralPersistenceBase(authoritative, local, emptyDiff, { localWriteState })
-      ).toThrow('Hay cambios locales que no pudieron guardarse');
-    }
-  );
-
-  it('blocks an active unconfirmed local write explicitly without 3-way auto-merge', () => {
-    const authoritative = record({ R4: patient('R4') }, '2026-08-17T20:00:00.000Z');
-    const pendingLocal = record(
-      { R4: patient('R4', 'Nota local pendiente') },
-      '2026-08-17T20:01:00.000Z'
-    );
-
-    expect(() =>
-      buildRayenStructuralPersistenceBase(authoritative, pendingLocal, emptyDiff, {
-        localWriteState: 'active',
-      })
-    ).toThrow('Hay cambios locales sin confirmar. Actualiza el censo antes de continuar.');
   });
 });

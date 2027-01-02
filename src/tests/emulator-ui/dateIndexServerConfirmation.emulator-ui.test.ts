@@ -13,7 +13,6 @@ import {
   getForDateWithMeta,
   getPreviousDayWithMeta,
 } from '@/services/repositories/dailyRecordRepositoryReadService';
-import { copyPatientToDateDetailed } from '@/services/repositories/dailyRecordRepositoryInitializationService';
 import { fetchExistingDaysInMonth } from '@/services/repositories/recordQueryService';
 
 let activeDb: unknown;
@@ -135,7 +134,7 @@ describe('census date index and previous day need server confirmation', () => {
     await expect(getPreviousDayWithMeta(TODAY)).rejects.toBeDefined();
   });
 
-  it('without network, keeps the work that does not need the server list', async () => {
+  it('without network, keeps cached reads that do not need the server list', async () => {
     await seedServer(withPatient(PREVIOUS, 'Dra. Servidor'));
     await hospitalDB.dailyRecords.bulkPut([
       withPatient(PREVIOUS, 'Dra. Equipo'),
@@ -145,11 +144,7 @@ describe('census date index and previous day need server confirmation', () => {
 
     expect((await getForDateWithMeta(PREVIOUS)).record?.medicalHandoffDoctor).toBe('Dra. Equipo');
     expect(await fetchExistingDaysInMonth(2026, 3)).toEqual([10]);
-    await copyPatientToDateDetailed(PREVIOUS, 'R1', TODAY, 'R2');
-    expect((await hospitalDB.dailyRecords.get(TODAY))?.beds.R2.patientName).toBe(
-      'Paciente Sintético'
-    );
-    // None of the flows above needed the server list, which cannot be confirmed here.
+    // None of the cached reads above needed the server list, which cannot be confirmed offline.
     await expect(getAvailableDates()).rejects.toMatchObject({ failed: 'remote' });
   });
 });

@@ -7,7 +7,6 @@ import type {
   DailyRecordReadResult,
   DailyRecordQueryResult,
 } from '@/services/repositories/contracts/dailyRecordQueries';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 
 type SyntheticSnapshot = {
@@ -287,46 +286,28 @@ describe('daily census after a terminal SDK listener failure', () => {
     expect(getForDateWithMeta).toHaveBeenCalledTimes(1);
   });
 
-  const unresolved: Array<SyncTask['status']> = ['PENDING', 'PROCESSING', 'FAILED', 'CONFLICT'];
-  it.each(unresolved)(
-    'keeps a %s write and explicit patch unchanged on listener failure',
-    async status => {
-      const record = confirmedRecord();
-      const pending = { ...record, tensDayShift: ['SINTETICO PENDIENTE'] };
-      await hospitalDB.dailyRecords.put(pending);
-      await hospitalDB.syncQueue.add({
-        opId: 'synthetic-realtime-pending',
-        type: 'UPDATE_DAILY_RECORD',
-        key: `daily:${date}`,
-        payload: pending,
-        timestamp: Date.parse(record.lastUpdated),
-        retryCount: 1,
-        status,
-        syncContract: { expectedVersion: record.lastUpdated, changedPaths: ['tensDayShift'] },
-      });
-      const { listener, visible, getForDateWithMeta } = start();
-      listener.next(serverSnapshot(record));
-      await vi.waitFor(() => expect(visible()?.record?.tensDayShift).toEqual(pending.tensDayShift));
-      registerPendingDailyRecordPatch(date, { 'beds.R1.pathology': 'PARCHE SINTETICO PENDIENTE' });
-      listener.next(serverSnapshot(record));
-      await vi.waitFor(() =>
-        expect(visible()?.record?.beds.R1.pathology).toBe('PARCHE SINTETICO PENDIENTE')
-      );
-      const before = visible();
-      expect(before?.record?.beds.R1.pathology).toBe('PARCHE SINTETICO PENDIENTE');
-      const queue = await hospitalDB.syncQueue.toArray();
-      const patches = localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);
+  it('keeps an explicit pending patch unchanged on listener failure', async () => {
+    const record = confirmedRecord();
+    await hospitalDB.dailyRecords.put(record);
+    const { listener, visible, getForDateWithMeta } = start();
+    listener.next(serverSnapshot(record));
+    await vi.waitFor(() => expect(visible()?.runtime.serverConfirmed).toBe(true));
+    registerPendingDailyRecordPatch(date, { 'beds.R1.pathology': 'PARCHE SINTETICO PENDIENTE' });
+    listener.next(serverSnapshot(record));
+    await vi.waitFor(() =>
+      expect(visible()?.record?.beds.R1.pathology).toBe('PARCHE SINTETICO PENDIENTE')
+    );
+    const before = visible();
+    expect(before?.record?.beds.R1.pathology).toBe('PARCHE SINTETICO PENDIENTE');
+    const patches = localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);
 
-      listener.error({ code: 'unavailable' });
+    listener.error({ code: 'unavailable' });
 
-      expect(visible()?.record).toBe(before?.record);
-      expect(visible()?.runtime.serverConfirmed).toBe(false);
-      expect(await hospitalDB.syncQueue.toArray()).toEqual(queue);
-      expect((await hospitalDB.dailyRecords.get(date))?.tensDayShift).toEqual(pending.tensDayShift);
-      expect(localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY)).toBe(patches);
-      expect(getForDateWithMeta).not.toHaveBeenCalled();
-    }
-  );
+    expect(visible()?.record).toBe(before?.record);
+    expect(visible()?.runtime.serverConfirmed).toBe(false);
+    expect(localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY)).toBe(patches);
+    expect(getForDateWithMeta).not.toHaveBeenCalled();
+  });
 
   it('allows a later explicit server read to recover without reviving the terminal listener', async () => {
     const record = confirmedRecord();

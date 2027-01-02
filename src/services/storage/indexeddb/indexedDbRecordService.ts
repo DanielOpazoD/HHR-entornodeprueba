@@ -9,7 +9,6 @@ import {
   dispatchDailyRecordStoreChanged,
   hasDailyRecordPatientData,
 } from './indexedDbRecordEvents';
-import { deleteDailyRecordWithSyncTasks } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import {
   admitsPointRead,
   inspectIndexedDbAdmission,
@@ -34,7 +33,6 @@ export interface LocalRecordWriteResult {
   dates: string[];
   error?: unknown;
   userSafeMessage?: string;
-  retainedRecord?: DailyRecord;
   records?: DailyRecord[];
   superseded?: { stored: DailyRecord | null };
 }
@@ -239,7 +237,7 @@ export const saveRecordStrict = async (
           }
           localPersistence.records.save(record);
         } else if (options.preserveUnresolvedWrites) {
-          const admission = await db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
+          const admission = await db.transaction('rw', db.dailyRecords, async () => {
             const admission = await inspectIndexedDbAdmission(
               record.date,
               options.expectedBase,
@@ -248,8 +246,6 @@ export const saveRecordStrict = async (
             if (admission.status === 'admitted') await db.dailyRecords.put(record);
             return admission;
           });
-          if (admission.status === 'retained_pending')
-            return { ...result, retainedRecord: admission.record };
           if (admission.status === 'superseded')
             return { ...result, superseded: { stored: admission.stored } };
         } else {
@@ -302,7 +298,7 @@ export const deleteRecordStrict = async (date: string): Promise<LocalRecordWrite
           dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
           return { ok: true, operation: 'delete', store, dates: [date] };
         }
-        await deleteDailyRecordWithSyncTasks(date);
+        await db.dailyRecords.delete(date);
         dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
         return { ok: true, operation: 'delete', store, dates: [date] };
       },

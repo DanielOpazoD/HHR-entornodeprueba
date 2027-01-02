@@ -51,9 +51,7 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/src/features/census/controllers/controllerResult.ts')).toBe(
       'offline-shared-core'
     );
-    for (const hook of ['useSyncQueueAlertCounts', 'useMoaVisibility']) {
-      expect(chunkForModule(`/repo/src/hooks/${hook}.ts`)).toBe('app-authenticated-shell');
-    }
+    expect(chunkForModule('/repo/src/hooks/useMoaVisibility.ts')).toBe('app-authenticated-shell');
     expect(chunkForModule('/repo/src/services/storage/indexeddb/indexedDbRecordEvents.ts')).toBe(
       'local-record-store'
     );
@@ -75,7 +73,7 @@ describe('chunkingPolicy', () => {
       '/repo/src/config/queryClient.ts': [],
       '/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx': [
         '/repo/src/shared/runtime/perfAudit.ts',
-        '/repo/src/services/storage/sync/index.ts',
+        '/repo/src/services/storage/sync/cudyrArchiveOutbox.ts',
         '/repo/src/config/queryClient.ts',
       ],
     };

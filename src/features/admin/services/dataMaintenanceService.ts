@@ -8,6 +8,7 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { saveDetailed as saveDailyRecordDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 import { logAuditEvent } from '@/services/admin/auditService';
 import { getCurrentUserEmail } from '@/services/admin/utils/auditUtils';
 import { hasStructuralRepairs, parseDailyRecordWithDefaultsReport } from '@/schemas/zodSchemas';
@@ -306,6 +307,12 @@ export const importRecordsFromBackup = async (
         undefined,
         { writeOrigin: 'backup_restore', authoringSession }
       );
+      if (saved) {
+        assertDailyRecordRepositoryWriteAccepted(saved);
+        if (!saved.savedHere) {
+          throw new Error('No fue posible guardar el respaldo.');
+        }
+      }
       success++;
       if (hadRepairs) {
         repaired++;

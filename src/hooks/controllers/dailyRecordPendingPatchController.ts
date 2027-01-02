@@ -2,17 +2,13 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
-import { applyPatches, pathsOverlap, readPatchPath } from '@/utils/patchUtils';
+import { applyPatches, readPatchPath } from '@/utils/patchUtils';
 import { isPlainObject } from '@/utils/recordGuards';
 import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import { buildSyncMutationIdentity } from '@/services/storage/sync/syncMutationIdentity';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { authoringSessionScope } from '@/services/session/authoringSession';
-import {
-  DAILY_RECORD_STORE_CHANGED_EVENT,
-  type DailyRecordStoreChangedEventDetail,
-} from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 
 export { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY };
@@ -293,28 +289,6 @@ export const registerPendingDailyRecordPatch = (
 onSessionChange(() => {
   pendingPatchRegistry.clear();
 });
-
-// A stopped day write released after the nurse window gave its fields back to the stored day
-// (SAVE-04): its unconfirmed overlay goes with them, so the census shows the server's values.
-if (typeof window !== 'undefined') {
-  window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, event => {
-    const { operation, dates, paths } =
-      (event as CustomEvent<DailyRecordStoreChangedEventDetail>).detail ?? {};
-    if (operation !== 'release' || !paths?.length) return;
-    for (const date of dates ?? []) {
-      const entries = getPendingEntriesForDate(date).flatMap(entry => {
-        const patch = Object.fromEntries(
-          Object.entries(entry.patch).filter(
-            ([path]) => !paths.some(released => pathsOverlap(released, path))
-          )
-        ) as DailyRecordPatch;
-        return Object.keys(patch).length ? [{ ...entry, patch }] : [];
-      });
-      writeMemoryEntriesForDate(date, entries);
-      writePersistedEntriesForDate(date, entries);
-    }
-  });
-}
 
 export const clearPendingDailyRecordPatchesForTests = (): void => {
   pendingPatchRegistry.clear();

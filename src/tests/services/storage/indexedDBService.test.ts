@@ -67,61 +67,69 @@ describe('indexedDBService', () => {
     vi.restoreAllMocks();
   });
 
-  it('uses durable admission and queue evidence even with a synthetic census override', async () => {
+  it('uses durable admission even with a synthetic census override without touching ARCHIVE_CUDYR tasks', async () => {
     window.__HHR_E2E_OVERRIDE__ = { [mockRecord.date]: mockRecord };
     try {
-      const [admitted] = await admitLocalRecords([{ record: mockRecord, serverConfirmed: true }]);
+      const [admitted] = await admitLocalRecords([
+        { record: mockRecord, remoteRecord: mockRecord, serverConfirmed: true },
+      ]);
       expect(admitted.record).toEqual(mockRecord);
       expect(await indexedDbCore.hospitalDB.dailyRecords.get(mockRecord.date)).toEqual(mockRecord);
-      const pending = {
-        opId: 'synthetic-runtime-pending',
-        type: 'UPDATE_DAILY_RECORD' as const,
-        key: `daily:${mockRecord.date}`,
-        payload: mockRecord,
+      const archiveTask = {
+        opId: 'ARCHIVE_CUDYR:cudyr:cap-1:1',
+        type: 'ARCHIVE_CUDYR' as const,
+        key: 'cudyr:cap-1',
+        ownerKey: 'user:synthetic-diagnostics',
+        payload: { id: 'cap-1' },
         status: 'PENDING' as const,
         timestamp: 1,
         retryCount: 0,
       };
-      const id = await indexedDbCore.hospitalDB.syncQueue.add(pending);
-      const [retained] = await admitLocalRecords([
+      const id = await indexedDbCore.hospitalDB.syncQueue.add(archiveTask);
+      const remoteRecord = { ...mockRecord, nursesDayShift: ['REMOTE'] };
+      const [updated] = await admitLocalRecords([
         {
-          record: { ...mockRecord, nursesDayShift: ['REMOTE'] },
+          record: remoteRecord,
+          remoteRecord,
           serverConfirmed: true,
         },
       ]);
-      expect(retained.status).toBe('retained_pending');
-      expect(retained.record).toEqual(mockRecord);
-      expect(await indexedDbCore.hospitalDB.syncQueue.toArray()).toEqual([{ ...pending, id }]);
+      expect(updated.status).toBe('admitted');
+      expect(updated.record).toEqual(remoteRecord);
+      expect(await indexedDbCore.hospitalDB.dailyRecords.get(mockRecord.date)).toEqual(
+        remoteRecord
+      );
+      expect(await indexedDbCore.hospitalDB.syncQueue.toArray()).toEqual([{ ...archiveTask, id }]);
     } finally {
       window.__HHR_E2E_OVERRIDE__ = undefined;
     }
   });
 
   describe('Daily Records', () => {
-    it.each(['PENDING', 'PROCESSING', 'FAILED', 'CONFLICT'] as const)(
-      'preserves the local projection and %s task during hydration',
-      async status => {
-        await saveRecordStrict(mockRecord);
-        await indexedDbCore.hospitalDB.syncQueue.add({
-          opId: 'hydration-test',
-          type: 'UPDATE_DAILY_RECORD',
-          key: `daily:${mockRecord.date}`,
-          payload: mockRecord,
-          status,
-          timestamp: 1767225600000,
-          retryCount: 0,
-        });
-        const remote = { ...mockRecord, lastUpdated: '2026-01-15T10:31:00.000Z' };
-        expect(await saveRecordStrict(remote, { preserveUnresolvedWrites: true })).toMatchObject({
-          ok: true,
-          retainedRecord: mockRecord,
-        });
-        expect(await indexedDbCore.hospitalDB.dailyRecords.get(mockRecord.date)).toEqual(
-          mockRecord
-        );
-        expect((await indexedDbCore.hospitalDB.syncQueue.toArray())[0].status).toBe(status);
-      }
-    );
+    it('admits a remote update during hydration without touching ARCHIVE_CUDYR rows in syncQueue', async () => {
+      await saveRecordStrict(mockRecord);
+      const archiveId = await indexedDbCore.hospitalDB.syncQueue.add({
+        opId: 'ARCHIVE_CUDYR:cudyr:hydration:1',
+        type: 'ARCHIVE_CUDYR',
+        key: 'cudyr:hydration',
+        ownerKey: 'user:synthetic-diagnostics',
+        payload: { id: 'hydration' },
+        status: 'PENDING',
+        timestamp: 1767225600000,
+        retryCount: 0,
+      });
+      const remote = { ...mockRecord, lastUpdated: '2026-01-15T10:31:00.000Z' };
+      expect(await saveRecordStrict(remote, { preserveUnresolvedWrites: true })).toMatchObject({
+        ok: true,
+        store: 'indexeddb',
+      });
+      expect(await indexedDbCore.hospitalDB.dailyRecords.get(mockRecord.date)).toEqual(remote);
+      expect(await indexedDbCore.hospitalDB.syncQueue.get(archiveId)).toMatchObject({
+        id: archiveId,
+        type: 'ARCHIVE_CUDYR',
+        status: 'PENDING',
+      });
+    });
 
     it('hydrates the fallback cache without querying unavailable IndexedDB', async () => {
       vi.spyOn(indexedDbCore, 'isDatabaseInFallbackMode').mockReturnValue(true);

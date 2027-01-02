@@ -1,4 +1,5 @@
-import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { getTabOwnerKey, guardAuthoringSession } from '@/services/session/authoringSession';
+import { listOwnedLegacyDailyRecordTasks } from '@/services/storage/sync/cudyrArchiveOutbox';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import {
@@ -28,7 +29,6 @@ import {
   createNotFoundDailyRecordReadResult,
 } from '@/services/repositories/dailyRecordReadResultController';
 import { resolveRemoteGoldenPathReadResult } from '@/services/repositories/dailyRecordRemoteReadController';
-import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 
 const loadFirestoreRecordQueries = createCachedRuntimeLoader(
   () => import('@/services/storage/firestore/firestoreRecordQueries')
@@ -94,11 +94,34 @@ export const getLocalForDateWithMeta = async (
   date: string
 ): Promise<LocalDailyRecordReadResult> => {
   const record = await getLocalForDate(date);
-  const state = await readDailyRecordQueueState(date, record?.lastUpdated);
+  const legacyTasks = await listOwnedLegacyDailyRecordTasks(getTabOwnerKey()).catch(() => {
+    // empty-on-failure-allow optional-capability: legacy upgrade check is non-blocking when IndexedDB is unavailable.
+    return [];
+  });
+  if (legacyTasks.length > 0) {
+    const matchingTasks = legacyTasks.filter(task => {
+      if (task.key === `daily:${date}` || task.key === `dailyRecord:${date}`) return true;
+      const payload = task.payload as { date?: unknown } | undefined;
+      return payload?.date === date;
+    });
+    const hasMatchingLegacyTask = matchingTasks.length > 0;
+    const writeState = hasMatchingLegacyTask
+      ? matchingTasks.some(task => String(task.status) === 'CONFLICT')
+        ? 'conflict'
+        : 'failed'
+      : 'none';
+    return {
+      record,
+      hasPendingWrites: hasMatchingLegacyTask,
+      hasPendingWritesForDate: hasMatchingLegacyTask,
+      writeState,
+    };
+  }
   return {
     record,
-    hasPendingWrites: state.writeState === 'active',
-    ...state,
+    hasPendingWrites: false,
+    hasPendingWritesForDate: false,
+    writeState: 'none',
   };
 };
 

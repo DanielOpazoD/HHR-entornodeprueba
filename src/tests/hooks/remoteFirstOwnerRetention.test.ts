@@ -148,13 +148,13 @@ it.each(
   const nextTask = {
     id: 800,
     opId: 'synthetic-b-pending',
-    type: 'UPDATE_DAILY_RECORD' as const,
-    payload: nextRow,
+    type: 'ARCHIVE_CUDYR' as const,
+    payload: { id: 'synthetic-b-pending', request: { authorityDate: date } },
     timestamp: 1,
     retryCount: 0,
     status: 'PENDING' as const,
     ownerKey: 'user:synthetic-B',
-    key: `daily:${date}`,
+    key: 'cudyr:synthetic-b-pending',
   };
   const write =
     kind === 'structural'

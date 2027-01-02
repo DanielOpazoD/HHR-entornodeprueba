@@ -16,7 +16,6 @@ import type { DailyRecordRemoteLoadResult } from '@/services/repositories/dailyR
 import type { DailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
@@ -27,7 +26,6 @@ const date = '2026-10-26';
 const baseTime = '2026-10-26T10:00:00.000Z';
 const laterTime = '2026-10-26T10:02:00.000Z';
 const readModes: Array<'ordinary' | 'realtime'> = ['ordinary', 'realtime'];
-const unresolvedStates: Array<SyncTask['status']> = ['PENDING', 'PROCESSING', 'FAILED', 'CONFLICT'];
 
 const event = (overrides: Partial<RayenSyncEvent> = {}): RayenSyncEvent => ({
   id: 'synthetic-run',
@@ -320,77 +318,6 @@ describe.each(readModes)('daily record history through %s reads and real cache h
 
     expect(result.record?.beds.R1.pathology).toBe('Puérpera');
     expect((await reopen())?.beds.R1.pathology).toBe('Puérpera');
-  });
-
-  it('keeps a retired backup without reviving its send or changing the remote snapshot', async () => {
-    const localAudit = event({ id: 'local-retired-trace' });
-    const local = record({ rayenSyncHistory: [localAudit] });
-    await seed(local);
-    await hospitalDB.syncQueue.add({
-      opId: 'synthetic-retired-write',
-      type: 'UPDATE_DAILY_RECORD',
-      key: `daily:${date}`,
-      payload: local,
-      timestamp: Date.parse(baseTime),
-      retryCount: 1,
-      status: 'RETIRED',
-      retirement: { reason: 'manual_discard', retiredAt: baseTime, previousStatus: 'CONFLICT' },
-      syncContract: { expectedVersion: baseTime, changedPaths: ['rayenSyncHistory'] },
-    });
-    const backup = await hospitalDB.syncQueue.toArray();
-    const remote = record({ lastUpdated: laterTime, rayenSyncHistory: [reviewedEvent()] });
-    const result = await read(mode, remote);
-    expect(result.record?.rayenSyncHistory?.map(item => item.id)).toEqual(['synthetic-run']);
-    expect(remote.rayenSyncHistory).toEqual([reviewedEvent()]);
-    expect(await hospitalDB.syncQueue.toArray()).toEqual(backup);
-    expect((await reopen())?.rayenSyncHistory).toEqual(result.record?.rayenSyncHistory);
-  });
-
-  // W14-H1B (SAVE-01): a confirmed read shows the server's day with the pending paths on top when it
-  // can be sure of them. The pending staffing edit is a list: with the base it was made on, the day
-  // is the server's (its reviewed Rayen history) with that edit on top; without a base, the stored
-  // projection stays as it is and is not confirmed. Either way the outbox is untouched.
-  describe.each([
-    ['with the base it was made on', true],
-    ['without its base', false],
-  ] as const)('a pending staffing list %s', (_case, withBase) => {
-    it.each(unresolvedStates)(
-      'retains the pending edit and the outbox in state %s',
-      async status => {
-        const pending = record({
-          rayenSyncHistory: [event()],
-          tensDayShift: ['SYNTHETIC PENDING'],
-        });
-        await seed(pending);
-        await hospitalDB.syncQueue.add({
-          opId: 'synthetic-pending-write',
-          type: 'UPDATE_DAILY_RECORD',
-          key: `daily:${date}`,
-          payload: pending,
-          timestamp: Date.parse(baseTime),
-          retryCount: 0,
-          status,
-          syncContract: { expectedVersion: baseTime, changedPaths: ['tensDayShift'] },
-          ...(withBase ? { patchBaseValues: { tensDayShift: record().tensDayShift } } : {}),
-        });
-        const outboxBefore = await hospitalDB.syncQueue.toArray();
-
-        const result = await read(
-          mode,
-          record({ lastUpdated: laterTime, rayenSyncHistory: [reviewedEvent()] })
-        );
-
-        expect(result.serverConfirmed).toBe(withBase);
-        for (const selected of [result.record, await reopen()]) {
-          expect(selected?.tensDayShift).toEqual(['SYNTHETIC PENDING']);
-          expect(selected?.rayenSyncHistory).toEqual(
-            withBase ? [reviewedEvent()] : pending.rayenSyncHistory
-          );
-          expect(selected?.lastUpdated).toBe(baseTime);
-        }
-        expect(await hospitalDB.syncQueue.toArray()).toEqual(outboxBefore);
-      }
-    );
   });
 });
 

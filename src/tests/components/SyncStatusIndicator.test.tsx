@@ -11,9 +11,6 @@ import { SyncStatusIndicator } from '@/components/layout/SyncStatusIndicator';
 import { OperationalSyncBanner } from '@/components/ui/OperationalSyncBanner';
 import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
-const counts = vi.hoisted(() => ({ failed: 0, conflict: 0 }));
-vi.mock('@/hooks/useSyncQueueAlertCounts', () => ({ useSyncQueueAlertCounts: () => counts }));
-
 const fallback = vi.hoisted(() => vi.fn(() => false));
 vi.mock('@/hooks/useDatabaseFallbackStatus', () => ({ useDatabaseFallbackStatus: fallback }));
 
@@ -34,8 +31,6 @@ const renderIndicator = (
 describe('layout SyncStatusIndicator', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    counts.failed = 0;
-    counts.conflict = 0;
     fallback.mockReturnValue(false);
   });
 
@@ -59,19 +54,16 @@ describe('layout SyncStatusIndicator', () => {
   });
 
   it.each([
-    ['idle', 1, 1, true, false, 'Error'],
-    ['saved', 1, 0, false, true, 'Error'],
-    ['saving', 1, 1, false, true, 'Error'],
-    ['error', 0, 1, false, true, 'Error'],
-    ['saved', 0, 1, true, false, 'Revisar'],
-    ['idle', 0, 1, false, true, 'Revisar'],
-    ['saving', 0, 0, true, false, 'Limitado'],
-    ['saving', 0, 0, false, false, 'Sin red'],
-    ['local', 0, 0, false, true, 'Local'],
+    ['error', true, false, 'Error'],
+    ['error', false, true, 'Error'],
+    ['saving', true, false, 'Limitado'],
+    ['idle', true, true, 'Limitado'],
+    ['saving', false, false, 'Sin red'],
+    ['saved', false, false, 'Sin red'],
+    ['local', false, true, 'Local'],
   ] as const)(
-    'prioriza %s con fallos=%i, conflictos=%i, limitado=%s y red=%s → %s',
-    (syncStatus, failed, conflict, limited, connected, label) => {
-      Object.assign(counts, { failed, conflict });
+    'prioriza %s con limitado=%s y red=%s → %s',
+    (syncStatus, limited, connected, label) => {
       fallback.mockReturnValue(limited);
       renderIndicator(
         <SyncStatusIndicator isFirebaseConnected={connected} />,
@@ -93,22 +85,19 @@ describe('layout SyncStatusIndicator', () => {
     }
   );
 
-  it('conserva el detalle y la recuperación local si además hay fallos y conflictos', async () => {
-    counts.failed = 2;
-    counts.conflict = 3;
+  it('conserva el detalle y la recuperación local cuando hay error, modo limitado y sin red', async () => {
     fallback.mockReturnValue(true);
     const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
     renderIndicator(
       <SyncStatusIndicator isFirebaseConnected={false} />,
-      { syncStatus: 'saved', lastSyncTime: new Date() },
+      { syncStatus: 'error', lastSyncTime: new Date() },
       true
     );
     const trigger = screen.getByRole('button', { name: /Error/ });
     fireEvent.click(trigger);
     const panel = screen.getByRole('region');
-    expect(panel).toHaveTextContent('2 cambios con error');
-    expect(panel).toHaveTextContent('3 conflictos pendientes de revisión');
-    expect(panel).toHaveTextContent('Sin conexión al servidor');
+    expect(panel).toHaveTextContent('Guardado sin confirmar.');
+    expect(panel).toHaveTextContent('Sin conexión al servidor (modo solo lectura)');
     expect(reload).not.toHaveBeenCalled();
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole('region')).toBeNull();

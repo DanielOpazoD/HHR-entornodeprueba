@@ -301,21 +301,10 @@ describe('definitive clear first-attempt reconciliation', () => {
         },
       },
     });
-    const localProjection = DataFactory.createMockDailyRecord(mockDate, {
-      ...authoritativeRecord,
-      lastUpdated: '2026-01-01T00:00:06.000Z',
-      beds: {
-        R1: {
-          ...authoritativeRecord.beds.R1,
-          pathology: 'Edición local pendiente',
-        },
-      },
-    });
     mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       createDailyRecordReadResult(mockDate, localRecord, 'indexeddb')
     );
     mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockResolvedValue(authoritativeRecord);
-    mockDailyRecordRepositoryPort.adoptAuthoritativeRecord.mockResolvedValueOnce(localProjection);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -342,7 +331,7 @@ describe('definitive clear first-attempt reconciliation', () => {
     });
 
     await waitFor(() => expect(result.current.record?.beds.R1.clinicalCrib).toBeUndefined());
-    expect(result.current.record?.beds.R1.pathology).toBe('Edición local pendiente');
+    expect(result.current.record?.beds.R1.pathology).toBe('Versión remota anterior');
     expect(result.current.record?.nursesDayShift).toEqual(['Turno remoto vigente']);
     expect(mockDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
     expect(mockDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledOnce();

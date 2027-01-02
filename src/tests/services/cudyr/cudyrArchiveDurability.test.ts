@@ -26,10 +26,20 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
   getRecordDocRef: () => ({ id: 'synthetic-doc' }),
 }));
 import { persistCudyrArchivePart } from '@/features/rayen-import/services/cudyrArchiveQueue';
-import { processSyncQueue } from '@/services/storage/sync/publicSyncQueue';
-import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
-import { enqueueStandaloneSyncTask } from '@/services/storage/sync/enqueueStandaloneSyncTask';
-import { guardAuthoringSession } from '@/services/session/authoringSession';
+import {
+  countPendingCudyrArchiveTasks,
+  CUDYR_ARCHIVE_RETENTION_TTL_MS,
+  deletePendingCudyrArchiveByKey,
+  drainCudyrArchiveOutbox,
+  enqueueCudyrArchiveTask,
+  markOwnedCudyrArchivesRetained,
+  purgeExpiredCudyrArchiveTasks,
+  releaseCudyrArchiveHoldByKey,
+} from '@/services/storage/sync/cudyrArchiveOutbox';
+import {
+  captureAuthoringSession,
+  guardAuthoringSession,
+} from '@/services/session/authoringSession';
 
 const request: ArchiveCudyrHistoryRequest = {
   schemaVersion: 1,
@@ -67,42 +77,57 @@ afterEach(() => {
   clearSyntheticSession();
 });
 describe('CUDYR archive real IndexedDB outbox', () => {
-  it('keeps the shared capacity limit across concurrent captures using separate store instances', async () => {
-    const enqueue = (id: string) =>
-      enqueueStandaloneSyncTask(
-        {
-          store: createDexieSyncQueueStore(),
-          runtime: {
-            getOwnerKey: () => 'user:synthetic',
-            isOnline: () => false,
-            onOnline: () => {},
-          },
-          maxPendingTasks: 2,
-          triggerProcessing: vi.fn(),
-        },
-        'ARCHIVE_CUDYR',
-        { id, request },
-        { contexts: ['clinical'] },
-        {
-          deferProcessing: true,
-          authoringSession: { ownerKey: 'user:synthetic', generation: 'session-test' },
-        }
-      );
-    const existingId = '00000000-0000-4000-8000-000000000001';
-    expect((await enqueue(existingId)).accepted).toBe(true);
-    const results = await Promise.all(
-      [2, 3, 4].map(index => enqueue(`00000000-0000-4000-8000-00000000000${index}`))
+  it('holds a newly enqueued capture until released, and deletes it on foreground acknowledgement', async () => {
+    const session = captureAuthoringSession();
+    const queued = await enqueueCudyrArchiveTask(
+      { id: '00000000-0000-4000-8000-000000000001', request },
+      { authoringSession: session, holdForMs: 30_000 }
     );
-    expect(results.filter(result => result.accepted)).toHaveLength(1);
-    expect(results.filter(result => result.mode === 'rejected_backpressure')).toHaveLength(2);
-    expect(await hospitalDB.syncQueue.count()).toBe(2);
-    expect((await hospitalDB.syncQueue.toArray()).map(task => task.status)).toEqual([
-      'PENDING',
-      'PENDING',
-    ]);
-    expect((await enqueue(existingId)).mode).toBe('reused');
-    expect(await hospitalDB.syncQueue.count()).toBe(2);
+    expect(queued).toEqual({
+      accepted: true,
+      key: 'cudyr:00000000-0000-4000-8000-000000000001',
+    });
+
+    // While held, an online drain must not claim or double-send the foreground capture.
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    await drainCudyrArchiveOutbox();
+    expect(h.archive).not.toHaveBeenCalled();
+    expect(await hospitalDB.syncQueue.count()).toBe(1);
+
+    // Foreground acknowledgement deletes the pending capture cleanly by owner + key.
+    expect(await deletePendingCudyrArchiveByKey(queued.key, 'user:other')).toBe(false);
+    expect(await deletePendingCudyrArchiveByKey(queued.key, 'user:synthetic')).toBe(true);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
+
+  it('preserves owner captures across logout for 72h and reports accurate pending/failed counts', async () => {
+    const session = captureAuthoringSession();
+    const queued = await enqueueCudyrArchiveTask(
+      { id: '00000000-0000-4000-8000-000000000002', request },
+      { authoringSession: session, holdForMs: 30_000 }
+    );
+    expect(queued.accepted).toBe(true);
+    expect(await releaseCudyrArchiveHoldByKey(queued.key, 'user:synthetic')).toBe(true);
+    expect(await countPendingCudyrArchiveTasks('user:synthetic')).toEqual({
+      pending: 1,
+      failed: 0,
+    });
+
+    const logoutAt = Date.parse('2026-10-06T21:00:00.000Z');
+    expect(await markOwnedCudyrArchivesRetained('user:synthetic', logoutAt)).toBe(1);
+    expect(await purgeExpiredCudyrArchiveTasks(logoutAt + CUDYR_ARCHIVE_RETENTION_TTL_MS - 1)).toBe(
+      0
+    );
+    expect(await hospitalDB.syncQueue.count()).toBe(1);
+
+    expect(await purgeExpiredCudyrArchiveTasks(logoutAt + CUDYR_ARCHIVE_RETENTION_TTL_MS)).toBe(1);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+    expect(await countPendingCudyrArchiveTasks('user:synthetic')).toEqual({
+      pending: 0,
+      failed: 0,
+    });
+  });
+
   it('survives a database reopen and replays the exact captured history after the connection returns', async () => {
     h.archive.mockRejectedValueOnce(new Error('offline'));
     expect(await persistCudyrArchivePart(request, undefined, guardAuthoringSession())).toBe(
@@ -124,7 +149,7 @@ describe('CUDYR archive real IndexedDB outbox', () => {
       results: [{ id: 'observation', eventKey: 'event', status: 'recorded' }],
     });
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
-    await processSyncQueue();
+    await drainCudyrArchiveOutbox();
     await vi.waitFor(async () => {
       expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     });

@@ -70,16 +70,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const firestoreSyncState = useFirestoreSyncState(normalizedAuthState.remoteSyncState);
   const value = useMemo<AuthContextType>(
     () =>
-      buildAuthContextValue(
-        {
-          ...normalizedAuthState,
-          remoteSyncState: firestoreSyncState,
-          remoteSyncStatus:
-            firestoreSyncState.mode === 'enabled' ? 'ready' : firestoreSyncState.mode,
-        },
-        authState.logoutPrompt
-      ),
-    [normalizedAuthState, firestoreSyncState, authState.logoutPrompt]
+      buildAuthContextValue({
+        ...normalizedAuthState,
+        remoteSyncState: firestoreSyncState,
+        remoteSyncStatus: firestoreSyncState.mode === 'enabled' ? 'ready' : firestoreSyncState.mode,
+      }),
+    [normalizedAuthState, firestoreSyncState]
   );
 
   useAuthClaimRefreshScheduler({

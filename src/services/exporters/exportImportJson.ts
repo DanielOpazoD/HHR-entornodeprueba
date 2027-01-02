@@ -1,4 +1,7 @@
-import { saveBackupImport } from '@/services/repositories/dailyRecordBackupImportWriteService';
+import {
+  BackupImportLocalCopyStaleError,
+  saveBackupImport,
+} from '@/services/repositories/dailyRecordBackupImportWriteService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRecordForDateStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { hasStructuralRepairs, parseDailyRecordWithDefaultsReport } from '@/schemas/zodSchemas';
@@ -46,7 +49,7 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
 
     const importedRecords: DailyRecord[] = [];
     const skippedEntries: string[] = [];
-    let repairedCount = 0;
+    const repairedDates = new Set<string>();
     const clinicalDerivedSection = payload[CLINICAL_DERIVED_BACKUP_SECTION];
 
     Object.entries(payload).forEach(([key, value]) => {
@@ -62,7 +65,7 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
         importedRecords.push(parsed.record);
 
         if (hasStructuralRepairs(parsed.report)) {
-          repairedCount += 1;
+          repairedDates.add(key);
         }
       } catch (_error) {
         skippedEntries.push(key);
@@ -85,20 +88,12 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
     }
 
     if (acceptedRecords.length === 0) {
-      const pendingDates = await saveBackupImport(
-        [],
-        Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
-      );
-      // No raw alert here: the caller (executeImportJsonBackup +
-      // UI consumer) already presents the failure via useNotification
-      // based on the outcome contract below.
       return {
         success: false,
         outcome: 'blocked',
         importedCount: 0,
         repairedCount: 0,
         skippedEntries,
-        ...(pendingDates.length ? { pendingDates } : {}),
       };
     }
 
@@ -113,11 +108,53 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
       return restore.record;
     });
 
-    const pendingDates = await saveBackupImport(
-      restoredRecords,
-      Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
+    let pendingDates: string[];
+    try {
+      pendingDates = await saveBackupImport(
+        restoredRecords,
+        Object.keys(payload).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key))
+      );
+    } catch (error) {
+      if (error instanceof BackupImportLocalCopyStaleError) {
+        const committedSet = new Set(error.committedDates);
+        const committedIncompleteDates = clinicalDerivedIncompleteDates.filter(date =>
+          committedSet.has(date)
+        );
+        return {
+          success: true,
+          outcome: 'partial',
+          importedCount: error.committedDates.length,
+          repairedCount: error.committedDates.filter(date => repairedDates.has(date)).length,
+          skippedEntries,
+          ...(committedIncompleteDates.length > 0
+            ? { clinicalDerivedIncompleteDates: committedIncompleteDates }
+            : {}),
+        };
+      }
+      throw error;
+    }
+    const pendingDateSet = new Set(pendingDates);
+    const committedRecords = acceptedRecords.filter(record => !pendingDateSet.has(record.date));
+    const committedRepairedCount = committedRecords.filter(record =>
+      repairedDates.has(record.date)
+    ).length;
+    const committedIncompleteDates = clinicalDerivedIncompleteDates.filter(
+      date => !pendingDateSet.has(date)
     );
     if (pendingDates.length) {
+      if (committedRecords.length > 0) {
+        return {
+          success: true,
+          outcome: 'partial',
+          importedCount: committedRecords.length,
+          repairedCount: committedRepairedCount,
+          skippedEntries: [...skippedEntries, ...pendingDates],
+          pendingDates,
+          ...(committedIncompleteDates.length > 0
+            ? { clinicalDerivedIncompleteDates: committedIncompleteDates }
+            : {}),
+        };
+      }
       return {
         success: false,
         outcome: 'blocked',
@@ -129,18 +166,20 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
     }
 
     const outcome =
-      skippedEntries.length > 0 || clinicalDerivedIncompleteDates.length > 0
+      skippedEntries.length > 0 || committedIncompleteDates.length > 0
         ? 'partial'
-        : repairedCount > 0
+        : committedRepairedCount > 0
           ? 'repaired'
           : 'clean';
     return {
       success: true,
       outcome,
-      importedCount: acceptedRecords.length,
-      repairedCount,
+      importedCount: committedRecords.length,
+      repairedCount: committedRepairedCount,
       skippedEntries,
-      ...(clinicalDerivedIncompleteDates.length > 0 ? { clinicalDerivedIncompleteDates } : {}),
+      ...(committedIncompleteDates.length > 0
+        ? { clinicalDerivedIncompleteDates: committedIncompleteDates }
+        : {}),
     };
   } catch (error) {
     jsonImportLogger.error('JSON import failed', error);

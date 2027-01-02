@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import 'fake-indexeddb/auto';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { A, day, clone, harnessState } from './dayRecordOutboxHarness';
+import { A, day, clone, harnessState } from './dayRecordDaySupport';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
@@ -56,10 +60,25 @@ const remote = {
 };
 const event = vi.fn();
 beforeEach(async () => {
+  setFirestoreEnabled(true);
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  localStorage.clear();
+  localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-unconfirmed');
+  setSessionGeneration('user:synthetic-unconfirmed', 'user:synthetic-unconfirmed');
   vi.spyOn(sdk, 'getDocs').mockResolvedValue(createMockQuerySnapshot([]));
   vi.spyOn(sdk, 'getDocsFromServer').mockResolvedValue(createMockQuerySnapshot([]));
   vi.spyOn(sdk, 'query').mockReturnValue(createMockQuery());
   vi.spyOn(shared, 'getRecordsCollection').mockReturnValue(createMockCollectionRef());
+  vi.spyOn(shared, 'getRecordDocRef').mockReturnValue({ id: DATE } as never);
+  vi.spyOn(authority, 'shouldRetryDailyRecordAuthorityError').mockReturnValue(false);
+  vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+    async () => {
+      if (harnessState().offline) {
+        throw Object.assign(new Error('Sin conexión sintética'), { code: 'unavailable' });
+      }
+      return { success: true } as never;
+    }
+  );
   harnessState().offline = false;
   await hospitalDB.dailyRecords.clear();
   await hospitalDB.syncQueue.clear();
@@ -213,7 +232,7 @@ it.each([syncRecordsRange, hydrateRangeRecords])(
 );
 
 for (const path of ['S', 'P'] as const)
-  it(`${path} adopts cache without local and allows offline edit after logout`, async () => {
+  it(`${path} adopts cache without local and blocks offline edits without queueing`, async () => {
     const { clearSessionDailyRecords } =
       await import('@/services/session/sessionSyncQueuePreservation');
     await clearSessionDailyRecords('user:review3');
@@ -255,11 +274,10 @@ for (const path of ['S', 'P'] as const)
       { nursesDayShift: ['Offline after logout'] },
       { authoringSession: captureAuthoringSession(), baseRecord: r!.record! }
     );
-    expect(result.savedHere).toBe(true);
+    expect(result.savedHere).toBe(false);
+    expect(result.state).toBe('not_saved');
     expect(await hospitalDB.dailyRecords.count()).toBe(1);
-    const tasks = await hospitalDB.syncQueue.toArray();
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0].status).toBe('PENDING');
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
   });
 for (const path of ['S', 'P'] as const)
   it(`${path} confirmed document still replaces local after cache was ignored`, async () => {

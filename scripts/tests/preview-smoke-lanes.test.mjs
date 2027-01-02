@@ -19,7 +19,7 @@ describe('preview smoke lanes', () => {
     assert.ok(
       fs.readFileSync('playwright.preview.config.ts', 'utf8').includes('fullyParallel: true')
     );
-    assert.ok(readPreviewSmokeSpecs().length >= 11);
+    assert.ok(readPreviewSmokeSpecs().length >= 10);
   });
 
   it('maps each preview lane directly to focused spec files without regex title sharding', () => {

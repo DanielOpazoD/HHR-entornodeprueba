@@ -11,7 +11,6 @@ import { RayenImportFlowStatus } from '@/features/rayen-import/components/RayenI
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
 import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenSyncHistoryModal';
-import { RayenSyncQueueDetails } from '@/features/rayen-import/components/RayenSyncQueueDetails';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
@@ -369,56 +368,6 @@ describe('sync dialogs rendered calm tone', () => {
       )
     ).toEqual([]);
     expect(dialog.textContent ?? '').not.toMatch(DIALOG_FAILURE);
-    view.unmount();
-  });
-
-  it('renders RayenSyncQueueDetails with non-alarm action weight for stopped sends and calm wording', () => {
-    const view = render(
-      <RayenSyncQueueDetails
-        stats={{
-          pending: 1,
-          failed: 1,
-          conflict: 1,
-          retrying: 1,
-          oldestPendingAgeMs: 15_000,
-          readState: 'unavailable',
-        }}
-        operations={[
-          {
-            id: 101,
-            type: 'UPDATE_DAILY_RECORD',
-            status: 'PENDING',
-            retryCount: 0,
-            timestamp: 1,
-            key: 'daily:2026-11-13',
-          },
-          {
-            id: 102,
-            type: 'UPDATE_DAILY_RECORD',
-            status: 'FAILED',
-            retryCount: 1,
-            timestamp: 2,
-            key: 'daily:2026-11-13',
-            lastErrorCategory: 'authorization',
-            lastErrorCode: 'functions/permission-denied',
-          },
-          {
-            id: 103,
-            type: 'UPDATE_DAILY_RECORD',
-            status: 'CONFLICT',
-            retryCount: 0,
-            timestamp: 3,
-            key: 'daily:2026-11-12',
-            lastErrorCategory: 'conflict',
-          },
-        ]}
-        working={false}
-        refresh={vi.fn().mockResolvedValue(undefined)}
-      />
-    );
-    const details = screen.getByTestId('rayen-local-sync-details');
-    expect(renderedAlarmClasses(details)).toEqual([]);
-    expect(details.textContent ?? '').not.toMatch(DIALOG_FAILURE);
     view.unmount();
   });
 });

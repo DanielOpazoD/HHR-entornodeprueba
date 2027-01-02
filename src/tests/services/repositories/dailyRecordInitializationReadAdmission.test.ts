@@ -47,35 +47,26 @@ describe('initialization return value after a superseded remote read', () => {
     await hospitalDB.dailyRecords.clear();
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
   });
 
   it.each([
-    { change: 'owner', pending: false },
-    { change: 'owner', pending: true },
-    { change: 'generation', pending: false },
-    { change: 'generation', pending: true },
+    { change: 'owner', hasLocal: false },
+    { change: 'owner', hasLocal: true },
+    { change: 'generation', hasLocal: false },
+    { change: 'generation', hasLocal: true },
   ])(
-    'rejects initialization after $change changes; pending=$pending',
-    async ({ change, pending }) => {
+    'rejects initialization after $change changes; hasLocal=$hasLocal',
+    async ({ change, hasLocal }) => {
       localStorage.setItem('hhr_session_owner_v1', 'user:synthetic-initial');
       setSessionGeneration('synthetic-initial');
       const local = DataFactory.createMockDailyRecord(date, { nursesDayShift: ['LOCAL'] });
-      if (pending) {
+      if (hasLocal) {
         await hospitalDB.dailyRecords.put(local);
-        await hospitalDB.syncQueue.add({
-          opId: 'synthetic-session-pending',
-          type: 'UPDATE_DAILY_RECORD',
-          key: `daily:${date}`,
-          payload: local,
-          status: 'PENDING',
-          retryCount: 0,
-          timestamp: 1,
-        });
       }
       const beforeRows = await hospitalDB.dailyRecords.toArray();
-      const beforeTasks = await hospitalDB.syncQueue.toArray();
       vi.mocked(getForDate).mockResolvedValue(null);
       const started = deferred<void>();
       const response = deferred<DailyRecord>();
@@ -99,7 +90,7 @@ describe('initialization return value after a superseded remote read', () => {
       response.resolve(DataFactory.createMockDailyRecord(date, { nursesDayShift: ['SERVER'] }));
       await rejection;
       expect(await hospitalDB.dailyRecords.toArray()).toEqual(beforeRows);
-      expect(await hospitalDB.syncQueue.toArray()).toEqual(beforeTasks);
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
       expect(save).not.toHaveBeenCalled();
     }
   );
@@ -305,24 +296,15 @@ describe('initialization return value after a superseded remote read', () => {
       });
       const opening = initializeDayDetailed(date, copy ? copyDate : undefined);
       await started.promise;
-      const pending = {
-        opId: 'synthetic-orphan',
-        type: 'UPDATE_DAILY_RECORD' as const,
-        key: `daily:${date}`,
-        payload: DataFactory.createMockDailyRecord(date, { beds: {} }),
-        status: 'PENDING' as const,
-        retryCount: 0,
-        timestamp: 1,
-      };
-      const id = await hospitalDB.syncQueue.add(pending);
-      const rejected = expect(opening).rejects.toThrow(
-        'No existe la copia local de una escritura pendiente.'
+      vi.spyOn(hospitalDB.dailyRecords, 'bulkPut').mockRejectedValueOnce(
+        new Error('Synthetic IndexedDB admission failure')
       );
+      const rejected = expect(opening).rejects.toThrow('Synthetic IndexedDB admission failure');
       remote.resolve(DataFactory.createMockDailyRecord(date, { beds: {} }));
       await rejected;
       expect(save).not.toHaveBeenCalled();
       expect(await hospitalDB.dailyRecords.get(date)).toBeUndefined();
-      expect(await hospitalDB.syncQueue.get(id)).toEqual({ ...pending, id });
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
     }
   );
 });

@@ -2,21 +2,12 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rayenSourceStateLabel } from '@/features/rayen-import/components/RayenConnectionMonitor';
-import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQueueTelemetryController';
-import {
-  buildSyncQueueStats,
-  EMPTY_SYNC_QUEUE_STATS,
-} from '@/features/rayen-import/workflow/syncQueueMonitorController';
-import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import {
   mocks,
   resetRayenButton,
   renderRayenButton as render,
 } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
-
-const useSyncQueueMonitor = vi.hoisted(() => vi.fn());
-vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({ useSyncQueueMonitor }));
 
 const clickLazyControl = async (control: HTMLElement) => {
   await act(async () => {
@@ -29,189 +20,8 @@ const clickLazyControl = async (control: HTMLElement) => {
 describe('RayenImportButton feedback', () => {
   beforeEach(() => {
     resetRayenButton();
-    useSyncQueueMonitor.mockReset().mockReturnValue({
-      stats: { ...EMPTY_SYNC_QUEUE_STATS },
-      operations: [],
-      refresh: vi.fn(),
-    });
   });
 
-  it('offers a fresh sync for an old audit conflict without exposing a queue or a discard action', async () => {
-    useSyncQueueMonitor.mockReturnValue({
-      stats: { ...EMPTY_SYNC_QUEUE_STATS, conflict: 1 },
-      operations: [
-        {
-          id: 2,
-          type: 'UPDATE_DAILY_RECORD',
-          status: 'CONFLICT',
-          key: 'daily:2026-10-22',
-          lastErrorCode: 'daily_record_field_changed_elsewhere',
-          syncContract: { changedPaths: ['rayenSyncHistory', 'rayenSync'] },
-        },
-      ],
-      refresh: vi.fn(),
-    });
-    render(<RayenImportButton />);
-    await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
-    expect(screen.getByTestId('rayen-import-button')).toHaveTextContent('Sincronizar');
-    expect(screen.queryByTestId('rayen-local-sync-details')).toBeNull();
-    expect(screen.queryByLabelText(/Guardado pendiente/i)).toBeNull();
-    expect(
-      screen.queryByText(
-        /cola local|Descartar envío|Reintentar|daily_record_field_changed_elsewhere/i
-      )
-    ).toBeNull();
-  });
-
-  it('shows failed CUDYR archive sends in the Eloísa panel without a floating queue chip', async () => {
-    useSyncQueueMonitor.mockReturnValue({
-      stats: { ...EMPTY_SYNC_QUEUE_STATS, failed: 2 },
-      operations: [
-        {
-          id: 1,
-          type: 'ARCHIVE_CUDYR',
-          status: 'FAILED',
-          retryCount: 0,
-          timestamp: 1,
-          lastErrorCategory: 'validation',
-          lastErrorCode: 'functions/failed-precondition',
-          error: '[validation/functions/failed-precondition] CUDYR archive failed',
-        },
-        {
-          id: 2,
-          type: 'ARCHIVE_CUDYR',
-          status: 'FAILED',
-          retryCount: 0,
-          timestamp: 2,
-          lastErrorCategory: 'validation',
-          lastErrorCode: 'functions/failed-precondition',
-          error: '[validation/functions/failed-precondition] CUDYR archive failed',
-        },
-      ],
-      refresh: vi.fn(),
-    });
-    render(<RayenImportButton />);
-    expect(screen.queryByTestId('sync-queue-status-chip')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
-    await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
-    expect(await screen.findByText('Recuperar ediciones')).toBeInTheDocument();
-    expect(screen.getAllByText('Archivo CUDYR')).toHaveLength(2);
-    expect(screen.queryByText('Registro del censo')).not.toBeInTheDocument();
-    expect(mocks.triggerImport).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [false, 'hides'],
-    [true, 'shows'],
-  ])('passes the role to the panel: admin %s → %s the raw refusal', async isAdmin => {
-    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin });
-    useSyncQueueMonitor.mockReturnValue({
-      stats: { ...EMPTY_SYNC_QUEUE_STATS, failed: 1 },
-      operations: [
-        {
-          id: 1,
-          type: 'UPDATE_DAILY_RECORD',
-          status: 'FAILED',
-          retryCount: 0,
-          timestamp: 1,
-          key: 'daily:2026-10-22',
-          lastErrorCategory: 'authorization',
-          lastErrorCode: 'permission-denied',
-          error: '[authorization/permission-denied] synthetic rules evaluation text',
-        },
-      ],
-      refresh: vi.fn(),
-    });
-    render(<RayenImportButton />);
-    await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
-    expect(await screen.findByText('Recuperar ediciones')).toBeInTheDocument();
-    expect(screen.queryByText('Detalle técnico') !== null).toBe(isAdmin);
-  });
-
-  it('keeps active retries silent without triggering a sync', async () => {
-    useSyncQueueMonitor.mockReturnValue({
-      stats: { ...EMPTY_SYNC_QUEUE_STATS, pending: 2, retrying: 2 },
-      operations: [],
-      refresh: vi.fn(),
-    });
-    render(<RayenImportButton />);
-    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
-    await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
-    expect(screen.queryByTestId('rayen-local-sync-details')).toBeNull();
-    expect(screen.queryByText(/por enviar|en cola|reintentando/i)).toBeNull();
-    expect(mocks.triggerImport).not.toHaveBeenCalled();
-  });
-
-  it.each(['PENDING', 'PROCESSING'] as const)(
-    'reaches an older blocked send behind multiple pages of %s operations',
-    async status => {
-      const rows: SyncTask[] = Array.from({ length: 25 }, (_, index) => ({
-        id: index + 1,
-        opId: `synthetic-page-${index}`,
-        type: 'UPDATE_DAILY_RECORD',
-        key:
-          index === 24 ? 'daily:2026-10-22' : `daily:2026-02-${String(index + 1).padStart(2, '0')}`,
-        payload: {},
-        timestamp: 100 - index,
-        status: index === 24 ? 'FAILED' : status,
-        retryCount: status === 'PENDING' && index === 0 ? 1 : 0,
-        ...(index === 24
-          ? ({ lastErrorCategory: 'authorization', lastErrorCode: 'permission-denied' } as const)
-          : {}),
-      }));
-      const stats = buildSyncQueueStats(buildSyncQueueTelemetryFromRows(rows, 1000, 25));
-      useSyncQueueMonitor.mockImplementation(({ operationLimit }: { operationLimit: number }) => ({
-        stats,
-        operations: rows.slice(0, operationLimit),
-        refresh: vi.fn(),
-      }));
-      render(<RayenImportButton />);
-      await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
-      fireEvent.click(await screen.findByText('Recuperar ediciones'));
-      expect(screen.queryByText('Censo del 22-10-2026')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver más cambios' }));
-      expect(screen.queryByText('Censo del 22-10-2026')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver más cambios' }));
-      expect(screen.getByText('Censo del 22-10-2026')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Descartar envío' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Ver más cambios' })).not.toBeInTheDocument();
-      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 13 });
-      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 25 });
-      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 37 });
-      expect(mocks.triggerImport).not.toHaveBeenCalled();
-      fireEvent.pointerDown(document.body);
-      expect(useSyncQueueMonitor).toHaveBeenLastCalledWith({ enabled: false, operationLimit: 0 });
-    }
-  );
-
-  it('exposes an unavailable send list even with zero counts and clears the warning after recovery', async () => {
-    const queue = {
-      stats: {
-        ...EMPTY_SYNC_QUEUE_STATS,
-        recentOperationsReadState: 'unavailable',
-      },
-      operations: [],
-      refresh: vi.fn(),
-    };
-    useSyncQueueMonitor.mockReturnValue(queue);
-    const { rerender } = render(<RayenImportButton />);
-    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
-    await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
-    fireEvent.click(await screen.findByText('Recuperar ediciones'));
-    expect(screen.getByText(/Vuelve a abrir este panel/)).toBeInTheDocument();
-    expect(screen.queryByText('Guardado local · 0 por enviar')).not.toBeInTheDocument();
-    expect(mocks.triggerImport).not.toHaveBeenCalled();
-
-    useSyncQueueMonitor.mockReturnValue({
-      ...queue,
-      stats: { ...queue.stats, recentOperationsReadState: 'ok' },
-    });
-    rerender(<RayenImportButton />);
-    expect(screen.queryByText(/Vuelve a abrir este panel/)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Guardado pendiente · Ver detalle' })
-    ).not.toBeInTheDocument();
-  });
   it('keeps a completed-change summary in the history instead of expanding the toolbar', () => {
     mocks.useRayenImport.mockReturnValue({
       ...mocks.useRayenImport(),
@@ -229,12 +39,7 @@ describe('RayenImportButton feedback', () => {
     );
   });
 
-  it('keeps a failed import visible even when older local writes need attention', () => {
-    useSyncQueueMonitor.mockReturnValue({
-      stats: { ...EMPTY_SYNC_QUEUE_STATS, failed: 17 },
-      operations: [],
-      refresh: vi.fn(),
-    });
+  it('keeps a failed import visible with expandable detail', () => {
     const error = 'Eloísa no pudo leer la información solicitada. Revisa las pestañas de Rayen.';
     mocks.useRayenImport.mockReturnValue({
       ...mocks.useRayenImport(),

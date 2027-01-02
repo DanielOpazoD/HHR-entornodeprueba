@@ -7,14 +7,10 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import {
+  admitLocalRecords,
   getRecordForDateStrict as getRecordFromIndexedDB,
   saveRecordStrict as saveToIndexedDB,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
-import {
-  ackDailyRecordSyncTask,
-  adoptAuthoritativeDailyRecordAtomically,
-  queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask,
-} from '@/services/storage/sync';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import {
   buildPatient,
@@ -35,13 +31,6 @@ const expectSyncContract = (expectedVersion: string, changedPaths: string[]) =>
 describe('dailyRecordRepositoryWriteService explicit base records', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(queueSyncTask).mockResolvedValue({
-      accepted: true,
-      mode: 'created',
-      pendingTasks: 1,
-      maxPendingTasks: 192,
-    });
-    vi.mocked(ackDailyRecordSyncTask).mockResolvedValue(true);
   });
 
   it('uses an explicitly hydrated base record when local cache is missing', async () => {
@@ -392,10 +381,19 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
     );
     expect(result.confirmedRecord).toEqual(confirmedRecord);
     expect(getRecordFromFirestore).toHaveBeenCalledWith('2026-02-18', { source: 'server' });
-    expect(adoptAuthoritativeDailyRecordAtomically).toHaveBeenCalledWith(
-      confirmedRecord,
-      expect.any(Function)
-    );
+    expect(admitLocalRecords).toHaveBeenCalledWith([
+      expect.objectContaining({
+        record: expect.objectContaining({
+          date: '2026-02-18',
+          lastUpdated: confirmedRecord.lastUpdated,
+        }),
+        remoteRecord: expect.objectContaining({
+          date: '2026-02-18',
+          lastUpdated: confirmedRecord.lastUpdated,
+        }),
+        serverConfirmed: true,
+      }),
+    ]);
     expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
 
@@ -451,13 +449,15 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
       expect.objectContaining({ returnCommittedRecord: true })
     );
     expect(vi.mocked(updateRecordPartialToFirestore).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(adoptAuthoritativeDailyRecordAtomically).mock.invocationCallOrder[0]
+      vi.mocked(admitLocalRecords).mock.invocationCallOrder[0]
     );
-    expect(adoptAuthoritativeDailyRecordAtomically).toHaveBeenCalledWith(
-      expect.objectContaining({ lastUpdated: '2026-02-13T08:05:00.000Z' }),
-      expect.any(Function)
-    );
-    expect(queueSyncTask).not.toHaveBeenCalled();
+    expect(admitLocalRecords).toHaveBeenCalledWith([
+      expect.objectContaining({
+        record: expect.objectContaining({ lastUpdated: '2026-02-13T08:05:00.000Z' }),
+        serverConfirmed: true,
+      }),
+    ]);
+    expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
 
   it('passes a clean census checkpoint with its exact revision and no inherited repairs', async () => {

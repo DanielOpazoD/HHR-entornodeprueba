@@ -24,7 +24,7 @@ describeMissingRemoteDay('demo-hhr-e8e', h => {
     ['permission-denied', 2],
     ['unavailable', 4],
   ] as const) {
-    it(`a ${code} direct write fails after ${attempts} attempt(s) and stays queued`, async () => {
+    it(`a ${code} direct write fails after ${attempts} attempt(s) without queueing`, async () => {
       h.clients.B = {
         uid: 'synthetic-B',
         role: 'nurse_hospital',
@@ -53,10 +53,8 @@ describeMissingRemoteDay('demo-hhr-e8e', h => {
         )
       );
       expect(transport.attempts).toBe(attempts);
-      expect(result).toMatchObject({ savedHere: true, state: 'held', reason: 'needs_review' });
-      expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-        { status: 'PENDING', payload: { date, handoffNovedadesDayShift: 'EDITADO' } },
-      ]);
+      expect(result).toMatchObject({ savedHere: false, state: 'not_saved', reason: 'blocked' });
+      expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
     });
   }
   it('a write the authority rejects by role is not retried with backoff', async () => {

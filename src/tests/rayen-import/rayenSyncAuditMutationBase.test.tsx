@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { authoredOptions } from '@/services/session/authoringSession';
-import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import type { ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -173,7 +172,7 @@ afterEach(() => {
   clearPendingDailyRecordPatchesForTests();
 });
 
-describe('Rayen audit through the query mutation and durable outbox', () => {
+describe('Rayen audit through the query mutation', () => {
   for (const status of ['failed', 'complete', 'partial'] as const) {
     for (const operation of ['failRun', 'completeRun'] as const) {
       it(`${operation} keeps another run ${status} when the cache advances before the visible record`, async () => {
@@ -255,17 +254,9 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
     );
   });
 
-  it('retains the stored history and pending task when the conflict recovery read fails', async () => {
+  it('retains the stored history when the conflict recovery read fails', async () => {
     const stale = record([event('R2')]);
-    await hospitalDB.dailyRecords.put(stale);
-    setFirestoreEnabled(false);
-    await updatePartialDetailed(
-      date,
-      { rayenSyncHistory: [event('R2', 'partial')] },
-      { authoringSession: captureAuthoringSession(), baseRecord: stale }
-    );
-    setFirestoreEnabled(true);
-    const before = await hospitalDB.syncQueue.toArray();
+    await hospitalDB.dailyRecords.put(record([event('R2', 'partial')]));
     const { hook, dailyRecord } = mountTab(stale, stale);
     dailyRecord.getForDateWithMeta.mockRejectedValue(new Error('LECTURA SINTETICA FALLIDA'));
 
@@ -280,8 +271,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
       ).rejects.toThrow('LECTURA SINTETICA FALLIDA');
     });
 
-    expect((await readPersisted(1))?.rayenSyncHistory).toEqual([event('R2', 'partial')]);
-    expect(await hospitalDB.syncQueue.toArray()).toEqual(before);
+    expect((await readPersisted())?.rayenSyncHistory).toEqual([event('R2', 'partial')]);
   });
 
   it('keeps both runs from two independent query caches sharing the same old base', async () => {
@@ -343,8 +333,8 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
       await failure;
     });
 
-    // The offline handoff edit still belongs to its original writer.
-    expect(await readPersisted(1)).toMatchObject({
+    // Both confirmed mutations preserve the handoff edit and the complete/failed Rayen runs.
+    expect(await readPersisted()).toMatchObject({
       handoffNovedadesDayShift: 'NOVEDAD SINTETICA',
       rayenSyncHistory: expect.arrayContaining([
         event('R1', 'complete'),

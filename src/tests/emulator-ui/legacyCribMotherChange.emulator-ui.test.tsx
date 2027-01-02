@@ -1,7 +1,7 @@
 import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /**
  * A provisional newborn, then another mother (accredited episode) and her newborn in the same bed
- * (ID-03, ID-05). Real table, port, queue and authority handlers on the emulator.
+ * (ID-03, ID-05). Real table, port and authority handlers on the emulator.
  *
  * - The name typed for the first newborn is still in the cell when the new mother arrives: the
  *   crib row is a new row and the name is never sent, even when both newborns are legacy and
@@ -17,7 +17,6 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { doc, getDocFromCache, type Firestore as ClientFirestore } from 'firebase/firestore';
-import { processSyncQueue } from '@/services/storage/sync';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -103,8 +102,6 @@ beforeAll(async () => {
     })
     .firestore();
   setFirestoreEnabled(true);
-  // Offline: anything the row sends waits in the queue until processSyncQueue below.
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const context = () => ({
     auth: { uid: 'synthetic-B', token: { email: 'synthetic-B@example.invalid' } },
   });
@@ -365,7 +362,6 @@ it('keeps the second newborn name when another mother arrives from the server wh
     fireEvent.blur(current);
     await waitFor(
       async () => {
-        await processSyncQueue();
         const saved = await bedView.stored();
         expect(saved.clinicalEpisodeId).toBe('ep_madre_b');
         expect(saved.clinicalCrib.patientName).toBe(SECOND_NEWBORN_NAME);
@@ -410,9 +406,7 @@ const sentBeforeBedChanges = async (newbornEpisodes?: { first?: string; second?:
 
     // The write, with any retry on the new version, has finished.
     await waitFor(() => expect(h.writesInFlight).toBe(0), { timeout: 10000 });
-    await act(async () => {
-      await processSyncQueue();
-    });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
     const saved = await bedView.stored();
     expect(saved.clinicalEpisodeId).toBe('ep_madre_b');
     expect(saved.clinicalCrib.patientName).toBe('RN PROVISIONAL SINTETICO');
