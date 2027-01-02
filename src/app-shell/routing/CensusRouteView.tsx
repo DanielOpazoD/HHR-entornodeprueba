@@ -1,6 +1,6 @@
 import React, { type ComponentProps } from 'react';
 import { CensusView, type CensusMedicalHandoffActionContext } from '@/features/census/census-view';
-import { MedicalHandoffSpreadsheetAction } from '@/features/handoff/medical-handoff-spreadsheet';
+import { MedicalHandoffSpreadsheetAction } from '@/features/handoff/components/MedicalHandoffSpreadsheetAction';
 
 type CensusRouteViewProps = Omit<
   ComponentProps<typeof CensusView>,

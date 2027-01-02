@@ -8,7 +8,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
-import { syncRecordsRange } from '@/services/records/recordQueryService';
+import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import * as sdk from 'firebase/firestore';

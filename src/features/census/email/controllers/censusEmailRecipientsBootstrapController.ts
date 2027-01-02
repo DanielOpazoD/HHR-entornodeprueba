@@ -14,7 +14,7 @@ import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   ensureGlobalEmailRecipientList,
   getGlobalEmailRecipientListsWithResult,
-} from '@/services/email/emailRecipientListService';
+} from '@/features/census/email/services/emailRecipientListService';
 import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import { censusEmailBootstrapLogger } from '@/hooks/hookLoggers';
 

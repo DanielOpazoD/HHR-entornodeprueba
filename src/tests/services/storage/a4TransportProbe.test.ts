@@ -11,7 +11,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
-import { syncRecordsRange } from '@/services/records/recordQueryService';
+import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
 import {

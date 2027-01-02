@@ -223,7 +223,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           void Promise.all([
             census,
             import('../workflow/prepareRayenStructuralPlan'),
-            import('@/services/census/invalidClinicalEpisodeService'),
+            import('@/services/repositories/invalidClinicalEpisodeService'),
             import('./RayenImportPreviewModal'),
           ]).catch(() => undefined);
         }

@@ -2,7 +2,7 @@ import type {
   ArchiveCudyrHistoryRequest,
   CudyrArchiveLocalContext,
 } from '@/types/domain/cudyrHistory';
-import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrArchiveAcknowledgement';
+import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrHistoryService';
 import { archiveCudyrHistory } from '@/services/cudyr/cudyrHistoryService';
 import {
   ensureDbReady,

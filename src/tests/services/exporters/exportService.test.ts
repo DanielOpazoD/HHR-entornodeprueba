@@ -4,7 +4,7 @@ import {
   exportDataJSONWithResult,
   exportDataCSVWithResult,
 } from '@/services/exporters/exportService';
-import { executeImportJsonBackup } from '@/application/backup-export/backupExportMaintenanceUseCases';
+import { executeImportJsonBackup } from '@/hooks/controllers/fileImportFeedbackController';
 import * as backupStorage from '@/services/repositories/dailyRecordBackupImportWriteService';
 import * as recordStorage from '@/services/storage/indexeddb/indexedDbRecordService';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';

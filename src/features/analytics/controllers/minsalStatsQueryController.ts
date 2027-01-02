@@ -1,6 +1,9 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { fetchRecordsRangeSorted, syncRecordsRange } from '@/services/records/recordQueryService';
+import {
+  fetchRecordsRangeSorted,
+  syncRecordsRange,
+} from '@/services/repositories/recordQueryService';
 import {
   buildVerifiedReclassificationsStamp,
   filterReclassificationsForRange,

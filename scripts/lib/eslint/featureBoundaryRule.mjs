@@ -36,12 +36,11 @@ export const featureBoundaryRule = {
     schema: [
       {
         type: 'object',
-        properties: { checkDynamicImports: { type: 'boolean' }, checkPorts: { type: 'boolean' } },
+        properties: { checkDynamicImports: { type: 'boolean' } },
         additionalProperties: false,
       },
     ],
     messages: {
-      port: 'Accede a «{{target}}» por su puerto de aplicación.',
       dependency:
         '«{{from}}» no depende de «{{to}}» en scripts/feature-dependency-matrix.json. Agrega la dependencia allí o resuelve la necesidad en otra capa.',
       public: '{{target}}: Importa «{{to}}» por su superficie pública: {{paths}}.',
@@ -58,16 +57,6 @@ export const featureBoundaryRule = {
             .normalize(path.posix.join(path.posix.dirname(importer), raw))
             .replace(/^src\/features\//, '@/features/')
         : raw;
-      const service = (
-        raw.startsWith('.')
-          ? path.posix.normalize(path.posix.join(path.posix.dirname(importer), raw))
-          : raw.replace(/^@\//, 'src/')
-      ).replace(/\.[cm]?[jt]sx?$/, '');
-      if (
-        context.options[0]?.checkPorts &&
-        ['src/services/integrations/censusEmailService'].includes(service)
-      )
-        context.report({ node: source, messageId: 'port', data: { target: raw } });
       if (!from || !target.startsWith('@/features/')) return;
       const to = target.slice('@/features/'.length).split('/')[0];
       if (to === from) return;

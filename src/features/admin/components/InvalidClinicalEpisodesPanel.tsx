@@ -4,7 +4,7 @@ import {
   listInvalidClinicalEpisodes,
   removeInvalidClinicalEpisodeMark,
   type InvalidClinicalEpisodeRecord,
-} from '@/services/census/invalidClinicalEpisodeService';
+} from '@/services/repositories/invalidClinicalEpisodeService';
 
 type State =
   | { kind: 'loading' }

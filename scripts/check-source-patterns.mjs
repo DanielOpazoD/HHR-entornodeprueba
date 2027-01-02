@@ -68,9 +68,10 @@ const RULES = [
   },
   {
     id: 'runtime-asset-import-boundary',
-    files: file => isProduction(file) && file !== 'src/services/images/heicConverterLoader.ts',
+    files: file =>
+      isProduction(file) && file !== 'src/services/images/highEfficiencyImageConverter.ts',
     patterns: [/(?:from\s+['"]heic2any|import\(\s*['"]heic2any)/g],
-    fix: 'Importa heic2any únicamente a través de src/services/images/heicConverterLoader.ts.',
+    fix: 'Importa heic2any únicamente a través de src/services/images/highEfficiencyImageConverter.ts.',
   },
   {
     id: 'runtime-asset-import-boundary',

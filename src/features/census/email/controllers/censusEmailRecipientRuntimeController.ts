@@ -7,7 +7,7 @@ import { resolveApplicationOutcomeMessage } from '@/shared/contracts/application
 import {
   normalizeGlobalEmailRecipients,
   type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 
 export interface CensusEmailBrowserRuntime {
   getLegacyRecipients: () => string | null;

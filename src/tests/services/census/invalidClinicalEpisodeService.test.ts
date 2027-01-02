@@ -21,7 +21,7 @@ import {
   listInvalidClinicalEpisodes,
   markClinicalEpisodeInvalid,
   removeInvalidClinicalEpisodeMark,
-} from '@/services/census/invalidClinicalEpisodeService';
+} from '@/services/repositories/invalidClinicalEpisodeService';
 
 const adapter = (uid: string | null = 'user_nurse') =>
   ({

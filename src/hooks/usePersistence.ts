@@ -10,7 +10,7 @@ import {
   buildCreateDayNotifications,
   resolveCreateDayFailureNotice,
 } from '@/hooks/controllers/persistenceFeedbackController';
-import { executeInitializeDailyRecord } from '@/application/daily-record/initializeDailyRecordUseCase';
+import { executeInitializeDailyRecord } from '@/hooks/controllers/dailyRecordLifecycleUseCases';
 import { useAuditContext } from '@/context/AuditContext';
 import {
   buildCopyUnlockDescription,
@@ -19,7 +19,7 @@ import {
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { extractOperationalErrorName } from '@/services/observability/operationalError';
-import { executeDeleteDailyRecord } from '@/application/daily-record/commands/deleteDailyRecordCommand';
+import { executeDeleteDailyRecord } from '@/hooks/controllers/dailyRecordLifecycleUseCases';
 import { getCurrentUserEmail } from '@/services/admin/utils/auditUtils';
 
 interface UsePersistenceProps {

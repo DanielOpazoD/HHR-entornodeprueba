@@ -28,7 +28,7 @@ vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
     return 'indexeddb';
   },
 }));
-vi.mock('@/services/email/emailRecipientListService', () => ({
+vi.mock('@/features/census/email/services/emailRecipientListService', () => ({
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST: { id: 'a', name: 'A' },
   getGlobalEmailRecipientListsWithResult: storage.load,
   saveGlobalEmailRecipientListWithResult: storage.save,

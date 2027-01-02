@@ -1,7 +1,7 @@
 import React, { createContext, useContext, ReactNode } from 'react';
 import { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { UseFileOperationsReturn } from '@/hooks/useFileOperations';
-import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
+import type { GlobalEmailRecipientList } from '@/shared/contracts/censusEmailRecipients';
 import type { CensusEmailBlockingIssue } from '@/shared/census/censusEmailPreflightPolicy';
 
 export interface CensusEmailRecipients {

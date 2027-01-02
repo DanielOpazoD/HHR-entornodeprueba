@@ -4,7 +4,7 @@ import { act, waitFor } from '@testing-library/react';
 import { useFileOperations } from '@/hooks/useFileOperations';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import * as ExportService from '@/services/exporters/exportService';
-import * as backupExportMaintenanceUseCases from '@/application/backup-export/backupExportMaintenanceUseCases';
+import * as backupExportMaintenanceUseCases from '@/hooks/controllers/fileImportFeedbackController';
 import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
@@ -25,7 +25,8 @@ vi.mock('@/services/exporters/exportService', () => ({
   }),
 }));
 
-vi.mock('@/application/backup-export/backupExportMaintenanceUseCases', () => ({
+vi.mock('@/hooks/controllers/fileImportFeedbackController', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/controllers/fileImportFeedbackController')>()),
   executeImportJsonBackup: vi.fn().mockResolvedValue({
     status: 'success',
     data: {

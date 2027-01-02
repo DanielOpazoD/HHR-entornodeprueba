@@ -15,7 +15,7 @@ vi.mock('@/features/census/census-view', () => ({
   },
 }));
 
-vi.mock('@/features/handoff/medical-handoff-spreadsheet', () => ({
+vi.mock('@/features/handoff/components/MedicalHandoffSpreadsheetAction', () => ({
   MedicalHandoffSpreadsheetAction: ({ record }: { record: { date: string } }) => (
     <button type="button" data-testid="handoff-action" data-date={record.date} />
   ),

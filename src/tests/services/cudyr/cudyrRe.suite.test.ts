@@ -6,7 +6,7 @@ import {
   reportPlacement,
   reportRecord,
 } from './reportFixtures';
-import { cudyrControlStatus } from '@/features/cudyr/report/cudyrDailyControl';
+import { cudyrControlStatus } from '@/features/cudyr/services/cudyrReportPresentation';
 import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
 import { buildCudyrReport, cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import { beforeEach, describe, expect, it } from 'vitest';

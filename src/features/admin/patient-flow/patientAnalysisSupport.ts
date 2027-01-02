@@ -2,7 +2,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { normalizeMasterPatientRut } from '@/services/repositories/contracts/patientMasterContracts';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import { updateHistoricalPatient } from '@/application/daily-record/commands/updateHistoricalPatient';
+import { updateHistoricalPatient } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecordAnalysisPort } from '@/application/ports/dailyRecordPort';
 import type { AuditPort } from '@/application/ports/auditPort';
 import type { MasterPatient } from '@/types/domain/patientMaster';

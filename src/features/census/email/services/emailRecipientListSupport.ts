@@ -27,16 +27,9 @@ export const CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST = {
   description: 'Lista global reutilizable para envios predeterminados de censo diario.',
 } as const;
 
-export interface GlobalEmailRecipientList {
-  id: string;
-  name: string;
-  description: string | null;
-  recipients: string[];
-  scope: 'global';
-  updatedAt: string;
-  updatedByUid: string | null;
-  updatedByEmail: string | null;
-}
+import type { GlobalEmailRecipientList } from '@/shared/contracts/censusEmailRecipients';
+
+export type { GlobalEmailRecipientList };
 
 export interface SaveGlobalEmailRecipientListInput {
   listId: string;

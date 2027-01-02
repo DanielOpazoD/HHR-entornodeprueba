@@ -48,7 +48,7 @@ export const useInvalidMovementEpisode = <TItem extends { id: string }>({
       // Mark first: once the movement is gone, only the mark keeps the sync from filing it again.
       try {
         const { markClinicalEpisodeInvalid } =
-          await import('@/services/census/invalidClinicalEpisodeService');
+          await import('@/services/repositories/invalidClinicalEpisodeService');
         await markClinicalEpisodeInvalid({
           clinicalEpisodeId,
           censusDate: recordDate,

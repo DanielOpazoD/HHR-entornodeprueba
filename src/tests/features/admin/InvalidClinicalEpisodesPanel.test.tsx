@@ -6,7 +6,7 @@ const service = vi.hoisted(() => ({
   listInvalidClinicalEpisodes: vi.fn(),
   removeInvalidClinicalEpisodeMark: vi.fn(),
 }));
-vi.mock('@/services/census/invalidClinicalEpisodeService', () => service);
+vi.mock('@/services/repositories/invalidClinicalEpisodeService', () => service);
 
 import { InvalidClinicalEpisodesPanel } from '@/features/admin/components/InvalidClinicalEpisodesPanel';
 

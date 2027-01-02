@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapBradenRecordsToClinicalFormValues } from '@/features/clinical-library/domain/forms/clinicalFormBradenHistory';
-import type { ChecklistRecord } from '@/services/clinical-checklists/checklistService';
+import type { ChecklistRecord } from '@/features/clinical-library/services/checklistService';
 
 const makeRecord = (overrides: Partial<ChecklistRecord> = {}): ChecklistRecord => ({
   code: 'PT-00000000-0000-4000-8000-000000000001',

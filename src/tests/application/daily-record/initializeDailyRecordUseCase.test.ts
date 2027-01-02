@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { executeInitializeDailyRecord } from '@/application/daily-record/initializeDailyRecordUseCase';
+import { executeInitializeDailyRecord } from '@/hooks/controllers/dailyRecordLifecycleUseCases';
 import {
   clearAvailableBuildUpdate,
   getAvailableBuildUpdate,

@@ -3,8 +3,8 @@ import type { PatientData } from '@/types/domain/patient';
 import type { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-import type { MovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
-import type { MovementStamp } from '@/application/census/movementRowBuilder';
+import type { MovementProvenanceSeed } from '@/domain/movements/movementProvenancePolicy';
+import type { MovementStamp } from '@/domain/movements/movementRowBuilder';
 import { resolveMovementDisplayDate } from './censusMovementDatePresentationController';
 import {
   type ControllerResult,

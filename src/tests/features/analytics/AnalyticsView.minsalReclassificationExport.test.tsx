@@ -38,7 +38,7 @@ vi.mock('firebase/functions', () => ({
 
 vi.unmock('@/context/AuthContext');
 
-vi.mock('@/services/records/recordQueryService', () => ({
+vi.mock('@/services/repositories/recordQueryService', () => ({
   fetchRecordsRangeSorted: (...args: unknown[]) => mockFetchRecordsRangeSorted(...args),
   syncRecordsRange: (...args: unknown[]) => mockSyncRecordsRange(...args),
 }));

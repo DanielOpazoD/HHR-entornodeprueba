@@ -2,7 +2,7 @@ import {
   deleteGlobalEmailRecipientListWithResult,
   saveGlobalEmailRecipientListWithResult,
   type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListService';
+} from '@/features/census/email/services/emailRecipientListService';
 import { getSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import type { RecipientRuntimeState } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import {

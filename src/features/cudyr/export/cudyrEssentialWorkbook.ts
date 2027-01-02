@@ -1,5 +1,5 @@
-import type { Worksheet } from 'exceljs';
-import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
+import type { Workbook, Worksheet } from 'exceljs';
+import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { generateDateRange } from '@/utils/dateRangeUtils';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { recordE2EDownloadArtifact } from '@/shared/runtime/e2eRuntime';
@@ -9,11 +9,268 @@ import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 import { cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import { buildCudyrWorkbook } from '@/features/cudyr/services/cudyrWorkbookBuilder';
-import { validateCudyrWorkbookTotals } from './cudyrWorkbookValidation';
+import { CATEGORIES } from '@/features/cudyr/services/cudyrWorkbookSections';
+import {
+  CUDYR_ELIGIBILITY_LABELS,
+  CUDYR_MODALITY_LABELS,
+  cudyrControlStatus,
+} from '@/features/cudyr/services/cudyrReportPresentation';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import { addCudyrEssentialDetail } from './cudyrEssentialDetail';
-import type { CudyrSourceSheet } from './cudyrExportSupport';
-import { loadCudyrSourceSheets } from './cudyrSourceLoader';
+import { getNextDay } from '@/utils/clinicalDayUtils';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import {
+  loadCudyrSupplements,
+  type ArchivedCudyrSupplement,
+} from '@/services/cudyr/cudyrSupplementService';
+import { callCudyrFunction } from '@/services/cudyr/cudyrFunctionsCall';
+import { readInCudyrWorker } from '@/services/cudyr/cudyrSupplementFile';
+import { cudyrExcelDateText, cudyrExcelMoment, type CudyrSourceSheet } from './cudyrExportSupport';
+
+/** Verify exported totals against HHR and reconcile monthly counts with the daily sheets. */
+export const validateCudyrWorkbookTotals = (
+  workbook: Workbook,
+  data: CudyrReportDataset,
+  dates: string[]
+) => {
+  const fail = () => {
+    throw new Error('Los totales del Excel no coinciden con HHR. Actualice antes de descargar.');
+  };
+  const number = (sheet: Worksheet, address: string) => {
+    const cell = sheet.getCell(address);
+    const value = cell.formula ? cell.result : cell.value;
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value !== 'number' && typeof value !== 'string') fail();
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) fail();
+    return numeric;
+  };
+  const check = (sheet: Worksheet, rows: CudyrReportDataset['rows'], firstCountRow: number) => {
+    const totals = cudyrReportTotals(rows);
+    const eligible = number(sheet, `B${firstCountRow}`);
+    const categorized = number(sheet, `B${firstCountRow + 1}`);
+    if ((eligible ?? 0) !== totals.eligible || (categorized ?? 0) !== totals.categorized) fail();
+    const percent = number(sheet, `B${firstCountRow + 2}`);
+    if (
+      percent !==
+      (totals.eligible ? Math.round((100 * totals.categorized) / totals.eligible) : null)
+    )
+      fail();
+    CATEGORIES.forEach((category, index) => {
+      const expected = totals.categories[category] ?? { intermedia: 0, media: 0 };
+      if (
+        (number(sheet, `B${index + 4}`) ?? 0) !== expected.intermedia ||
+        (number(sheet, `C${index + 4}`) ?? 0) !== expected.media ||
+        (number(sheet, `D${index + 4}`) ?? 0) !== expected.intermedia + expected.media
+      )
+        fail();
+    });
+    const intermedia = CATEGORIES.reduce(
+      (sum, category) => sum + (totals.categories[category]?.intermedia ?? 0),
+      0
+    );
+    const media = CATEGORIES.reduce(
+      (sum, category) => sum + (totals.categories[category]?.media ?? 0),
+      0
+    );
+    if (
+      (number(sheet, 'B16') ?? 0) !== intermedia ||
+      (number(sheet, 'C16') ?? 0) !== media ||
+      (number(sheet, 'D16') ?? 0) !== totals.categorized
+    )
+      fail();
+    return { eligible: eligible ?? 0, categorized: categorized ?? 0 };
+  };
+  let dailyEligible = 0,
+    dailyCategorized = 0;
+  for (const date of dates) {
+    const sheet = workbook.getWorksheet(formatDateDDMMYYYY(date));
+    if (!sheet) return fail();
+    const totals = check(
+      sheet,
+      data.rows.filter(row => row.date === date),
+      19
+    );
+    dailyEligible += totals.eligible;
+    dailyCategorized += totals.categorized;
+  }
+  const summary = workbook.getWorksheet('Resumen CUDYR Mensual');
+  if (!summary) return fail();
+  const totals = check(
+    summary,
+    data.rows.filter(row => dates.includes(row.date)),
+    20
+  );
+  if (totals.eligible !== dailyEligible || totals.categorized !== dailyCategorized) fail();
+};
+
+/** Below the unchanged daily grid; strings stay literal, never executable Excel formulas. */
+export const addCudyrEssentialDetail = (sheet: Worksheet, rows: CudyrReportRow[]) => {
+  const headers = [
+    'Cama · Eloísa',
+    'Tipo de cama',
+    'Paciente',
+    'RUT o documento',
+    'Categoría',
+    'Ingreso hospitalario · Rapa Nui',
+    'Registro CUDYR · autor / fecha y hora',
+    'Estado CUDYR',
+    'Elegibilidad',
+    'Criterio / motivo de exclusión',
+  ];
+  const widths = [28, 22, 34, 20, 11, 25, 32, 25, 18, 46];
+  widths.forEach((width, index) => {
+    sheet.getColumn(index + 1).width = width;
+  });
+  sheet.mergeCells('A23:J23');
+  sheet.getCell('A23').value =
+    'Detalle del censo · excluidos y casos por revisar fuera del cumplimiento';
+  sheet.getCell('A23').font = { bold: true, size: 11 };
+  sheet.getRow(24).values = headers;
+  sheet.getRow(24).height = 32;
+  sheet.getRow(24).eachCell(cell => {
+    cell.font = { bold: true, color: { argb: 'FF000000' }, size: 11 };
+    cell.border = { bottom: { style: 'thin' } };
+    cell.alignment = { vertical: 'middle', wrapText: true };
+  });
+  rows
+    .filter(row => !row.resolvedSystemDeparture)
+    .forEach((row, index) => {
+      const detail = sheet.getRow(25 + index);
+      detail.values = [
+        row.bedName || row.bedId,
+        row.modality === 'hospitalizacion' && row.group !== 'sin_grupo'
+          ? row.group === 'intermedia'
+            ? 'Cama intermedia'
+            : 'Cama media'
+          : CUDYR_MODALITY_LABELS[row.modality],
+        row.patientName,
+        row.rut,
+        row.evaluation?.category || null,
+        row.hospitalAdmissionAt ? cudyrExcelMoment(row.hospitalAdmissionAt) : 'Por confirmar',
+        row.evaluation
+          ? [
+              row.evaluation.author.trim(),
+              row.evaluation.recordedAt && cudyrExcelMoment(row.evaluation.recordedAt),
+            ]
+              .filter(Boolean)
+              .join('\n') || 'No informado'
+          : null,
+        row.eligibility === 'no_elegible' && !row.evaluation
+          ? 'No aplica'
+          : cudyrControlStatus(row),
+        CUDYR_ELIGIBILITY_LABELS[row.eligibility],
+        cudyrExcelDateText(row.eligibilityReason),
+      ];
+      detail.eachCell(cell => {
+        cell.font = { size: 11, color: { argb: 'FF000000' } };
+        cell.alignment = { vertical: 'top', wrapText: true };
+        if (typeof cell.value === 'string') cell.numFmt = '@';
+      });
+      let lines = 1;
+      detail.eachCell((cell, column) => {
+        const text = String(cell.value ?? '');
+        const colWidth = widths[column - 1] ?? 12;
+        lines = Math.max(
+          lines,
+          text
+            .split('\n')
+            .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / (colWidth - 2))), 0)
+        );
+      });
+      detail.height = Math.max(36, lines * 15 + 8);
+    });
+  sheet.views = [{ state: 'frozen', xSplit: 3, ySplit: 0 }];
+  sheet.autoFilter = { from: 'A24', to: `J${Math.max(24, sheet.rowCount)}` };
+  sheet.pageSetup = {
+    paperSize: 9,
+    orientation: 'landscape',
+    fitToPage: false,
+    scale: 100,
+    fitToWidth: 0,
+    fitToHeight: 0,
+    printArea: `A1:J${sheet.rowCount}`,
+  };
+};
+
+export const selectCudyrSourceReports = (
+  data: CudyrReportDataset,
+  reports: ArchivedCudyrSupplement[]
+) => {
+  const used = new Set(
+    data.rows.flatMap(row => (row.monthlyEvidence ? [row.monthlyEvidence.reportId] : []))
+  );
+  if ([...used].some(id => !reports.some(report => report.id === id)))
+    throw new Error(
+      'Falta un informe original utilizado en este período. Actualice antes de descargar.'
+    );
+  const month = data.from.slice(0, 7);
+  const current = reports
+    .filter(report => report.month === month)
+    .sort((a, b) => b.importedAt.localeCompare(a.importedAt));
+  const selected = reports.filter(report => used.has(report.id));
+  if (!selected.some(report => report.month === month) && current[0]) selected.push(current[0]);
+  const unique = new Map<string, ArchivedCudyrSupplement & { equivalentReportIds: string[] }>();
+  for (const report of selected.sort(
+    (a, b) => a.month.localeCompare(b.month) || a.importedAt.localeCompare(b.importedAt)
+  )) {
+    const duplicate = unique.get(report.file.sha256);
+    if (duplicate) {
+      if (duplicate.month !== report.month)
+        throw new Error('El mes del informe de Eloísa no coincide entre copias del archivo.');
+      duplicate.equivalentReportIds.push(report.id);
+    } else {
+      unique.set(report.file.sha256, { ...report, equivalentReportIds: [report.id] });
+    }
+  }
+  return [...unique.values()];
+};
+
+const readSourceMatrix = (
+  buffer: ArrayBuffer,
+  signal: AbortSignal
+): Promise<CudyrSourceSheet['matrix']> =>
+  readInCudyrWorker(
+    { buffer, kind: 'workbook' },
+    signal,
+    'No se pudo leer el informe original.',
+    (data: { kind?: string; matrix?: CudyrSourceSheet['matrix']; error?: string }) => {
+      if (data.kind === 'workbook' && data.matrix) return data.matrix;
+      throw new Error(data.error || 'Informe original no válido.');
+    }
+  );
+
+export const loadCudyrSourceSheets = async (data: CudyrReportDataset, signal: AbortSignal) => {
+  const guard = guardAuthoringSession({ signal });
+  const { check } = guard;
+  check();
+  const reports = await loadCudyrSupplements(data.from, getNextDay(data.to), signal);
+  check();
+  const selected = selectCudyrSourceReports(data, reports);
+  const sources: CudyrSourceSheet[] = [];
+  for (const archive of selected) {
+    const file = await callCudyrFunction<ArchivedCudyrSupplement['file'] & { base64: string }>(
+      'readCudyrHistory',
+      { kind: 'monthly-supplement-file', id: archive.id },
+      guard
+    );
+    if (
+      file.sha256 !== archive.file.sha256 ||
+      typeof file.base64 !== 'string' ||
+      file.base64.length > 349528
+    )
+      throw new Error('No se pudo verificar el informe original.');
+    const buffer = Uint8Array.from(atob(file.base64), character => character.charCodeAt(0)).buffer;
+    sources.push({
+      month: archive.month,
+      reportId: archive.id,
+      equivalentReportIds: archive.equivalentReportIds,
+      file,
+      matrix: await readSourceMatrix(buffer, signal),
+    });
+  }
+  check();
+  return sources;
+};
 
 const note = (sheet: Worksheet, row: number, value: string, height = 30) => {
   sheet.mergeCells(`A${row}:D${row}`);
@@ -156,8 +413,11 @@ export const buildCudyrEssentialWorkbook = async (
   validateCudyrWorkbookTotals(workbook, data, dates);
   return { workbook, fileName };
 };
-export const downloadCudyrEssential = async (data: CudyrReportDataset) => {
-  const sources = await loadCudyrSourceSheets(data, new AbortController().signal);
+export const downloadCudyrEssential = async (
+  data: CudyrReportDataset,
+  loadSources: typeof loadCudyrSourceSheets = loadCudyrSourceSheets
+) => {
+  const sources = await loadSources(data, new AbortController().signal);
   const { workbook, fileName } = await buildCudyrEssentialWorkbook(data, sources);
   const buffer = await workbook.xlsx.writeBuffer();
   if (!validateExcelExport(buffer, fileName).valid) throw new Error('Excel no válido.');

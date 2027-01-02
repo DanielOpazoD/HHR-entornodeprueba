@@ -1,4 +1,4 @@
-import { cudyrEligibilityOrigin } from '@/features/cudyr/report/cudyrDailyControl';
+import { cudyrEligibilityOrigin } from '@/features/cudyr/services/cudyrReportPresentation';
 import { describe, expect, it } from 'vitest';
 import {
   applyCudyrVerifiedContexts,

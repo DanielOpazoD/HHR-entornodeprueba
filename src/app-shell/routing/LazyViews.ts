@@ -134,7 +134,7 @@ export const ReminderAdminView = lazyWithRetry(() =>
 );
 
 export const AdmissionAuditView = lazyWithRetry(() =>
-  import('@/features/admin/admission-audit').then(module => ({
+  import('@/features/admin/admission-audit/AdmissionAuditView').then(module => ({
     default: module.AdmissionAuditView,
   }))
 );

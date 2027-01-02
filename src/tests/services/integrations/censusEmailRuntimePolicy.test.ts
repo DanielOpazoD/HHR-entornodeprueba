@@ -3,7 +3,7 @@ import {
   getDevelopmentSendDisabledMessage,
   resolveCensusEmailRuntimePolicy,
   resolveDefaultCensusEmailEndpoint,
-} from '@/services/integrations/censusEmailService';
+} from '@/features/census/email/services/censusEmailService';
 
 vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
   defaultFirebaseConfigRuntimeAdapter: {

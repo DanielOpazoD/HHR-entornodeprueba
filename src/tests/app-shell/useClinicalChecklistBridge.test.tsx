@@ -7,7 +7,7 @@ import { useClinicalChecklistBridge } from '@/app-shell/runtime/useClinicalCheck
 const checklistMock = vi.hoisted(() => vi.fn());
 const currentUserMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@/services/clinical-checklists/checklistService', () => ({
+vi.mock('@/features/clinical-library/services/checklistService', () => ({
   clinicalChecklist: checklistMock,
 }));
 

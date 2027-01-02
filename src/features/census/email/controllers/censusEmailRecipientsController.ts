@@ -13,7 +13,7 @@ import {
 import {
   recipientLimitMessage,
   recipientListError,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 
 export type EmailRecipientsErrorCode =
   | 'TOO_MANY_RECIPIENTS'

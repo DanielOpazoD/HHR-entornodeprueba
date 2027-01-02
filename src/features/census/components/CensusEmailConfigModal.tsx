@@ -5,7 +5,7 @@ import { BaseModal, ModalFooter, ModalSection } from '@/components/shared/BaseMo
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { CensusEmailRecipientsSection } from '@/features/census/components/email-config/CensusEmailRecipientsSection';
 import { CensusEmailTestModeSection } from '@/features/census/components/email-config/CensusEmailTestModeSection';
-import { areGlobalEmailRecipientsEqual } from '@/services/email/emailRecipientListSupport';
+import { areGlobalEmailRecipientsEqual } from '@/features/census/email/services/emailRecipientListSupport';
 
 import type { CensusEmailRecipients, UseCensusEmailReturn } from '@/context/CensusContext';
 

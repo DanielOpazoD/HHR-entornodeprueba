@@ -9,7 +9,6 @@ import { confirmedReportInput } from './reportFixtures';
 import type { CudyrSourceSheet } from '@/features/cudyr/export/cudyrExportSupport';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
-vi.mock('@/features/cudyr/export/cudyrSourceLoader', () => ({ loadCudyrSourceSheets: mocks.load }));
 let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   downloadBlobSpy = vi
@@ -42,7 +41,7 @@ describe('optional source presentation during monthly Excel export', () => {
     const data = buildCudyrReport(confirmedReportInput());
     const { workbook } = await buildCudyrEssentialWorkbook(data, []);
     expect(workbook.worksheets[1].name).toBe('Eloísa · sin archivo');
-    await downloadCudyrEssential(data);
+    await downloadCudyrEssential(data, mocks.load);
     expect(mocks.load).toHaveBeenCalledOnce();
     expect(mocks.save).toHaveBeenCalledOnce();
   });
@@ -50,7 +49,7 @@ describe('optional source presentation during monthly Excel export', () => {
   it('does not offer a file when its attached source cannot be rendered', async () => {
     mocks.load.mockResolvedValue([{} as CudyrSourceSheet]);
     await expect(
-      downloadCudyrEssential(buildCudyrReport(confirmedReportInput()))
+      downloadCudyrEssential(buildCudyrReport(confirmedReportInput()), mocks.load)
     ).rejects.toMatchObject({
       cause: expect.objectContaining({ message: 'Source presentation unavailable' }),
     });
@@ -59,9 +58,9 @@ describe('optional source presentation during monthly Excel export', () => {
 
   it('does not offer a file when the archive lookup fails', async () => {
     mocks.load.mockRejectedValue(new Error('Archive unavailable'));
-    await expect(downloadCudyrEssential(buildCudyrReport(confirmedReportInput()))).rejects.toThrow(
-      'Archive unavailable'
-    );
+    await expect(
+      downloadCudyrEssential(buildCudyrReport(confirmedReportInput()), mocks.load)
+    ).rejects.toThrow('Archive unavailable');
     expect(mocks.save).not.toHaveBeenCalled();
   });
 });
