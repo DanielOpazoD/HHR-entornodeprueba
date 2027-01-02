@@ -44,6 +44,16 @@ export interface VitalsPrintInput {
   printedAt?: Date;
 }
 
+const identityLine = ({
+  patientName,
+  rut,
+  age,
+}: Pick<VitalsPrintInput, 'patientName' | 'rut' | 'age'>): string =>
+  [patientName.trim(), rut && `RUN ${rut}`, age && `Edad ${age}`]
+    .filter((value): value is string => Boolean(value))
+    .map(escapeHtml)
+    .join(' · ');
+
 /** Every control of the period with its average and range; altered values carry ▲ or ▼. */
 export const buildVitalsPrintHtml = ({
   patientName,
@@ -55,10 +65,7 @@ export const buildVitalsPrintHtml = ({
   printedAt = new Date(),
 }: VitalsPrintInput): string => {
   const columns = VITALS_HISTORY_COLUMNS.filter(({ key }) => rows.some(row => row.cells[key]));
-  const identity = [patientName.trim(), rut && `RUN ${rut}`, age && `Edad ${age}`]
-    .filter((value): value is string => Boolean(value))
-    .map(escapeHtml)
-    .join(' · ');
+  const identity = identityLine({ patientName, rut, age });
   const summary = columns
     .map(({ key }) => {
       const measure = VITAL_SIGNS.find(sign => sign.key === key)?.measure;
@@ -99,5 +106,43 @@ export const buildVitalsPrintHtml = ({
 <footer>Hospital Hanga Roa · Copia de lo registrado en Eloísa; no reemplaza la ficha clínica. Impreso ${formatClinicalDayMonthYearClock(printedAt)}.${
       colorsVisible ? ' ▲ sobre rango · ▼ bajo rango para la edad.' : ''
     }</footer>`,
+  });
+};
+
+interface FluidBalancePrintInput extends Pick<
+  VitalsPrintInput,
+  'patientName' | 'rut' | 'age' | 'period' | 'printedAt'
+> {
+  /** What the third column and the last total hold: a balance, or intakes minus diuresis. */
+  netLabel: string;
+  totals: ReadonlyArray<{ label: string; value: string }>;
+  rows: ReadonlyArray<{ name: string; values: readonly string[] }>;
+  groups: ReadonlyArray<{ title: string; items: readonly string[] }>;
+  notes: readonly string[];
+}
+
+/** The balance as the window shows it: totals, every stretch and the volume of each kind. */
+export const buildFluidBalancePrintHtml = ({
+  period,
+  netLabel,
+  totals,
+  rows,
+  groups,
+  notes,
+  printedAt = new Date(),
+  ...patient
+}: FluidBalancePrintInput): string => {
+  const cells = (values: readonly string[]) =>
+    values.map(value => `<td>${escapeHtml(value)}</td>`).join('');
+  return buildPrintableHtml({
+    title: 'Balance hídrico',
+    styles: `${STYLES.replace('letter landscape', 'letter portrait')} .kinds { margin-top: 6pt; }`,
+    body: `<header><h1>Balance hídrico</h1><p>${identityLine(patient)}</p><p>${escapeHtml(period)} · volúmenes en ml</p>
+<p><b>${totals.map(total => escapeHtml(`${total.label} ${total.value}`)).join(' · ')}</b></p></header>
+<table><thead><tr><th>Tramo</th><th>Ingresos</th><th>Egresos</th><th>${escapeHtml(netLabel)}</th><th>Acumulado</th></tr></thead>
+<tbody>${rows.map(row => `<tr><th>${escapeHtml(row.name)}</th>${cells(row.values)}</tr>`).join('')}</tbody></table>
+${groups.map(group => `<p class="kinds"><b>${escapeHtml(group.title)}:</b> ${escapeHtml(group.items.join(' · '))}</p>`).join('')}
+${notes.map(note => `<p class="kinds">${escapeHtml(note)}</p>`).join('')}
+<footer>Hospital Hanga Roa · Copia de lo registrado en Eloísa; no reemplaza la ficha clínica. Impreso ${formatClinicalDayMonthYearClock(printedAt)}. — sin registro.</footer>`,
   });
 };

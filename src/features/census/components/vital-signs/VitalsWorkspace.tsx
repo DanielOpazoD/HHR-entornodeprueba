@@ -15,13 +15,14 @@ import { VitalsChartsView, VitalsGlycemiaView, VitalsPressureView } from './Vita
 import type { StayVitalsState } from './useStayVitals';
 import { ChoiceButton, TextAction } from './vitalsUi';
 
-export type VitalsView = 'table' | 'charts' | 'pressure' | 'glycemia';
+export type VitalsView = 'table' | 'charts' | 'pressure' | 'glycemia' | 'balance';
 
 const VIEWS: ReadonlyArray<{ key: VitalsView; label: string }> = [
   { key: 'table', label: 'Tabla' },
   { key: 'charts', label: 'Gráficos' },
   { key: 'pressure', label: 'Presión' },
   { key: 'glycemia', label: 'Glicemia' },
+  { key: 'balance', label: 'Balance' },
 ];
 
 const counted = (count: number, one: string, many: string): string =>
@@ -46,6 +47,8 @@ interface VitalsWorkspaceProps {
     load: () => void;
     cancel: () => void;
   };
+  /** Content of «Balance»; the tab exists only when Eloísa can be asked for it. */
+  balance?: React.ReactNode;
 }
 
 export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
@@ -61,8 +64,10 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
   focus,
   colorsVisible,
   stay,
+  balance,
 }) => {
   const [latest] = rows;
+  const views = VIEWS.filter(item => item.key !== 'balance' || balance);
   const trend = {
     rows: inPeriod,
     span: resolveVitalsSpan(inPeriod, period, reference),
@@ -81,22 +86,22 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const index = VIEWS.findIndex(item => item.key === view);
-    const next = (index + step + VIEWS.length) % VIEWS.length;
-    onView(VIEWS[next]!.key);
+    const index = views.findIndex(item => item.key === view);
+    const next = (index + step + views.length) % views.length;
+    onView(views[next]!.key);
     event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
 
   return (
     <section>
-      <div className="mb-2 flex items-center justify-between gap-1 border-b border-slate-200 pb-1.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 pb-1.5">
         <div
           role="tablist"
           aria-label="Vista"
           className="-ml-1 flex min-w-0 gap-0.5 sm:ml-0"
           onKeyDown={moveTab}
         >
-          {VIEWS.map(item => (
+          {views.map(item => (
             <ChoiceButton
               key={item.key}
               role="tab"
@@ -131,7 +136,7 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
                 period
             )
           }
-          className="h-8 rounded-lg border border-slate-300 bg-white px-1 text-[12px] text-slate-700 sm:hidden [@media(pointer:coarse)]:h-11"
+          className="ml-auto h-8 rounded-lg border border-slate-300 bg-white px-1 text-[12px] text-slate-700 sm:hidden [@media(pointer:coarse)]:h-11"
         >
           {VITALS_PERIODS.map(option => (
             <option key={option.value} value={String(option.value)}>
@@ -160,7 +165,9 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
       )}
 
       <div role="tabpanel" aria-label={VIEWS.find(item => item.key === view)?.label}>
-        {inPeriod.length === 0 ? (
+        {view === 'balance' ? (
+          balance
+        ) : inPeriod.length === 0 ? (
           <p className="py-6 text-center text-[12px] text-slate-500">
             Sin controles en {VITALS_PERIODS.find(option => option.value === period)?.name}. El
             último es del {formatDateDDMMYYYY(latest?.recordedDate)} {latest?.time}.{' '}
@@ -176,26 +183,28 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
         )}
       </div>
 
-      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
-        <span>{provenance}</span>
-        {stay.available && stay.state.phase !== 'ready' && (
-          <span className="inline-flex items-center gap-2">
-            {stay.state.phase === 'loading' && <span role="status">Leyendo en Eloísa…</span>}
-            {stay.state.phase === 'error' && (
-              <span role="alert" className="text-amber-800">
-                {stay.state.message}
-              </span>
-            )}
-            <TextAction onClick={stay.state.phase === 'loading' ? stay.cancel : stay.load}>
-              {
-                { idle: 'Traer toda la estadía', loading: 'Cancelar', error: 'Reintentar' }[
-                  stay.state.phase
-                ]
-              }
-            </TextAction>
-          </span>
-        )}
-      </footer>
+      {view !== 'balance' && (
+        <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
+          <span>{provenance}</span>
+          {stay.available && stay.state.phase !== 'ready' && (
+            <span className="inline-flex items-center gap-2">
+              {stay.state.phase === 'loading' && <span role="status">Leyendo en Eloísa…</span>}
+              {stay.state.phase === 'error' && (
+                <span role="alert" className="text-amber-800">
+                  {stay.state.message}
+                </span>
+              )}
+              <TextAction onClick={stay.state.phase === 'loading' ? stay.cancel : stay.load}>
+                {
+                  { idle: 'Traer toda la estadía', loading: 'Cancelar', error: 'Reintentar' }[
+                    stay.state.phase
+                  ]
+                }
+              </TextAction>
+            </span>
+          )}
+        </footer>
+      )}
     </section>
   );
 };

@@ -203,36 +203,43 @@ describe('trends of the vital signs window', () => {
   });
 });
 
+/** Answers the page as the extension would; synthetic data only. */
+const answerAsExtension = (
+  history: Record<string, unknown>,
+  capabilities: string[] = ['fluid-balance-entries']
+) =>
+  vi.spyOn(window, 'postMessage').mockImplementation(((message: Record<string, unknown>) => {
+    const reply = (data: Record<string, unknown>) =>
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window,
+          data: { reqId: message.reqId, ...data },
+        })
+      );
+    if (message.type === 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST') {
+      const ready = { status: 'ready', message: '' };
+      reply({
+        type: 'HHR_RAYEN_EXTENSION_HEALTH_RESULT',
+        report: {
+          version: '1.0.0',
+          protocolVersion: 5,
+          capabilities,
+          checkedAt: '2026-03-10T00:00:00Z',
+          fichaMedico: ready,
+          gestionCamas: ready,
+        },
+      });
+    }
+    if (message.type === 'HHR_RAYEN_HISTORY_SCALES_REQUEST') {
+      reply({ type: 'HHR_RAYEN_HISTORY_SCALES_RESULT', events: [], ...history });
+    }
+    if (message.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST') {
+      reply({ type: 'HHR_RAYEN_FLUID_BALANCE_RESULT', censusDate: message.fecha, ...history });
+    }
+  }) as typeof window.postMessage);
 describe('whole stay read from Eloísa', () => {
   const STAY = { encounterId: '142040', admissionDate: '2026-02-01' };
-  /** Answers the page as the extension would; synthetic data only. */
-  const answerAsExtension = (history: Record<string, unknown>) =>
-    vi.spyOn(window, 'postMessage').mockImplementation(((message: Record<string, unknown>) => {
-      const reply = (data: Record<string, unknown>) =>
-        window.dispatchEvent(
-          new MessageEvent('message', {
-            origin: window.location.origin,
-            source: window,
-            data: { reqId: message.reqId, ...data },
-          })
-        );
-      if (message.type === 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST') {
-        const ready = { status: 'ready', message: '' };
-        reply({
-          type: 'HHR_RAYEN_EXTENSION_HEALTH_RESULT',
-          report: {
-            version: '1.0.0',
-            protocolVersion: 5,
-            checkedAt: '2026-03-10T00:00:00Z',
-            fichaMedico: ready,
-            gestionCamas: ready,
-          },
-        });
-      }
-      if (message.type === 'HHR_RAYEN_HISTORY_SCALES_REQUEST') {
-        reply({ type: 'HHR_RAYEN_HISTORY_SCALES_RESULT', events: [], ...history });
-      }
-    }) as typeof window.postMessage);
   const event = (id: string, at: string, value: string) => ({
     encounterEventId: id,
     publishDatetime: at,
@@ -296,5 +303,128 @@ describe('whole stay read from Eloísa', () => {
   it('offers nothing to fetch without an encounter and an admission day', () => {
     show(RECORDS, { encounterId: '142040', admissionDate: '' });
     expect(screen.queryByRole('button', { name: 'Traer toda la estadía' })).toBeNull();
+  });
+});
+
+describe('fluid balance read from Eloísa', () => {
+  const STAY = { encounterId: '142040', admissionDate: '2026-02-01' };
+  const fluid = (id: number, at: string, name: string, ml: number) => ({
+    id,
+    regDatetime: `${at}:00-05:00`,
+    hydBalName: name,
+    hydBalType: ml < 0 ? 'EG' : 'IN',
+    inputQuantity: ml < 0 ? null : ml,
+    outputQuantity: ml < 0 ? ml : null,
+  });
+  const ENTRIES = [
+    fluid(1, '2026-03-09T09:00', 'Suero', 1000),
+    fluid(2, '2026-03-10T09:00', 'Suero', 600),
+    fluid(3, '2026-03-10T14:00', 'Diuresis', -250),
+    fluid(4, '2026-03-10T21:00', 'Vómito', -100),
+  ];
+  const requests = (bridge: ReturnType<typeof answerAsExtension>) =>
+    bridge.mock.calls
+      .map(call => call[0] as unknown as Record<string, unknown>)
+      .filter(message => message.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST');
+  const total = (label: string) =>
+    within(screen.getByRole('tabpanel')).getAllByText(label)[0]!.parentElement?.textContent;
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads when the tab opens, once, and lets one change the window without asking again', async () => {
+    const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
+    show(RECORDS, STAY);
+    expect(requests(bridge)).toHaveLength(0);
+    openTab('Balance');
+    expect(await screen.findByText(/^4 registros en ml/)).toBeVisible();
+    expect(requests(bridge)).toEqual([
+      expect.objectContaining({ encId: '142040', fecha: '2026-03-10', lookbackDays: 8 }),
+    ]);
+    // The vital signs actions would copy and print something else.
+    expect(screen.queryByRole('button', { name: 'Imprimir' })).toBeNull();
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Período' })).getByRole('button', { name: '24 h' })
+    );
+    expect(screen.getByRole('row', { name: /^10-03 Día/ })).toHaveTextContent('600250+350+350');
+    expect(screen.getByRole('row', { name: /^10-03 Noche/ })).toHaveTextContent('—100−100+250');
+    press('10-03 Día');
+    expect(screen.getByText('Diuresis', { selector: 'li' })).toHaveTextContent(
+      '14:00 Diuresis −250'
+    );
+
+    press('Solo diuresis');
+    expect(total('Ingresos − diuresis')).toBe('Ingresos − diuresis+350ml');
+    press('1 h');
+    expect(screen.getAllByText('sin registros')).toHaveLength(22);
+    openTab('Tabla');
+    openTab('Balance');
+    expect(screen.getByText(/registros en ml/)).toBeVisible();
+    expect(requests(bridge)).toHaveLength(1);
+
+    // The whole stay does need older days.
+    press('Todo');
+    await waitFor(() => expect(requests(bridge)).toHaveLength(2));
+    expect(requests(bridge)[1]).toMatchObject({ lookbackDays: 31 });
+  });
+
+  it('says which entries it could not add and never shows one side as a balance', async () => {
+    answerAsExtension({
+      entries: [ENTRIES[1], { ...ENTRIES[2], outputQuantity: null }],
+      windowStartIsoDay: '2026-03-02',
+    });
+    show(RECORDS, STAY);
+    openTab('Balance');
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Un registro de Eloísa sin hora, tipo o volumen legible no está sumado.'
+    );
+    expect(total('Egresos')).not.toMatch(/\d/);
+    expect(screen.getAllByText('Balance', { selector: 'dt' })[0]!.parentElement).toHaveTextContent(
+      'Balance—ml'
+    );
+  });
+
+  it.each([
+    [
+      { error: 'No autorizado', errorCode: 'episode_not_authorized' },
+      undefined,
+      /Sincroniza el censo con Eloísa en esta pestaña/,
+    ],
+    [{ entries: [] }, [], /Actualiza la extensión de Eloísa/],
+    [{}, undefined, /no entregó un balance verificable/],
+  ])(
+    'explains a failed read and keeps the saved totals: %j',
+    async (answer, capabilities, text) => {
+      answerAsExtension(answer, capabilities);
+      show(RECORDS, {
+        ...STAY,
+        fluidBalance: {
+          censusDate: '2026-03-10',
+          day: { intakeMl: 900, urineOutputMl: 300, records: 2 },
+          night: { intakeMl: 0, urineOutputMl: 0, records: 0 },
+        },
+      });
+      press(/^Ingresos − diuresis \+600 ml/);
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+      expect(screen.getByText('900 ml')).toBeVisible();
+    }
+  );
+
+  it('cancels and reads again only when asked', async () => {
+    const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
+    const answer = bridge.getMockImplementation()!;
+    bridge.mockImplementation(() => undefined);
+    show(RECORDS, STAY);
+    openTab('Balance');
+    await act(async () => press('Cancelar'));
+    expect(screen.getByText('Lectura cancelada.')).toBeVisible();
+    bridge.mockImplementation(answer);
+    press('Leer');
+    expect(await screen.findByText(/^4 registros en ml/)).toBeVisible();
+  });
+
+  it('has no tab without an Eloísa encounter', () => {
+    show();
+    expect(screen.queryByRole('tab', { name: 'Balance' })).toBeNull();
   });
 });

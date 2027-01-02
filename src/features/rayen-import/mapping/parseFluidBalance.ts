@@ -1,4 +1,8 @@
-import type { FluidBalancePeriod, PatientFluidBalance } from '@/types/domain/patient';
+import type {
+  FluidBalancePeriod,
+  FluidBalanceRecord,
+  PatientFluidBalance,
+} from '@/types/domain/patient';
 import { addCalendarDays, calendarDayAtUtcNoon } from '@/utils/clinicalDateUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { removeAccents } from '@/utils/stringUtils';
@@ -27,6 +31,28 @@ const normalizedName = (value: unknown): string =>
     .trim()
     .toLowerCase();
 
+/** The hospital moment of an entry; one without a time zone could belong to either shift. */
+const moment = (entry: Record<string, unknown>) => {
+  const stamp = typeof entry.regDatetime === 'string' ? entry.regDatetime : '';
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp)) return invalid();
+  const date = new Date(stamp);
+  if (!Number.isFinite(date.getTime())) return invalid();
+  return { stamp, ...calendarStampInClinicalTimeZone(date) };
+};
+const volume = (entry: Record<string, unknown>, type: 'IN' | 'EG'): number => {
+  const value = type === 'IN' ? quantity(entry.inputQuantity) : quantity(entry.outputQuantity);
+  if (type === 'IN' && value < 0) return invalid();
+  // Eloísa's own editor reverses outputQuantity's sign; display the measured volume.
+  return type === 'IN' ? value : Math.abs(value);
+};
+const isRemoved = (entry: Record<string, unknown>): boolean =>
+  entry.archived === true || entry.deleted === true || Boolean(entry.deletedDateTime);
+const identityOf = (entry: Record<string, unknown>): string => {
+  const identity = entry.id ?? entry.guid;
+  if (typeof identity !== 'string' && typeof identity !== 'number') return invalid();
+  return String(identity);
+};
+
 /** Whole successful snapshot replaces totals, so corrections/deletions do not accumulate. */
 export const parseFluidBalance = (entries: unknown[], censusDate: string): PatientFluidBalance => {
   // As lenient as before: an impossible day such as 2026-02-30 is not rejected here.
@@ -41,17 +67,13 @@ export const parseFluidBalance = (entries: unknown[], censusDate: string): Patie
   for (const raw of entries) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return invalid();
     const entry = raw as Record<string, unknown>;
-    if (entry.archived === true || entry.deleted === true || entry.deletedDateTime) continue;
+    if (isRemoved(entry)) continue;
     const type = entry.hydBalType;
     if (type !== 'IN' && type !== 'EG') return invalid();
     if (type === 'EG' && normalizedName(entry.hydBalName) !== 'diuresis') continue;
     // The empty inspected episode could not establish a timezone for naive regDatetime.
     // Reject ambiguous timestamps instead of silently assigning volumes to the wrong shift.
-    const stamp = typeof entry.regDatetime === 'string' ? entry.regDatetime : '';
-    if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp)) return invalid();
-    const date = new Date(stamp);
-    if (!Number.isFinite(date.getTime())) return invalid();
-    const { iso, hhmm } = calendarStampInClinicalTimeZone(date);
+    const { stamp, iso, hhmm } = moment(entry);
     const shift =
       iso === censusDate && hhmm >= FLUID_BALANCE_DAY_START
         ? hhmm < FLUID_BALANCE_NIGHT_START
@@ -61,13 +83,8 @@ export const parseFluidBalance = (entries: unknown[], censusDate: string): Patie
           ? 'night'
           : undefined;
     if (!shift) continue;
-    const value = type === 'IN' ? quantity(entry.inputQuantity) : quantity(entry.outputQuantity);
-    if (type === 'IN' && value < 0) return invalid();
-    // Eloísa's own editor reverses outputQuantity's sign; display the measured volume.
-    const amount = type === 'IN' ? value : Math.abs(value);
-    const identity = entry.id ?? entry.guid;
-    if (typeof identity !== 'string' && typeof identity !== 'number') return invalid();
-    const key = String(identity);
+    const amount = volume(entry, type);
+    const key = identityOf(entry);
     const content = JSON.stringify([stamp, type, normalizedName(entry.hydBalName), amount]);
     if (seen.has(key)) {
       if (seen.get(key) !== content) return invalid();
@@ -82,4 +99,43 @@ export const parseFluidBalance = (entries: unknown[], censusDate: string): Patie
     period.urineOutputMl = Math.round(period.urineOutputMl * 100) / 100;
   }
   return balance;
+};
+
+/**
+ * Every intake and output with its own hour and kind, oldest first. `unread` counts the active
+ * entries without a readable hour, kind or volume: they are left out of the sums, so the window
+ * has to say so.
+ */
+export const listFluidBalance = (
+  entries: unknown[]
+): { records: FluidBalanceRecord[]; unread: number } => {
+  const found = new Map<string, FluidBalanceRecord>();
+  let unread = 0;
+  for (const raw of entries) {
+    const entry = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    if (isRemoved(entry)) continue;
+    let record: FluidBalanceRecord;
+    try {
+      const type =
+        entry.hydBalType === 'IN' || entry.hydBalType === 'EG' ? entry.hydBalType : invalid();
+      const { iso, hhmm } = moment(entry);
+      const name = String(entry.hydBalName ?? '').trim();
+      record = {
+        key: identityOf(entry),
+        at: Date.parse(`${iso}T${hhmm}:00Z`),
+        kind: type === 'IN' ? 'in' : 'out',
+        name: name || (type === 'IN' ? 'Ingreso sin tipo' : 'Egreso sin tipo'),
+        isUrine: type === 'EG' && normalizedName(name) === 'diuresis',
+        ml: volume(entry, type),
+      };
+    } catch {
+      unread += 1;
+      continue;
+    }
+    const previous = found.get(record.key);
+    // Two versions of one entry: nobody can tell which one is right.
+    if (previous && JSON.stringify(previous) !== JSON.stringify(record)) return invalid();
+    found.set(record.key, record);
+  }
+  return { records: [...found.values()].sort((left, right) => left.at - right.at), unread };
 };

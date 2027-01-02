@@ -49,6 +49,8 @@ interface VitalsSummaryStripProps {
   fluidBalance?: PatientFluidBalance;
   colorsVisible: boolean;
   onOpenSign?: (sign: VitalSignKey) => void;
+  /** Opens the balance by hours; without it the day's totals unfold here. */
+  onOpenBalance?: () => void;
 }
 
 export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
@@ -57,6 +59,7 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
   fluidBalance,
   colorsVisible,
   onOpenSign,
+  onOpenBalance,
 }) => {
   const [showBalance, setShowBalance] = useState(false);
   const [latest] = rows;
@@ -83,9 +86,9 @@ export const VitalsSummaryStrip: React.FC<VitalsSummaryStripProps> = ({
         {balance && (
           <TextAction
             className="tabular-nums sm:ml-auto"
-            aria-expanded={showBalance}
+            aria-expanded={onOpenBalance ? undefined : showBalance}
             title="Ingresos menos diuresis. No incluye otros egresos."
-            onClick={() => setShowBalance(value => !value)}
+            onClick={onOpenBalance ?? (() => setShowBalance(value => !value))}
           >
             Ingresos − diuresis {net > 0 && '+'}
             {millilitres(net)} ml

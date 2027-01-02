@@ -1,7 +1,10 @@
 import { formatWhen } from '@/features/census/components/patient-row/ClinicalPanelSections';
 import type { RayenClinicalPanelEvent } from '@/features/rayen-import/bridge/clinicalPanelBridge';
 import { parseClinicalPanel } from '@/features/rayen-import/mapping/parseClinicalPanel';
-import { parseFluidBalance } from '@/features/rayen-import/mapping/parseFluidBalance';
+import {
+  listFluidBalance,
+  parseFluidBalance,
+} from '@/features/rayen-import/mapping/parseFluidBalance';
 import { afterEach, describe, expect, it } from 'vitest';
 
 describe('parseClinicalPanelEvolutions', () => {
@@ -485,6 +488,42 @@ describe('parseFluidBalance', () => {
           ],
           DAY
         )
+      ).toThrow();
+    });
+    it('lists every output with its hour and kind, and counts what it cannot add up', () => {
+      const output = (id: number, name: string, extra: Record<string, unknown> = {}) =>
+        entry(id, `${DAY}T10:30:00-05:00`, {
+          hydBalType: 'EG',
+          hydBalName: name,
+          inputQuantity: null,
+          outputQuantity: -80,
+          ...extra,
+        });
+      const { records, unread } = listFluidBalance([
+        output(2, 'Deposiciones'),
+        output(2, 'Deposiciones'),
+        output(3, ' Diurésis '),
+        entry(1, `${DAY}T13:15:00Z`, { inputQuantity: '125,5' }),
+        output(4, 'Vómito', { outputQuantity: null }),
+        output(5, 'Vómito', { regDatetime: '2026-11-04T10:00:00' }),
+        output(6, 'Vómito', { deleted: true, outputQuantity: null }),
+      ]);
+      expect(unread).toBe(2);
+      expect(
+        records.map(({ at, kind, name, isUrine, ml }) => [
+          new Date(at).toISOString().slice(11, 16),
+          kind,
+          name,
+          isUrine,
+          ml,
+        ])
+      ).toEqual([
+        ['08:15', 'in', 'Oral', false, 125.5],
+        ['10:30', 'out', 'Deposiciones', false, 80],
+        ['10:30', 'out', 'Diurésis', true, 80],
+      ]);
+      expect(() =>
+        listFluidBalance([output(7, 'Vómito'), output(7, 'Vómito', { outputQuantity: -90 })])
       ).toThrow();
     });
     it('distinguishes a verified empty period from zero volume explicitly recorded', () => {
