@@ -12,7 +12,7 @@ test('exact IP matches, including canonical IPv6 and IPv4-mapped addresses', () 
   }
 });
 
-test('bad or missing settings fail closed', () => {
+test('invalid modes and incomplete active settings fail closed', () => {
   for (const local of [
     '10.1.1.2',
     '127.0.0.1',
@@ -27,7 +27,30 @@ test('bad or missing settings fail closed', () => {
   for (const list of [undefined, '', '192.0.2.10,', '192.0.2.10,0.0.0.0/0', '*']) {
     assert.equal(networkDecision('192.0.2.10', 'enforce', list), 'invalid');
   }
-  assert.equal(networkDecision('192.0.2.10', undefined, '192.0.2.10'), 'invalid');
+  for (const mode of ['', 'OFF', 'invalid']) {
+    assert.equal(networkDecision('192.0.2.10', mode, '192.0.2.10'), 'invalid');
+  }
+});
+
+test('an unconfigured installation behaves like OFF without accessing the IP inventory', async t => {
+  t.after(() => delete globalThis.Netlify);
+  for (const mode of [undefined, 'off']) {
+    globalThis.Netlify = {
+      env: {
+        get(key) {
+          assert.equal(key, 'HHR_NETWORK_MODE');
+          return mode;
+        },
+      },
+    };
+    assert.equal(networkDecision(undefined, mode, undefined), 'off');
+    for (const path of ['/', '/assets/app.js', '/.netlify/functions/firebase-config']) {
+      const response = await access(new Request('https://example.test' + path), {
+        next: () => new Response('app'),
+      });
+      assert.equal(await response.text(), 'app');
+    }
+  }
 });
 
 test('forwarding headers cannot override the connection for any route', async t => {

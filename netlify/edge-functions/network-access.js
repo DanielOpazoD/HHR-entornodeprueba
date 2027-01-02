@@ -38,7 +38,7 @@ export function normalizeAddress(value) {
   }
 }
 
-export function networkDecision(ip, mode, configured) {
+export function networkDecision(ip, mode = 'off', configured) {
   if (mode === 'off') return 'off';
   if (!['audit', 'enforce'].includes(mode) || typeof configured !== 'string' || !configured)
     return 'invalid';
@@ -49,7 +49,8 @@ export function networkDecision(ip, mode, configured) {
 }
 
 export default async function networkAccess(_request, context) {
-  const mode = Netlify.env.get('HHR_NETWORK_MODE');
+  const mode = Netlify.env.get('HHR_NETWORK_MODE') ?? 'off';
+  if (mode === 'off') return context.next();
   const decision = networkDecision(context.ip, mode, Netlify.env.get('HHR_ALLOWED_IPS'));
   if (mode === 'audit' && decision !== 'invalid') {
     console.info('HHR network audit', decision);
