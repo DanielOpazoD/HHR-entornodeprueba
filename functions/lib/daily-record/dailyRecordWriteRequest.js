@@ -197,6 +197,30 @@ const parsePayload = data => {
 };
 
 /**
+ * @param {unknown} value
+ * @returns {JsonRecord | undefined}
+ */
+const parseBaseValues = value => {
+  if (value === undefined || value === null) return undefined;
+  if (!isPlainObject(value)) {
+    throw new HttpsError('invalid-argument', 'Daily record patch baseValues must be an object.');
+  }
+  for (const key of Object.keys(value)) {
+    const parts = String(key)
+      .split('.')
+      .map(part => part.trim())
+      .filter(Boolean);
+    if (parts.length === 0 || parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part))) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch baseValues path is not allowed: ${String(key).slice(0, 120)}`
+      );
+    }
+  }
+  return value;
+};
+
+/**
  * @param {unknown} data
  * @returns {{
  *   date: string,
@@ -207,6 +231,8 @@ const parsePayload = data => {
  *   syncContract: SyncContractInput | undefined,
  *   specialtyIntent: import('../specialty/specialtyDecisionContract').ParsedSpecialtyIntent | null,
  *   intentionalBedClear: ParsedIntentionalBedClear | null,
+ *   baseValues: JsonRecord | undefined,
+ *   exactCas: boolean,
  *   historyPolicy: 'skip' | 'snapshot',
  *   responseMode: 'full' | 'delta',
  *   expectedLastUpdated: string | undefined,
@@ -240,6 +266,8 @@ const parsePatchPayload = data => {
     syncContract,
     specialtyIntent: parseSpecialtyIntent(input.specialtyIntent),
     intentionalBedClear: parseIntentionalBedClear(input.intentionalBedClear),
+    baseValues: parseBaseValues(input.baseValues),
+    exactCas: input.exactCas === true,
     historyPolicy: input.historyPolicy === 'skip' ? 'skip' : 'snapshot',
     responseMode: input.responseMode === 'delta' ? 'delta' : 'full',
     expectedLastUpdated:

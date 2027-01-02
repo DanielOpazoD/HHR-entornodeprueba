@@ -4,14 +4,23 @@ const {
   resolveCurrentRevision,
   resolveMonotonicTimestamp,
   toIsoTimestamp,
+  toMillis,
   assertExpectedRevision,
   assertExpectedVersion,
   assertVerifiableWriteBase,
   assertExactExpectedVersion,
 } = require('./dailyRecordWriteVersionGuards');
 const { getHospitalRef } = require('../runtime/runtimeConfig');
-const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
-const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
+const {
+  createClinicalDerivedStore,
+  isClinicalDerivedSplitDay,
+  remoteHoldersByEpisode,
+} = require('./clinicalDerivedStore');
+const { withMovedFieldsOf } = require('./clinicalDerivedHolders');
+const {
+  collectClinicalEpisodeCoverage,
+  isClinicalDerivedDocId,
+} = require('../generated/sharedDailyRecordContracts.cjs');
 const { protectSpecialtyDecisions, getPatient } = require('../specialty/specialtyDecisionContract');
 const {
   applyPendingSpecialtyRules,
@@ -28,8 +37,13 @@ const {
   RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
   isRayenClinicalWriteFenceActive,
   preserveRayenClinicalFields,
+  verifiedAdoptedManualEpisodeId,
 } = require('./dailyRecordClinicalFieldPreservation');
-const { normalizeShortString, parsePatchPayload } = require('./dailyRecordWriteRequest');
+const {
+  isPlainObject,
+  normalizeShortString,
+  parsePatchPayload,
+} = require('./dailyRecordWriteRequest');
 const {
   assertAuthorizedDailyRecordWriter,
   assertClinicalAuthority,
@@ -42,6 +56,16 @@ const {
   rayenCheckpointPatch,
   specialtyEpisodeEnabled,
 } = require('./dailyRecordWritePolicy');
+const {
+  findActiveMovementLineageConflicts,
+  hasSameValuesAtPaths,
+  isBedTreePath,
+  isMovementReclassificationPatch,
+  isMovementRootPath,
+  isPlainDayFieldPatch,
+  isStaffingPatchPath,
+  resolvePlainDayFieldPatch,
+} = require('./dailyRecordPlainFieldMerge');
 const { assertIntentionalBedClearRequest } = require('./dailyRecordIntentionalBedClear');
 const {
   applyPatchToRecord,
@@ -191,6 +215,114 @@ const needsSpecialtyPolicyCatalog = (remoteData, patchedRecord, eligibleBedIds) 
 };
 
 /**
+ * True when a patch is a Rayen `applied` census checkpoint (new run or malformed stamp) that
+ * must stay bound to the strict 2-key checkpoint contract. Terminal audit updates (`complete`,
+ * `partial`, `failed`) or repairs of the same already-applied run flow through `dayField`.
+ *
+ * @param {JsonRecord} patch
+ * @param {DailyRecordDoc} remoteData
+ * @returns {boolean}
+ */
+const isAppliedRayenCheckpoint = (patch, remoteData) => {
+  if (!Object.hasOwn(patch, 'rayenSync')) return false;
+  const stamp = patch.rayenSync;
+  if (!isPlainObject(stamp)) return true;
+  if (stamp.status !== 'applied') return false;
+  const remoteRunId =
+    isPlainObject(remoteData?.rayenSync) && typeof remoteData.rayenSync.runId === 'string'
+      ? remoteData.rayenSync.runId
+      : null;
+  return !remoteRunId || stamp.runId !== remoteRunId;
+};
+
+/**
+ * @param {SyncContractInput | undefined} syncContract
+ * @returns {number | undefined}
+ */
+const readPatchBaseRevision = syncContract => {
+  const value = syncContract?.baseRevision;
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^\d+$/.test(value.trim()))) {
+    return undefined;
+  }
+  const revision = Number(value);
+  return Number.isSafeInteger(revision) && revision >= 0 ? revision : undefined;
+};
+
+/**
+ * @param {{
+ *   remoteData: DailyRecordDoc,
+ *   syncContract: SyncContractInput | undefined,
+ *   expectedLastUpdated: string | undefined,
+ * }} params
+ * @returns {boolean}
+ */
+const isPatchBaseCurrent = ({ remoteData, syncContract, expectedLastUpdated }) => {
+  const baseRevision = readPatchBaseRevision(syncContract);
+  const remoteRevision = resolveCurrentRevision(remoteData);
+  if (baseRevision !== undefined && baseRevision !== remoteRevision) {
+    return false;
+  }
+  if (expectedLastUpdated !== undefined) {
+    const remoteIso = toIsoTimestamp(remoteData.lastUpdated);
+    const expectedIso = toIsoTimestamp(expectedLastUpdated);
+    if (!remoteIso || !expectedIso) return false;
+    if (baseRevision === undefined) {
+      return remoteIso === expectedIso;
+    }
+    if (toMillis(remoteData.lastUpdated) > toMillis(expectedLastUpdated)) {
+      return false;
+    }
+  }
+  return baseRevision !== undefined || expectedLastUpdated !== undefined;
+};
+
+/**
+ * On a clinicalDerived split day, a whole-bed replacement (e.g. atomic discharge, mother-only
+ * discharge promoting a newborn from `clinicalCrib`, or movement undo) preserves trusted moved
+ * fields (`vitalSignsHistory`, `clinicalSyncCheckpoint`) by episode across beds, cribs, and
+ * movement restores (matching `settleClinicalDerivedFullSave`), while stripping untrusted inline
+ * client values.
+ *
+ * @param {DailyRecordDoc} remoteData
+ * @param {DailyRecordDoc} patchedRecord
+ * @param {JsonRecord} authorizedPatch
+ * @returns {DailyRecordDoc}
+ */
+const stripReembeddedSplitFieldsOnReplacedBeds = (remoteData, patchedRecord, authorizedPatch) => {
+  if (!isClinicalDerivedSplitDay(remoteData) || !isPlainObject(patchedRecord.beds)) {
+    return patchedRecord;
+  }
+  const replacedBedIds = Object.keys(authorizedPatch)
+    .filter(path => /^beds\.[^.]+$/.test(path))
+    .map(path => path.slice('beds.'.length));
+  if (replacedBedIds.length === 0) return patchedRecord;
+  /** @type {Record<string, DailyRecordPatientDoc | undefined>} */
+  const nextBeds = { ...patchedRecord.beds };
+  const remoteHolders = remoteHoldersByEpisode(remoteData, patchedRecord);
+  /** @param {JsonRecord} holder @returns {JsonRecord} */
+  const settleHolder = holder => {
+    const id = String(holder.clinicalEpisodeId ?? '').trim();
+    if (!isClinicalDerivedDocId(id)) return holder;
+    const adoptedId = verifiedAdoptedManualEpisodeId(holder);
+    const adoptedRemote = adoptedId ? remoteHolders.get(adoptedId) : undefined;
+    const remoteMatch =
+      remoteHolders.get(id) ??
+      (adoptedRemote && !String(adoptedRemote.rut ?? '').trim() ? adoptedRemote : undefined);
+    return withMovedFieldsOf(holder, remoteMatch);
+  };
+  for (const bedId of replacedBedIds) {
+    const incomingBed = nextBeds[bedId];
+    if (!isPlainObject(incomingBed)) continue;
+    const settledBed = settleHolder(incomingBed);
+    if (isPlainObject(settledBed.clinicalCrib)) {
+      settledBed.clinicalCrib = settleHolder(settledBed.clinicalCrib);
+    }
+    nextBeds[bedId] = /** @type {DailyRecordPatientDoc} */ (settledBed);
+  }
+  return { ...patchedRecord, beds: nextBeds };
+};
+
+/**
  * @param {{
  *   firestore: FirestoreLike,
  *   Timestamp: FirestoreTimestampStaticLike,
@@ -235,11 +367,6 @@ const createPatchHandler =
         parsed.intentionalBedClear
       );
     const specialtyIntent = /** @type {ParsedSpecialtyIntent | null} */ (parsed.specialtyIntent);
-    const checkpoint =
-      !assertPatchBase &&
-      !intentionalBedClear &&
-      !specialtyIntent &&
-      Object.hasOwn(patch, 'rayenSync');
     const db = firestore;
     const hospitalRef = getHospitalRef(db);
     const docRef = hospitalRef.collection('dailyRecords').doc(date);
@@ -306,6 +433,27 @@ const createPatchHandler =
           return;
         }
 
+        const checkpoint =
+          !assertPatchBase &&
+          !intentionalBedClear &&
+          !specialtyIntent &&
+          isAppliedRayenCheckpoint(patch, remoteData);
+        const patchKeys = Object.keys(patch);
+        const hasStaffingPath = patchKeys.some(isStaffingPatchPath);
+        const isReclassification = isMovementReclassificationPatch(patch);
+        const allowPlainFieldMerge =
+          !checkpoint &&
+          !intentionalBedClear &&
+          !specialtyIntent &&
+          !parsed.exactCas &&
+          isPlainDayFieldPatch(patch);
+        const requiresExactVersion =
+          Boolean(intentionalBedClear) ||
+          checkpoint ||
+          parsed.exactCas ||
+          hasStaffingPath ||
+          isReclassification;
+
         if (
           checkpoint &&
           !(
@@ -318,115 +466,203 @@ const createPatchHandler =
             'A Rayen checkpoint requires a base revision.'
           );
         }
-        if (!dryRun || checkpoint)
-          assertVerifiableWriteBase({
-            snapshot,
-            syncContract,
-            expectedLastUpdated,
-            requireExactExpectedVersion: checkpoint,
-          });
-        if (intentionalBedClear) assertExactExpectedVersion({ snapshot, expectedLastUpdated });
-        else assertExpectedVersion({ snapshot, expectedLastUpdated });
-        assertExpectedRevision({ snapshot, syncContract });
-        const auditBedIds = collectPatchSpecialtyAuditBedIds(remoteData, patch, specialtyIntent);
-        await assertTrustedSpecialtyAssignments({
-          transaction,
-          hospitalRef,
-          records: [remoteData],
-          bedIds: auditBedIds,
-        });
-        if (specialtyIntent && specialtyEnabled && !specialtyPolicySnapshot?.exists) {
-          throw new HttpsError(
-            'failed-precondition',
-            'Specialty policy must be published before clinical decisions.'
-          );
-        }
-        /** @type {JsonRecord | null} */
-        let aiDecision = null;
-        if (specialtyIntent?.kind === 'accept_ai') {
-          const request = aiRequestSnapshot?.exists ? aiRequestSnapshot.data() : null;
-          const policy = specialtyPolicySnapshot?.exists ? specialtyPolicySnapshot.data() : null;
-          const patient = getPatient(remoteData, specialtyIntent.bedId, specialtyIntent.target);
-          /** @type {string | null | undefined} */
-          let digest = null;
-          try {
-            digest = buildJevEvidence({
-              date,
-              bedId: specialtyIntent.bedId,
-              target: specialtyIntent.target,
-              patient,
-              policy,
-            })?.digest;
-          } catch {
-            /* Invalid catalog or evidence fails closed. */
-          }
-          const expiresAt = String(request?.expiresAt);
-          const requestResult =
-            request?.result && typeof request.result === 'object'
-              ? /** @type {JsonRecord} */ (request.result)
-              : null;
-          if (
-            !specialtyEnabled ||
-            process.env.HHR_JEV_CLINICAL_APPROVED !== 'enabled' ||
-            !isCurrentRapaNuiDay(date) ||
-            policy?.aiMode !== 'consultative' ||
-            !request ||
-            !requestResult ||
-            request.status !== 'complete' ||
-            request.requesterUid !== context.auth?.uid ||
-            request.date !== date ||
-            request.bedId !== specialtyIntent.bedId ||
-            request.target !== specialtyIntent.target ||
-            request.episodeId !== specialtyIntent.episodeId ||
-            request.policyRevision !== policy.revision ||
-            request.digest !== digest ||
-            !digest ||
-            !Number.isFinite(Date.parse(expiresAt)) ||
-            Date.parse(expiresAt) <= Date.now() ||
-            requestResult.specialty !== specialtyIntent.value ||
-            requestResult.choice === 'review_required'
-          ) {
-            throw new HttpsError('aborted', 'Jev suggestion is stale or unavailable.');
-          }
-          aiDecision = {
-            requestId: specialtyIntent.requestId,
-            model: requestResult.model,
-            promptVersion: requestResult.promptVersion,
-          };
-        }
-        const canonicalIntentionalBedClearPatch = assertIntentionalBedClearRequest({
-          patch,
-          role,
-          expectedLastUpdated,
-          intentionalBedClear,
-          remoteData,
-        });
-        const authorizedPatch = checkpoint
-          ? rayenCheckpointPatch({ date, snapshot, role, patch })
-          : canonicalIntentionalBedClearPatch || patch;
-        if (!checkpoint) {
-          const inspection = inspectAuthorizedPatch({
+
+        /** @type {JsonRecord} */
+        let authorizedPatch = patch;
+        let hasBedOrOverridePath = false;
+        let aiDecision = /** @type {JsonRecord | null} */ (null);
+
+        if (allowPlainFieldMerge) {
+          // Validate role, field shapes, and nurse editing window before inspecting/merging values.
+          inspectAuthorizedPatch({
             remoteData,
-            patch: authorizedPatch,
+            patch,
             role,
             intentionalBedClear,
+            date,
           });
-          if (inspection.requiresStructuralAuthority)
-            assertStructuralPatchPolicy({ policySnapshot });
+          assertNursePatchWindow({ date, role });
+
+          if (!dryRun) {
+            const hasBaseRevision = readPatchBaseRevision(syncContract) !== undefined;
+            const hasBaseTimestamp = Boolean(toIsoTimestamp(expectedLastUpdated));
+            if (!hasBaseRevision && !hasBaseTimestamp) {
+              assertVerifiableWriteBase({
+                snapshot,
+                syncContract,
+                expectedLastUpdated,
+              });
+            }
+          }
+
+          if (!dryRun && remoteData.lastUpdated && hasSameValuesAtPaths(remoteData, patch)) {
+            authority = idempotentAuthority;
+            coverage = collectClinicalEpisodeCoverage(remoteData);
+            revision = resolveCurrentRevision(remoteData);
+            recordState = buildAuthorityRecordState({
+              record: remoteData,
+              lastUpdated: remoteData.lastUpdated,
+              meta: remoteData.meta,
+            });
+            return;
+          }
+
+          const baseCurrent = isPatchBaseCurrent({
+            remoteData,
+            syncContract,
+            expectedLastUpdated,
+          });
+          if (!baseCurrent) {
+            if (parsed.baseValues) {
+              const merged = resolvePlainDayFieldPatch({
+                remoteData,
+                patch,
+                baseValues: parsed.baseValues,
+              });
+              if (merged.kind === 'conflict') {
+                throw new HttpsError(
+                  'aborted',
+                  `${merged.reason}: Daily record field "${merged.path}" changed elsewhere.`
+                );
+              }
+              authorizedPatch = merged.resolvedPatch;
+            } else {
+              assertExpectedRevision({ snapshot, syncContract });
+              if (!dryRun) {
+                assertVerifiableWriteBase({
+                  snapshot,
+                  syncContract,
+                  expectedLastUpdated,
+                });
+              }
+              assertExpectedVersion({ snapshot, expectedLastUpdated });
+            }
+          }
+        } else {
+          if (!dryRun || checkpoint)
+            assertVerifiableWriteBase({
+              snapshot,
+              syncContract,
+              expectedLastUpdated,
+              requireExactExpectedVersion:
+                checkpoint || (requiresExactVersion && Boolean(expectedLastUpdated)),
+            });
+          if (intentionalBedClear || (requiresExactVersion && expectedLastUpdated)) {
+            assertExactExpectedVersion({ snapshot, expectedLastUpdated });
+          } else {
+            assertExpectedVersion({ snapshot, expectedLastUpdated });
+          }
+          assertExpectedRevision({ snapshot, syncContract });
+
+          const auditBedIds = collectPatchSpecialtyAuditBedIds(remoteData, patch, specialtyIntent);
+          if (auditBedIds === undefined || auditBedIds.size > 0) {
+            await assertTrustedSpecialtyAssignments({
+              transaction,
+              hospitalRef,
+              records: [remoteData],
+              bedIds: auditBedIds,
+            });
+          }
+          if (specialtyIntent && specialtyEnabled && !specialtyPolicySnapshot?.exists) {
+            throw new HttpsError(
+              'failed-precondition',
+              'Specialty policy must be published before clinical decisions.'
+            );
+          }
+          if (specialtyIntent?.kind === 'accept_ai') {
+            const request = aiRequestSnapshot?.exists ? aiRequestSnapshot.data() : null;
+            const policy = specialtyPolicySnapshot?.exists ? specialtyPolicySnapshot.data() : null;
+            const patient = getPatient(remoteData, specialtyIntent.bedId, specialtyIntent.target);
+            /** @type {string | null | undefined} */
+            let digest = null;
+            try {
+              digest = buildJevEvidence({
+                date,
+                bedId: specialtyIntent.bedId,
+                target: specialtyIntent.target,
+                patient,
+                policy,
+              })?.digest;
+            } catch {
+              /* Invalid catalog or evidence fails closed. */
+            }
+            const expiresAt = String(request?.expiresAt);
+            const requestResult =
+              request?.result && typeof request.result === 'object'
+                ? /** @type {JsonRecord} */ (request.result)
+                : null;
+            if (
+              !specialtyEnabled ||
+              process.env.HHR_JEV_CLINICAL_APPROVED !== 'enabled' ||
+              !isCurrentRapaNuiDay(date) ||
+              policy?.aiMode !== 'consultative' ||
+              !request ||
+              !requestResult ||
+              request.status !== 'complete' ||
+              request.requesterUid !== context.auth?.uid ||
+              request.date !== date ||
+              request.bedId !== specialtyIntent.bedId ||
+              request.target !== specialtyIntent.target ||
+              request.episodeId !== specialtyIntent.episodeId ||
+              request.policyRevision !== policy.revision ||
+              request.digest !== digest ||
+              !digest ||
+              !Number.isFinite(Date.parse(expiresAt)) ||
+              Date.parse(expiresAt) <= Date.now() ||
+              requestResult.specialty !== specialtyIntent.value ||
+              requestResult.choice === 'review_required'
+            ) {
+              throw new HttpsError('aborted', 'Jev suggestion is stale or unavailable.');
+            }
+            aiDecision = {
+              requestId: specialtyIntent.requestId,
+              model: requestResult.model,
+              promptVersion: requestResult.promptVersion,
+            };
+          }
+          const canonicalIntentionalBedClearPatch = assertIntentionalBedClearRequest({
+            patch,
+            role,
+            expectedLastUpdated,
+            intentionalBedClear,
+            remoteData,
+          });
+          authorizedPatch = checkpoint
+            ? rayenCheckpointPatch({ date, snapshot, role, patch })
+            : canonicalIntentionalBedClearPatch || patch;
+          if (!checkpoint) {
+            const inspection = inspectAuthorizedPatch({
+              remoteData,
+              patch: authorizedPatch,
+              role,
+              intentionalBedClear,
+              date,
+            });
+            if (inspection.requiresStructuralAuthority)
+              assertStructuralPatchPolicy({ policySnapshot });
+          }
+          hasBedOrOverridePath = Object.keys(authorizedPatch).some(isBedTreePath);
+          if (
+            hasBedOrOverridePath &&
+            isRayenClinicalWriteFenceActive(policySnapshot) &&
+            !intentionalBedClear
+          ) {
+            assertNoRayenClinicalOwnedPatch(patch);
+          }
+          assertNursePatchWindow({ date, role });
         }
-        if (isRayenClinicalWriteFenceActive(policySnapshot) && !intentionalBedClear) {
-          assertNoRayenClinicalOwnedPatch(patch);
-        }
-        assertNursePatchWindow({ date, role });
+
         // Phase 1a split (clinicalDerivedStore): null unless moved fields go to a split day.
-        const derivedSplit = await clinicalDerived.preparePatchSplit({
-          transaction,
-          dayRef: docRef,
-          date,
-          remoteData,
-          patch: authorizedPatch,
-          data,
-        });
+        const derivedSplit = hasBedOrOverridePath
+          ? await clinicalDerived.preparePatchSplit({
+              transaction,
+              dayRef: docRef,
+              date,
+              remoteData,
+              patch: authorizedPatch,
+              data,
+            })
+          : null;
         clinicalDerivedTelemetry = derivedSplit?.telemetry;
         const now = resolveMonotonicTimestamp(Timestamp, remoteData.lastUpdated);
         const patchedCandidate = /** @type {DailyRecordDoc} */ (
@@ -436,83 +672,108 @@ const createPatchHandler =
             patch: authorizedPatch,
           })
         );
-        const patchedRecord =
-          isRayenClinicalWriteFenceActive(policySnapshot) && !intentionalBedClear
-            ? preserveRayenClinicalFields({
-                remoteRecord: remoteData,
-                incomingRecord: patchedCandidate,
-                // Los dispositivos editados a mano ya pasaron la valla: solo
-                // se restauran las mediciones exclusivas del lote.
-                fields: RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
-              })
-            : patchedCandidate;
-        const specialtyFieldsBefore = specialtyFieldSnapshot(patchedRecord);
-        const specialtyDecisions = protectSpecialtyDecisions({
-          remoteRecord: remoteData,
-          candidate: patchedRecord,
-          intent: specialtyEnabled ? specialtyIntent : null,
-          patch: authorizedPatch,
-          actorUid: context.auth?.uid,
-          mutationId: syncContract?.mutationId,
-          now: new Date().toISOString(),
-          aiDecision,
-          guardScalarChanges: specialtyEnabled,
-        });
-        if (!specialtyEnabled && specialtyIntent) {
-          throw new HttpsError('failed-precondition', 'Specialty episode mode is disabled.');
+        const hasMovementPatch = Object.keys(authorizedPatch).some(isMovementRootPath);
+        if (hasMovementPatch && findActiveMovementLineageConflicts(patchedCandidate).length > 0) {
+          throw new HttpsError(
+            'aborted',
+            'movement_lineage_conflict: Active movement lineage cannot appear in multiple classifications.'
+          );
         }
-        const eligibleBedIds = [
-          ...new Set(
-            Object.keys(authorizedPatch)
-              .filter(path => path.startsWith('beds.'))
-              .map(path => path.split('.')[1] || '')
-              .filter(Boolean)
-          ),
-        ];
-        const catalogEnabled = isCurrentRapaNuiDay(date);
-        if (
-          specialtyEnabled &&
-          !specialtyIntent &&
-          catalogEnabled &&
-          !specialtyPolicySnapshot &&
-          needsSpecialtyPolicyCatalog(remoteData, patchedRecord, eligibleBedIds)
-        ) {
-          specialtyPolicySnapshot = await transaction.get(specialtyPolicyRef);
+
+        /** @type {DailyRecordDoc} */
+        let patchedRecord = patchedCandidate;
+        /** @type {Array<{ decisionId: string, [key: string]: unknown }>} */
+        let decisions = [];
+        /** @type {string[]} */
+        let writtenPaths = Object.keys(authorizedPatch);
+
+        if (hasBedOrOverridePath || specialtyIntent || intentionalBedClear) {
+          patchedRecord =
+            isRayenClinicalWriteFenceActive(policySnapshot) && !intentionalBedClear
+              ? preserveRayenClinicalFields({
+                  remoteRecord: remoteData,
+                  incomingRecord: patchedCandidate,
+                  // Los dispositivos editados a mano ya pasaron la valla: solo
+                  // se restauran las mediciones exclusivas del lote.
+                  fields: RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
+                })
+              : patchedCandidate;
+          if (!intentionalBedClear) {
+            patchedRecord = stripReembeddedSplitFieldsOnReplacedBeds(
+              remoteData,
+              patchedRecord,
+              authorizedPatch
+            );
+          }
+          const specialtyFieldsBefore = specialtyFieldSnapshot(patchedRecord);
+          const specialtyDecisions = protectSpecialtyDecisions({
+            remoteRecord: remoteData,
+            candidate: patchedRecord,
+            intent: specialtyEnabled ? specialtyIntent : null,
+            patch: authorizedPatch,
+            actorUid: context.auth?.uid,
+            mutationId: syncContract?.mutationId,
+            now: new Date().toISOString(),
+            aiDecision,
+            guardScalarChanges: specialtyEnabled,
+          });
+          if (!specialtyEnabled && specialtyIntent) {
+            throw new HttpsError('failed-precondition', 'Specialty episode mode is disabled.');
+          }
+          const eligibleBedIds = [
+            ...new Set(
+              Object.keys(authorizedPatch)
+                .filter(path => path.startsWith('beds.'))
+                .map(path => path.split('.')[1] || '')
+                .filter(Boolean)
+            ),
+          ];
+          const catalogEnabled = isCurrentRapaNuiDay(date);
+          if (
+            specialtyEnabled &&
+            !specialtyIntent &&
+            catalogEnabled &&
+            !specialtyPolicySnapshot &&
+            needsSpecialtyPolicyCatalog(remoteData, patchedRecord, eligibleBedIds)
+          ) {
+            specialtyPolicySnapshot = await transaction.get(specialtyPolicyRef);
+          }
+          const automaticSpecialtyDecisions =
+            specialtyEnabled && !specialtyIntent
+              ? applyPendingSpecialtyRules({
+                  catalogEnabled,
+                  remoteRecord: remoteData,
+                  candidate: patchedRecord,
+                  policy: specialtyPolicySnapshot?.exists ? specialtyPolicySnapshot.data() : null,
+                  actorUid: context.auth?.uid,
+                  mutationId: syncContract?.mutationId,
+                  now: new Date().toISOString(),
+                  eligibleBedIds,
+                })
+              : [];
+          decisions = [...specialtyDecisions, ...automaticSpecialtyDecisions];
+          await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
+          assertNoPatientErasures({
+            snapshot,
+            record: patchedRecord,
+            intentionalBedClear,
+          });
+          assertNoPersistedEpisodeDowngrades({ snapshot, record: patchedRecord });
+          // The fields this write stores: the patch and the specialty fields the server changed.
+          writtenPaths = [
+            ...Object.keys(authorizedPatch),
+            ...[...specialtyFieldSnapshot(patchedRecord)]
+              .filter(
+                ([path, value]) =>
+                  specialtyFieldsBefore.get(path) !== value &&
+                  !Object.keys(authorizedPatch).some(
+                    patchedPath => path === patchedPath || path.startsWith(`${patchedPath}.`)
+                  )
+              )
+              .map(([path]) => path),
+          ];
         }
-        const automaticSpecialtyDecisions =
-          specialtyEnabled && !specialtyIntent
-            ? applyPendingSpecialtyRules({
-                catalogEnabled,
-                remoteRecord: remoteData,
-                candidate: patchedRecord,
-                policy: specialtyPolicySnapshot?.exists ? specialtyPolicySnapshot.data() : null,
-                actorUid: context.auth?.uid,
-                mutationId: syncContract?.mutationId,
-                now: new Date().toISOString(),
-                eligibleBedIds,
-              })
-            : [];
-        const decisions = [...specialtyDecisions, ...automaticSpecialtyDecisions];
-        await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
-        assertNoPatientErasures({
-          snapshot,
-          record: patchedRecord,
-          intentionalBedClear,
-        });
-        assertNoPersistedEpisodeDowngrades({ snapshot, record: patchedRecord });
-        // The fields this write stores: the patch and the specialty fields the server changed.
-        const writtenPaths = [
-          ...Object.keys(authorizedPatch),
-          ...[...specialtyFieldSnapshot(patchedRecord)]
-            .filter(
-              ([path, value]) =>
-                specialtyFieldsBefore.get(path) !== value &&
-                !Object.keys(authorizedPatch).some(
-                  patchedPath => path === patchedPath || path.startsWith(`${patchedPath}.`)
-                )
-            )
-            .map(([path]) => path),
-        ];
+
         if (checkpoint && (decisions.length || writtenPaths.length !== 2)) {
           throw new HttpsError('failed-precondition', 'A checkpoint cannot modify beds.');
         }
@@ -576,7 +837,11 @@ const createPatchHandler =
         }
 
         // El snapshot de historial se escribe después del commit y adelgazado.
-        if (!checkpoint) pendingHistoryData = buildSlimHistorySnapshot(remoteData, now);
+        // Los parches fuera de camas que piden `historyPolicy: 'skip'` (auditoría Rayen,
+        // dotación o campos de entrega) omiten el snapshot para evitar un RTT adicional.
+        const skipHistory =
+          checkpoint || (parsed.historyPolicy === 'skip' && !hasBedOrOverridePath);
+        if (!skipHistory) pendingHistoryData = buildSlimHistorySnapshot(remoteData, now);
 
         // Escribir sólo los paths tocados (con sus valores FINALES, ya
         // canonicalizados en patchedRecord) en lugar de reescribir el registro

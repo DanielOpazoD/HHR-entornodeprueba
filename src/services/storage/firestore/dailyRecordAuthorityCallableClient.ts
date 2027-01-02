@@ -96,6 +96,8 @@ export interface DailyRecordAuthorityPatchCallablePayload {
   mode: 'enforced';
   origin?: string;
   syncContract?: SyncTaskContract;
+  baseValues?: Record<string, unknown>;
+  exactCas?: boolean;
   historyPolicy?: 'snapshot' | 'skip';
   responseMode?: 'full' | 'delta';
   intentionalBedClear?: IntentionalBedClearRequest;

@@ -22,6 +22,7 @@ const {
   isRayenClinicalWriteFenceActive,
 } = require('./dailyRecordClinicalFieldPreservation');
 const { FORBIDDEN_PATCH_PATH_SEGMENTS, isPlainObject } = require('./dailyRecordWriteRequest');
+const { isMovementRootPath } = require('./dailyRecordPlainFieldMerge');
 
 /** @typedef {import('./dailyRecordWriteRequest').ParsedIntentionalBedClear} ParsedIntentionalBedClear */
 /** @typedef {{ bedId: string, target?: string }} IntentionalBedClearRef */
@@ -31,6 +32,10 @@ const { FORBIDDEN_PATCH_PATH_SEGMENTS, isPlainObject } = require('./dailyRecordW
  *   bedId: string,
  *   field: string,
  *   target?: 'bed' | 'clinicalCrib',
+ * } | {
+ *   kind: 'dayField',
+ *   root: string,
+ *   field: string,
  * }} ParsedAuthorizedPatchPath
  */
 
@@ -43,21 +48,73 @@ const ALLOWED_DAILY_RECORD_PATCH_FIELDS = new Set([
 const ALLOWED_DAILY_RECORD_BED_TYPE_OVERRIDE_VALUES = new Set(['UTI', 'UCI', 'MEDIA', null]);
 const STRUCTURAL_DAILY_RECORD_PATCH_ROLES = ADMIN_OR_HOSPITAL_NURSE_ROLES;
 
+const DAY_FIELD_ARRAY_ROOTS = new Set([
+  'nurses',
+  'nursesDayShift',
+  'nursesNightShift',
+  'tensDayShift',
+  'tensNightShift',
+  'handoffNightReceives',
+  'discharges',
+  'transfers',
+  'cma',
+  'activeExtraBeds',
+  'rayenSyncHistory',
+  'rayenBedCollisionResolutions',
+]);
+const DAY_FIELD_STRING_ROOTS = new Set([
+  'nurseName',
+  'handoffNovedadesDayShift',
+  'handoffNovedadesNightShift',
+]);
+const DAY_FIELD_CHECKLIST_ROOTS = new Set([
+  'handoffSharedChecklist',
+  'handoffDayChecklist',
+  'handoffNightChecklist',
+]);
+const HANDOFF_SHARED_CHECKLIST_STRING_FIELDS = new Set(['crashCartReviewDate', 'crashCartCode']);
+const HANDOFF_DAY_CHECKLIST_BOOLEAN_FIELDS = new Set([
+  'escalaBraden',
+  'escalaRiesgoCaidas',
+  'escalaRiesgoLPP',
+]);
+const HANDOFF_NIGHT_CHECKLIST_BOOLEAN_FIELDS = new Set([
+  'estadistica',
+  'categorizacionCudyr',
+  'encuestaUTI',
+  'encuestaMedias',
+  'conteoMedicamento',
+  'conteoNoControlados',
+]);
+const HANDOFF_NIGHT_CHECKLIST_STRING_FIELDS = new Set(['conteoNoControladosProximaFecha']);
+const DAY_FIELD_OBJECT_ROOTS = new Set([
+  'staffingDetailsV1',
+  'rayenSync',
+  ...DAY_FIELD_CHECKLIST_ROOTS,
+]);
+
 const specialtyEpisodeEnabled = () => process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT === 'enabled';
 
 /**
  * @param {string} path
  * @param {string | null | undefined} role
  * @param {ParsedIntentionalBedClear | IntentionalBedClearInput | IntentionalBedClearRef | null} [intentionalBedClear]
+ * @param {{ hasMovementList?: boolean }} [options]
  * @returns {ParsedAuthorizedPatchPath}
  */
-const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
+const parseAuthorizedPatchPath = (
+  path,
+  role,
+  intentionalBedClear = null,
+  { hasMovementList = false } = {}
+) => {
   const parts = String(path)
     .split('.')
     .map(part => part.trim())
     .filter(Boolean);
   const hasStructuralRole =
     typeof role === 'string' && STRUCTURAL_DAILY_RECORD_PATCH_ROLES.has(role);
+  const hasForbiddenSegment = parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part));
 
   if (
     intentionalBedClear &&
@@ -74,14 +131,14 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
     };
   }
 
+  const root = parts[0];
   const bedId = parts[1];
   const patientField = parts[2];
-  const hasForbiddenSegment = parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part));
   const isCribField = parts.length === 4 && parts[2] === 'clinicalCrib';
   const resolvedField = isCribField ? parts[3] : patientField;
   const isDirectAllowedBedField =
     parts.length === 3 &&
-    parts[0] === 'beds' &&
+    root === 'beds' &&
     typeof bedId === 'string' &&
     typeof patientField === 'string' &&
     ALLOWED_DAILY_RECORD_PATCH_FIELDS.has(patientField);
@@ -101,14 +158,31 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
 
   if (
     parts.length === 2 &&
-    parts[0] === 'bedTypeOverrides' &&
+    root === 'bedTypeOverrides' &&
     typeof bedId === 'string' &&
-    !parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part))
+    !hasForbiddenSegment
   ) {
     return {
       kind: 'bedTypeOverride',
       bedId,
       field: 'bedTypeOverride',
+    };
+  }
+
+  // Atomic movement patches (discharge, transfer, CMA, or undo) replace the source/target bed
+  // alongside the movement list in one transaction, still guarded by erasure/clinical invariants.
+  if (
+    parts.length === 2 &&
+    root === 'beds' &&
+    typeof bedId === 'string' &&
+    !hasForbiddenSegment &&
+    hasStructuralRole &&
+    hasMovementList
+  ) {
+    return {
+      kind: 'structuralField',
+      bedId,
+      field: 'bed',
     };
   }
 
@@ -118,10 +192,10 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
   const lastSegment = parts[parts.length - 1];
   if (
     parts.length >= 3 &&
-    parts[0] === 'beds' &&
+    root === 'beds' &&
     typeof bedId === 'string' &&
     typeof lastSegment === 'string' &&
-    !parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part)) &&
+    !hasForbiddenSegment &&
     hasStructuralRole
   ) {
     return {
@@ -131,10 +205,202 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
     };
   }
 
+  // Day-level census fields (staffing, nursing handoff, movements, active extra beds, Rayen audit
+  // metadata, dateTimestamp) are exclusively writable by admin and hospital nursing roles.
+  if (!hasForbiddenSegment && hasStructuralRole && typeof root === 'string') {
+    if (
+      parts.length === 1 &&
+      (DAY_FIELD_ARRAY_ROOTS.has(root) ||
+        DAY_FIELD_STRING_ROOTS.has(root) ||
+        DAY_FIELD_OBJECT_ROOTS.has(root) ||
+        root === 'dateTimestamp')
+    ) {
+      return { kind: 'dayField', root, field: root };
+    }
+    if (parts.length === 2 && DAY_FIELD_CHECKLIST_ROOTS.has(root) && typeof parts[1] === 'string') {
+      return { kind: 'dayField', root, field: parts[1] };
+    }
+    if (parts.length >= 2 && root === 'staffingDetailsV1' && typeof lastSegment === 'string') {
+      return { kind: 'dayField', root, field: lastSegment };
+    }
+  }
+
   throw new HttpsError(
     'invalid-argument',
     `Daily record patch path is not allowed: ${String(path).slice(0, 120)}`
   );
+};
+
+/**
+ * Validates a single handoff checklist field value against the exact DailyRecordSchema contract.
+ *
+ * @param {string} root
+ * @param {string} key
+ * @param {unknown} value
+ * @param {string} path
+ * @returns {void}
+ */
+const assertValidChecklistFieldValue = (root, key, value, path) => {
+  if (root === 'handoffSharedChecklist') {
+    if (!HANDOFF_SHARED_CHECKLIST_STRING_FIELDS.has(key)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record checklist field is not allowed: ${path}`
+      );
+    }
+    if (value !== null && value !== undefined && typeof value !== 'string') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a string or null.`
+      );
+    }
+    return;
+  }
+
+  if (root === 'handoffDayChecklist') {
+    if (!HANDOFF_DAY_CHECKLIST_BOOLEAN_FIELDS.has(key)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record checklist field is not allowed: ${path}`
+      );
+    }
+    if (value !== null && value !== undefined && typeof value !== 'boolean') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a boolean or null.`
+      );
+    }
+    return;
+  }
+
+  if (root === 'handoffNightChecklist') {
+    if (HANDOFF_NIGHT_CHECKLIST_STRING_FIELDS.has(key)) {
+      if (value !== null && value !== undefined && typeof value !== 'string') {
+        throw new HttpsError(
+          'invalid-argument',
+          `Daily record patch field "${path}" must be a string or null.`
+        );
+      }
+      return;
+    }
+    if (!HANDOFF_NIGHT_CHECKLIST_BOOLEAN_FIELDS.has(key)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record checklist field is not allowed: ${path}`
+      );
+    }
+    if (value !== null && value !== undefined && typeof value !== 'boolean') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a boolean or null.`
+      );
+    }
+  }
+};
+
+/**
+ * @param {{
+ *   path: string,
+ *   value: unknown,
+ *   parsedPath: Extract<ParsedAuthorizedPatchPath, { kind: 'dayField' }>,
+ *   date?: string,
+ *   remoteData?: DailyRecordDoc | JsonRecord | null,
+ * }} params
+ * @returns {void}
+ */
+const assertAuthorizedDayFieldValue = ({ path, value, parsedPath, date, remoteData }) => {
+  const { root, field } = parsedPath;
+  if (DAY_FIELD_ARRAY_ROOTS.has(root)) {
+    if (!Array.isArray(value)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be an array.`
+      );
+    }
+    if (root === 'rayenSyncHistory' && value.some(item => !isPlainObject(item))) {
+      throw new HttpsError(
+        'invalid-argument',
+        'Daily record patch field "rayenSyncHistory" must contain event objects.'
+      );
+    }
+    if (root === 'activeExtraBeds' && value.some(item => typeof item !== 'string')) {
+      throw new HttpsError(
+        'invalid-argument',
+        'Daily record patch field "activeExtraBeds" must contain bed IDs.'
+      );
+    }
+    return;
+  }
+
+  if (DAY_FIELD_STRING_ROOTS.has(root)) {
+    if (value !== null && typeof value !== 'string') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a string or null.`
+      );
+    }
+    return;
+  }
+
+  if (root === 'dateTimestamp') {
+    const validInt = typeof value === 'number' && Number.isSafeInteger(value);
+    const matchesDate = !date || (validInt && new Date(value).toISOString().slice(0, 10) === date);
+    const remoteTs = remoteData?.dateTimestamp;
+    const preservesRemoteTs = remoteTs === undefined || remoteTs === null || value === remoteTs;
+    if (!validInt || !matchesDate || !preservesRemoteTs) {
+      throw new HttpsError(
+        'invalid-argument',
+        'Daily record dateTimestamp must match the record calendar date.'
+      );
+    }
+    return;
+  }
+
+  if (root === 'rayenSync') {
+    if (value !== null && !isPlainObject(value)) {
+      throw new HttpsError(
+        'invalid-argument',
+        'Daily record patch field "rayenSync" must be an object or null.'
+      );
+    }
+    if (isPlainObject(value) && value.status === 'applied') {
+      const remoteRunId = isPlainObject(remoteData?.rayenSync) ? remoteData.rayenSync.runId : null;
+      if (!remoteRunId || value.runId !== remoteRunId) {
+        throw new HttpsError(
+          'invalid-argument',
+          'New applied Rayen checkpoints must use the dedicated checkpoint contract.'
+        );
+      }
+    }
+    return;
+  }
+
+  if (root === 'staffingDetailsV1') {
+    if (field === root && value !== null && !isPlainObject(value)) {
+      throw new HttpsError(
+        'invalid-argument',
+        'Daily record patch field "staffingDetailsV1" must be an object or null.'
+      );
+    }
+    return;
+  }
+
+  if (DAY_FIELD_CHECKLIST_ROOTS.has(root)) {
+    if (field === root) {
+      if (value === null) return;
+      if (!isPlainObject(value)) {
+        throw new HttpsError(
+          'invalid-argument',
+          `Daily record patch field "${path}" must be an object or null.`
+        );
+      }
+      Object.entries(value).forEach(([key, entryValue]) => {
+        assertValidChecklistFieldValue(root, key, entryValue, `${root}.${key}`);
+      });
+      return;
+    }
+    assertValidChecklistFieldValue(root, field, value, path);
+  }
 };
 
 /**
@@ -175,18 +441,38 @@ const assertAuthorizedPatchValue = ({ path, value, parsedPath, patchPaths }) => 
  *   patch: JsonRecord,
  *   role: string | null | undefined,
  *   intentionalBedClear?: ParsedIntentionalBedClear | IntentionalBedClearInput | IntentionalBedClearRef | null,
+ *   date?: string,
  * }} params
  * @returns {{ requiresStructuralAuthority: boolean }}
  */
-const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear = null }) => {
+const inspectAuthorizedPatch = ({
+  remoteData,
+  patch,
+  role,
+  intentionalBedClear = null,
+  date = undefined,
+}) => {
   const patchPaths = new Set(Object.keys(patch));
+  const hasMovementList = Object.keys(patch).some(isMovementRootPath);
   const remoteBeds = isPlainObject(remoteData?.beds)
     ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (remoteData.beds)
     : null;
   let requiresStructuralAuthority = false;
   Object.entries(patch).forEach(([path, value]) => {
-    const parsedPath = parseAuthorizedPatchPath(path, role, intentionalBedClear);
+    const parsedPath = parseAuthorizedPatchPath(path, role, intentionalBedClear, {
+      hasMovementList,
+    });
+    if (parsedPath.kind === 'dayField') {
+      assertAuthorizedDayFieldValue({ path, value, parsedPath, date, remoteData });
+      return;
+    }
     if (parsedPath.kind === 'structuralField') {
+      if (parsedPath.field === 'bed' && !isPlainObject(value)) {
+        throw new HttpsError(
+          'invalid-argument',
+          `Daily record patch target bed replacement must be an object: ${parsedPath.bedId}`
+        );
+      }
       const patient = remoteBeds?.[parsedPath.bedId];
       if (!isPlainObject(patient)) {
         throw new HttpsError(
