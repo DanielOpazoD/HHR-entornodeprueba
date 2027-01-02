@@ -15,8 +15,7 @@
     "src/tests/integration": 50,
     "src/tests/netlify": 2,
     "src/tests/rayen-import": 113,
-    "src/tests/repro": 5,
-    "src/tests/services": 511,
+    "src/tests/services": 507,
     "src/tests/shared": 1,
     "src/tests/views": 220
   }
