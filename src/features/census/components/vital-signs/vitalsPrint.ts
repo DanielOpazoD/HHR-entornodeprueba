@@ -29,6 +29,7 @@ const STYLES = `
   td.obs { width: 40%; white-space: pre-wrap; overflow-wrap: anywhere; }
   tr { break-inside: avoid; }
   .day th { background: #eef2f6; text-align: left; }
+  .hour { font-weight: 400; }
   small { display: block; font-weight: 400; }
   footer { margin-top: 8pt; font-size: 8.5pt; color: #475569; }
 `;
@@ -85,7 +86,7 @@ export const buildVitalsPrintHtml = ({
           .filter(row => row.recordedDate === day)
           .map(
             row =>
-              `<tr><th>${escapeHtml(row.time || 'Sin hora')}</th>${columns
+              `<tr><th class="hour">${escapeHtml(row.time || 'Sin hora')}</th>${columns
                 .map(({ key }) => {
                   const cell = row.cells[key];
                   if (!cell) return '<td>·</td>';

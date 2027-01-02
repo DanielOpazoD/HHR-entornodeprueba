@@ -42,6 +42,8 @@ describe('vital signs sheet', () => {
     expect(sheet).toContain('Las últimas 24 horas · 1 control<');
     expect(sheet).toContain('<b>▲190/100</b>');
     expect(sheet).toContain('36,5');
+    expect(sheet).toContain('<th class="hour">20:00</th>');
+    expect(sheet).toContain('.hour { font-weight: 400; }');
     expect(sheet).toContain('&lt;b&gt;Nota&lt;/b&gt; sintética');
     expect(sheet).not.toContain('<th>FC</th>');
   });
