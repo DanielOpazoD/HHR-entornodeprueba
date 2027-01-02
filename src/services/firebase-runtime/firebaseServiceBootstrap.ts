@@ -175,7 +175,7 @@ export const initializeFirestoreService = async (
 ): Promise<Pick<FirebaseBootstrapResult, 'db'>> => {
   firebaseBootstrapLogger.info('Initializing Firestore runtime');
   const firestoreRuntime = await import('firebase/firestore');
-  const gateway = firebaseGateway(app.options.projectId, 'firestore');
+  const gateway = firebaseGateway(app.options?.projectId, 'firestore');
   const transport = gateway
     ? { host: gateway.slice('https://'.length), ssl: true, experimentalForceLongPolling: true }
     : {};

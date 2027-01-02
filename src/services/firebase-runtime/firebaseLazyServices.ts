@@ -30,7 +30,7 @@ export const resolveStorageInstance = async (
 
   const { getStorage } = await import('firebase/storage');
   state.storage = getStorage(app);
-  const gateway = firebaseGateway(app.options.projectId, 'storage');
+  const gateway = firebaseGateway(app.options?.projectId, 'storage');
   if (gateway) {
     // The SDK exposes a host setter for its transport but omits it from FirebaseStorage.
     const transport = state.storage as FirebaseStorage & { host: string };
@@ -48,7 +48,7 @@ export const resolveFunctionsInstance = async (
   const sdk = await loadFunctionsModule();
   if (!state.functions) {
     const { getFunctions } = sdk;
-    const gateway = firebaseGateway(app.options.projectId, 'functions');
+    const gateway = firebaseGateway(app.options?.projectId, 'functions');
     state.functions = gateway ? getFunctions(app, gateway) : getFunctions(app);
   }
 
@@ -86,7 +86,7 @@ export const resolveRegionalFunctionsInstance = async (
   let instance = state.regionalFunctions.get(region);
   if (!instance) {
     const { getFunctions } = sdk;
-    instance = getFunctions(app, firebaseGateway(app.options.projectId, 'functions') ?? region);
+    instance = getFunctions(app, firebaseGateway(app.options?.projectId, 'functions') ?? region);
     state.regionalFunctions.set(region, instance);
   }
 
