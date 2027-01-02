@@ -107,3 +107,30 @@ it('does not probe an official artifact while the month is still open', async ()
     vi.useRealTimers();
   }
 });
+
+it('keeps ordinary Firebase reads available when the optional official probe fails without cache', async () => {
+  mocks.probe.mockRejectedValueOnce(new Error('Optional archive unavailable'));
+  vi.spyOn(cudyrReportLoaderPorts, 'readRecord').mockResolvedValue({
+    status: 'missing',
+    record: null,
+  } as never);
+  vi.spyOn(cudyrReportLoaderPorts, 'readHistory').mockResolvedValue({
+    observations: [],
+    nextCursor: null,
+  });
+  vi.spyOn(cudyrReportLoaderPorts, 'readCaptures').mockResolvedValue({
+    captures: [],
+    nextCursor: null,
+  });
+  vi.spyOn(cudyrReportLoaderPorts, 'readPending').mockResolvedValue([]);
+  vi.spyOn(cudyrReportLoaderPorts, 'readExclusions').mockResolvedValue([]);
+  vi.spyOn(cudyrReportLoaderPorts, 'readSupplements').mockResolvedValue([]);
+  vi.spyOn(cudyrReportLoaderPorts, 'readVerifiedContexts').mockResolvedValue([]);
+
+  const result = await loadCudyrReport('2026-08-01', '2026-08-31');
+
+  expect(cudyrReportLoaderPorts.readRecord).toHaveBeenCalledTimes(31);
+  expect(result.coverage).toHaveLength(31);
+  expect(result.officialSnapshot).toBeUndefined();
+  expect(mocks.save).not.toHaveBeenCalled();
+});

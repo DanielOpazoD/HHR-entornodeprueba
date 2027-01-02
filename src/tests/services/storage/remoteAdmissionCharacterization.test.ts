@@ -3,11 +3,23 @@ import 'fake-indexeddb/auto';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { A, B, clone, day, harnessState } from './dayRecordOutboxHarness';
+import * as firebase from 'firebase/firestore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
+import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
+import { resolveBlockingFieldShrinkages } from '@/services/repositories/dailyRecordFieldShrinkageGuard';
+import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
+import { runRemoteSaveIntegrityCheck } from '@/services/repositories/dailyRecordRemoteWriteController';
+import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
+import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import { migrateLegacyData } from '@/services/repositories/dataMigration';
 import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
@@ -22,7 +34,10 @@ import {
   PENDING_DAILY_RECORD_PATCH_STORAGE_KEY,
   registerPendingDailyRecordPatch,
 } from '@/hooks/controllers/dailyRecordPendingPatchController';
-import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
+import type {
+  DailyRecordQueryResult,
+  DailyRecordReadResult,
+} from '@/services/repositories/contracts/dailyRecordQueries';
 
 const wire = vi.hoisted(() => ({
   emit: undefined as
@@ -49,6 +64,7 @@ const DATE = '2026-10-24';
 const Q = 'Diagnóstico optimista sintético';
 const paths = ['puntual', 'suscripción', 'rango', 'mantenimiento', 'JSON'] as const;
 type Path = (typeof paths)[number];
+type ReadPath = Path | 'E' | 'A';
 const situations = [
   'diaria',
   'optimista',
@@ -120,7 +136,7 @@ async function prepare(situation: Situation) {
   if (situation === 'local nueva') {
     await hospitalDB.dailyRecords.put({ ...base, lastUpdated: '2026-10-24T14:00:00.000Z' });
   }
-  const remote = {
+  const remote: DailyRecord = {
     ...clone(base),
     nursesDayShift: ['Remota sintética'],
     lastUpdated: '2026-10-24T11:00:00.000Z',
@@ -139,7 +155,9 @@ async function prepare(situation: Situation) {
   return { local, remote, tasks: await hospitalDB.syncQueue.toArray() };
 }
 
-async function read(path: Path, remote: DailyRecord): Promise<DailyRecord | null | undefined> {
+async function read(path: ReadPath, remote: DailyRecord): Promise<DailyRecord | null | undefined> {
+  if (path === 'E') return (await getForDateWithMeta(DATE, true))?.record;
+  if (path === 'A') return adoptAuthoritativeRecord(remote);
   if (path === 'puntual') {
     return (
       await client.fetchQuery(createDailyRecordQueryOptions({ getForDateWithMeta }, DATE, client))
@@ -302,3 +320,224 @@ for (const path of paths) {
     }
   });
 }
+
+describe('transporte, estabilidad, CAS y retención en admisión remota', () => {
+  for (const path of ['suscripción', 'E', 'rango', 'mantenimiento'] as const) {
+    it(`stable empty ${path}`, async () => {
+      const { remote } = await prepare('limpia');
+      await hospitalDB.dailyRecords.clear();
+      const put = vi.spyOn(hospitalDB.dailyRecords, 'put');
+      const bulk = vi.spyOn(hospitalDB.dailyRecords, 'bulkPut');
+      const ev = vi.fn();
+      window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, ev);
+      const writes: number[] = [];
+      const events: number[] = [];
+      try {
+        for (let i = 0; i < 5; i++) {
+          put.mockClear();
+          bulk.mockClear();
+          ev.mockClear();
+          await read(path, remote);
+          writes.push(put.mock.calls.length + bulk.mock.calls.length);
+          events.push(ev.mock.calls.length);
+        }
+      } finally {
+        window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, ev);
+      }
+      expect(writes).toEqual([1, 0, 0, 0, 0]);
+    });
+  }
+
+  for (const first of ['suscripción', 'E'] as const) {
+    for (const second of ['puntual', 'E'] as const) {
+      it(`sequential CAS ${first} then ${second}`, async () => {
+        const { remote } = await prepare('limpia');
+        await read(first, remote);
+        const result =
+          second === 'E' ? await getForDateWithMeta(DATE, true) : await getForDateWithMeta(DATE);
+        expect(result?.serverConfirmed).toBe(true);
+      });
+    }
+  }
+
+  for (const delayed of ['puntual', 'E'] as const) {
+    it(`inflight CAS ${delayed} with S`, async () => {
+      let { remote } = await prepare('limpia');
+      remote = prepareDailyRecordForPersistence(
+        resolveDailyRecordConflict(
+          migrateLegacyData(remote, DATE),
+          migrateLegacyData(remote, DATE)
+        ),
+        DATE
+      );
+      delete remote.rayenSyncHistory;
+      delete remote.rayenBedCollisionResolutions;
+      h.remote = remote;
+      await hospitalDB.dailyRecords.clear();
+      let release!: () => void;
+      let started = false;
+      const gate = new Promise<void>(r => (release = r));
+      const original = firebase.getDoc;
+      vi.mocked(firebase.getDoc).mockImplementationOnce(async (...args) => {
+        started = true;
+        await gate;
+        return original(...args);
+      });
+      const pending = delayed === 'E' ? getForDateWithMeta(DATE, true) : getForDateWithMeta(DATE);
+      await vi.waitFor(() => expect(started).toBe(true));
+      await read('suscripción', remote);
+      release();
+      const result = await pending;
+      expect(result?.serverConfirmed).toBe(false);
+      expect(result?.record).toEqual(await hospitalDB.dailyRecords.get(DATE));
+    });
+  }
+
+  for (const path of ['suscripción', 'E', 'rango', 'mantenimiento'] as const) {
+    it(`patch after ${path}`, async () => {
+      const { remote } = await prepare('limpia');
+      await read(path, remote);
+      const base = (await hospitalDB.dailyRecords.get(DATE))!;
+      h.offline = true;
+      const result = await updatePartialDetailed(
+        DATE,
+        { 'beds.R4.pathology': 'Diagnóstico editado sintético' },
+        { authoringSession: captureAuthoringSession(), baseRecord: base }
+      );
+      h.offline = false;
+      const tasks = await hospitalDB.syncQueue.toArray();
+      expect(result.savedHere).toBe(true);
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].syncContract?.changedPaths).toEqual(['beds.R4.pathology']);
+    });
+  }
+
+  for (const path of ['suscripción', 'E', 'rango', 'mantenimiento'] as const) {
+    it(`metadata ${path}`, async () => {
+      const { remote } = await prepare('limpia');
+      Object.assign(remote, {
+        clinicalDerivedLayout: { version: 1, generation: 'synthetic-generation' },
+        meta: { revision: 17 },
+        schemaVersion: 1,
+      });
+      h.remote = remote;
+      await hospitalDB.dailyRecords.clear();
+      await read(path, remote);
+      const row = await hospitalDB.dailyRecords.get(DATE);
+      for (const key of [
+        'clinicalDerivedLayout',
+        'meta',
+        'lastUpdated',
+        'schemaVersion',
+      ] as const) {
+        expect(row).toHaveProperty(key, Reflect.get(remote, key));
+      }
+    });
+  }
+
+  for (const path of ['suscripción', 'E'] as const) {
+    it(`daily holder ${path}`, async () => {
+      const { remote } = await prepare('diaria');
+      let result: DailyRecordReadResult | null | undefined;
+      if (path === 'E') result = await getForDateWithMeta(DATE, true);
+      else {
+        const stop = subscribeDetailed(DATE, r => (result = r));
+        wire.emit!(remote, false, { fromCache: false, hasPendingWrites: false });
+        await vi.waitFor(() => expect(result).toBeDefined());
+        stop();
+      }
+      // W14-H1B (SAVE-01): the held write declares no paths, so the server's day cannot be shown
+      // under it; the stored copy is kept and, not being the server's day, is not confirmed.
+      expect(result).toMatchObject({
+        serverConfirmed: false,
+        sourceOfTruth: 'local',
+        consistencyState: 'local_authoritative',
+      });
+    });
+  }
+
+  for (const available of [true, false]) {
+    it(`null E available ${available}`, async () => {
+      await prepare('limpia');
+      h.remote = null;
+      h.offline = false;
+      if (!available) {
+        vi.mocked(firebase.getDoc).mockRejectedValueOnce(new Error('Synthetic unavailable'));
+      }
+      const put = vi.spyOn(hospitalDB.dailyRecords, 'put');
+      const bulk = vi.spyOn(hospitalDB.dailyRecords, 'bulkPut');
+      const result = await getForDateWithMeta(DATE, true);
+      expect(result?.record).toEqual(await hospitalDB.dailyRecords.get(DATE));
+      expect(put.mock.calls.length + bulk.mock.calls.length).toBe(0);
+    });
+  }
+
+  for (const path of ['suscripción', 'E'] as const) {
+    it(`transport after ${path}`, async () => {
+      const { remote: raw } = await prepare('limpia');
+      await hospitalDB.dailyRecords.clear();
+      await read(path, raw);
+      const admittedRaw = (await hospitalDB.dailyRecords.get(DATE))!;
+      expect(Object.keys(admittedRaw).sort()).toEqual(
+        Object.keys(migrateLegacyData(raw, DATE)).sort()
+      );
+      // The existing write command canonicalizes legacy shapes on main too.
+      // Use its idempotent schema for the transport assertion, without optional Rayen arrays.
+      const remote = prepareDailyRecordForPersistence(migrateLegacyData(raw, DATE), DATE);
+      delete remote.rayenSyncHistory;
+      delete remote.rayenBedCollisionResolutions;
+      h.remote = clone(remote);
+      await hospitalDB.dailyRecords.clear();
+      await read(path, remote);
+      const base = (await hospitalDB.dailyRecords.get(DATE))!;
+      await runRemoteSaveIntegrityCheck(DATE, base);
+      expect(
+        await resolveBlockingFieldShrinkages(DATE, base, { 'beds.R4.pathology': 'Dx' })
+      ).toEqual([]);
+      h.offline = true;
+      await updatePartialDetailed(
+        DATE,
+        { 'beds.R4.pathology': 'Diagnóstico editado sintético' },
+        { authoringSession: captureAuthoringSession(), baseRecord: base }
+      );
+      h.offline = false;
+      const [task] = await hospitalDB.syncQueue.toArray();
+      const writes: unknown[] = [];
+      vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+        async ({ record }) => {
+          writes.push(clone(record));
+          return { recordState: { record, lastUpdated: record.lastUpdated } } as never;
+        }
+      );
+      await createFirestoreSyncTransport().run(task);
+      expect(writes).toHaveLength(1);
+      expect(
+        Object.keys(writes[0] as Record<string, unknown>).filter(key => !(key in remote))
+      ).toEqual([]);
+      expect(writes[0]).not.toHaveProperty('rayenSyncHistory');
+      expect(writes[0]).not.toHaveProperty('rayenBedCollisionResolutions');
+    });
+  }
+
+  for (const available of [true, false]) {
+    it(`null S available ${available}`, async () => {
+      await prepare('limpia');
+      h.remote = null;
+      const put = vi.spyOn(hospitalDB.dailyRecords, 'put');
+      const bulk = vi.spyOn(hospitalDB.dailyRecords, 'bulkPut');
+      let result: DailyRecordReadResult | null | undefined;
+      const stop = subscribeDetailed(DATE, r => (result = r));
+      wire.emit!(null as never, false, { fromCache: !available, hasPendingWrites: false });
+      await vi.waitFor(() => expect(result).toBeDefined());
+      stop();
+      expect(put.mock.calls.length + bulk.mock.calls.length).toBe(0);
+    });
+  }
+
+  it('inverse E then S', async () => {
+    const { remote } = await prepare('limpia');
+    await read('E', remote);
+    await read('suscripción', remote);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+});

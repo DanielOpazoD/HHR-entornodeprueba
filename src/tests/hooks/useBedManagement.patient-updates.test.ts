@@ -62,12 +62,15 @@ describe('useBedManagement patient updates', () => {
     ...overrides,
   });
 
-  const createMockRecord = (beds: Record<string, PatientData> = {}): DailyRecord => ({
-    date: '2025-01-01',
+  const createMockRecord = (
+    beds: Record<string, PatientData> = {},
+    date = '2025-01-01'
+  ): DailyRecord => ({
+    date,
     beds,
     discharges: [],
     transfers: [],
-    lastUpdated: '2025-01-01T00:00:00.000Z',
+    lastUpdated: `${date}T00:00:00.000Z`,
     nurses: [],
     activeExtraBeds: [],
     cma: [],
@@ -326,6 +329,131 @@ describe('useBedManagement patient updates', () => {
             },
           },
         }
+      );
+    });
+  });
+
+  describe('manual identity edits preserve clinical data', () => {
+    const createIdentityRecord = () =>
+      createMockRecord(
+        {
+          R1: createMockPatient('R1', {
+            patientName: 'Patient A',
+            rut: '11.111.111-1',
+            documentType: 'RUT',
+            clinicalEpisodeId: 'ep_synthetic_1',
+            age: '30',
+            pathology: 'Old Pathology',
+            cie10Code: 'A00',
+            cie10Description: 'Old Diagnosis',
+            admissionDate: '2026-01-10',
+            devices: ['VVP'],
+            clinicalEvents: [],
+          }),
+        },
+        '2026-01-18'
+      );
+
+    it('keeps diagnosis, specialty, devices and clinicalEpisodeId when correcting RUT or switching to Pasaporte', async () => {
+      const record = createIdentityRecord();
+      const { result } = renderHook(() => useBedManagement(record, mockPatchRecord));
+
+      await act(async () => {
+        result.current.updatePatientMultiple('R1', {
+          documentType: 'Pasaporte',
+          rut: 'P22222222',
+        });
+      });
+
+      expect(mockPatchRecord).toHaveBeenCalledTimes(1);
+      expect(mockPatchRecord).toHaveBeenCalledWith({
+        'beds.R1.documentType': 'Pasaporte',
+        'beds.R1.rut': 'P22222222',
+        'beds.R1.documentManualOverride': true,
+      });
+      const [writtenPatch] = mockPatchRecord.mock.calls[0];
+      expect(writtenPatch).not.toHaveProperty('beds.R1.pathology');
+      expect(writtenPatch).not.toHaveProperty('beds.R1.cie10Code');
+      expect(writtenPatch).not.toHaveProperty('beds.R1.cie10Description');
+      expect(writtenPatch).not.toHaveProperty('beds.R1.specialty');
+      expect(writtenPatch).not.toHaveProperty('beds.R1.devices');
+      expect(writtenPatch).not.toHaveProperty('beds.R1.clinicalEpisodeId');
+      expect(writtenPatch).not.toHaveProperty('bedTypeOverrides.R1');
+    });
+
+    it('cambiar solo el nombre con el MISMO RUT no limpia el diagnóstico (misma persona)', async () => {
+      const record = createIdentityRecord();
+      const { result } = renderHook(() => useBedManagement(record, mockPatchRecord));
+
+      await act(async () => {
+        result.current.updatePatient('R1', 'patientName', 'Different Patient');
+      });
+
+      expect(mockPatchRecord).toHaveBeenCalledTimes(1);
+      expect(mockPatchRecord).toHaveBeenCalledWith({
+        'beds.R1.patientName': 'Different Patient',
+      });
+      for (const call of mockPatchRecord.mock.calls) {
+        expect(call[0]).not.toHaveProperty('beds.R1.pathology');
+        expect(call[0]).not.toHaveProperty('beds.R1.clinicalEvents');
+        expect(call[0]).not.toHaveProperty('bedTypeOverrides.R1');
+      }
+    });
+
+    it.each(['updatePatientMultiple', 'updateClinicalCribMultiple'] as const)(
+      'rejects all fields of %s when one cannot be saved',
+      async method => {
+        const record = createIdentityRecord();
+        record.beds.R1.clinicalCrib = createMockPatient('R1', { bedMode: 'Cuna' });
+        const { result } = renderHook(() => useBedManagement(record, mockPatchRecord));
+
+        await expect(
+          result.current[method]('R1', { age: '1', admissionDate: '2999-01-01' })
+        ).resolves.toBe(false);
+        expect(mockPatchRecord).not.toHaveBeenCalled();
+      }
+    );
+
+    it('does not reformat unedited names when a form resends the census identity', async () => {
+      const record = createIdentityRecord();
+      const bed = record.beds.R1;
+      bed.patientName = 'ANA DEL MAR';
+      bed.clinicalCrib = createMockPatient('R1', {
+        bedMode: 'Cuna',
+        patientName: 'RN DEL MAR',
+      });
+      const { result } = renderHook(() => useBedManagement(record, mockPatchRecord));
+
+      await expect(
+        result.current.updatePatientMultiple('R1', { patientName: bed.patientName })
+      ).resolves.toBe(true);
+      await expect(
+        result.current.updateClinicalCribMultiple('R1', {
+          patientName: bed.clinicalCrib.patientName,
+        })
+      ).resolves.toBe(true);
+      expect(mockPatchRecord).not.toHaveBeenCalled();
+    });
+
+    it('uses the crib document type and skips unchanged single fields', async () => {
+      const record = createIdentityRecord();
+      record.beds.R1.clinicalCrib = createMockPatient('R1', {
+        bedMode: 'Cuna',
+        documentType: 'Pasaporte',
+        rut: 'P1',
+        age: '1',
+      });
+      const { result } = renderHook(() => useBedManagement(record, mockPatchRecord));
+
+      await act(async () => {
+        result.current.updateClinicalCrib('R1', 'age', '1');
+        result.current.updateClinicalCrib('R1', 'admissionDate', '2999-01-01');
+        result.current.updateClinicalCrib('R1', 'rut', ' 123456785 ');
+      });
+
+      expect(mockPatchRecord).toHaveBeenCalledTimes(1);
+      expect(mockPatchRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ 'beds.R1.clinicalCrib.rut': '123456785' })
       );
     });
   });
