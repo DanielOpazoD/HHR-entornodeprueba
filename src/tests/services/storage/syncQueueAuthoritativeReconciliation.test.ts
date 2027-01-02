@@ -211,6 +211,11 @@ describe('authoritative reconciliation of quarantined daily writes', () => {
   it.each([
     ['CONFLICT', ['beds.R1.pathology'], []],
     [
+      'CONFLICT',
+      ['handoffNovedadesNightShift', 'beds.R1.pathology'],
+      ['handoffNovedadesNightShift'],
+    ],
+    [
       'PENDING',
       ['handoffNovedadesNightShift', 'beds.R1.pathology'],
       ['handoffNovedadesNightShift'],
@@ -229,6 +234,9 @@ describe('authoritative reconciliation of quarantined daily writes', () => {
       expect(day.map(task => task.syncContract?.changedPaths)).toEqual(
         stillPending.length ? [stillPending] : []
       );
+      if (stillPending.length) {
+        expect(day[0]?.status).toBe(status);
+      }
       expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R1.rut).toBe('');
       expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R1.pathology).toBe('');
     }
