@@ -33,6 +33,19 @@ const hasCallableClinicalAccess = context => getRoleHelpers().hasCallableClinica
 /** @type {Array<{ exports: string[], load: () => Record<string, unknown> }>} */
 const FUNCTION_GROUPS = [
   {
+    exports: ['deviceAccessSantiago'],
+    load: () => {
+      const { createDeviceAccess } = require('./lib/auth/deviceAccess');
+      return {
+        deviceAccessSantiago: createDeviceAccess({
+          auth: appContext.auth,
+          firestore: appContext.firestore,
+          resolveRole: resolveUncachedRoleForEmail,
+        }),
+      };
+    },
+  },
+  {
     exports: ['checkUserRoleSantiago'],
     load: () => {
       const { createCheckUserRoleFunction } = require('./lib/auth/authFunctionsFactory');

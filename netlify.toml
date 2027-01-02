@@ -20,6 +20,9 @@
 [functions."firebase-config"]
   region = "gru"
 
+[functions."device-access"]
+  region = "gru"
+
 # Operational HTTP functions near Rapa Nui and Santiago.
 [functions."operational-telemetry"]
   region = "gru"
