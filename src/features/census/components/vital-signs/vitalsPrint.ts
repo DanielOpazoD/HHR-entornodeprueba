@@ -15,7 +15,8 @@ import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
 const STYLES = `
-  @page { size: letter landscape; margin: 12mm; }
+  /* No sheet size here: with one, Chrome hides its own choice between portrait and landscape. */
+  @page { margin: 12mm; }
   * { box-sizing: border-box; }
   body { font: 10pt Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; }
   header { border-bottom: 1.5pt solid #0f172a; padding-bottom: 5pt; margin-bottom: 8pt; }
@@ -103,7 +104,7 @@ export const buildVitalsPrintHtml = ({
     body: `<header><h1>Signos vitales</h1><p>${identity}</p><p>${escapeHtml(period)} · ${rows.length} ${rows.length === 1 ? 'control' : 'controles'}</p></header>
 <table><thead><tr><th>Hora</th>${columns.map(column => `<th>${column.label}</th>`).join('')}<th class="obs">Observaciones</th></tr></thead>
 <tbody><tr><th>Promedio<small>mín–máx</small></th>${summary}<td></td></tr>${body}</tbody></table>
-<footer>Hospital Hanga Roa · Copia de lo registrado en Eloísa; no reemplaza la ficha clínica. Impreso ${formatClinicalDayMonthYearClock(printedAt)}.${
+<footer>Hospital Hanga Roa · Impreso ${formatClinicalDayMonthYearClock(printedAt)}.${
       colorsVisible ? ' ▲ sobre rango · ▼ bajo rango para la edad.' : ''
     }</footer>`,
   });
@@ -136,13 +137,13 @@ export const buildFluidBalancePrintHtml = ({
     values.map(value => `<td>${escapeHtml(value)}</td>`).join('');
   return buildPrintableHtml({
     title: 'Balance hídrico',
-    styles: `${STYLES.replace('letter landscape', 'letter portrait')} .kinds { margin-top: 6pt; }`,
+    styles: `${STYLES} .kinds { margin-top: 6pt; }`,
     body: `<header><h1>Balance hídrico</h1><p>${identityLine(patient)}</p><p>${escapeHtml(period)} · volúmenes en ml</p>
 <p><b>${totals.map(total => escapeHtml(`${total.label} ${total.value}`)).join(' · ')}</b></p></header>
 <table><thead><tr><th>Tramo</th><th>Ingresos</th><th>Egresos</th><th>${escapeHtml(netLabel)}</th><th>Acumulado</th></tr></thead>
 <tbody>${rows.map(row => `<tr><th>${escapeHtml(row.name)}</th>${cells(row.values)}</tr>`).join('')}</tbody></table>
 ${groups.map(group => `<p class="kinds"><b>${escapeHtml(group.title)}:</b> ${escapeHtml(group.items.join(' · '))}</p>`).join('')}
 ${notes.map(note => `<p class="kinds">${escapeHtml(note)}</p>`).join('')}
-<footer>Hospital Hanga Roa · Copia de lo registrado en Eloísa; no reemplaza la ficha clínica. Impreso ${formatClinicalDayMonthYearClock(printedAt)}. — sin registro.</footer>`,
+<footer>Hospital Hanga Roa · Impreso ${formatClinicalDayMonthYearClock(printedAt)}. — sin registro.</footer>`,
   });
 };

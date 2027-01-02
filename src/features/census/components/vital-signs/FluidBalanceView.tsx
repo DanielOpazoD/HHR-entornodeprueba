@@ -495,7 +495,7 @@ export const FluidBalanceView: React.FC<FluidBalanceViewProps> = ({
             accumulated={accumulated}
             label={`${summary}.`}
           />
-          <div className="relative isolate mt-1 max-h-[40vh] min-h-28 overflow-auto rounded-lg border border-[#d8e2ec]">
+          <div className="relative isolate mt-1 max-h-[40vh] min-h-28 overflow-auto rounded-lg border border-[#d8e2ec] sm:max-h-none sm:min-h-0 sm:overflow-visible">
             <table className="w-full border-separate border-spacing-0 text-[12px] tabular-nums text-slate-700 [&_td]:border-b [&_td]:border-[#eef2f6] [&_td]:px-1 [&_td]:py-1 [&_td]:text-right sm:[&_td]:px-2 [&_th]:border-b [&_th]:border-[#eef2f6] [&_th]:px-1 [&_th]:py-1 sm:[&_th]:whitespace-nowrap sm:[&_th]:px-2">
               <thead>
                 <tr className="text-[#3b526b]">

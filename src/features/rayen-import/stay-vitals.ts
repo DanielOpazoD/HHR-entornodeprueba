@@ -6,6 +6,7 @@
 import type { FluidBalanceRecord } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { requestClinicalAuthorizationSnapshot } from './bridge/clinicalAuthorizationSnapshot';
 import { requestHistoryScales } from './bridge/rayenImportBridge';
 import { requestRayenExtensionHealth } from './bridge/extensionHealthBridge';
 import { requestFluidBalance } from './bridge/patientClinicalBundleChannel';
@@ -88,12 +89,23 @@ export const readStayFluidBalance = async (
       message: 'Actualiza la extensión de Eloísa para ver el balance por horas.',
     };
   }
-  const result = await requestFluidBalance(encounterId, censusDate, lookbackDays, signal);
+  const read = () => requestFluidBalance(encounterId, censusDate, lookbackDays, signal);
+  let result = await read();
   if (result.errorCode === 'episode_not_authorized') {
-    return {
-      status: 'error',
-      message: 'Sincroniza el censo con Eloísa en esta pestaña y vuelve a intentar.',
-    };
+    // The extension allows each tab the patients of its last census read, for five minutes only.
+    const census = await requestClinicalAuthorizationSnapshot(
+      signal ?? new AbortController().signal
+    );
+    // An incomplete census still renews the permit for the patients it did read.
+    result = await read();
+    if (result.errorCode === 'episode_not_authorized') {
+      return {
+        status: 'error',
+        message: census
+          ? 'Eloísa no muestra a este paciente entre los hospitalizados de tu sesión.'
+          : 'No se pudo leer el censo de Eloísa. Revisa la conexión y vuelve a intentar.',
+      };
+    }
   }
   if (result.error) return { status: 'error', message: result.error };
   return {

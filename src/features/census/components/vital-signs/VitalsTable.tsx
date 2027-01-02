@@ -183,7 +183,7 @@ export const VitalsTable: React.FC<{ rows: VitalsHistoryRow[]; colorsVisible: bo
           </p>
         )}
       </div>
-      <div className="relative isolate max-h-[45vh] min-h-32 overflow-auto rounded-lg border border-[#d8e2ec]">
+      <div className="relative isolate max-h-[45vh] min-h-32 overflow-auto rounded-lg sm:max-h-none border border-[#d8e2ec]">
         <table className="w-full border-separate border-spacing-0 text-[12px] tabular-nums text-slate-700 [&_td]:whitespace-nowrap [&_td]:border-b [&_td]:border-[#eef2f6] [&_td]:px-1.5 [&_td]:py-1 [&_td]:text-center [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-[#eef2f6] [&_th]:px-2 [&_th]:py-1">
           <thead>
             <tr>

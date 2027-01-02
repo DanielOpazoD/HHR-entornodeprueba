@@ -237,6 +237,9 @@ const answerAsExtension = (
     if (message.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST') {
       reply({ type: 'HHR_RAYEN_FLUID_BALANCE_RESULT', censusDate: message.fecha, ...history });
     }
+    if (message.type === 'HHR_RAYEN_REQUEST_SYNC_BUNDLE') {
+      reply({ type: 'HHR_RAYEN_IMPORT_ERROR', requestId: message.requestId });
+    }
   }) as typeof window.postMessage);
 describe('whole stay read from Eloísa', () => {
   const STAY = { encounterId: '142040', admissionDate: '2026-02-01' };
@@ -387,7 +390,7 @@ describe('fluid balance read from Eloísa', () => {
     [
       { error: 'No autorizado', errorCode: 'episode_not_authorized' },
       undefined,
-      /Sincroniza el censo con Eloísa en esta pestaña/,
+      /No se pudo leer el censo de Eloísa/,
     ],
     [{ entries: [] }, [], /Actualiza la extensión de Eloísa/],
     [{}, undefined, /no entregó un balance verificable/],

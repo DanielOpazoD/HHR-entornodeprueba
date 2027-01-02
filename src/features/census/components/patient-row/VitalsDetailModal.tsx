@@ -293,8 +293,9 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
       size="3xl"
       dataModule="census-vitals"
       headerActions={actions('hidden sm:inline-flex')}
+      bodyClassName="max-h-[75vh] px-5 py-4 sm:flex sm:max-h-[calc(100dvh-7rem)] sm:flex-col"
     >
-      <div className="space-y-3">
+      <div className="space-y-3 sm:flex sm:min-h-0 sm:flex-col">
         {rows.length > 0 ? (
           <VitalsSummaryStrip
             rows={rows}
