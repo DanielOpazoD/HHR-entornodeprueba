@@ -42,10 +42,15 @@ async function verifyDevice(user: User): Promise<number> {
     if (!key || credential.response.getPublicKeyAlgorithm() !== -7) throw new Error();
     const { fingerprint } = await exchange<{ fingerprint: string }>(user, {
       action: 'register',
+      challenge: start.options.challenge,
       id: credential.id,
       spki: encode(key),
     });
-    if (!/^[a-f0-9]{64}$/.test(fingerprint)) throw new Error();
+    const digest = await crypto.subtle.digest('SHA-256', key);
+    const localFingerprint = Array.from(new Uint8Array(digest), byte =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
+    if (localFingerprint !== fingerprint) throw new Error();
     throw createAuthError(
       'auth/device-pending',
       'Equipo pendiente de aprobación. Confirma esta huella con el administrador: ' + fingerprint

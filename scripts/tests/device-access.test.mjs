@@ -121,8 +121,10 @@ test('an enrolled key remains pending until approval and each challenge works on
   const call = (payload, address = ip) =>
     authorizeDevice(services, { authorization: 'Bearer token', ip: address, payload }, origin);
   const start = { action: 'start' };
-  assert.equal((await call(start)).register, true);
-  await call({ action: 'register', ...key });
+  const enrollment = await call(start);
+  assert.equal(enrollment.register, true);
+  await assert.rejects(call({ action: 'register', challenge: 'wrong', ...key }));
+  await call({ action: 'register', challenge: enrollment.options.challenge, ...key });
   assert.equal(grant, undefined);
   await assert.rejects(call(start));
   record.keys = [{ ...record.pending, ips: [ip], expiresAt: expiry }];

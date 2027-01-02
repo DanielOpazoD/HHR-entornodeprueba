@@ -108,7 +108,7 @@ export const onAuthSessionStateChange = (
           return;
         }
 
-        let rememberedRole;
+        let rememberedRole: ReturnType<typeof getConfirmedAuthRole> = null;
         try {
           if (deviceAccessEnabled) await requireDeviceAccess(firebaseUser);
           if (!isCurrent()) return;

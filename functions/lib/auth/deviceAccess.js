@@ -68,19 +68,23 @@ function verifyAssertion(assertion, key, challenge, origin) {
   return counter;
 }
 
-/** @param {any} services @param {any} envelope @param {string} origin */
+/**
+ * @param {{auth: import('firebase-admin/auth').Auth, firestore: import('firebase-admin/firestore').Firestore, resolveRole: ResolveRoleForEmailFn}} services
+ * @param {any} envelope
+ * @param {string} origin
+ */
 async function authorizeDevice(services, envelope, origin) {
   const { ip, authorization, payload } = envelope;
   const url = new URL(origin);
   if (url.protocol !== 'https:' || url.origin !== origin || !ip) reject();
   const bearer = /^Bearer (\S+)$/.exec(authorization);
-  if (!bearer) return reject();
+  if (!bearer?.[1]) return reject();
   const token = await services.auth.verifyIdToken(bearer[1], true);
   const { uid, auth_time: authTime } = token;
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !Number.isSafeInteger(authTime) || authTime <= 0)
     reject();
   const role = await services.resolveRole(
-    token.email,
+    token.email ?? '',
     { auth: { uid, token } },
     { bypassRolesCache: true }
   );
@@ -105,11 +109,23 @@ async function authorizeDevice(services, envelope, origin) {
       const registered = record.keys ?? [];
       if (!Array.isArray(registered) || registered.length > 10) return reject();
       const keys = registered.filter(
-        key => Array.isArray(key.ips) && key.ips.includes(ip) && key.expiresAt > now
+        key =>
+          Array.isArray(key.ips) &&
+          key.ips.includes(ip) &&
+          Number.isSafeInteger(key.expiresAt) &&
+          key.expiresAt > now &&
+          Number.isSafeInteger(key.counter) &&
+          key.counter >= 0 &&
+          typeof key.id === 'string' &&
+          typeof key.spki === 'string' &&
+          key.fingerprint === hash(decode(key.spki)).toString('hex')
       );
       const rpId = url.hostname;
       if (payload.action === 'start') {
-        const register = record.enrollmentExpiresAt > now && !record.pending;
+        const register =
+          Number.isSafeInteger(record.enrollmentExpiresAt) &&
+          record.enrollmentExpiresAt > now &&
+          !record.pending;
         if (!register && !keys.length) return reject();
         const challenge = randomBytes(32).toString('base64url');
         tx.update(registry, {
@@ -153,7 +169,12 @@ async function authorizeDevice(services, envelope, origin) {
       )
         return reject();
       if (payload.action === 'register' && challenge.register) {
-        if (record.pending || record.enrollmentExpiresAt <= now || registered.length >= 10)
+        if (
+          record.pending ||
+          record.enrollmentExpiresAt <= now ||
+          registered.length >= 10 ||
+          payload.challenge !== challenge.value
+        )
           return reject();
         const { id, spki } = payload;
         if (decode(id).length > 1024 || registered.some(key => key.id === id)) return reject();
@@ -177,7 +198,7 @@ async function authorizeDevice(services, envelope, origin) {
       });
       tx.set(
         policy,
-        { deviceSessions: { [uid]: { authTime, expiresAt, device: key.fingerprint } } },
+        { deviceSessions: { [uid]: { authTime, expiresAt, device: key.fingerprint, ip } } },
         { mergeFields: ['deviceSessions.' + uid] }
       );
       return { expiresAt };
@@ -185,7 +206,7 @@ async function authorizeDevice(services, envelope, origin) {
   );
 }
 
-/** @param {any} services */
+/** @param {Parameters<typeof authorizeDevice>[0]} services */
 function createDeviceAccess(services) {
   const { onRequest } = require('firebase-functions/v2/https');
   return onRequest(
