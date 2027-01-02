@@ -207,10 +207,117 @@ const stripNullObjectProperties = value => {
   return value;
 };
 
+const PATIENT_DEFAULT_EMPTY_STRING_FIELDS = [
+  'bedId',
+  'patientName',
+  'firstName',
+  'lastName',
+  'secondLastName',
+  'rut',
+  'age',
+  'pathology',
+  'specialty',
+  'status',
+  'admissionDate',
+  'admissionTime',
+];
+const PATIENT_DEFAULT_FALSE_FIELDS = [
+  'isBlocked',
+  'hasCompanionCrib',
+  'surgicalComplication',
+  'isUPC',
+];
+const PATIENT_EMPTY_STRING_TO_UNDEFINED_FIELDS = [
+  'documentType',
+  'biologicalSex',
+  'insurance',
+  'admissionOrigin',
+  'origin',
+  'ginecobstetriciaType',
+  'deliveryRoute',
+  'deliveryCesareanLabor',
+];
+
+/**
+ * Matches `resolveLegacyNameParts` from `src/utils/legacyNameParts.ts` for read-hydrated
+ * `originalData` comparison parity.
+ *
+ * @param {string} patientName
+ * @returns {{ firstName: string, lastName: string, secondLastName: string }}
+ */
+const resolveLegacyNameParts = patientName => {
+  const normalizedName = patientName.trim().replace(/\s+/g, ' ');
+  if (!normalizedName) {
+    return { firstName: '', lastName: '', secondLastName: '' };
+  }
+  const segments = normalizedName.split(' ');
+  const first = segments[0] || '';
+  const second = segments[1] || '';
+  if (segments.length === 1) return { firstName: first, lastName: '', secondLastName: '' };
+  if (segments.length === 2) return { firstName: first, lastName: second, secondLastName: '' };
+  return {
+    firstName: segments.slice(0, -2).join(' '),
+    lastName: segments[segments.length - 2] || '',
+    secondLastName: segments[segments.length - 1] || '',
+  };
+};
+
+/**
+ * Aligns a raw Firestore `originalData` (PatientData) snapshot with `PatientDataSchema` read
+ * defaults for equality comparison only.
+ *
+ * @param {JsonRecord} rawPatient
+ * @returns {JsonRecord}
+ */
+const normalizePatientSnapshotForComparison = rawPatient => {
+  /** @type {JsonRecord} */
+  const copy = { ...rawPatient };
+  for (const field of PATIENT_EMPTY_STRING_TO_UNDEFINED_FIELDS) {
+    if (copy[field] === '') delete copy[field];
+  }
+  for (const field of PATIENT_DEFAULT_EMPTY_STRING_FIELDS) {
+    if (copy[field] === undefined) copy[field] = '';
+  }
+  for (const field of PATIENT_DEFAULT_FALSE_FIELDS) {
+    if (copy[field] === undefined) copy[field] = false;
+  }
+  if (copy.bedMode === undefined) copy.bedMode = 'Cama';
+  if (copy.hasWristband === undefined) copy.hasWristband = true;
+  if (copy.devices === undefined) copy.devices = [];
+  if (copy.clinicalEvents === undefined) copy.clinicalEvents = [];
+  if (typeof copy.specialty === 'string') {
+    const trimmed = copy.specialty.trim();
+    copy.specialty =
+      trimmed === 'Ginecología' || trimmed === 'Obstetricia' ? 'Ginecobstetricia' : trimmed;
+  }
+  if (isPlainObject(copy.transferPaperwork) && Object.keys(copy.transferPaperwork).length === 0) {
+    delete copy.transferPaperwork;
+  }
+  if (isPlainObject(copy.deviceDetails) && Object.keys(copy.deviceDetails).length === 0) {
+    delete copy.deviceDetails;
+  }
+  if (copy.identityStatus === undefined) {
+    const rut = typeof copy.rut === 'string' ? copy.rut.trim() : '';
+    copy.identityStatus = copy.bedMode === 'Cuna' && !rut ? 'provisional' : 'official';
+  }
+  const hasNameParts = Boolean(
+    (typeof copy.firstName === 'string' && copy.firstName.trim()) ||
+    (typeof copy.lastName === 'string' && copy.lastName.trim()) ||
+    (typeof copy.secondLastName === 'string' && copy.secondLastName.trim())
+  );
+  if (!hasNameParts && typeof copy.patientName === 'string' && copy.patientName.trim()) {
+    Object.assign(copy, resolveLegacyNameParts(copy.patientName));
+  }
+  if (isPlainObject(copy.clinicalCrib)) {
+    copy.clinicalCrib = normalizePatientSnapshotForComparison(copy.clinicalCrib);
+  }
+  return copy;
+};
+
 /**
  * Normalizes a movement row for equality comparison only (never mutates stored/incoming values),
  * aligning raw Firestore documents (which may store optional `null` fields or omit schema defaults)
- * with client-hydrated `DailyRecordSchema` movement rows.
+ * with client-hydrated `DailyRecordSchema` movement rows (including nested `originalData`).
  *
  * @param {unknown} item
  * @param {string | undefined} movementKey
@@ -228,8 +335,11 @@ const normalizeMovementItemForComparison = (item, movementKey) => {
     if (movementKey === 'discharges' && copy.status === undefined) {
       copy.status = 'Vivo';
     }
-    if (movementKey === 'cma' && copy.interventionType === undefined) {
-      copy.interventionType = 'Cirugía Mayor Ambulatoria';
+    if (movementKey === 'cma') {
+      if (typeof copy.specialty === 'string') copy.specialty = copy.specialty.trim();
+      if (copy.interventionType === undefined) {
+        copy.interventionType = 'Cirugía Mayor Ambulatoria';
+      }
     }
     if (
       movementKey === 'transfers' &&
@@ -238,6 +348,9 @@ const normalizeMovementItemForComparison = (item, movementKey) => {
     ) {
       delete copy.paperwork;
     }
+  }
+  if (isPlainObject(copy.originalData)) {
+    copy.originalData = normalizePatientSnapshotForComparison(copy.originalData);
   }
   return copy;
 };
@@ -441,6 +554,7 @@ const resolvePlainDayFieldPatch = ({ remoteData, patch, baseValues }) => {
 
     if (
       hasSameComparableValue(storedValue, incomingValue) ||
+      (MOVEMENT_FIELDS.has(path) && hasSameMovementList(storedValue, incomingValue, path)) ||
       (hasBaseEntry && matchesBaseValue(storedValue, baseValue, path))
     ) {
       continue;

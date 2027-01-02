@@ -283,20 +283,35 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
     );
   });
 
-  it('normalizes stored null fields and schema defaults when reconciling movement edits over newer revisions', async () => {
-    const storedDischarge = {
+  it('normalizes stored null fields, schema defaults, and originalData snapshots when reconciling concurrent movement edits', async () => {
+    const storedDischargeA = {
       id: 'dis-null-1',
-      patientName: 'Paciente A',
+      patientName: 'Maria Paz Perez Soto',
       rut: '11.111.111-1',
       diagnosis: 'Dx A',
       time: '10:00',
       age: null,
       insurance: null,
       bedName: null,
+      originalData: {
+        bedId: 'R1',
+        patientName: 'Maria Paz Perez Soto',
+        rut: '11.111.111-1',
+        pathology: 'Dx A',
+        specialty: 'Ginecología',
+        documentType: '',
+      },
     };
-    const hydratedBaseDischarge = {
+    const storedDischargeB = {
+      id: 'dis-other-2',
+      patientName: 'Paciente B',
+      rut: '22.222.222-2',
+      diagnosis: 'Dx B',
+      time: '11:00',
+    };
+    const hydratedBaseDischargeA = {
       id: 'dis-null-1',
-      patientName: 'Paciente A',
+      patientName: 'Maria Paz Perez Soto',
       rut: '11.111.111-1',
       diagnosis: 'Dx A',
       time: '10:00',
@@ -304,31 +319,53 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
       bedId: '',
       bedType: '',
       status: 'Vivo',
+      originalData: {
+        bedId: 'R1',
+        isBlocked: false,
+        bedMode: 'Cama',
+        hasCompanionCrib: false,
+        patientName: 'Maria Paz Perez Soto',
+        firstName: 'Maria Paz',
+        lastName: 'Perez',
+        secondLastName: 'Soto',
+        identityStatus: 'official',
+        rut: '11.111.111-1',
+        age: '',
+        pathology: 'Dx A',
+        specialty: 'Ginecobstetricia',
+        status: '',
+        admissionDate: '',
+        admissionTime: '',
+        hasWristband: true,
+        devices: [],
+        surgicalComplication: false,
+        isUPC: false,
+        clinicalEvents: [],
+      },
     };
-    const editedDischarge = {
-      ...hydratedBaseDischarge,
+    const editedDischargeA = {
+      ...hydratedBaseDischargeA,
       time: '10:30',
     };
 
     const mock = setup({
       remoteOverrides: {
         lastUpdated: NEWER_TIME,
-        meta: { revision: 5, lastMutationId: 'unrelated-writer' },
-        handoffNovedadesNightShift: 'Cambio no relacionado',
-        discharges: [storedDischarge],
+        meta: { revision: 5, lastMutationId: 'other-nurse' },
+        discharges: [storedDischargeA, storedDischargeB],
       },
     });
     const res = await mock.patch({
       expectedLastUpdated: BASE_TIME,
       syncContract: { baseRevision: 3, expectedVersion: BASE_TIME, mutationId: 'mut-dis-time' },
-      baseValues: { discharges: [hydratedBaseDischarge] },
-      patch: { discharges: [editedDischarge] },
+      baseValues: { discharges: [hydratedBaseDischargeA] },
+      patch: { discharges: [editedDischargeA] },
     });
     expect(res).toMatchObject({ success: true, revision: 6 });
     expect(mock.update).toHaveBeenCalledWith(
       mock.docRef,
       expect.objectContaining({
-        discharges: [editedDischarge],
+        discharges: [editedDischargeA, storedDischargeB],
       })
     );
   });
