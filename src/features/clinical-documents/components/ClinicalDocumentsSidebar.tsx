@@ -4,6 +4,7 @@ import {
   Copy,
   Download,
   FileText,
+  History,
   Plus,
   UserRound,
   FlaskConical,
@@ -23,8 +24,57 @@ import { getClinicalDocumentTypeLabel } from '@/features/clinical-documents/cont
 import { formatClinicalDocumentAuthorName } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
 import { formatClinicalDocumentDateTime } from '@/features/clinical-documents/domain/clinicalDocumentPresentation';
 import { withCurrentClinicalDocumentVersionSnapshotFallback } from '@/domain/clinical-documents/versionHistory';
+import type {
+  ClinicalDocumentVersionMeta,
+  ClinicalDocumentVersionSectionSnapshot,
+} from '@/domain/clinical-documents/entities';
 import type { ClinicalDocumentsSidebarProps } from '@/features/clinical-documents/contracts/clinicalDocumentsSidebarContracts';
-import { ClinicalDocumentVersionBadge } from '@/features/clinical-documents/components/ClinicalDocumentVersionBadge';
+import { ClinicalDocumentVersionHistory } from '@/features/clinical-documents/components/ClinicalDocumentVersionHistory';
+import { useIsClinicalDocumentsMinimized } from '@/features/clinical-documents/components/ClinicalDocumentsMinimizedContext';
+
+interface ClinicalDocumentVersionBadgeProps {
+  currentVersion: number;
+  versionHistory: ClinicalDocumentVersionMeta[];
+  canRestoreSection?: boolean;
+  onRestoreSection?: (
+    section: Pick<ClinicalDocumentVersionSectionSnapshot, 'sectionId' | 'title' | 'content'>
+  ) => void;
+}
+
+const ClinicalDocumentVersionBadge: React.FC<ClinicalDocumentVersionBadgeProps> = ({
+  currentVersion,
+  versionHistory,
+  canRestoreSection = false,
+  onRestoreSection,
+}) => {
+  const [showHistory, setShowHistory] = useState(false);
+  const isMinimized = useIsClinicalDocumentsMinimized();
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={e => {
+          e.stopPropagation();
+          setShowHistory(true);
+        }}
+        className="flex min-h-5 shrink-0 items-center gap-1 rounded px-1 text-[10px] tabular-nums text-slate-500 hover:bg-white hover:text-teal-700"
+        title="Ver historial de versiones"
+      >
+        <History size={11} aria-hidden="true" />v{currentVersion}
+      </button>
+      {!isMinimized && showHistory && (
+        <ClinicalDocumentVersionHistory
+          versions={versionHistory}
+          currentVersion={currentVersion}
+          canRestoreSection={canRestoreSection}
+          onRestoreSection={onRestoreSection}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+    </>
+  );
+};
 
 const actionClass =
   'flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-teal-800 disabled:cursor-not-allowed disabled:text-slate-400 [&>svg]:shrink-0 [&>svg]:text-slate-500';

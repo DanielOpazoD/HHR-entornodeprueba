@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { CensusNursingScalesSetting } from '@/features/admin/components/CensusNursingScalesSetting';
+import { CensusNursingScalesSetting } from '@/features/admin/components/ConfigurationView';
 import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
 
 const table = vi.hoisted(() => ({

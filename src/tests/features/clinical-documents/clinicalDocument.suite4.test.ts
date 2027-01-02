@@ -7,7 +7,7 @@ import {
 import {
   buildClinicalDocumentLinkHtml,
   validateLinkConfig,
-} from '@/features/clinical-documents/controllers/clinicalDocumentLinkController';
+} from '@/features/clinical-documents/components/ClinicalDocumentLinkDialog';
 import { resolveClinicalDocumentKeyboardShortcut } from '@/features/clinical-documents/controllers/clinicalDocumentRichTextKeyboardController';
 import {
   moveClinicalDocumentVisibleSection,

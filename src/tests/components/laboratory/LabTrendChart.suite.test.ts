@@ -4,7 +4,7 @@ import {
   groupVariablesByScale,
   resolveSharedReferenceBand,
 } from '@/features/laboratory/components/LabTrendChartHelpers';
-import { buildLabTrendChartModel } from '@/features/laboratory/components/labTrendChartModel';
+import { buildLabTrendChartModel } from '@/features/laboratory/components/LabTrendChartRenderers';
 import type { LabTrendPoint } from '@/types/domain/labAnalyticsTypes';
 import { describe, expect, it } from 'vitest';
 

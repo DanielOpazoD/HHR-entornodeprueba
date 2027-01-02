@@ -29,7 +29,7 @@ import {
   restoreDailyRecord,
 } from '@/features/admin/services/dailyRecordRestoreService';
 import { roleService } from '@/features/admin/services/roleService';
-import { openOrCreateMedicalHandoffSpreadsheet } from '@/features/handoff/services/medicalHandoffSpreadsheetService';
+import { openOrCreateMedicalHandoffSpreadsheet } from '@/features/handoff/components/MedicalHandoffSpreadsheetAction';
 import {
   confirmScannedDocumentUploaded,
   listScannedDocuments,

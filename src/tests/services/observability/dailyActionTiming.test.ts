@@ -32,7 +32,7 @@ import {
   startDailyActionTiming,
 } from '@/services/observability/dailyActionTiming';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { useCensusDayChangeTiming } from '@/hooks/useCensusRecordPerf';
+import { useCensusDayChangeTiming } from '@/hooks/useDailyRecordSyncQuery';
 
 const envelope = (event: unknown) => JSON.stringify({ source: 'hhr_operational_telemetry', event });
 const sent = () => mocks.dispatch.mock.calls.map(([event]) => event);

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HandoffChecklistSection } from '@/features/handoff/components/HandoffChecklistSection';
-import { HandoffNovedades } from '@/features/handoff/components/HandoffNovedades';
+import { HandoffNovedades } from '@/features/handoff/components/HandoffNursingContent';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

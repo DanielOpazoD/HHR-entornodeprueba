@@ -1,14 +1,22 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useAuditContext } from '@/context/AuditContext';
-import type { AuditTrailCategory } from '@/features/admin/types/auditTrailTypes';
+import type {
+  AuditTrailCategory,
+  AuditTrailEvent,
+  AuditTrailSession,
+} from '@/features/admin/types/auditTrailTypes';
+import type { AuditTrailPeriod } from '@/features/admin/services/auditTrail/auditTrailPeriod';
 import {
   canAccessAuditSensitivePanelsForRole,
   canAccessAuditViewForRole,
   canExportAuditDataForRole,
 } from '@/shared/access/operationalAccessPolicy';
 import { useAuditTrail, AUDIT_TRAIL_FETCH_LIMIT } from '@/features/admin/hooks/useAuditTrail';
+import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
+import { downloadBlob } from '@/utils/downloadBlob';
+import { createScopedLogger } from '@/services/utils/loggerScope';
 import { AccessRestricted } from './internal/AccessRestricted';
 import { AuditTrailHeader } from './internal/audit/AuditTrailHeader';
 import { AuditTrailSummaryBar } from './internal/audit/AuditTrailSummaryBar';
@@ -16,7 +24,54 @@ import { AuditTrailToolbar } from './internal/audit/AuditTrailToolbar';
 import { AuditTrailGroupList } from './internal/audit/AuditTrailGroupList';
 import { AuditTrailSessionTimeline } from './internal/audit/AuditTrailSessionTimeline';
 import { ExportKeysPanel } from './internal/audit/ExportKeysPanel';
-import { useAuditTrailExport } from './hooks/useAuditTrailExport';
+
+const auditExportLogger = createScopedLogger('AuditTrailExport');
+
+interface UseAuditTrailExportParams {
+  events: AuditTrailEvent[];
+  sessions: AuditTrailSession[];
+  period: AuditTrailPeriod;
+  /** Exporting the trail is itself an access to patient data. */
+  onExported: (detail: { startDate: string; endDate: string; eventCount: number }) => void;
+}
+
+const fileLabel = (period: AuditTrailPeriod): string =>
+  period.startDate === period.endDate
+    ? formatClinicalDayMonthYear(period.endDate)
+    : `${formatClinicalDayMonthYear(period.startDate)}_${formatClinicalDayMonthYear(period.endDate)}`;
+
+const useAuditTrailExport = ({
+  events,
+  sessions,
+  period,
+  onExported,
+}: UseAuditTrailExportParams) => {
+  const [isExporting, setIsExporting] = useState(false);
+
+  const exportExcel = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const { generateAuditWorkbook } = await import('@/features/admin/services/auditWorkbook');
+      const workbook = await generateAuditWorkbook({ events, sessions });
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([new Uint8Array(buffer)], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      downloadBlob(blob, `auditoria_${fileLabel(period)}.xlsx`);
+      onExported({
+        startDate: period.startDate,
+        endDate: period.endDate,
+        eventCount: events.length,
+      });
+    } catch (error) {
+      auditExportLogger.error('Excel export failed', error);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [events, sessions, period, onExported]);
+
+  return { isExporting, exportExcel };
+};
 
 const Notice: React.FC<{ tone: 'info' | 'error'; children: React.ReactNode }> = ({
   tone,

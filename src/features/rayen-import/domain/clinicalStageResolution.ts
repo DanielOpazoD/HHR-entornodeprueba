@@ -1,6 +1,10 @@
 import { occupancyKey, isReviewableDeviceIssue } from './rayenRecoveryCases';
-import { needsClinicalRead } from '../contracts/clinicalReadSelection';
-import type { ClinicalFillSummary } from '../contracts/clinicalFillContracts';
+import {
+  needsClinicalRead,
+  type ClinicalReadSelection,
+  type ClinicalReadSource,
+} from '../contracts/clinicalReadSelection';
+import type { ClinicalFillError, ClinicalFillSummary } from '../contracts/clinicalFillContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalRetryToken, ClinicalStageResult } from '../contracts/clinicalStageResult';
 import type { ConfirmedRayenCensusHandoff } from '../workflow/rayenCensusPersistenceGuard';
@@ -8,9 +12,61 @@ import {
   MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES,
   type RayenSyncStructuralReviewEvidence,
 } from '@/types/domain/rayenSync';
-import { selectClinicalRetryReads } from './clinicalRetryReadSelection';
 import { collectClinicalFillCandidates } from './clinicalFillCandidates';
 import { mergeRayenSyncPerformance } from './rayenSyncPerformance';
+
+const readsForIssue = (
+  source: ClinicalFillError['source']
+): readonly ClinicalReadSource[] | undefined => {
+  switch (source) {
+    case 'devices':
+      return ['devices'];
+    case 'vitals':
+      return ['history', 'forms'];
+    case 'scales':
+      return ['history', 'forms'];
+    case 'staffing':
+      return ['history'];
+    case 'cudyr':
+    case 'bed_history':
+      return ['cudyr'];
+    default:
+      return undefined;
+  }
+};
+
+/** Unknown or persistence failures require full evidence; never infer reads from error text. */
+const selectClinicalRetryReads = (
+  candidates: readonly { bedId: string; patient: { clinicalEpisodeId?: string } }[],
+  errors: readonly ClinicalFillError[]
+): ClinicalReadSelection | undefined => {
+  if (
+    !errors.length ||
+    errors.some(
+      error =>
+        error.bedId === '*' &&
+        error.source !== 'cudyr' &&
+        error.source !== 'bed_history' &&
+        error.source !== 'staffing'
+    )
+  ) {
+    return undefined;
+  }
+  const selection: Record<string, readonly ClinicalReadSource[]> = {};
+  for (const { bedId, patient } of candidates) {
+    const episodeId = patient.clinicalEpisodeId;
+    if (!episodeId) continue;
+    const relevant = errors.filter(
+      error =>
+        error.bedId === '*' ||
+        (error.clinicalEpisodeId ? error.clinicalEpisodeId === episodeId : error.bedId === bedId)
+    );
+    const reads = relevant.map(error => readsForIssue(error.source));
+    if (!reads.length || reads.some(value => !value)) continue;
+    selection[episodeId] = [...new Set(reads.flatMap(value => value ?? []))];
+  }
+  return Object.keys(selection).length ? selection : undefined;
+};
 
 export const buildClinicalRetryToken = (
   source: DailyRecord | ConfirmedRayenCensusHandoff,

@@ -1,17 +1,167 @@
 import React from 'react';
-import { Eye } from 'lucide-react';
+import { Eye, Lock, Trash2 } from 'lucide-react';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 
+import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
+import {
+  getClinicalDocumentPatientFieldGridClass,
+  getClinicalDocumentPatientFieldLabel,
+} from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
 import { ClinicalDocumentFooterSection } from '@/features/clinical-documents/components/ClinicalDocumentFooterSection';
-import { ClinicalDocumentLockBanner } from '@/features/clinical-documents/components/ClinicalDocumentLockBanner';
-import { ClinicalDocumentPatientInfoSection } from '@/features/clinical-documents/components/ClinicalDocumentPatientInfoSection';
 import { CLINICAL_DOCUMENT_BRANDING } from '@/features/clinical-documents/domain/branding';
 import { ClinicalDocumentSectionList } from '@/features/clinical-documents/components/ClinicalDocumentSectionList';
 import { InlineEditableTitle } from '@/features/clinical-documents/components/InlineEditableTitle';
 import { ClinicalDocumentAnnexPage } from '@/features/clinical-documents/components/ClinicalDocumentAnnexPage';
 import { ClinicalAttachmentsPanel } from '@/features/clinical-documents/components/ClinicalAttachmentsPanel';
 import type { ClinicalDocumentSheetProps } from '@/features/clinical-documents/components/clinicalDocumentSheetShared';
+
+interface ClinicalDocumentLockBannerProps {
+  isLocked: boolean;
+  lockedReason?: ClinicalDocumentRecord['lockedReason'];
+  lockedAt?: ClinicalDocumentRecord['lockedAt'];
+}
+
+const formatLockedDate = (lockedAt: string | undefined): string | null => {
+  if (!lockedAt) return null;
+  try {
+    const date = new Date(lockedAt);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.toLocaleString('es-CL', {
+      timeZone: CLINICAL_TIME_ZONE,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+  } catch {
+    return null;
+  }
+};
+
+const buildLockMessage = (
+  reason: ClinicalDocumentLockBannerProps['lockedReason'],
+  lockedAtLabel: string | null
+): string => {
+  const baseMessage =
+    reason === 'episode_closed'
+      ? 'Este documento quedó bloqueado al cerrarse la hospitalización del paciente'
+      : 'Este documento está bloqueado para edición';
+  if (!lockedAtLabel) return `${baseMessage}.`;
+  return `${baseMessage} el ${lockedAtLabel}.`;
+};
+
+export const ClinicalDocumentLockBanner: React.FC<ClinicalDocumentLockBannerProps> = ({
+  isLocked,
+  lockedReason,
+  lockedAt,
+}) => {
+  if (!isLocked) return null;
+
+  const lockedAtLabel = formatLockedDate(lockedAt);
+  const message = buildLockMessage(lockedReason, lockedAtLabel);
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="clinical-document-lock-banner"
+      className="mx-auto flex max-w-6xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-900"
+    >
+      <Lock size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+      <div className="flex flex-col gap-0.5">
+        <span className="font-semibold uppercase tracking-wide text-[10px] text-amber-800">
+          Documento bloqueado
+        </span>
+        <span>{message}</span>
+        <span className="text-amber-700">
+          Si necesitas registrar información nueva, crea una addenda en un documento aparte.
+        </span>
+      </div>
+    </div>
+  );
+};
+
+interface ClinicalDocumentPatientInfoSectionProps {
+  document: ClinicalDocumentRecord;
+  visiblePatientFields: ClinicalDocumentRecord['patientFields'];
+  canEdit: boolean;
+  activeTitleTarget: string | null;
+  onSetActiveTitleTarget: React.Dispatch<React.SetStateAction<string | null>>;
+  onPatchPatientInfoTitle: (title: string) => void;
+  onPatchPatientFieldLabel: (fieldId: string, label: string) => void;
+  onPatchPatientField: (fieldId: string, value: string) => void;
+  onSetPatientFieldVisibility: (fieldId: string, visible: boolean) => void;
+}
+
+export const ClinicalDocumentPatientInfoSection: React.FC<
+  ClinicalDocumentPatientInfoSectionProps
+> = ({
+  document,
+  visiblePatientFields,
+  canEdit,
+  activeTitleTarget,
+  onSetActiveTitleTarget,
+  onPatchPatientInfoTitle,
+  onPatchPatientFieldLabel,
+  onPatchPatientField,
+  onSetPatientFieldVisibility,
+}) => (
+  <div className="mb-3">
+    <InlineEditableTitle
+      value={document.patientInfoTitle}
+      onChange={onPatchPatientInfoTitle}
+      onActivate={() => onSetActiveTitleTarget('patient-info-title')}
+      onDeactivate={() =>
+        onSetActiveTitleTarget(current => (current === 'patient-info-title' ? null : current))
+      }
+      disabled={!canEdit || document.isLocked}
+      className="clinical-document-section-title clinical-document-patient-info-title"
+    />
+    <div className="clinical-document-patient-grid">
+      {visiblePatientFields.map(field => (
+        <div key={field.id} className={getClinicalDocumentPatientFieldGridClass(field.id)}>
+          <span className="clinical-document-field-label-row">
+            <InlineEditableTitle
+              value={getClinicalDocumentPatientFieldLabel(field, document.documentType)}
+              onChange={label => onPatchPatientFieldLabel(field.id, label)}
+              onActivate={() => onSetActiveTitleTarget(`field:${field.id}`)}
+              onDeactivate={() =>
+                onSetActiveTitleTarget(current =>
+                  current === `field:${field.id}` ? null : current
+                )
+              }
+              disabled={!canEdit || document.isLocked}
+              className="clinical-document-patient-label"
+            />
+            {canEdit && !document.isLocked && activeTitleTarget === `field:${field.id}` && (
+              <button
+                type="button"
+                className="clinical-document-inline-action clinical-document-inline-action--danger"
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => onSetPatientFieldVisibility(field.id, false)}
+                aria-label={`Eliminar campo ${field.label}`}
+                title="Eliminar campo"
+              >
+                <Trash2 size={12} />
+              </button>
+            )}
+          </span>
+          <input
+            type={field.type}
+            value={field.value}
+            onChange={event => onPatchPatientField(field.id, event.target.value)}
+            readOnly={!canEdit || field.readonly || document.isLocked}
+            className="clinical-document-input"
+          />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 export const ClinicalDocumentSheet: React.FC<ClinicalDocumentSheetProps> = ({
   selectedDocument,

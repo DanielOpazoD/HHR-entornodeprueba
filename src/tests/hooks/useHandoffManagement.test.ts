@@ -18,7 +18,7 @@ vi.mock('@/features/handoff/services/attributionService', () => ({
   getAttributedAuthors: vi.fn().mockReturnValue(''),
 }));
 
-import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffManagement';
+import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 import { DailyRecordFreshnessGateError } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';

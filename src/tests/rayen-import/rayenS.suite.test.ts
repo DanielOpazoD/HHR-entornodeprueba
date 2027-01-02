@@ -6,7 +6,7 @@ import { runRayenStructuralPersistenceLifecycle } from '@/features/rayen-import/
 import {
   canSyncWithoutMovementConfirmation,
   resolveRayenSnapshotPlanningStage,
-} from '@/features/rayen-import/workflow/rayenSnapshotPlanningDecision';
+} from '@/features/rayen-import/workflow/rayenSnapshotPreview';
 import {
   executeRayenStructuralPersistence,
   summarizeRayenStructuralCommit,

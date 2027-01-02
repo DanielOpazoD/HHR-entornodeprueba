@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
+import { CensusStaleDayBanner } from '@/components/layout/app-content/AppContentChrome';
 import { DateStripDayButtons } from '@/components/layout/date-strip/DateStripDayButtons';
 import { EmailDropdown } from '@/components/layout/date-strip/actions/EmailDropdown';
 import { BaseModal } from '@/components/shared/BaseModal';

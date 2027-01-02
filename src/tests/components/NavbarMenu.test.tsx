@@ -6,7 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { NavbarMenu } from '@/components/layout/NavbarMenu';
+import { NavbarMenu } from '@/components/layout/NavbarShell';
 
 describe('NavbarMenu', () => {
   const setModule = vi.fn();

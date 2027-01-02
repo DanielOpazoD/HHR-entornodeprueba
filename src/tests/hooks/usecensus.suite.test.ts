@@ -7,7 +7,7 @@ import {
   useDailyRecordWriteStatus,
   useIsDailyRecordSyncCommit,
 } from '@/features/census/hooks/useDailyRecordWriteStatus';
-import { useDailyRecordCopyActions } from '@/hooks/useDailyRecordCopyActions';
+import { useDailyRecordCopyActions } from '@/hooks/useDailyRecord';
 import { useDateNavigation } from '@/hooks/useDateNavigation';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { DataFactory } from '@/tests/factories/DataFactory';

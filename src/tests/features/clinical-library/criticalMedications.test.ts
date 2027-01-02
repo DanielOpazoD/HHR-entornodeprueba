@@ -5,7 +5,7 @@ import {
   CRITICAL_MEDICATIONS_SHEET,
   presentationFor,
 } from '@/features/clinical-library/domain/criticalMedications';
-import { buildCriticalMedicationsDocument } from '@/features/clinical-library/controllers/criticalMedicationsPrint';
+import { buildCriticalMedicationsDocument } from '@/features/clinical-library/components/tools/CriticalMedicationsTool';
 
 const byId = (id: string) => {
   const medication = CRITICAL_MEDICATIONS.find(item => item.id === id);

@@ -10,7 +10,7 @@ import {
   getDailyRecordQueryKey,
   setDailyRecordQueryData,
 } from '@/hooks/controllers/dailyRecordQueryController';
-import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
+import { resolveDailyRecordSyncStatus } from '@/hooks/useDailyRecordSyncQuery';
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { createDailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';

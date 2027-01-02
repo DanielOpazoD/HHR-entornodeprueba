@@ -8,7 +8,7 @@ import {
   HandoffChecklistNight,
   HandoffShiftSwitcher,
 } from '@/features/handoff/components/HandoffChecklistSection';
-import { HandoffNovedades } from '@/features/handoff/components/HandoffNovedades';
+import { HandoffNovedades } from '@/features/handoff/components/HandoffNursingContent';
 
 describe('Nursing handoff controls', () => {
   it.each([

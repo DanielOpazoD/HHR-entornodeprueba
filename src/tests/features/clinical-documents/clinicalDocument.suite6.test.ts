@@ -7,7 +7,7 @@ import {
   filterClinicalDocumentsForCurrentEpisode,
   resolveNextSelectedClinicalDocumentId,
   resolveSelectedClinicalTemplateId,
-} from '@/features/clinical-documents/hooks/clinicalDocumentWorkspaceBootstrapSupport';
+} from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceBootstrap';
 import {
   buildRestoreClinicalDocumentTemplateConfirmOptions,
   canApplyClinicalDocumentTemplateSelection,

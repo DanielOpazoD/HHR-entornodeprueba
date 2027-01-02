@@ -48,7 +48,7 @@ import {
 import { LabViewerAnalyzeBar } from '@/features/laboratory/components/LabViewerAnalyzeBar';
 import { LabViewerPdf } from '@/features/laboratory/components/LabViewerPdf';
 import { LabExportConfigDialog } from '@/features/laboratory/components/LabExportConfigDialog';
-import { LabChartErrorBoundary } from '@/features/laboratory/components/LabChartErrorBoundary';
+import { LabChartErrorBoundary } from '@/features/laboratory/components/LabViewerTrendCharts';
 import type { LabPatient, SyslabExamItem } from '@/types/domain/labExamTypes';
 
 /* ------------------------------------------------------------------ */

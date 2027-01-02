@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { DailyRecordAuthorityRolloutCard } from '@/features/admin/components/internal/functionsTelemetry/DailyRecordAuthorityRolloutCard';
+import { DailyRecordAuthorityRolloutCard } from '@/features/admin/components/FunctionsTelemetryView';
 import type { DailyRecordAuthorityRolloutSummary } from '@/features/admin/types/functionsTelemetry';
 
 const makeSummary = (

@@ -2,6 +2,13 @@ import { isClinicalEventsOnlyDailyRecordPatch } from '@/services/repositories/da
 import { mutationOptions, onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
+import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
+import { flattenPlainObject as flattenObject } from '@/utils/objectFlatten';
+import { applyPatches } from '@/utils/patchUtils';
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
+import { hasSameEpisodeAtPath } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { queryKeys } from '@/config/queryClient';
 import { useRepositories } from '@/context/RepositoryContext';
 import { isDailyRecordWriteRejectedResult } from '@/services/repositories/contracts/dailyRecordResults';
@@ -37,11 +44,6 @@ import {
   type DailyRecordPatchMutationVariables,
 } from '@/hooks/controllers/dailyRecordPatchMutationController';
 import {
-  rebaseLocalProjectionOntoNewerRecord,
-  shouldPublishAuthoritativeConflictRecord,
-  shouldRollbackOptimisticDailyRecord,
-} from '@/hooks/controllers/dailyRecordLocalProjectionController';
-import {
   acquireDailyRecordMutationTurn,
   AuthoritativeDailyRecordConflictError,
   capturePatchMutationInput,
@@ -50,6 +52,54 @@ import {
   requiresRemoteAuthority,
   type PatchMutationInput,
 } from '@/hooks/controllers/dailyRecordPatchMutationExecutor';
+
+const isProjectionOnlyPath = (path: string): boolean => {
+  const segments = path.split('.');
+  return (
+    path === 'lastUpdated' ||
+    path === 'dateTimestamp' ||
+    segments[0] === 'meta' ||
+    segments.some(isRayenOwnedClinicalField)
+  );
+};
+
+export const rebaseLocalProjectionOntoNewerRecord = (
+  confirmedRecord: DailyRecord,
+  localProjectionRecord: DailyRecord,
+  newerRecord: DailyRecord
+): DailyRecord => {
+  const confirmed = flattenObject(confirmedRecord);
+  const projection = flattenObject(localProjectionRecord);
+  const paths = new Set([...Object.keys(confirmed), ...Object.keys(projection)]);
+  const projectionPatch: DailyRecordPatch = {};
+  for (const path of paths) {
+    if (confirmed[path] === projection[path] || isProjectionOnlyPath(path)) continue;
+    if (
+      hasSameEpisodeAtPath(path, confirmedRecord, newerRecord) &&
+      !arePatchValuesDeepEqual(confirmed[path], projection[path])
+    ) {
+      projectionPatch[path] = projection[path];
+    }
+  }
+  return applyPatches(newerRecord, projectionPatch);
+};
+
+export const shouldRollbackOptimisticDailyRecord = (
+  cachedRecord: DailyRecord | null | undefined,
+  optimisticRecord: DailyRecord | null | undefined
+): boolean =>
+  !cachedRecord ||
+  cachedRecord === optimisticRecord ||
+  cachedRecord.lastUpdated === optimisticRecord?.lastUpdated;
+
+export const shouldPublishAuthoritativeConflictRecord = (
+  cachedRecord: DailyRecord | null | undefined,
+  optimisticRecord: DailyRecord | null | undefined,
+  authoritativeRecord: DailyRecord
+): boolean =>
+  shouldRollbackOptimisticDailyRecord(cachedRecord, optimisticRecord) ||
+  toRecordTimestamp(cachedRecord?.lastUpdated) <=
+    toRecordTimestamp(authoritativeRecord.lastUpdated);
 
 /** Granular daily-record writes, serialized per date and confirmed remotely when required. */
 export const usePatchDailyRecordMutation = (currentDate: string) => {

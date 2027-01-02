@@ -9,18 +9,15 @@ import {
   type AuthoringSession,
   isAuthoringSessionCurrent,
 } from '@/services/session/authoringSession';
-import {
-  useCensusBootstrapPerf,
-  useCensusDayChangeTiming,
-  useCensusRecordPerf,
-} from '@/hooks/useCensusRecordPerf';
+import { recordCensusAvailability } from '@/shared/runtime/censusStartupPerf';
+import { flushPerfReport, markPerf } from '@/shared/runtime/perfAudit';
 import {
   dailyActionNow,
   recordDailyActionTiming,
 } from '@/services/observability/dailyActionTiming';
 
 import { executeSyncDailyRecord } from '@/application/daily-record/syncDailyRecordUseCase';
-import { useCallback, useMemo, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import {
   useDailyRecordQuery,
   useSaveDailyRecordMutation,
@@ -31,6 +28,7 @@ import { queryKeys } from '../config/queryClient';
 import type {
   UseDailyRecordSyncResult,
   DailyRecordPersistenceActions,
+  SyncStatus,
 } from '@/context/dailyRecordContextContracts';
 import type { ApplyDailyRecordPatchOptions } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -51,7 +49,6 @@ import {
   assertDailyRecordWriteAccepted,
   DailyRecordWriteBlockedOutcomeError,
 } from '@/hooks/controllers/dailyRecordWriteOutcomeGuard';
-import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
 import { presentDailyRecordRefreshOutcome } from '@/hooks/controllers/dailyRecordRefreshOutcomeController';
 import { dailyRecordSyncLogger } from '@/hooks/hookLoggers';
 import { dailyRecordObservability } from '@/services/repositories/dailyRecordOperationalTelemetry';
@@ -342,3 +339,81 @@ export const useDailyRecordSyncQuery = (
     refresh,
   };
 };
+
+export interface DailyRecordMutationFlags {
+  isPending: boolean;
+  isError: boolean;
+  isSuccess: boolean;
+  data?: { result: DailyRecordWriteResult };
+}
+
+export const resolveDailyRecordSyncStatus = (
+  mutations: readonly DailyRecordMutationFlags[]
+): SyncStatus => {
+  if (mutations.some(mutation => mutation.isPending)) {
+    return 'saving';
+  }
+
+  const states = mutations.map(mutation => {
+    const result = mutation.data?.result;
+    if (mutation.isError) return 'error';
+    if (!result) return 'idle';
+    const blocked = result.state === 'not_saved' && result.reason === 'blocked';
+    if (!mutation.isSuccess && !blocked) return 'idle';
+    if (result.state === 'confirmed') return 'saved';
+    return result.state !== 'not_saved' && result.savedHere ? 'local' : 'error';
+  });
+  if (states.includes('error')) {
+    return 'error';
+  }
+
+  if (states.includes('local')) return 'local';
+
+  if (states.includes('saved')) {
+    return 'saved';
+  }
+
+  return 'idle';
+};
+
+/** Observe availability without coupling diagnostics to the clinical sync coordinator. */
+export function useCensusRecordPerf(date: string, recordDate?: string, source?: string): void {
+  useEffect(() => {
+    recordCensusAvailability(date, recordDate === date, source === 'local');
+  }, [date, recordDate, source]);
+}
+
+/** Legacy diagnostic remains distinct from the verified visible-table contract. */
+export function useCensusBootstrapPerf(date: string, phase: string): void {
+  useEffect(() => {
+    if (phase !== 'record_ready' && phase !== 'confirmed_empty') return;
+    markPerf('daily-record:ready');
+    void flushPerfReport(`daily-record:${phase}`);
+  }, [date, phase]);
+}
+
+/**
+ * Time from choosing another day to that day's census (or its confirmed absence) being committed
+ * to the screen. The first day is the startup, measured on its own; a day left before it is shown
+ * reports nothing, since that wait never ended.
+ */
+export function useCensusDayChangeTiming(
+  date: string,
+  recordDate: string | undefined,
+  phase: DailyRecordBootstrapPhase
+): void {
+  // Taken during render so a day already in cache still counts the render that shows it.
+  const [change, setChange] = useState<{ date: string; startedAt?: number }>({ date });
+  if (change.date !== date) setChange({ date, startedAt: dailyActionNow() });
+  const reported = useRef(change);
+
+  useEffect(() => {
+    if (change.date !== date || change.startedAt === undefined || reported.current === change) {
+      return;
+    }
+    const shown = recordDate === date || phase === 'confirmed_empty';
+    if (!shown && phase !== 'remote_record_timeout') return;
+    reported.current = change;
+    recordDailyActionTiming('census_day_change_ready', change.startedAt, shown);
+  }, [change, date, recordDate, phase]);
+}

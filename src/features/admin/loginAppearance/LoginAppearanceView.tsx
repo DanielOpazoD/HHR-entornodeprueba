@@ -1,8 +1,19 @@
-import { useEffect, useState } from 'react';
-import { CalendarDays, Copy, MoonStar, Plus, Save, SunMedium, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  Copy,
+  Monitor,
+  MoonStar,
+  Plus,
+  Save,
+  Smartphone,
+  SunMedium,
+  Trash2,
+} from 'lucide-react';
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmDialog } from '@/context/UIContext';
+import { LoginPageCard, LoginScenery } from '@/features/auth/public';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import {
   builtInImage,
@@ -13,7 +24,6 @@ import {
 import type { LoginBackgroundMode } from '@/hooks/controllers/loginBackgroundModeController';
 import { AccessRestricted } from '../components/internal/AccessRestricted';
 import { BackgroundLibrary } from './BackgroundLibrary';
-import { Preview } from './Preview';
 import { SceneEditor } from './SceneEditor';
 import {
   hospitalNow,
@@ -26,6 +36,51 @@ import {
   type Period,
 } from './appearanceStore';
 import './loginAppearance.css';
+
+function Preview({ mode, scene, src }: { mode: LoginBackgroundMode; scene: Scene; src: string }) {
+  const [mobile, setMobile] = useState(false);
+  const [available, setAvailable] = useState(0);
+  const wrapper = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setAvailable(entry?.contentRect.width ?? 0));
+    if (wrapper.current) observer.observe(wrapper.current);
+    return () => observer.disconnect();
+  }, []);
+  const width = mobile ? 390 : 1280;
+  const height = mobile ? 900 : 750;
+  const zoom = Math.min(available / width, 1);
+  return (
+    <div
+      ref={wrapper}
+      className="relative flex justify-center overflow-hidden rounded-xl bg-slate-100"
+    >
+      {zoom > 0 && (
+        <div inert style={{ width, height, zoom }} className="shrink-0 overflow-hidden rounded-xl">
+          <LoginScenery preview mode={mode} scene={scene} image={src} fireworks={scene.fireworks}>
+            <LoginPageCard
+              preview
+              isDayGradient={mode === 'day'}
+              isAnyLoading={false}
+              isGoogleLoading={false}
+              error={null}
+              errorCode={null}
+              onIndividualLoginSuccess={() => {}}
+              onGoogleSignIn={() => {}}
+            />
+          </LoginScenery>
+        </div>
+      )}
+      <button
+        className="device"
+        aria-label={mobile ? 'Vista de escritorio' : 'Vista de celular'}
+        title={mobile ? 'Vista de escritorio' : 'Vista de celular'}
+        onClick={() => setMobile(!mobile)}
+      >
+        {mobile ? <Monitor size={16} /> : <Smartphone size={16} />}
+      </button>
+    </div>
+  );
+}
 
 function PeriodFields({
   period,

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { EMPTY_PATIENT } from '@/constants/patient';
-import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
+import {
+  RayenImportPreviewModal,
+  RayenReportEgresoStamp,
+} from '@/features/rayen-import/components/RayenImportPreviewModal';
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
-import { RayenReportEgresoStamp } from '@/features/rayen-import/components/RayenReportEgresoStamp';
 import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenSyncHistoryModal';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';

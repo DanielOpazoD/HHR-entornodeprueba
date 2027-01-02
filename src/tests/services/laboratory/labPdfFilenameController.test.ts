@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLabPdfFilename } from '@/features/laboratory/services/labPdfFilenameController';
+import { buildLabPdfFilename } from '@/features/laboratory/services/syslabPdfBundleService';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 
 const exam = (date: string, patientName = 'Mopéf José Pérez Soto'): SyslabExamItem => ({

@@ -79,8 +79,7 @@ import { AuthProvider } from '@/context/AuthProvider';
 import { AuditProvider } from '@/context/AuditContext';
 import { UIProvider } from '@/context/UIContext';
 import { VersionProvider } from '@/context/VersionContext';
-import { UseUIStateReturn } from '@/hooks/useAppState';
-import { UseModalReturn } from '@/hooks/useModal';
+import { UseModalReturn, UseUIStateReturn } from '@/hooks/useAppState';
 
 // ============================================================================
 // Mock Data Factories

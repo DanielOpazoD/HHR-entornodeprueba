@@ -15,7 +15,7 @@ vi.mock('@/context/AuditContext', () => ({
   useAuditContext: () => ({ logHandoffNovedadesModified: vi.fn(), userId: 'synthetic-user' }),
 }));
 
-import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffManagement';
+import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
 const createDailyRecordFixture = (overrides: Partial<DailyRecord> = {}) =>

@@ -5,7 +5,6 @@
 
 import React from 'react';
 import { SearchX, TrendingUp } from 'lucide-react';
-import { LabChartErrorBoundary } from './LabChartErrorBoundary';
 import type { LabAnalysisData, LabTrendGroup } from '@/types/domain/labAnalyticsTypes';
 import { groupVariablesByScale } from './LabTrendChartHelpers';
 import { UnitSubChart } from './LabTrendChartRenderers';
@@ -15,6 +14,44 @@ import {
   filterLabTrendGroups,
   type LabTrendTimeRange,
 } from '../controllers/labTrendFilterController';
+
+interface LabChartErrorBoundaryProps {
+  children: React.ReactNode;
+  chartLabel?: string;
+}
+
+interface LabChartErrorBoundaryState {
+  hasError: boolean;
+}
+
+/** Error boundary that catches rendering errors in Recharts components. */
+export class LabChartErrorBoundary extends React.Component<
+  LabChartErrorBoundaryProps,
+  LabChartErrorBoundaryState
+> {
+  constructor(props: LabChartErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): LabChartErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">
+          <p className="text-[12px] text-amber-700">
+            No se pudo renderizar el gráfico
+            {this.props.chartLabel ? ` de ${this.props.chartLabel}` : ''}.
+          </p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 /** Render a trend group card -- splits into sub-charts per unit AND scale for readability. */
 const LabTrendGroupCard: React.FC<{ group: LabTrendGroup }> = ({ group }) => {

@@ -29,7 +29,7 @@ import { setDoc } from 'firebase/firestore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import { saveRecordStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
+import { resolveDailyRecordSyncStatus } from '@/hooks/useDailyRecordSyncQuery';
 import {
   resolvePatchOutcomeFeedback,
   presentSyncOutcomeFeedback,
