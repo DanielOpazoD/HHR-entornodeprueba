@@ -257,3 +257,102 @@ test('the delegated credential never comes from the browser or an unapproved log
   assert.equal(issued.hhrGatewayLogin, 22);
   assert.equal(issued.role, undefined);
 });
+
+test('malformed policy cannot silently deactivate a control', () => {
+  for (const networkControls of [
+    null,
+    [],
+    false,
+    { storage: null },
+    { site: 1 },
+    { revision: null },
+  ]) {
+    assert.throws(() => readPolicy({ networkControls }));
+  }
+  assert.equal(readPolicy({}).flags.storage, false);
+});
+
+for (const storage of [false, true]) {
+  test(
+    'Storage handles private multipart uploads, ranged reads and deletion with storage=' + storage,
+    async t => {
+      const bucket = 'hhr-pruebas.firebasestorage.app';
+      const name = 'reminders/hhr/example/tab-uno-foto.png';
+      const path = base + 'storage/v0/b/' + bucket + '/o';
+      const object = path + '/' + encodeURIComponent(name);
+      const headers = { authorization: 'Firebase original' };
+      const multipart = '--example\r\nContent-Type: image/png\r\n\r\nexample\r\n--example--';
+      let calls = 0;
+      fakeGateway(
+        t,
+        (url, options) => {
+          calls++;
+          assert.equal(
+            options.headers.get('authorization'),
+            storage ? 'Firebase internal-only' : 'Firebase original'
+          );
+          if (options.method === 'POST') {
+            assert.equal(url.searchParams.get('name'), name);
+            assert.equal(options.headers.get('x-goog-upload-protocol'), 'multipart');
+            assert.equal(new TextDecoder().decode(options.body), multipart);
+            return Response.json({
+              name,
+              generation: '42',
+              downloadTokens: 'private',
+              metadata: { firebaseStorageDownloadTokens: 'secret', module: 'reminders' },
+            });
+          }
+          assert.equal(url.pathname, '/v0/b/' + bucket + '/o/' + encodeURIComponent(name));
+          if (options.method === 'DELETE') return new Response(null, { status: 204 });
+          assert.equal(url.search, '?alt=media');
+          assert.equal(options.headers.get('range'), 'bytes=0-500');
+          return new Response(new Uint8Array([137, 80, 78, 71]), {
+            status: 206,
+            headers: { 'content-type': 'image/png', 'content-range': 'bytes 0-3/4' },
+          });
+        },
+        { ...flags, storage }
+      );
+      const upload = await managedAccess(
+        new Request(path + '?name=' + encodeURIComponent(name), {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'X-Goog-Upload-Protocol': 'multipart',
+            'Content-Type': 'multipart/related; boundary=example',
+          },
+          body: multipart,
+        }),
+        context(),
+        env
+      );
+      assert.deepEqual(await upload.json(), {
+        name,
+        generation: '42',
+        metadata: { module: 'reminders' },
+      });
+      const read = new Request(object + '?alt=media', {
+        headers: { ...headers, range: 'bytes=0-500' },
+      });
+      const image = await managedAccess(read, context(), env);
+      assert.equal(image.status, 206);
+      assert.equal(image.headers.get('content-type'), 'image/png');
+      assert.equal(image.headers.get('content-range'), 'bytes 0-3/4');
+      assert.equal(image.headers.get('cache-control'), 'private, no-store');
+      assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [137, 80, 78, 71]);
+      assert.equal(
+        (await managedAccess(new Request(object, { method: 'DELETE', headers }), context(), env))
+          .status,
+        204
+      );
+      if (storage) {
+        assert.equal((await managedAccess(read, context('192.0.2.9'), env)).status, 403);
+        assert.equal(
+          (await managedAccess(new Request(object + '?alt=media'), context(), env)).status,
+          403
+        );
+      }
+      assert.equal(calls, 3);
+    }
+  );
+}

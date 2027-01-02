@@ -1,4 +1,5 @@
 import React from 'react';
+import { useStorageImage } from '@/hooks/useStorageImage';
 import { BellRing, ImagePlus } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
@@ -61,6 +62,7 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
   const [removeImage, setRemoveImage] = React.useState(false);
   const [tabImages, setTabImages] = React.useState<Record<string, ReminderTabImageChange>>({});
   const [previewImageUrl, setPreviewImageUrl] = React.useState<string>('');
+  const preview = useStorageImage(isOpen ? previewImageUrl : '', 'reminders');
   const endDateFieldId = React.useId();
   const messageFieldRef = React.useRef<HTMLTextAreaElement>(null);
   const isIndefinite = isIndefiniteReminder(draft.endDate);
@@ -318,9 +320,14 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
               onChange={event => setImageFile(event.target.files?.[0] ?? null)}
             />
           </label>
-          {previewImageUrl && (
+          {preview.failed && (
+            <button type="button" onClick={preview.retry}>
+              Reintentar vista previa
+            </button>
+          )}
+          {preview.url && (
             <img
-              src={previewImageUrl}
+              src={preview.url}
               alt="Vista previa del aviso"
               className="max-h-44 w-full rounded-lg border border-slate-100 bg-white object-contain"
             />

@@ -13,6 +13,7 @@ import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { canUsePersonalSignature } from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
+import { useStorageImage } from '@/hooks/useStorageImage';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import { useNotification } from '@/context/UIContext';
@@ -70,7 +71,12 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   });
   const { success, error: notifyError } = useNotification();
 
-  const avatarUrl = userAvatar.profile?.photoURL || null;
+  const avatar = userAvatar.profile;
+  const avatarUrl =
+    useStorageImage(
+      avatar && avatar.uid === currentUser?.uid ? avatar.photoURL : '',
+      'user-avatars'
+    ).url || null;
   // «Mi cuenta» acts on this one profile, so the photo is never read twice.
   const notifyAvatarChange = async (
     change: () => Promise<unknown>,

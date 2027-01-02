@@ -1,6 +1,8 @@
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import { defaultReminderStorageRuntime } from '@/features/reminders/services/reminderRuntime';
 import { REMINDER_IMAGE_MAX_BYTES } from './reminderShared';
+import { usesFirebaseGateway } from '@/services/firebase-runtime/firebaseGateway';
+import { storageImageReference } from '@/services/storage/storageImageSource';
 
 const sanitizeFileName = (name: string): string =>
   name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-');
@@ -29,14 +31,18 @@ export const createReminderImageService = ({
     const storage = await runtime.getStorage();
     const imagePath = buildReminderImagePath(reminderId, file.name);
     const storageRef = runtime.ref(storage, imagePath);
-    await runtime.uploadBytes(storageRef, file, {
+    const managed = usesFirebaseGateway();
+    const upload = await runtime.uploadBytes(storageRef, file, {
       contentType: file.type,
+      ...(managed ? { cacheControl: 'private, no-store' } : {}),
       customMetadata: {
         module: 'reminders',
         reminderId,
       },
     });
-    const imageUrl = await runtime.getDownloadURL(storageRef);
+    const imageUrl = managed
+      ? storageImageReference(storageRef.bucket, imagePath, upload.metadata.generation)
+      : await runtime.getDownloadURL(storageRef);
     return { imageUrl, imagePath };
   },
 

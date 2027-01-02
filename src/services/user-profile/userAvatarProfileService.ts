@@ -12,6 +12,11 @@ import {
 } from '@/services/user-profile/userAvatarProfileCache';
 
 import { USER_AVATAR_PRESETS } from '@/services/user-profile/userAvatarPresets';
+import { usesFirebaseGateway } from '@/services/firebase-runtime/firebaseGateway';
+import {
+  normalizeStorageImage,
+  storageImageReference,
+} from '@/services/storage/storageImageSource';
 
 export { readCachedUserAvatarProfile, writeCachedUserAvatarProfile };
 export type { UserAvatarProfile };
@@ -60,7 +65,7 @@ const parseProfile = (
   uid: string,
   value: Partial<UserAvatarProfile> | null | undefined
 ): UserAvatarProfile | null => {
-  const photoURL = String(value?.photoURL || '').trim();
+  const photoURL = normalizeStorageImage(String(value?.photoURL || '').trim(), 'user-avatars');
   const storagePath = String(value?.storagePath || '').trim();
   if (!photoURL || !storagePath) {
     return null;
@@ -163,27 +168,30 @@ export const createUserAvatarProfileService = ({
       const storagePath = buildUserAvatarStoragePath(uid);
       const storageRef = storageModule.ref(storage, storagePath);
       const updatedAt = now();
+      const managed = usesFirebaseGateway();
       let profile: UserAvatarProfile;
 
       try {
         await storageModule.uploadBytes(storageRef, input.file, {
           contentType: input.file.type,
+          ...(managed ? { cacheControl: 'private, no-store' } : {}),
           customMetadata: {
             module: 'user-profile',
             userId: uid,
           },
         });
 
-        const downloadUrl = await storageModule.getDownloadURL(storageRef);
         profile = {
           uid,
           email: String(input.email || '').trim(),
-          photoURL: appendVersionToUrl(downloadUrl, updatedAt),
+          photoURL: managed
+            ? storageImageReference(storageRef.bucket, storagePath, updatedAt)
+            : appendVersionToUrl(await storageModule.getDownloadURL(storageRef), updatedAt),
           storagePath,
           updatedAt,
         };
       } catch (error) {
-        if (!isStorageUnauthorizedError(error)) {
+        if (managed || !isStorageUnauthorizedError(error)) {
           throw error;
         }
 

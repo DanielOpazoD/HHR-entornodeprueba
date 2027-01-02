@@ -9,6 +9,7 @@ import {
   type ReminderFirestoreRuntime,
 } from '@/features/reminders/services/reminderRuntime';
 import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
+import { normalizeStorageImage } from '@/services/storage/storageImageSource';
 
 export const REMINDER_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -47,13 +48,17 @@ export const getReminderReadReceiptDocRef = (
   runtime.doc(getReminderReadReceiptsCollectionRef(reminderId, runtime), receiptId);
 
 export const normalizeReminderRecord = (record: unknown, fallbackId?: string): Reminder | null => {
-  const parsed = ReminderSchema.safeParse(record);
-  if (parsed.success) return parsed.data;
   if (!record || typeof record !== 'object') return null;
   const raw = record as Record<string, unknown>;
   const withFallbackId = fallbackId ? { ...raw, id: raw.id || fallbackId } : raw;
-  const retried = ReminderSchema.safeParse(withFallbackId);
-  return retried.success ? retried.data : null;
+  const parsed = ReminderSchema.safeParse(withFallbackId);
+  if (!parsed.success) return null;
+  const reminder = parsed.data;
+  for (const panel of [reminder, ...(reminder.tabs ?? [])]) {
+    if (panel.imageUrl)
+      panel.imageUrl = normalizeStorageImage(panel.imageUrl, 'reminders') || panel.imageUrl;
+  }
+  return reminder;
 };
 
 export const normalizeReminderReadReceipt = (record: unknown): ReminderReadReceipt | null => {

@@ -124,7 +124,7 @@ async function channelProof(secret, ip, target, session) {
 }
 
 async function authorizeData(env, ip, service, target, headers, body, request) {
-  const channel = target.pathname.endsWith('/channel');
+  const channel = service === 'firestore' && target.pathname.endsWith('/channel');
   let auth = headers.get('authorization');
   let form;
   if (channel && body) {
@@ -207,14 +207,20 @@ async function proxy(request, env, flags, ip, url) {
     const value = result.headers.get(name);
     if (value) responseHeaders.set(name, value);
   }
-  if (
-    service === 'storage' &&
-    flags.storage &&
-    result.headers.get('content-type')?.includes('application/json')
-  ) {
-    const data = await result.json();
-    delete data.downloadTokens;
-    return Response.json(data, { status: result.status, headers: responseHeaders });
+  if (service === 'storage') {
+    // Keep the managed transport token-free even before enforcement and after rollback.
+    responseHeaders.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    responseHeaders.set('Content-Disposition', 'attachment');
+    if (
+      result.body &&
+      result.headers.get('content-type')?.includes('application/json') &&
+      !(request.method === 'GET' && target.searchParams.get('alt') === 'media' && result.ok)
+    ) {
+      const data = JSON.parse(await result.text(), (key, value) =>
+        key === 'downloadTokens' || key === 'firebaseStorageDownloadTokens' ? undefined : value
+      );
+      return Response.json(data, { status: result.status, headers: responseHeaders });
+    }
   }
   return new Response(result.body, { status: result.status, headers: responseHeaders });
 }

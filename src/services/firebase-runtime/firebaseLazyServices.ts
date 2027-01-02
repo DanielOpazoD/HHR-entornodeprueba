@@ -29,16 +29,17 @@ export const resolveStorageInstance = async (
   if (state.storage) return state.storage;
 
   const { getStorage } = await import('firebase/storage');
-  state.storage = getStorage(app);
   const gateway = firebaseGateway(app.options?.projectId, 'storage');
+  const storage = getStorage(app);
   if (gateway) {
     // The SDK exposes a host setter for its transport but omits it from FirebaseStorage.
-    const transport = state.storage as FirebaseStorage & { host: string };
+    const transport = storage as FirebaseStorage & { host: string };
     transport.host = gateway.slice('https://'.length);
     if (transport.host !== gateway.slice('https://'.length))
       throw new Error('Storage sin pasarela');
   }
-  return state.storage;
+  state.storage = storage;
+  return storage;
 };
 
 export const resolveFunctionsInstance = async (

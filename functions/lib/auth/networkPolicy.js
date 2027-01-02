@@ -30,7 +30,11 @@ const denied = () => {
 
 /** @param {Record<string, any>} policy */
 function readPolicy(policy) {
-  const controls = policy.networkControls ?? {};
+  const controls = policy.networkControls === undefined ? {} : policy.networkControls;
+  if (!controls || typeof controls !== 'object' || Array.isArray(controls)) denied();
+  for (const key of ['site', 'functions', 'firestore', 'storage']) {
+    if (controls[key] !== undefined && typeof controls[key] !== 'boolean') denied();
+  }
   const flags = {
     site: controls.site ?? false,
     device: policy.deviceMode === 'enforce',
@@ -38,9 +42,8 @@ function readPolicy(policy) {
     firestore: controls.firestore ?? false,
     storage: controls.storage ?? false,
   };
-  const revision = controls.revision ?? 0;
+  const revision = controls.revision === undefined ? 0 : controls.revision;
   if (
-    Object.values(flags).some(flag => typeof flag !== 'boolean') ||
     !Number.isSafeInteger(revision) ||
     revision < 0 ||
     ![undefined, 'enforce', 'off'].includes(policy.deviceMode)

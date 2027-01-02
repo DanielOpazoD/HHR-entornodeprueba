@@ -134,6 +134,58 @@ describe('Storage Security Rules - clinical attachments', () => {
     }
   });
 
+  it('conserva propietario, lector y administrador durante OFF → ON → OFF de imágenes', async () => {
+    const bucketUser = (uid: string, delegated = false) =>
+      testEnv
+        .authenticatedContext(uid, {
+          email: uid + '@example.test',
+          firebase: { sign_in_provider: delegated ? 'custom' : 'google.com' },
+          ...(delegated
+            ? { hhrGateway: true, hhrGatewayProvider: 'google.com', hhrGatewayLogin: 123 }
+            : {}),
+        })
+        .storage();
+    const setStorage = (storage: boolean) =>
+      testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'config/roles'), {
+          'owner@example.test': 'admin',
+          'reader@example.test': 'viewer',
+        });
+        await setDoc(doc(admin.firestore(), 'config/individualAccounts'), {
+          networkControls: { storage, firestore: false },
+        });
+      });
+    const avatar = 'user-avatars/owner/avatar';
+    const banner = 'reminders/hhr/test/tab-t1-imagen.png';
+    const direct = bucketUser('owner');
+    const owner = bucketUser('owner', true);
+    const viewer = bucketUser('reader', true);
+    const upload = (storage: typeof direct, path: string) =>
+      uploadBytes(ref(storage, path), new Uint8Array(24), { contentType: 'image/png' });
+    try {
+      await setStorage(false);
+      for (const path of [avatar, banner]) await assertSucceeds(upload(direct, path));
+      await setStorage(true);
+      for (const path of [avatar, banner]) {
+        await assertFails(getBytes(ref(direct, path)));
+        await assertFails(upload(direct, path));
+        await assertFails(deleteObject(ref(direct, path)));
+        await assertSucceeds(getBytes(ref(owner, path)));
+        await assertSucceeds(upload(owner, path));
+        await assertFails(upload(viewer, path));
+        await assertFails(deleteObject(ref(viewer, path)));
+      }
+      await assertFails(getBytes(ref(viewer, avatar)));
+      await assertSucceeds(getBytes(ref(viewer, banner)));
+      await assertSucceeds(deleteObject(ref(owner, banner)));
+      await setStorage(false);
+      await assertSucceeds(getBytes(ref(direct, avatar)));
+      await assertSucceeds(deleteObject(ref(direct, avatar)));
+    } finally {
+      await testEnv.clearFirestore();
+    }
+  });
+
   it('evalúa el permiso de equipo y la cuenta individual dentro de dos lecturas', async () => {
     const authTime = Math.floor(Date.now() / 1000);
     const uid = 'hhrn_storage_account';

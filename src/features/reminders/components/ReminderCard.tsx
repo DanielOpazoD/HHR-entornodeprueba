@@ -1,4 +1,5 @@
 import React from 'react';
+import { useStorageImage } from '@/hooks/useStorageImage';
 import { CalendarRange, CheckCircle2, Maximize2, Users } from 'lucide-react';
 import clsx from 'clsx';
 import type { Reminder } from '@/types/reminders';
@@ -13,8 +14,19 @@ import {
 import { getReminderRoleLabel } from '@/features/reminders/domain/reminderUiOptions';
 
 /** Imagen de un aviso: completa y sin recorte en la tarjeta, ampliable a ventana completa. */
-const ReminderImage: React.FC<{ src: string; alt: string }> = ({ src, alt }) => {
+const ReminderImage: React.FC<{ src: string; alt: string }> = ({ src: source, alt }) => {
   const [isViewerOpen, setIsViewerOpen] = React.useState(false);
+  const { url: src, failed, retry } = useStorageImage(source, 'reminders');
+  if (!src)
+    return failed ? (
+      <button type="button" onClick={retry} className="text-sm font-medium text-teal-700 underline">
+        No se pudo cargar la imagen. Reintentar
+      </button>
+    ) : (
+      <p role="status" className="text-sm text-slate-500">
+        Cargando imagen…
+      </p>
+    );
 
   return (
     <>
