@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recordCudyrOperation } from '@/features/cudyr/report/cudyrOperationTelemetry';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 afterEach(() => vi.restoreAllMocks());
 
 describe('CUDYR numeric operation diagnostics', () => {
   it.each(['cudyr_report_read', 'cudyr_report_reuse', 'cudyr_monthly_recovery'] as const)(
     'preserves bounded timing and counters for %s through the external privacy gate',
     operation => {
+      const recordSpy = vi
+        .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+        .mockImplementation(() => undefined);
       vi.spyOn(performance, 'now').mockReturnValue(1500);
       recordCudyrOperation(operation, 1000, 'success', { rowCount: 8, unchangedCount: 2 });
-      const [event, options] = vi.mocked(recordOperationalTelemetry).mock.lastCall!;
+      const [event, options] = recordSpy.mock.lastCall!;
       expect(event).toEqual({
         category: 'integration',
         operation,
@@ -31,7 +31,10 @@ describe('CUDYR numeric operation diagnostics', () => {
     }
   );
   it('cannot turn a diagnostic storage failure into a failed clinical operation', () => {
-    vi.mocked(recordOperationalTelemetry).mockImplementationOnce(() => {
+    vi.spyOn(
+      operationalTelemetryRecorderModule,
+      'recordOperationalTelemetry'
+    ).mockImplementationOnce(() => {
       throw new Error('Quota');
     });
     expect(() =>

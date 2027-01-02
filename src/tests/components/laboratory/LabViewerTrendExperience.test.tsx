@@ -6,10 +6,6 @@ import userEvent from '@testing-library/user-event';
 const mockExportChartsAsPng = vi.hoisted(() => vi.fn());
 const mockLineChartProps = vi.hoisted(() => vi.fn());
 
-vi.mock('@/features/laboratory/controllers/labSummaryController', () => ({
-  buildLabSummaryText: vi.fn(() => 'mock summary'),
-}));
-
 vi.mock('@/features/laboratory/components/labTrendChartExport', () => ({
   exportChartsAsPng: (...args: unknown[]) => mockExportChartsAsPng(...args),
 }));

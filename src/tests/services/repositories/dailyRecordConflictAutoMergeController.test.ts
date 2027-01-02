@@ -1,6 +1,11 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const {
@@ -9,8 +14,6 @@ const {
   buildConflictAutoMergeAuditDetailsMock,
   logRepositoryConflictAutoMergedMock,
   queueSyncTaskMock,
-  loggerWarnMock,
-  recordTelemetryMock,
   buildConflictIdMock,
   saveConflictVersionSnapshotsMock,
   evaluatePostMergeInvariantsMock,
@@ -20,8 +23,6 @@ const {
   buildConflictAutoMergeAuditDetailsMock: vi.fn(),
   logRepositoryConflictAutoMergedMock: vi.fn(),
   queueSyncTaskMock: vi.fn(),
-  loggerWarnMock: vi.fn(),
-  recordTelemetryMock: vi.fn(),
   buildConflictIdMock: vi.fn(() => 'conflict-1'),
   saveConflictVersionSnapshotsMock: vi.fn(),
   evaluatePostMergeInvariantsMock: vi.fn(),
@@ -47,16 +48,6 @@ vi.mock('@/services/storage/sync', () => ({
   queueDailyRecordSyncTaskWithLocalRecord: queueSyncTaskMock,
 }));
 
-vi.mock('@/services/repositories/repositoryLoggers', () => ({
-  dailyRecordWriteSupportLogger: {
-    warn: loggerWarnMock,
-  },
-}));
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: recordTelemetryMock,
-}));
-
 vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
   buildConflictId: buildConflictIdMock,
   saveConflictVersionSnapshots: saveConflictVersionSnapshotsMock,
@@ -75,6 +66,8 @@ const record = DataFactory.createMockDailyRecord('2026-04-15', {
 describe('dailyRecordConflictAutoMergeController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setSessionGeneration('test-automerge', 'user:test');
+    clearOperationalTelemetryEvents();
     buildConflictIdMock.mockReturnValue('conflict-1');
     saveConflictVersionSnapshotsMock.mockResolvedValue({
       status: 'saved',
@@ -87,6 +80,10 @@ describe('dailyRecordConflictAutoMergeController', () => {
       status: 'ok',
       violations: [],
     });
+  });
+
+  afterEach(() => {
+    setSessionGeneration(null);
   });
 
   it('returns not_possible when no remote record exists', async () => {
@@ -193,13 +190,13 @@ describe('dailyRecordConflictAutoMergeController', () => {
     expect(queueSyncTaskMock).not.toHaveBeenCalled();
     expect(buildConflictAutoMergeAuditDetailsMock).not.toHaveBeenCalled();
     expect(logRepositoryConflictAutoMergedMock).not.toHaveBeenCalled();
-    expect(recordTelemetryMock).toHaveBeenCalledWith(
-      'firestore',
-      'conflict_auto_merge_invariants',
-      expect.any(Error),
+    expect(getOperationalTelemetryEvents()).toContainEqual(
       expect.objectContaining({
-        code: 'firestore_conflict_auto_merge_invariants_blocked',
-        severity: 'warning',
+        category: 'firestore',
+        operation: 'conflict_auto_merge_invariants',
+        context: expect.objectContaining({
+          errorCode: 'firestore_conflict_auto_merge_invariants_blocked',
+        }),
       })
     );
   });
@@ -230,11 +227,14 @@ describe('dailyRecordConflictAutoMergeController', () => {
     ).resolves.toEqual({ status: 'auto_merged' });
 
     // The merge proceeds (system recovery), but the audit failure is no longer silent.
-    expect(recordTelemetryMock).toHaveBeenCalledWith(
-      'firestore',
-      'conflict_auto_merge_audit',
-      expect.any(Error),
-      expect.objectContaining({ code: 'firestore_conflict_auto_merge_audit_failed' })
+    expect(getOperationalTelemetryEvents()).toContainEqual(
+      expect.objectContaining({
+        category: 'firestore',
+        operation: 'conflict_auto_merge_audit',
+        context: expect.objectContaining({
+          errorCode: 'firestore_conflict_auto_merge_audit_failed',
+        }),
+      })
     );
   });
 

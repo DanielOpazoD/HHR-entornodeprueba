@@ -88,10 +88,6 @@ vi.mock('@/services/storage/sync', () => ({
   renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-
 vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
 }));

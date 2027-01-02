@@ -1,9 +1,11 @@
 import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
+import * as operationalTelemetryOutcomeRecorderModule from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const mockRecordOperationalTelemetry = vi.fn();
 const mockRecordOperationalErrorTelemetry = vi.fn();
 let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+let telemetryOutcomeSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   telemetryRecorderSpy = vi
     .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
@@ -11,15 +13,17 @@ beforeEach(() => {
       mockRecordOperationalTelemetry(
         ...args
       )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry);
+  telemetryOutcomeSpy = vi
+    .spyOn(operationalTelemetryOutcomeRecorderModule, 'recordOperationalErrorTelemetry')
+    .mockImplementation(((...args: unknown[]) =>
+      mockRecordOperationalErrorTelemetry(
+        ...args
+      )) as typeof operationalTelemetryOutcomeRecorderModule.recordOperationalErrorTelemetry);
 });
 afterEach(() => {
   telemetryRecorderSpy?.mockRestore();
+  telemetryOutcomeSpy?.mockRestore();
 });
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: (...args: unknown[]) =>
-    mockRecordOperationalErrorTelemetry(...args),
-}));
 
 import {
   installBootstrapRuntimeErrorListeners,

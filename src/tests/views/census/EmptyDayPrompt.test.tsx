@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmptyDayPrompt } from '@/features/census/components/EmptyDayPrompt';
-import { dailyRecordObservability } from '@/services/repositories/dailyRecordOperationalTelemetry';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 vi.mock('@/features/census/components/moa/MoaCompanion', () => ({
   CensusEmptyMoa: () => <span data-testid="census-empty-moa" />,
 }));
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn() },
-}));
 vi.mock('@/features/rayen-import/public', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/rayen-import/public')>()),
   RayenDayBootstrapButton: ({
@@ -70,7 +71,14 @@ const renderPrompt = (
   );
 
 describe('EmptyDayPrompt · una acción para iniciar desde Eloísa', () => {
+  beforeEach(() => {
+    setSessionGeneration('test-empty-day-prompt', 'user:test');
+    clearOperationalTelemetryEvents();
+  });
+
   afterEach(() => {
+    clearOperationalTelemetryEvents();
+    setSessionGeneration(null);
     vi.useRealTimers();
     vi.clearAllMocks();
   });
@@ -208,12 +216,14 @@ describe('EmptyDayPrompt · una acción para iniciar desde Eloísa', () => {
   it('retains the diagnostic source in telemetry without showing technical detail', () => {
     renderPrompt('2026-09-24', { source: 'remote_missing' });
     expect(screen.queryByText(/Diagnóstico técnico/i)).not.toBeInTheDocument();
-    expect(dailyRecordObservability.recordEvent).toHaveBeenCalledWith(
-      'census_empty_state_visible',
-      'degraded',
-      expect.objectContaining({
-        context: { source: 'remote_missing' },
-      })
+    expect(getOperationalTelemetryEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'census_empty_state_visible',
+          status: 'degraded',
+          context: expect.objectContaining({ source: 'remote_missing' }),
+        }),
+      ])
     );
   });
 });

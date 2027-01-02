@@ -7,30 +7,6 @@ import type { PatientData } from '@/types/domain/patient';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
 import { mockAuditContextValue } from '../setup';
 
-vi.mock('@/domain/patient/patientFactory', () => ({
-  createEmptyPatient: vi.fn((bedId: string) => ({
-    bedId,
-    patientName: '',
-    rut: '',
-    age: '',
-    pathology: '',
-    specialty: Specialty.MEDICINA,
-    status: PatientStatus.ESTABLE,
-    admissionDate: '',
-    hasWristband: false,
-    devices: [],
-    surgicalComplication: false,
-    isUPC: false,
-    isBlocked: false,
-    bedMode: 'Cama' as const,
-    hasCompanionCrib: false,
-  })),
-  clonePatient: vi.fn((patient: PatientData, newBedId: string) => ({
-    ...patient,
-    bedId: newBedId,
-  })),
-}));
-
 describe('useBedManagement operations', () => {
   const mockPatchRecord = vi.fn().mockResolvedValue(undefined);
 

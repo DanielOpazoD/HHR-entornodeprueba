@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
@@ -9,24 +8,6 @@ const mockUseReminderAdmin = vi.fn();
 vi.unmock('@/context/AuthContext');
 let auth = createTestAuthValue();
 const render = createAuthRender(() => auth);
-
-vi.mock('@/components/shared/BaseModal', () => ({
-  BaseModal: ({
-    isOpen,
-    title,
-    children,
-  }: {
-    isOpen: boolean;
-    title: string;
-    children: React.ReactNode;
-  }) =>
-    isOpen ? (
-      <section data-testid="base-modal">
-        <h2>{title}</h2>
-        {children}
-      </section>
-    ) : null,
-}));
 
 vi.mock('@/features/reminders/components/ReminderCard', () => ({
   ReminderCard: ({ reminder }: { reminder: { title: string } }) => <div>{reminder.title}</div>,
@@ -193,7 +174,7 @@ describe('reminder admin ui', () => {
   it('supports create mode field changes, file selection and cancel', () => {
     const onClose = vi.fn();
     const onSubmit = vi.fn().mockResolvedValue(true);
-    const { container } = render(
+    render(
       <ReminderFormModal
         isOpen
         reminder={null}
@@ -225,7 +206,7 @@ describe('reminder admin ui', () => {
     fireEvent.click(screen.getByText('Turno Día'));
     fireEvent.click(screen.getByLabelText('Aviso activo'));
 
-    const fileInput = container.querySelector('input[type="file"]');
+    const fileInput = document.querySelector('input[type="file"]');
     expect(fileInput).not.toBeNull();
     fireEvent.change(fileInput!, {
       target: {

@@ -3,8 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createDailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  admitSyntheticSession,
+  clearSyntheticSession,
+  replaceStoredSessionOwner,
+} from '@/tests/utils/syntheticSession';
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import {
   clearPostDeployRecentRecordRefreshMarker,
   executePostDeployRecentRecordRefresh,
@@ -12,10 +16,6 @@ import {
   writePostDeployRecentRecordRefreshMarker,
   type PostDeployRecentRecordRefreshMarker,
 } from '@/services/config/postDeployRecentRecordRefresh';
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const today = '2026-11-10';
 const yesterday = '2026-11-09';
@@ -43,12 +43,14 @@ const refreshArgs = () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-A');
-  setSessionGeneration('synthetic-A');
+  admitSyntheticSession('user:synthetic-A', 'synthetic-A');
+  operationalTelemetryRecorderModule.clearOperationalTelemetryEvents();
 });
 afterEach(() => {
+  operationalTelemetryRecorderModule.clearOperationalTelemetryEvents();
+  clearSyntheticSession();
   localStorage.clear();
-  setSessionGeneration(null);
+  vi.restoreAllMocks();
 });
 
 it('stores and reads a deploy-change refresh marker', () => {
@@ -93,20 +95,23 @@ it('keeps the marker when a read throws', async () => {
 it.each(['owner change', 'same-owner readmission', 'owner key change'] as const)(
   'stops after a %s during the read',
   async change => {
+    const telemetrySpy = vi.spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry');
     const args = refreshArgs();
     args.readRemoteRecord.mockImplementation(async date => {
       if (change === 'same-owner readmission') {
         setSessionGeneration(null);
-        setSessionGeneration('synthetic-A');
+        setSessionGeneration('synthetic-A', 'user:synthetic-A');
+      } else if (change === 'owner change') {
+        admitSyntheticSession('user:synthetic-B', 'synthetic-B');
       } else {
-        localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-B');
-        if (change === 'owner change') setSessionGeneration('synthetic-B');
+        replaceStoredSessionOwner('user:synthetic-B');
       }
       return absence(date, true);
     });
     expect((await executePostDeployRecentRecordRefresh(args)).status).toBe('interrupted');
     expect(args.readRemoteRecord.mock.calls).toEqual([[today]]);
     expect(args.clearMarker).not.toHaveBeenCalled();
-    expect(recordOperationalTelemetry).not.toHaveBeenCalled();
+    expect(telemetrySpy).not.toHaveBeenCalled();
+    expect(operationalTelemetryRecorderModule.getOperationalTelemetryEvents()).toEqual([]);
   }
 );

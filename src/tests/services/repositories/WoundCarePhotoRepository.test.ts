@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 
 vi.mock('@/services/storage/firestore', () => ({
@@ -10,12 +11,11 @@ vi.mock('@/services/storage/firestore', () => ({
   },
 }));
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 import { firestoreDb } from '@/services/storage/firestore';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
 import { WoundCarePhotoRepository } from '@/features/wound-care/services/WoundCarePhotoRepository';
 import { WoundCareConsentRepository } from '@/features/wound-care/services/WoundCareConsentRepository';
 import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
@@ -48,6 +48,11 @@ const buildPhoto = (id: string, uploadedAt: string): WoundCarePhoto => ({
 describe('WoundCarePhotoRepository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setSessionGeneration('test-wound-care', 'user:test');
+    clearOperationalTelemetryEvents();
+  });
+  afterEach(() => {
+    setSessionGeneration(null);
   });
 
   it('lists patient history from server without requiring isDeleted in the Firestore query filter', async () => {
@@ -95,7 +100,7 @@ describe('WoundCarePhotoRepository', () => {
     await expect(WoundCarePhotoRepository.listByPatientRut('11.111.111-1', 'H1')).rejects.toThrow(
       /no se pudieron validar 1 fotografía/i
     );
-    expect(recordOperationalTelemetry).toHaveBeenCalledWith(
+    expect(getOperationalTelemetryEvents()).toContainEqual(
       expect.objectContaining({
         operation: 'photo_repository_invalid_read_record',
       })
@@ -140,7 +145,7 @@ describe('WoundCarePhotoRepository', () => {
     await expect(WoundCareConsentRepository.listByPatientRut('11.111.111-1', 'H1')).rejects.toThrow(
       /no se pudieron validar 1 consentimiento/i
     );
-    expect(recordOperationalTelemetry).toHaveBeenCalledWith(
+    expect(getOperationalTelemetryEvents()).toContainEqual(
       expect.objectContaining({
         operation: 'consent_repository_invalid_read_record',
       })

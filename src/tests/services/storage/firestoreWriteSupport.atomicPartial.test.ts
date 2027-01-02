@@ -1,5 +1,10 @@
 import { setActiveHospitalId } from '@/constants/activeHospital';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
+import {
+  clearOperationalTelemetryEvents,
+  getOperationalTelemetryEvents,
+} from '@/services/observability/operationalTelemetryRecorder';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 const mockRunTransaction = vi.fn();
 
@@ -24,24 +29,6 @@ vi.mock('firebase/firestore', async () => {
   };
 });
 
-const { mockCreateOperationalError, mockRecordOperationalErrorTelemetry } = vi.hoisted(() => ({
-  mockCreateOperationalError: vi.fn((payload: unknown) => payload),
-  mockRecordOperationalErrorTelemetry: vi.fn(),
-}));
-
-vi.mock('@/services/observability/operationalError', () => ({
-  createOperationalError: (payload: unknown) => mockCreateOperationalError(payload),
-}));
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: (
-    source: unknown,
-    action: unknown,
-    error: unknown,
-    fallback: unknown
-  ) => mockRecordOperationalErrorTelemetry(source, action, error, fallback),
-}));
-
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordDocRef: vi.fn((date: string) => ({ kind: 'recordDocRef', date })),
 }));
@@ -57,8 +44,12 @@ import {
 
 beforeEach(() => {
   setActiveHospitalId('hospital-1');
+  setSessionGeneration('test-atomic-partial', 'user:test');
+  clearOperationalTelemetryEvents();
 });
 afterEach(() => {
+  clearOperationalTelemetryEvents();
+  setSessionGeneration(null);
   setActiveHospitalId('hanga_roa');
 });
 
@@ -158,16 +149,17 @@ describe('updateRecordPartiallyAtomically', () => {
 
     expect(tx.set).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
-    expect(mockCreateOperationalError).toHaveBeenCalledWith(
-      expect.objectContaining({
-        context: expect.objectContaining({ reason: 'missing_remote_record' }),
-      })
-    );
-    expect(mockRecordOperationalErrorTelemetry).toHaveBeenCalledWith(
-      'firestore',
-      'atomic_partial_update_concurrency',
-      expect.anything(),
-      expect.objectContaining({ code: 'firestore_concurrency_conflict' })
+    expect(getOperationalTelemetryEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: 'firestore',
+          operation: 'atomic_partial_update_concurrency',
+          context: expect.objectContaining({
+            errorCode: 'firestore_concurrency_conflict',
+            reason: 'missing_remote_record',
+          }),
+        }),
+      ])
     );
   });
 
@@ -192,16 +184,17 @@ describe('updateRecordPartiallyAtomically', () => {
 
     expect(tx.set).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
-    expect(mockCreateOperationalError).toHaveBeenCalledWith(
-      expect.objectContaining({
-        context: expect.objectContaining({ reason: 'missing_base_version' }),
-      })
-    );
-    expect(mockRecordOperationalErrorTelemetry).toHaveBeenCalledWith(
-      'firestore',
-      'atomic_partial_update_concurrency',
-      expect.anything(),
-      expect.objectContaining({ code: 'firestore_concurrency_conflict' })
+    expect(getOperationalTelemetryEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: 'firestore',
+          operation: 'atomic_partial_update_concurrency',
+          context: expect.objectContaining({
+            errorCode: 'firestore_concurrency_conflict',
+            reason: 'missing_base_version',
+          }),
+        }),
+      ])
     );
   });
 
