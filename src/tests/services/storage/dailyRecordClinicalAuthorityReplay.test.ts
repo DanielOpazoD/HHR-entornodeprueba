@@ -3,6 +3,7 @@ import type { Firestore, Transaction } from 'firebase/firestore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import {
@@ -211,7 +212,7 @@ describe('sync queue replay respects unified clinical authority rules (ID-01)', 
 
     const result = await replay(task);
 
-    expect(result).toEqual({ authoritativeRecord: committedRecord });
+    expect(result).toEqual({ authoritativeRecord: docToRecord(committedRecord, DATE) });
     expect(mocks.saveCallable).not.toHaveBeenCalled();
     expect(mocks.updateRecordPartial).toHaveBeenCalledTimes(1);
     expect(mocks.updateRecordPartial).toHaveBeenCalledWith(
