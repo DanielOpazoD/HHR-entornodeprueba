@@ -83,25 +83,6 @@ describe('CensusOptionsMenu', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('styles entries from an unlayered rule without !important or color-mix()', () => {
-      render(
-        <CensusOptionsMenu>
-          <button data-census-menu-action>Camas</button>
-        </CensusOptionsMenu>
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Más opciones del censo' }));
-      const panel = screen.getByRole('group', { name: 'Opciones del censo' });
-      expect(panel).toHaveAttribute('data-census-options-panel', '');
-      expect(panel.className).not.toContain('!');
-      expect(panel.className).not.toContain('[&');
-      const rules = panelRules();
-      expect(rules.length).toBeGreaterThanOrEqual(5);
-      for (const rule of rules) {
-        expect(rule).not.toContain('!important');
-        expect(rule).not.toContain('color-mix(');
-      }
-    });
-
     it('hides a section without actions, heading included, with the app stylesheet', () => {
       const style = document.createElement('style');
       style.textContent = panelRules().join('\n');

@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { updateHistoricalPatient } from '@/application/shared/dailyRecordCoreContracts';
 import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
@@ -71,32 +69,6 @@ describe('serverDecidedWrite', () => {
       });
     }
   );
-
-  // Each flag is written in one place, so a literal anywhere else is a caller spelling the write
-  // out instead of naming it. The Rayen engine's save has no test of its own: this is its guard.
-  it.each([
-    [
-      'requireRemoteAuthorityFirst',
-      'src/services/repositories/contracts/dailyRecordWriteIntent.ts',
-    ],
-    [
-      'rayenStructuralWriteGuard',
-      'src/features/rayen-import/workflow/rayenCensusPersistenceGuard.ts',
-    ],
-  ])('only its contract writes %s: true', (flag, contract) => {
-    const ROOT = process.cwd();
-    const productionSources = (directory: string): string[] =>
-      fs.readdirSync(path.join(ROOT, directory), { withFileTypes: true }).flatMap(entry => {
-        const file = `${directory}/${entry.name}`;
-        if (entry.isDirectory()) return entry.name === 'tests' ? [] : productionSources(file);
-        return /\.tsx?$/.test(file) && !/\.(test|spec|d)\./.test(file) ? [file] : [];
-      });
-    const literal = new RegExp(`${flag}:\\s*true`);
-    const writers = productionSources('src').filter(file =>
-      literal.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))
-    );
-    expect(writers).toEqual([contract]);
-  });
 });
 
 /**

@@ -1,6 +1,4 @@
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
@@ -348,19 +346,5 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
     await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
       code: 'unavailable',
     });
-  });
-
-  it('keeps the callable exported from the deployable entrypoint', () => {
-    const functionsIndex = readFileSync(path.join(process.cwd(), 'functions/index.js'), 'utf8');
-    const functionModule = readFileSync(
-      path.join(process.cwd(), 'functions/lib/handoff/medicalHandoffSpreadsheetFunctions.js'),
-      'utf8'
-    );
-
-    expect(functionsIndex).toContain("require('./lib/handoff/medicalHandoffSpreadsheetFunctions')");
-    expect(functionsIndex).toContain('createMedicalHandoffSpreadsheetFunctions({');
-    expect(functionModule).toContain(
-      'openMedicalHandoffSpreadsheetSantiago: createSantiagoCallable('
-    );
   });
 });

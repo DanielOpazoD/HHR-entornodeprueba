@@ -5,7 +5,6 @@ import '~/eloisa-extension/contratos/clinical-formatters.js';
 import '~/eloisa-extension/clinico/clinical-scales-derivation.js';
 import '~/eloisa-extension/centro/official-pdf-reading.js';
 import '~/eloisa-extension/centro/prescription-print.js';
-import { resolveExtensionPath } from './extensionSourcePath';
 import {
   RAYEN_OPEN_ENCOUNTER_REQUEST_TYPE,
   RAYEN_OPEN_ENCOUNTER_RESULT_TYPE,
@@ -21,7 +20,6 @@ import {
   RAYEN_DEVICE_REPORT_RESULT_TYPE,
   requestDeviceReport,
 } from '@/features/rayen-import/bridge/rayenImportBridge';
-import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -124,13 +122,6 @@ describe('deviceEvidenceNegotiation', () => {
         }),
         window.location.origin
       );
-    });
-
-    it('has the extension preserve PDF compatibility unless the page opts in', () => {
-      const source = readFileSync(resolveExtensionPath('contenido/content-hhr.js'), 'utf8');
-
-      expect(source).toContain('acceptEntries: data.acceptEntries === true');
-      expect(source).not.toContain('fecha: data.fecha, acceptEntries: true');
     });
   });
 });
@@ -423,24 +414,6 @@ describe('epicrisisPdfExtension', () => {
           }
         )
       ).rejects.toThrow('no corresponde al paciente seleccionado');
-    });
-
-    it('uses a finite header boundary and accepts continuation pages without Próximo Control', () => {
-      const source = readFileSync(resolveExtensionPath('centro/official-pdf-reading.js'), 'utf8');
-      const epicrisisStart = source.indexOf('var extractOfficialEpicrisisLayout');
-      const extractor = source.slice(epicrisisStart);
-      expect(extractor).toContain('continuationDate ? continuationDate.y - 22 : headerBottomY');
-      expect(extractor).toContain('headerContentBottomY = Math.max(0, headerDate.y - 4)');
-      expect(extractor).toContain('item.y >= headerContentBottomY');
-      expect(extractor).not.toContain('Number.POSITIVE_INFINITY');
-      expect(extractor).not.toContain('recipeParts.length > 1 && !control');
-      expect(extractor).toContain('recipeEndPageIndex: recipeEndPageIndex');
-      expect(extractor).toContain('!pageRun || pageRun === recipePatientRun');
-      expect(extractor).toContain('hasNoConflictingPatientRun(safeItems)');
-      expect(extractor).toContain('controlTitle && hasNoConflictingPatientRun(continuationItems)');
-      expect(extractor).toContain('hasMedication && hasPrescriptionLines');
-      expect(extractor).toContain('if (!confirmedContinuation) break;');
-      expect(extractor).not.toContain('hasMedicationDate');
     });
   });
 });

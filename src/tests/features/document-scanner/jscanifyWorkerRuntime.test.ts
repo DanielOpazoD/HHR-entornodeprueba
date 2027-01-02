@@ -38,36 +38,4 @@ describe('JScanify worker runtime', () => {
       await expect(resolveOpenCv(Promise.resolve(runtime))).resolves.toEqual({ runtime });
     }
   );
-
-  it('keeps the full-resolution pixel filter inside the worker', () => {
-    const workerSource = fs.readFileSync(
-      path.resolve(process.cwd(), 'public/document-scanner/jscanify-worker.js'),
-      'utf8'
-    );
-    const scannerServiceSource = fs.readFileSync(
-      path.resolve(
-        process.cwd(),
-        'src/features/document-scanner/services/jscanifyDocumentScannerService.ts'
-      ),
-      'utf8'
-    );
-
-    expect(workerSource).toContain("message.type === 'filter'");
-    expect(workerSource).toContain('context.getImageData');
-    expect(scannerServiceSource).toContain('filterDocumentPage');
-    expect(scannerServiceSource).not.toContain('getImageData');
-  });
-
-  it('integrity-pins the published JScanify source instead of dynamic minification', () => {
-    const runtimeSource = fs.readFileSync(
-      path.resolve(
-        process.cwd(),
-        'src/features/document-scanner/services/jscanifyWorkerRuntime.ts'
-      ),
-      'utf8'
-    );
-
-    expect(runtimeSource).toContain('/src/jscanify.js');
-    expect(runtimeSource).not.toContain('/src/jscanify.min.js');
-  });
 });

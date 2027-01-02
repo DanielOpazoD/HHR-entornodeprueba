@@ -1,4 +1,5 @@
 import type { CudyrReportInput } from '@/services/cudyr/cudyrReportModel';
+import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';
 import type { CudyrHistoryObservation } from '@/types/domain/cudyrHistory';
@@ -179,4 +180,98 @@ export const confirmedReportInput = (patch: Partial<CudyrReportInput> = {}): Cud
       evidence.set(episode, receipt);
     }
   return { ...input, captures: [...input.captures, ...evidence.values()] };
+};
+
+export const reportEloisaInput = (patch: Partial<CudyrReportInput> = {}): CudyrReportInput =>
+  confirmedReportInput({
+    generatedAt: '2026-11-04T20:00:00Z',
+    sourcePolicy: 'eloisa_only',
+    ...patch,
+  });
+
+export const reportMonthDates = (month: string, count: number): string[] =>
+  Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+
+export const reportCoverage = (
+  dates: string[],
+  overrides: Record<string, CudyrReportInput['coverage'][number]['state']> = {}
+): CudyrReportInput['coverage'] =>
+  dates.map(date => ({
+    date,
+    state: overrides[date] ?? 'disponible',
+    lastSyncedAt: '',
+    runId: '',
+  }));
+
+export const reportObs = (
+  evalPatch: Partial<CudyrHistoryObservation['evaluation']> = {},
+  patch: Partial<CudyrHistoryObservation> = {}
+): CudyrHistoryObservation => ({
+  ...reportObservation(patch),
+  evaluation: { ...reportObservation(patch).evaluation, ...evalPatch },
+});
+
+export const reportCap = (
+  capPatch: Partial<CudyrCaptureReceipt['capture']> = {},
+  patch: Partial<CudyrCaptureReceipt> = {}
+): CudyrCaptureReceipt => ({
+  ...reportCapture(patch),
+  capture: { ...reportCapture(patch).capture, ...capPatch },
+});
+
+export type ReportSupplementRow = readonly [number, string, string, string | null, number?];
+
+const supplementPatientDays = (month: string, category: string | null, sourceDay: number) => {
+  const days = new Date(
+    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)
+  ).getUTCDate();
+  return Array.from({ length: days }, (_, i) => {
+    const hit = i + 1 === sourceDay && category !== null;
+    return {
+      sourceDay: i + 1,
+      sourceColumn: i + 12,
+      sourceDate: `${month}-${String(i + 1).padStart(2, '0')}`,
+      originalValue: hit ? category! : '',
+      category: hit ? category : null,
+      state: (hit ? 'category' : 'blank') as 'category' | 'blank',
+    };
+  });
+};
+
+export const reportSupplement = (
+  patients: readonly ReportSupplementRow[],
+  opts: { id?: string; month?: string; observedAt?: string; importedAt?: string } = {}
+): ArchivedCudyrSupplement => {
+  const { id = 'archive-1', month = '2026-10', observedAt = '2026-11-02T17:00:00Z' } = opts;
+  return {
+    id,
+    contentId: `content-${id}`,
+    bytesVerified: true,
+    month,
+    importedAt: opts.importedAt ?? observedAt,
+    importedBy: { uid: 'u1', name: 'Test', email: 'test@example.com', role: 'nurse_hospital' },
+    verification: 'user_imported',
+    capture: { source: 'extension_monthly_report', observedAt },
+    file: { name: `${id}.xls`, sha256: '0'.repeat(64), byteLength: 1024 },
+    report: {
+      schemaVersion: 1,
+      source: 'eloisa_monthly_report',
+      month,
+      establishment: 'Hospital Hanga Roa (Isla De Pascua)',
+      generatedLabel: 'Fecha Hora Impresión: 07-10-2026 02:35',
+      sheet: 'Synthetic',
+      patients: patients.map(([sourceRow, patientName, document, category, day = 3], idx) => ({
+        sourceRow,
+        ordinal: idx + 1,
+        patientName,
+        clinicalRecord: 'FICHA-TEST',
+        document,
+        diagnosis: 'Diagnóstico sintético',
+        hospitalDays: '3',
+        service: 'MQ',
+        dischargeCondition: 'Vivo',
+        days: supplementPatientDays(month, category, day),
+      })),
+    },
+  };
 };

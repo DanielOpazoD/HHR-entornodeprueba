@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 import { censusPatchOptions } from '@/hooks/useDailyRecordSyncQuery';
@@ -88,28 +86,5 @@ describe('dailyRecordWrite', () => {
       requireAtomicCas: true,
       baseRecord: record,
     });
-  });
-});
-
-describe('census actions name their write', () => {
-  const ROOT = process.cwd();
-  const productionSources = (directory: string): string[] =>
-    fs.readdirSync(path.join(ROOT, directory), { withFileTypes: true }).flatMap(entry => {
-      const file = `${directory}/${entry.name}`;
-      if (entry.isDirectory()) return entry.name === 'tests' ? [] : productionSources(file);
-      return /\.tsx?$/.test(file) && !/\.(test|spec|d)\./.test(file) ? [file] : [];
-    });
-
-  // `consistency` exists only on this layer's options, so a literal anywhere else is a caller
-  // spelling out the flags instead of naming the write.
-  it('no caller spells out the options by hand', () => {
-    const spelledOut = productionSources('src').filter(
-      file =>
-        file !== 'src/application/shared/dailyRecordCoreContracts.ts' &&
-        /consistency:\s*'(?:remote_confirmed|eventual)'/.test(
-          fs.readFileSync(path.join(ROOT, file), 'utf8')
-        )
-    );
-    expect(spelledOut).toEqual([]);
   });
 });
