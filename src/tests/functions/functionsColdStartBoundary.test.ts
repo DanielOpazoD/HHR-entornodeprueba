@@ -118,6 +118,9 @@ describe('Firebase Functions cold-start boundary', () => {
         import { createRequire } from 'node:module';
         const load = createRequire(process.cwd() + '/functions/index.js');
         const { signInWithRutSantiago } = load('./index.js');
+        // The policy can be the first consumer, before the handler's own initialization.
+        const context = load('./lib/appContext');
+        const policyClient = context.firestore;
         // An invalid RUT initializes the services without any database or Auth requests.
         await assert.rejects(signInWithRutSantiago.run({ data: {} }), { code: 'permission-denied' });
 
@@ -126,6 +129,7 @@ describe('Firebase Functions cold-start boundary', () => {
         const expected = process.env.FIRESTORE_EMULATOR_HOST ? {} : { preferRest: true };
         // The Admin SDK rejects reinitialization with different settings.
         assert.equal(getFirestore(app), initializeFirestore(app, expected));
+        assert.equal(policyClient, getFirestore(app));
       `;
       execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
         env: {

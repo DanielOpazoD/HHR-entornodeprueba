@@ -73,3 +73,23 @@ test('protects HTTPS and callable exports, including revocation and failed polic
     assert.equal(calls, before + 1);
   }
 });
+
+test('missing or OFF policy preserves the original HTTP handler and its own access checks', async () => {
+  for (const value of [undefined, { enabled: true }, { deviceMode: 'off', deviceSessions: {} }]) {
+    for (const trigger of ['httpsTrigger', 'callableTrigger']) {
+      const handler = Object.assign(
+        req => (req.headers.authorization === 'Bearer valid' ? 200 : 401),
+        { __endpoint: { [trigger]: {} } }
+      );
+      const wrapped = guardEndpoint('clinical', handler, {
+        firestore: { doc: () => ({ get: async () => ({ data: () => value }) }) },
+        auth: { verifyIdToken: () => assert.fail('OFF must not request a new token') },
+      });
+      assert.equal(await wrapped({ method: 'POST', headers: {} }), 401);
+      assert.equal(
+        await wrapped({ method: 'POST', headers: { authorization: 'Bearer valid' } }),
+        200
+      );
+    }
+  }
+});

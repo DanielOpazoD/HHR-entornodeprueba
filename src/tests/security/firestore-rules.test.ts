@@ -43,6 +43,9 @@ registerFirestoreRulesSuite(harness => {
     await assertFails(first.doc('config/roles').get());
     await harness.setupDocBypass('config/individualAccounts', { deviceMode: 'enforce' });
     await assertFails(first.doc('config/roles').get());
+    await harness.setupDocBypass('config/individualAccounts', { deviceMode: 'off' });
+    await assertSucceeds(first.doc('config/roles').get());
+    await assertFails(harness.unauth().doc('config/roles').get());
   });
   it('reserva el resumen de laboratorio al servidor incluso para cuentas clínicas', async () => {
     for (const db of [harness.unauth(), harness.nurse(), harness.admin()]) {

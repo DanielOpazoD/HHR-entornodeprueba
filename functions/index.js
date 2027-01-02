@@ -61,13 +61,7 @@ const FUNCTION_GROUPS = [
       return {
         signInWithRutSantiago: createSignInWithRutFunction({
           getAuth: () => appContext.auth,
-          // Avoid gRPC startup for this isolated login. Discovery and emulators share the default client.
-          getFirestore: () =>
-            activeTarget === 'signInWithRutSantiago' && !process.env.FIRESTORE_EMULATOR_HOST
-              ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {
-                  preferRest: true,
-                })
-              : appContext.firestore,
+          getFirestore: () => appContext.firestore,
         }),
       };
     },
@@ -409,12 +403,7 @@ const FUNCTION_GROUPS = [
       const { createPublicSettingsFunction } = require('./lib/publicSettings');
       return {
         eloisaExtensionPolicySantiago: createPublicSettingsFunction({
-          getFirestore: () =>
-            activeTarget === 'eloisaExtensionPolicySantiago' && !process.env.FIRESTORE_EMULATOR_HOST
-              ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {
-                  preferRest: true,
-                })
-              : appContext.firestore,
+          getFirestore: () => appContext.firestore,
         }),
       };
     },

@@ -86,6 +86,11 @@ describe('Storage Security Rules - clinical attachments', () => {
       await setPolicy({});
       await assertFails(getBytes(ref(storage, path)));
       await assertFails(upload());
+      await testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'config/individualAccounts'), { deviceMode: 'off' });
+      });
+      await assertSucceeds(getBytes(ref(storage, path)));
+      await assertFails(getBytes(ref(testEnv.unauthenticatedContext().storage(), path)));
     } finally {
       await testEnv.clearFirestore();
     }
