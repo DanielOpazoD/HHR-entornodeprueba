@@ -4,16 +4,16 @@
     "src/tests": 10,
     "src/tests/app-shell": 21,
     "src/tests/application": 23,
-    "src/tests/components": 87,
+    "src/tests/components": 82,
     "src/tests/context": 5,
-    "src/tests/emulator": 13,
-    "src/tests/emulator-ui": 39,
+    "src/tests/emulator": 10,
+    "src/tests/emulator-ui": 31,
     "src/tests/features": 195,
-    "src/tests/hooks": 132,
-    "src/tests/integration": 37,
+    "src/tests/hooks": 125,
+    "src/tests/integration": 33,
     "src/tests/netlify": 2,
-    "src/tests/rayen-import": 100,
-    "src/tests/services": 345,
+    "src/tests/rayen-import": 96,
+    "src/tests/services": 280,
     "src/tests/views": 201
   }
 }
