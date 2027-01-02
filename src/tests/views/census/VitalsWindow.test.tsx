@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { vitalsControls } from '@/tests/support/vitalsWindow';
+import { getDoc, runTransaction, setDoc } from 'firebase/firestore';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { VitalsDetailModal } from '@/features/census/components/patient-row/VitalsDetailModal';
+import { AuthContext } from '@/context/AuthContext';
+import { TableConfigContext } from '@/context/TableConfigContext';
+import { getDefaultConfig } from '@/services/storage/tableConfigDefaults';
+import { createCensusTestTableConfigValue } from '@/tests/support/censusTestHarness';
+import { createTestAuthValue } from '@/tests/support/authTestContext';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import '@/features/rayen-import/stay-vitals';
 
@@ -55,17 +64,21 @@ const columns = () => screen.getAllByRole('columnheader').map(header => header.t
 describe('vital signs window', () => {
   it('opens on the table of seven days, says what it leaves out and drops empty columns', () => {
     show();
-    expect(screen.getByText('3 controles · 4 guardados')).toBeVisible();
+    expect(vitalsControls()).toHaveLength(3);
+    expect(screen.queryByText(/guardados|Traer toda la estadía/)).toBeNull();
+    // Each row copies its own control.
+    expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Imprimir' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: 'Tabla' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: '7 d' })).toHaveAttribute('aria-pressed', 'true');
     expect(columns()).toEqual(['Hora', 'PA', 'FC', 'SatO₂', 'T°']);
 
     press('Todo');
-    expect(screen.getByText('4 controles · 4 guardados')).toBeVisible();
+    expect(vitalsControls()).toHaveLength(4);
     expect(columns()).toEqual(['Hora', 'PA', 'FC', 'SatO₂', 'T°', 'HGT', 'Ins.']);
     expect(screen.getByRole('cell', { name: '6 UI CSI' })).toBeVisible();
     press('12 h');
-    expect(screen.getByText('1 control · 4 guardados')).toBeVisible();
+    expect(vitalsControls()).toHaveLength(1);
   });
 
   it('dates a card whose value is older than the latest control', () => {
@@ -87,19 +100,33 @@ describe('vital signs window', () => {
     expect(screen.getByRole('tab', { name: 'Tabla' })).toHaveFocus();
   });
 
+  it('offers no period longer than the stay', () => {
+    const offered = () =>
+      within(screen.getByRole('group', { name: 'Período' }))
+        .getAllByRole('button')
+        .map(button => button.textContent);
+    const view = show(RECORDS.slice(0, 3), { admissionDate: '2026-03-08' });
+    expect(offered()).toEqual(['12 h', '24 h', '48 h', '72 h', 'Todo', 'Fechas']);
+    expect(screen.getByRole('button', { name: 'Todo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(vitalsControls()).toHaveLength(3);
+    view.unmount();
+    show(RECORDS.slice(0, 2), { admissionDate: '2026-03-10' });
+    expect(offered()).toEqual(['12 h', '24 h', 'Todo', 'Fechas']);
+  });
+
   it('filters by two dates and says when a period is empty', () => {
     show(RECORDS.slice(2));
     press('Fechas');
     expect(screen.getByLabelText('Desde')).toHaveValue('2026-02-20');
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-03-01' } });
-    expect(screen.getByText('1 control · 2 guardados')).toBeVisible();
+    expect(vitalsControls()).toHaveLength(1);
     press('24 h');
     expect(screen.getByRole('tabpanel')).toHaveTextContent(
       'Sin controles en las últimas 24 horas. El último es del 08-03-2026 08:00.'
     );
     expect(screen.queryByRole('button', { name: 'Imprimir' })).toBeNull();
     press('Ver todo');
-    expect(screen.getByText('2 controles · 2 guardados')).toBeVisible();
+    expect(vitalsControls()).toHaveLength(2);
   });
 
   it('keeps only altered controls, marked by side and not by colour alone', () => {
@@ -152,16 +179,12 @@ describe('vital signs window', () => {
     );
   });
 
-  it('says that only the latest 48 controls are kept once that limit is reached', () => {
-    show(
-      Array.from({ length: 48 }, (_, index) =>
-        reading(
-          '2026-03-10',
-          `${String(23 - Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '00' : '30'}`
-        )
-      )
-    );
-    expect(screen.getByText('48 controles · 48 guardados (máximo 48)')).toBeVisible();
+  it('keeps the cards neutral even for a value out of range, and the table marks it', () => {
+    show();
+    const card = screen.getByRole('button', { name: /^PA 190\/100/ });
+    expect(card.outerHTML).not.toMatch(/amber|red-|#d97706|#dc2626/);
+    expect(card).not.toHaveAccessibleName(/rango/);
+    expect(screen.getByRole('cell', { name: /190\/100.*sobre rango/ })).toBeVisible();
   });
 });
 
@@ -205,7 +228,7 @@ describe('trends of the vital signs window', () => {
 
 /** Answers the page as the extension would; synthetic data only. */
 const answerAsExtension = (
-  history: Record<string, unknown>,
+  answer: Record<string, unknown>,
   capabilities: string[] = ['fluid-balance-entries']
 ) =>
   vi.spyOn(window, 'postMessage').mockImplementation(((message: Record<string, unknown>) => {
@@ -231,83 +254,13 @@ const answerAsExtension = (
         },
       });
     }
-    if (message.type === 'HHR_RAYEN_HISTORY_SCALES_REQUEST') {
-      reply({ type: 'HHR_RAYEN_HISTORY_SCALES_RESULT', events: [], ...history });
-    }
     if (message.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST') {
-      reply({ type: 'HHR_RAYEN_FLUID_BALANCE_RESULT', censusDate: message.fecha, ...history });
+      reply({ type: 'HHR_RAYEN_FLUID_BALANCE_RESULT', censusDate: message.fecha, ...answer });
     }
     if (message.type === 'HHR_RAYEN_REQUEST_SYNC_BUNDLE') {
       reply({ type: 'HHR_RAYEN_IMPORT_ERROR', requestId: message.requestId });
     }
   }) as typeof window.postMessage);
-describe('whole stay read from Eloísa', () => {
-  const STAY = { encounterId: '142040', admissionDate: '2026-02-01' };
-  const event = (id: string, at: string, value: string) => ({
-    encounterEventId: id,
-    publishDatetime: at,
-    vitalSignObsResume: [{ LABEL: 'Fre. Cardíaca', VALUE: value, PUBLISH_DATE: at }],
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  it('adds the older controls of this stay up to the census day and shows them all', async () => {
-    const bridge = answerAsExtension({
-      vitalEvents: [
-        event('1', '2026-02-03T08:00:00', '61 lpm'),
-        event('2', '2026-01-20T08:00:00', '62 lpm'),
-        event('3', '2026-03-12T08:00:00', '63 lpm'),
-      ],
-      coverageWindowStartIsoDay: '2026-02-01',
-    });
-    show(RECORDS, STAY);
-    press('Traer toda la estadía');
-    expect(
-      await screen.findByText(/^5 controles · 5 en la estadía, leída en Eloísa \d\d:\d\d$/)
-    ).toBeVisible();
-    expect(screen.getByRole('cell', { name: '61' })).toBeVisible();
-    expect(screen.queryByRole('cell', { name: /6[23]$/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Traer toda la estadía' })).toBeNull();
-    const request = bridge.mock.calls
-      .map(call => call[0] as Record<string, unknown>)
-      .find(message => message.type === 'HHR_RAYEN_HISTORY_SCALES_REQUEST');
-    expect(request).toMatchObject({ encId: '142040', censusDate: '2026-03-10' });
-  });
-
-  it('warns when Eloísa does not confirm the whole stay', async () => {
-    answerAsExtension({ vitalEvents: [], partialVitals: true });
-    show(RECORDS, STAY);
-    press('Traer toda la estadía');
-    expect(await screen.findByText(/puede faltar algún control/)).toBeVisible();
-  });
-
-  it('keeps the stored controls when the read fails and lets one retry or cancel', async () => {
-    const bridge = answerAsExtension({
-      error: 'Lectura sintética fallida',
-      errorCode: 'unexpected',
-    });
-    show(RECORDS, STAY);
-    press('Traer toda la estadía');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Lectura sintética fallida');
-    expect(screen.getByText('3 controles · 4 guardados')).toBeVisible();
-
-    bridge.mockImplementation(() => undefined);
-    press('Reintentar');
-    expect(screen.getByText('Leyendo en Eloísa…')).toBeVisible();
-    await act(async () => press('Cancelar'));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Traer toda la estadía' })).toBeVisible()
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('offers nothing to fetch without an encounter and an admission day', () => {
-    show(RECORDS, { encounterId: '142040', admissionDate: '' });
-    expect(screen.queryByRole('button', { name: 'Traer toda la estadía' })).toBeNull();
-  });
-});
 
 describe('fluid balance read from Eloísa', () => {
   const STAY = { encounterId: '142040', admissionDate: '2026-02-01' };
@@ -329,21 +282,23 @@ describe('fluid balance read from Eloísa', () => {
     bridge.mock.calls
       .map(call => call[0] as unknown as Record<string, unknown>)
       .filter(message => message.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST');
+  const panel = () => screen.getByRole('tabpanel');
   const total = (label: string) =>
-    within(screen.getByRole('tabpanel')).getAllByText(label)[0]!.parentElement?.textContent;
+    within(panel()).getAllByText(label, { selector: 'dt' })[0]!.parentElement?.textContent;
   afterEach(() => vi.restoreAllMocks());
 
   it('reads when the tab opens, once, and lets one change the window without asking again', async () => {
     const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
     show(RECORDS, STAY);
     expect(requests(bridge)).toHaveLength(0);
-    openTab('Balance');
-    expect(await screen.findByText(/^4 registros en ml/)).toBeVisible();
+    openTab('Balance I/E');
+    expect(await screen.findByRole('button', { name: 'Actualizar' })).toBeVisible();
     expect(requests(bridge)).toEqual([
       expect.objectContaining({ encId: '142040', fecha: '2026-03-10', lookbackDays: 8 }),
     ]);
-    // The vital signs actions would copy and print something else.
-    expect(screen.queryByRole('button', { name: 'Imprimir' })).toBeNull();
+    // Neither the latest vital signs nor their sheet belong here: the only print is the balance's.
+    expect(screen.queryByRole('region', { name: /^Última toma/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Imprimir' })).toHaveLength(1);
 
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Período' })).getByRole('button', { name: '24 h' })
@@ -355,13 +310,23 @@ describe('fluid balance read from Eloísa', () => {
       '14:00 Diuresis −250'
     );
 
+    expect(total('Balance')).toBe('Balance+250ml');
+    expect(screen.getByText('Última diuresis el 10-03 a las 14:00')).toBeVisible();
+    // What is seldom changed waits behind one button.
+    expect(screen.queryByRole('group', { name: 'Agrupar' })).toBeNull();
+    press('Opciones');
     press('Solo diuresis');
-    expect(total('Ingresos − diuresis')).toBe('Ingresos − diuresis+350ml');
+    expect(columns()).toEqual(['Tramo', 'Diuresis', 'ml/h']);
+    expect(screen.queryByText('Ingresos')).toBeNull();
+    press('Todos');
     press('1 h');
-    expect(screen.getAllByText('sin registros')).toHaveLength(22);
+    // Three of the 24 hours hold a record: the empty ones between them share a line.
+    expect(screen.getAllByText('sin registros')).toHaveLength(3);
+    expect(screen.getByRole('row', { name: /^10-03 10:00 ?a ?10-03 13:00/ })).toBeVisible();
     openTab('Tabla');
-    openTab('Balance');
-    expect(screen.getByText(/registros en ml/)).toBeVisible();
+    openTab('Balance I/E');
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeVisible();
+    expect(screen.queryByText(/registros en ml|leído en Eloísa/)).toBeNull();
     expect(requests(bridge)).toHaveLength(1);
 
     // The whole stay does need older days.
@@ -376,14 +341,14 @@ describe('fluid balance read from Eloísa', () => {
       windowStartIsoDay: '2026-03-02',
     });
     show(RECORDS, STAY);
-    openTab('Balance');
+    openTab('Balance I/E');
     expect(await screen.findByRole('note')).toHaveTextContent(
       'Un registro de Eloísa sin hora, tipo o volumen legible no está sumado.'
     );
-    expect(total('Egresos')).not.toMatch(/\d/);
-    expect(screen.getAllByText('Balance', { selector: 'dt' })[0]!.parentElement).toHaveTextContent(
-      'Balance—ml'
-    );
+    expect(columns()).toEqual(['Tramo', 'Ingresos']);
+    expect(total('Ingresos')).toBe('Ingresos600ml');
+    expect(screen.queryByText('Balance', { selector: 'dt' })).toBeNull();
+    expect(panel()).not.toHaveTextContent(/diuresis/i);
   });
 
   it.each([
@@ -413,21 +378,565 @@ describe('fluid balance read from Eloísa', () => {
     }
   );
 
+  it('asks which period to copy and reads the whole stay before offering it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), { clipboard: { writeText } })
+    );
+    const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-02-20' });
+    const answer = bridge.getMockImplementation()!;
+    show(RECORDS, { ...STAY, encounterId: '142070' });
+    openTab('Balance I/E');
+    await screen.findByRole('button', { name: 'Actualizar' });
+    const waiting: unknown[][] = [];
+    bridge.mockImplementation(((...call: unknown[]) => void waiting.push(call)) as never);
+    press('Copiar resumen');
+    const item = (name: string | RegExp) => screen.getByRole('menuitem', { name });
+    expect(screen.getAllByRole('menuitem').map(option => option.textContent)).toEqual([
+      'Últimas 24 horas',
+      'Últimas 48 horas',
+      'Últimas 72 horas',
+      'Últimos 7 días',
+      'Todo el períodoLeyendo…',
+    ]);
+    expect(item('Últimas 24 horas')).toHaveFocus();
+    fireEvent.click(item(/^Todo el período/));
+    expect(writeText).not.toHaveBeenCalled();
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+    bridge.mockImplementation(answer);
+    await act(async () => waiting.forEach(call => answer(...(call as Parameters<typeof answer>))));
+    await waitFor(() => expect(item('Todo el período')).toHaveAttribute('aria-disabled', 'false'));
+    fireEvent.click(item('Todo el período'));
+    await waitFor(() => expect(screen.getByText('Copiado')).toBeInTheDocument());
+    expect(writeText).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Balance hídrico, Toda la estadía: Ingresos /)
+    );
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    press('Copiar resumen');
+    fireEvent.keyDown(item('Últimas 24 horas'), { key: 'ArrowDown' });
+    expect(item('Últimas 48 horas')).toHaveFocus();
+    fireEvent.keyDown(item('Últimas 48 horas'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Balance I/E' })).toBeVisible();
+    press('Copiar resumen');
+    fireEvent.click(item('Últimas 48 horas'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^Balance hídrico, Últimas 48 horas: /)
+      )
+    );
+
+    press('12 h');
+    press('Copiar resumen');
+    fireEvent.click(item('Últimas 12 horas'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(expect.stringMatching(/, Últimas 12 horas: /))
+    );
+  });
+
   it('cancels and reads again only when asked', async () => {
     const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
     const answer = bridge.getMockImplementation()!;
     bridge.mockImplementation(() => undefined);
     show(RECORDS, STAY);
-    openTab('Balance');
+    openTab('Balance I/E');
     await act(async () => press('Cancelar'));
     expect(screen.getByText('Lectura cancelada.')).toBeVisible();
     bridge.mockImplementation(answer);
     press('Leer');
-    expect(await screen.findByText(/^4 registros en ml/)).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Actualizar' })).toBeVisible();
+  });
+
+  describe('with diuresis alone', () => {
+    const URINE = [
+      fluid(5, '2026-03-09T22:00', 'Diuresis ', -600),
+      fluid(6, '2026-03-10T10:00', 'Diuresis ', -1200),
+      fluid(7, '2026-03-10T23:00', 'Diuresis ', -600),
+    ];
+    const openBalance = async (props = {}) => {
+      answerAsExtension({ entries: URINE, windowStartIsoDay: '2026-03-02' });
+      const view = show(RECORDS, { ...STAY, ...props });
+      openTab('Balance I/E');
+      await screen.findByRole('button', { name: 'Actualizar' });
+      return view;
+    };
+
+    it('shows no intakes and no balance, and reads the diuresis by hour and by weight', async () => {
+      await openBalance({ encounterId: '142041' });
+      expect(columns()).toEqual(['Tramo', 'Diuresis', 'ml/h']);
+      expect(panel()).not.toHaveTextContent(/Ingresos|Egresos|[Bb]alance|Acumulado|diferencia|−/);
+      expect(total('Diuresis')).toBe('Diuresis2.400ml');
+      expect(total('Por hora')).toBe('Por hora67ml/hen 36 h con registro');
+      expect(screen.queryByRole('button', { name: 'Solo diuresis' })).toBeNull();
+      // Newest first, a day shows its date beside the moon and leaves it out beside the sun.
+      const dateShown = (part: string) =>
+        within(screen.getByRole('button', { name: `10-03 ${part}` })).getByText('10-03');
+      expect(dateShown('Noche')).not.toHaveClass('invisible');
+      expect(dateShown('Día')).toHaveClass('invisible');
+
+      press('Opciones');
+      press('Agregar peso');
+      fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '7000' } });
+      press('Usar');
+      expect(screen.getByRole('alert')).toHaveTextContent('Entre 0,3 y 400 kg');
+      fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '80,5' } });
+      press('Usar');
+      expect(screen.getByRole('button', { name: 'Peso 80,5 kg' })).toBeVisible();
+      expect(columns()).toEqual(['Tramo', 'Diuresis', 'ml/h', 'ml/kg/h']);
+      expect(screen.getByRole('row', { name: /^10-03 Día/ })).toHaveTextContent('1.2001001,2');
+      expect(total('Por peso')).toBe('Por peso0,8ml/kg/h');
+      // The reference for an adult; by the hour a single void says nothing.
+      expect(screen.getByText('0,5 ml/kg/h')).toBeVisible();
+    });
+
+    it('keeps the weight of each patient while the session lasts', async () => {
+      const first = await openBalance({ encounterId: '142042' });
+      press('Opciones');
+      press('Agregar peso');
+      fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '60' } });
+      press('Usar');
+      first.unmount();
+      const second = await openBalance({ encounterId: '142042' });
+      press('Opciones');
+      expect(screen.getByRole('button', { name: 'Peso 60 kg' })).toBeVisible();
+      // The same window, now with another patient, must not keep the weight of the first.
+      second.rerender(
+        <VitalsDetailModal
+          patientName="Otro Paciente Sintético"
+          vitalSignsHistory={RECORDS}
+          censusDate="2026-03-10"
+          birthDate="1970-01-01"
+          profile="adult"
+          onClose={() => undefined}
+          {...STAY}
+          encounterId="142043"
+        />
+      );
+      await screen.findByRole('button', { name: 'Actualizar' });
+      expect(screen.getByRole('button', { name: 'Agregar peso' })).toBeVisible();
+    });
+  });
+
+  describe('hours of day and night', () => {
+    const openWith = async (role: 'admin' | 'viewer', setCensusSetting = vi.fn()) => {
+      answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
+      const config = { ...getDefaultConfig(), vitalsDayHours: { day: 7, night: 21 } };
+      render(
+        <AuthContext.Provider value={createTestAuthValue({ role })}>
+          <TableConfigContext.Provider
+            value={createCensusTestTableConfigValue({ config, setCensusSetting })}
+          >
+            <VitalsDetailModal
+              patientName="Paciente Sintético Prueba"
+              vitalSignsHistory={RECORDS}
+              censusDate="2026-03-10"
+              birthDate="1970-01-01"
+              profile="adult"
+              onClose={() => undefined}
+              {...STAY}
+            />
+          </TableConfigContext.Provider>
+        </AuthContext.Provider>
+      );
+      openTab('Presión');
+      expect(screen.getByRole('row', { name: /^Día 07:00–20:59/ })).toBeVisible();
+      openTab('Balance I/E');
+      await screen.findByRole('button', { name: 'Actualizar' });
+      return setCensusSetting;
+    };
+
+    it('divides every view at the shared hours and lets only an admin change them', async () => {
+      await openWith('viewer');
+      // 21:00 opens the night, so the vomit of that hour is not in the day.
+      expect(screen.getByRole('row', { name: /^10-03 Noche/ })).toHaveTextContent('100');
+      press('Opciones');
+      expect(screen.getByText('Día 07:00 · Noche 21:00')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Día 07:00 · Noche 21:00' })).toBeNull();
+    });
+
+    it('saves them for everyone and says when it could not', async () => {
+      const save = await openWith(
+        'admin',
+        vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
+      );
+      press('Opciones');
+      press('Día 07:00 · Noche 21:00');
+      const form = within(screen.getByRole('form', { name: 'Horario de día y noche' }));
+      fireEvent.change(form.getByLabelText('Día'), { target: { value: '9' } });
+      press('Guardar para todos');
+      expect(await screen.findByText('No se pudo guardar')).toBeVisible();
+      press('Guardar para todos');
+      await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
+      expect(save).toHaveBeenLastCalledWith('vitalsDayHours', { day: 9, night: 21 });
+    });
+  });
+
+  describe('balance kept in HHR', () => {
+    const SAVED = {
+      days: {
+        '2026-03-09': { records: [], until: Date.parse('2026-03-10T00:00:00Z') },
+        '2026-03-10': {
+          records: [
+            {
+              key: '9',
+              at: Date.parse('2026-03-10T09:00:00Z'),
+              kind: 'out',
+              name: 'Diuresis',
+              isUrine: true,
+              ml: 480,
+            },
+          ],
+          until: Date.parse('2026-03-10T12:00:00Z'),
+        },
+      },
+      unread: 0,
+      weightKg: 60,
+    };
+    const openAs = (role: 'nurse_hospital' | 'viewer', encounterId: string) => {
+      render(
+        <AuthContext.Provider value={createTestAuthValue({ role })}>
+          <VitalsDetailModal
+            patientName="Paciente Sintético Prueba"
+            vitalSignsHistory={RECORDS}
+            censusDate="2026-03-10"
+            birthDate="1970-01-01"
+            profile="adult"
+            onClose={() => undefined}
+            {...STAY}
+            encounterId={encounterId}
+          />
+        </AuthContext.Provider>
+      );
+      openTab('Balance I/E');
+    };
+    const keep = (data: unknown) =>
+      vi
+        .mocked(getDoc)
+        .mockResolvedValue({ exists: () => data !== null, data: () => data } as never);
+    const writes = () => vi.mocked(setDoc).mock.calls.map(call => call[1]);
+    beforeEach(() => {
+      setFirestoreEnabled(true);
+      vi.mocked(setDoc).mockReset().mockResolvedValue(undefined);
+      vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getAuth').mockReturnValue({
+        currentUser: { uid: 'user_nurse' },
+      } as never);
+    });
+
+    it('shows it without the extension, until when it is known and with its weight', async () => {
+      keep(SAVED);
+      answerAsExtension({ entries: [] }, []);
+      openAs('viewer', '142050');
+      expect(
+        await screen.findByText(
+          'Actualiza la extensión de Eloísa para ver el balance por horas. Se muestra lo guardado hasta el 10-03 12:00.'
+        )
+      ).toBeVisible();
+      // Seven days were asked for and only two are known.
+      expect(screen.getByText('Hay balance leído desde el 09-03.')).toBeVisible();
+      expect(total('Diuresis')).toBe('Diuresis480ml');
+      // Four hours from 08:00 to what was known at 12:00.
+      expect(screen.getByRole('row', { name: /^10-03 Día/ })).toHaveTextContent('4801202,0');
+      press('Opciones');
+      expect(screen.getByRole('button', { name: 'Peso 60 kg' })).toBeVisible();
+      expect(writes()).toEqual([]);
+    });
+
+    it('shows it while Eloísa answers and then keeps what Eloísa says', async () => {
+      keep(SAVED);
+      const bridge = answerAsExtension({ entries: ENTRIES, windowStartIsoDay: '2026-03-02' });
+      const answer = bridge.getMockImplementation()!;
+      const waiting: unknown[][] = [];
+      bridge.mockImplementation(((...call: unknown[]) => void waiting.push(call)) as never);
+      openAs('nurse_hospital', '142051');
+      expect(await screen.findByText('Actualizando…')).toBeVisible();
+      expect(total('Diuresis')).toBe('Diuresis480ml');
+      bridge.mockImplementation(answer);
+      await act(async () =>
+        waiting.forEach(call => answer(...(call as Parameters<typeof answer>)))
+      );
+      await screen.findByRole('button', { name: 'Actualizar' });
+      expect(total('Diuresis')).toMatch(/^Diuresis250ml/);
+      await waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0]).toMatchObject({
+        encounterId: '142051',
+        days: { '2026-03-10': { records: [{ ml: 600 }, { ml: 250 }, { ml: 100 }] } },
+      });
+      expect(JSON.stringify(writes())).not.toMatch(/Paciente/);
+    });
+
+    it.each(['first', 'last'] as const)(
+      'joins the saved days Eloísa no longer gives when Firebase answers %s',
+      async order => {
+        const old = { ...SAVED.days['2026-03-10'].records[0]!, key: '1' };
+        const at = Date.parse('2026-03-01T09:00:00Z');
+        const stored = {
+          exists: () => true,
+          data: () => ({
+            ...SAVED,
+            days: {
+              '2026-03-01': {
+                records: [{ ...old, at }],
+                until: Date.parse('2026-03-02T00:00:00Z'),
+              },
+            },
+          }),
+        };
+        let answerStored: (value: unknown) => void = () => undefined;
+        vi.mocked(getDoc).mockReturnValue(
+          new Promise(resolve => {
+            answerStored = resolve;
+          }) as never
+        );
+        const bridge = answerAsExtension({
+          entries: [ENTRIES[2]],
+          windowStartIsoDay: '2026-03-02',
+        });
+        const answer = bridge.getMockImplementation()!;
+        const waiting: unknown[][] = [];
+        if (order === 'first')
+          bridge.mockImplementation(((...call: unknown[]) => void waiting.push(call)) as never);
+        openAs('viewer', order === 'first' ? '142054' : '142055');
+        press('Todo');
+        if (order === 'last') await screen.findByRole('button', { name: 'Actualizar' });
+        await act(async () => answerStored(stored));
+        if (order === 'first') {
+          expect(await screen.findByText('Actualizando…')).toBeVisible();
+          bridge.mockImplementation(answer);
+          await act(async () =>
+            waiting.forEach(call => answer(...(call as Parameters<typeof answer>)))
+          );
+          await screen.findByRole('button', { name: 'Actualizar' });
+        }
+        // 480 ml of the saved 1st and 250 ml of the 10th, which Eloísa still gives.
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis730ml'));
+      }
+    );
+
+    it('says when the weight could not be saved and tries again', async () => {
+      keep(null);
+      answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+      vi.mocked(setDoc).mockRejectedValue(new Error('permission-denied'));
+      openAs('nurse_hospital', '142056');
+      fireEvent.click(await screen.findByRole('button', { name: 'Opciones' }));
+      press('Agregar peso');
+      fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '71' } });
+      press('Usar');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Peso sin guardar');
+      expect(screen.getByRole('button', { name: 'Peso 71 kg' })).toHaveAttribute(
+        'title',
+        expect.stringContaining('Solo lo ves tú')
+      );
+      vi.mocked(setDoc).mockResolvedValue(undefined);
+      await act(async () => press('Reintentar'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(writes().at(-1)).toMatchObject({ encounterId: '142056', weightKg: 71 });
+    });
+
+    describe('diuresis added by hand', () => {
+      const manual: Record<string, Record<string, unknown>> = {};
+      beforeEach(() => {
+        for (const id of Object.keys(manual)) delete manual[id];
+        keep(null);
+        vi.mocked(runTransaction)
+          .mockReset()
+          .mockImplementation((async (
+            _db: unknown,
+            run: (transaction: unknown) => Promise<unknown>
+          ) =>
+            run({
+              get: async () => ({ data: () => ({ manual: { ...manual } }) }),
+              set: (_ref: unknown, data: { manual: typeof manual }) =>
+                Object.entries(data.manual).forEach(([id, fields]) => {
+                  manual[id] = { ...manual[id], ...fields, voidedAt: fields.voidedBy };
+                }),
+            })) as never);
+      });
+      const fill = (day: string, time: string, volume: string) => {
+        press('Agregar diuresis');
+        const form = within(screen.getByRole('form', { name: 'Agregar diuresis' }));
+        fireEvent.change(form.getByLabelText('Fecha'), { target: { value: day } });
+        fireEvent.change(form.getByLabelText('Hora'), { target: { value: time } });
+        fireEvent.change(form.getByLabelText(/^Diuresis/), { target: { value: volume } });
+        press('Guardar');
+      };
+
+      it('adds it to the total, marks where it comes from and takes it off on request', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142060');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        vi.mocked(runTransaction).mockRejectedValueOnce(new Error('unavailable'));
+        fill('2026-03-10', '16:00', '320');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar');
+        expect(total('Diuresis')).toBe('Diuresis250ml');
+        press('Guardar');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
+        expect(screen.queryByRole('form', { name: 'Agregar diuresis' })).toBeNull();
+        expect(panel()).toHaveTextContent('incluye 320 ml agregados en HHR');
+        press(/^10-03 Día/);
+        press('Quitar 320 ml de las 16:00');
+        expect(total('Diuresis')).toBe('Diuresis570ml');
+        press('Sí');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis250ml'));
+        expect(panel()).not.toHaveTextContent('agregados en HHR');
+      });
+
+      it('shows it when Eloísa cannot be read and says so', async () => {
+        answerAsExtension({ entries: [] }, []);
+        openAs('nurse_hospital', '142061');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Actualiza la extensión');
+        fill('2026-03-10', '16:00', '320');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis320ml'));
+        expect(screen.getByText(/Solo se muestra lo agregado en HHR\.$/)).toBeVisible();
+      });
+
+      it('warns of one that looks like another of Eloísa, and drops the warning with it', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142064');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        press(/^10-03/);
+        const [hour, minute] = panel()
+          .textContent!.match(/(\d\d):(\d\d) Diuresis/)!
+          .slice(1);
+        const near = `${hour}:${minute === '00' ? '20' : '00'}`;
+        fill('2026-03-10', near, '250');
+        expect(await screen.findByText(/^Posible duplicado: 250 ml/)).toHaveTextContent(
+          `a las ${near} (HHR) y a las ${hour}:${minute} (Eloísa)`
+        );
+        press(/^Quitar 250 ml/);
+        press('Sí');
+        await waitFor(() => expect(screen.queryByText(/^Posible duplicado/)).toBeNull());
+      });
+
+      it('says when it was saved outside the period on screen', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142062');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        press('24 h');
+        fill('2026-03-08', '16:00', '1.200');
+        expect(
+          await screen.findByText(
+            'Guardada: 1.200 ml el 08-03 a las 16:00. Está fuera del período en pantalla.'
+          )
+        ).toBeVisible();
+      });
+
+      it('finds out that a failed answer did save it, and never changes it in silence', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142066');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        const run = vi.mocked(runTransaction).getMockImplementation()!;
+        const arrivesButFails = async (...call: Parameters<typeof run>) => {
+          await run(...call);
+          throw new Error('unavailable');
+        };
+        // It arrived, the answer was lost and nothing could be read either.
+        vi.mocked(runTransaction).mockImplementationOnce(arrivesButFails as never);
+        vi.mocked(getDoc).mockRejectedValueOnce(new Error('offline'));
+        fill('2026-03-10', '16:00', '320');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar');
+        fireEvent.change(screen.getByRole('textbox', { name: /^Diuresis/ }), {
+          target: { value: '900' },
+        });
+        press('Guardar');
+        expect(
+          await screen.findByText(/^Ya se había guardado 320 ml el 10-03 a las 16:00\./)
+        ).toBeVisible();
+        expect(total('Diuresis')).toBe('Diuresis570ml');
+        press('Cancelar');
+        // The answer was lost again, but this time it can be read.
+        vi.mocked(runTransaction).mockImplementationOnce(arrivesButFails as never);
+        vi.mocked(getDoc).mockImplementation((async () => ({
+          exists: () => true,
+          data: () => ({ manual: { ...manual } }),
+        })) as never);
+        fill('2026-03-10', '17:00', '100');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis670ml'));
+        expect(screen.queryByRole('form', { name: 'Agregar diuresis' })).toBeNull();
+      });
+
+      it('says that Firebase is slow and still adds it when it answers', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142067');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        const run = vi.mocked(runTransaction).getMockImplementation()!;
+        let arrive: () => void = () => undefined;
+        vi.mocked(runTransaction).mockImplementationOnce((async (
+          ...call: Parameters<typeof run>
+        ) => {
+          await new Promise<void>(resolve => {
+            arrive = resolve;
+          });
+          return run(...call);
+        }) as never);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          fill('2026-03-10', '16:00', '320');
+          expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+          // The transaction starts before the clock moves.
+          await act(async () => undefined);
+          act(() => void vi.advanceTimersByTime(10_000));
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(screen.getByText(/^Firebase aún no responde/)).toBeVisible();
+        press('Cerrar');
+        expect(runTransaction).toHaveBeenCalledTimes(1);
+        expect(total('Diuresis')).toBe('Diuresis250ml');
+        await act(async () => arrive());
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
+      });
+
+      it('never saves the hour shown before one typed wrong', async () => {
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('nurse_hospital', '142065');
+        await screen.findByRole('button', { name: 'Actualizar' });
+        vi.mocked(runTransaction).mockRejectedValueOnce(new Error('unavailable'));
+        fill('2026-03-10', '16:00', '320');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar');
+        vi.mocked(runTransaction).mockClear();
+        fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '29:70' } });
+        fireEvent.blur(screen.getByLabelText('Hora'));
+        press('Guardar');
+        await act(async () => undefined);
+        expect(runTransaction).not.toHaveBeenCalled();
+        expect(screen.getByRole('form', { name: 'Agregar diuresis' })).toBeVisible();
+      });
+
+      it('lets others read it and not change it', async () => {
+        keep({ manual: { x: { at: Date.parse('2026-03-10T16:00:00Z'), ml: 320 } } });
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs('viewer', '142063');
+        await waitFor(() => expect(total('Diuresis')).toBe('Diuresis570ml'));
+        expect(screen.queryByRole('button', { name: 'Agregar diuresis' })).toBeNull();
+        press(/^10-03 Día/);
+        expect(screen.getByText('HHR')).toBeVisible();
+        expect(screen.queryByRole('button', { name: /^Quitar/ })).toBeNull();
+      });
+    });
+
+    it.each(['nurse_hospital', 'viewer'] as const)(
+      'keeps the weight for everyone only when the role may write: %s',
+      async role => {
+        keep(null);
+        answerAsExtension({ entries: [ENTRIES[2]], windowStartIsoDay: '2026-03-02' });
+        openAs(role, role === 'viewer' ? '142052' : '142053');
+        fireEvent.click(await screen.findByRole('button', { name: 'Opciones' }));
+        press('Agregar peso');
+        fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '71' } });
+        press('Usar');
+        expect(screen.getByRole('button', { name: 'Peso 71 kg' })).toBeVisible();
+        await act(async () => undefined);
+        expect(
+          writes().filter(data => (data as { weightKg?: number }).weightKg === 71)
+        ).toHaveLength(role === 'viewer' ? 0 : 1);
+      }
+    );
   });
 
   it('has no tab without an Eloísa encounter', () => {
     show();
-    expect(screen.queryByRole('tab', { name: 'Balance' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Balance I/E' })).toBeNull();
   });
 });

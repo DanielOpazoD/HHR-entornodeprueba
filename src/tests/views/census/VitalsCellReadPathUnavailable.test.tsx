@@ -59,7 +59,7 @@ describe('vitals window without its read path (D10)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible');
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
-    expect(screen.getByText('Última toma')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
     process.off('unhandledRejection', unhandled);
     expect(unhandled).not.toHaveBeenCalled();
   });

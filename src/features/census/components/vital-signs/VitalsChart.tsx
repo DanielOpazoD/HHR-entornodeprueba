@@ -169,7 +169,7 @@ export const VitalsChart: React.FC<VitalsChartProps> = ({
         role="img"
         tabIndex={0}
         aria-label={`${label}: ${points.length} controles, de ${showVitalNumber(Math.min(...points.map(point => point.value)))} a ${showVitalNumber(Math.max(...points.map(point => point.value)))} ${unit}. Flechas para recorrerlos.`}
-        className="block h-auto w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+        className="block h-auto w-full touch-pan-y"
         onPointerMove={event => moveTo(event.clientX, event.currentTarget.getBoundingClientRect())}
         onPointerDown={event => moveTo(event.clientX, event.currentTarget.getBoundingClientRect())}
         onPointerLeave={() => onCursor(null)}

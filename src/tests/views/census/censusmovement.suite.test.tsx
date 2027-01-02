@@ -493,6 +493,20 @@ describe('FluidBalanceDetail', () => {
         screen.getByText('Sin registros de ingresos o diuresis en este período.')
       ).toBeVisible();
     });
+    it('shows diuresis alone when the day has no intakes', () => {
+      render(
+        <FluidBalanceDetail
+          censusDate={balance.censusDate}
+          balance={{
+            ...balance,
+            day: { intakeMl: 0, urineOutputMl: 700, records: 1 },
+            night: { intakeMl: 0, urineOutputMl: 0, records: 0 },
+          }}
+        />
+      );
+      expect(screen.getByRole('region', { name: 'Diuresis' })).toHaveTextContent('700 ml');
+      expect(screen.queryByText(/ngresos/)).toBeNull();
+    });
     it('allows opening detail when only balance is available, without adding volumes to census', async () => {
       render(
         <table>

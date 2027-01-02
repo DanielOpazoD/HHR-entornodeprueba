@@ -8,7 +8,7 @@
 import { createContext, useContext } from 'react';
 import {
   DEFAULT_COLUMN_WIDTHS,
-  type CensusSwitch,
+  type CensusSetting,
   type TableColumnConfig,
   type TableConfig,
 } from '@/services/storage/tableConfigDefaults';
@@ -20,8 +20,11 @@ export interface TableConfigContextType {
   setEditMode: (enabled: boolean) => void;
   updateColumnWidth: (column: keyof TableColumnConfig, width: number) => void;
   updatePageMargin: (margin: number) => void;
-  /** Saves one global switch at once, for every user; on failure the saved value comes back. */
-  setCensusSwitch?: (key: CensusSwitch, visible: boolean) => Promise<void>;
+  /** Saves one global setting at once, for every user; on failure the saved value comes back. */
+  setCensusSetting?: <K extends CensusSetting>(
+    key: K,
+    value: NonNullable<TableConfig[K]>
+  ) => Promise<void>;
   resetToDefaults: () => void;
   exportConfig: () => void;
   importConfig: (file: File) => Promise<void>;

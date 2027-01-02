@@ -24,7 +24,7 @@ export const CensusSwitchSetting: React.FC<CensusSwitchSettingProps> = ({
   description,
   label,
 }) => {
-  const { config, setCensusSwitch } = useTableConfig();
+  const { config, setCensusSetting } = useTableConfig();
   const { notify } = useNotification();
   const [saving, setSaving] = React.useState(false);
   const visible = config[switchKey] !== false;
@@ -32,8 +32,8 @@ export const CensusSwitchSetting: React.FC<CensusSwitchSettingProps> = ({
     if (saving) return;
     setSaving(true);
     try {
-      await (setCensusSwitch
-        ? setCensusSwitch(switchKey, next)
+      await (setCensusSetting
+        ? setCensusSetting(switchKey, next)
         : saveTableConfig({ ...config, [switchKey]: next }));
     } catch {
       notify({

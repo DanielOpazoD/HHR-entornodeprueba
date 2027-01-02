@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { findVitalsControls } from '@/tests/support/vitalsWindow';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { VitalsCell } from '@/features/census/components/patient-row/VitalsCell';
 import { VitalColorsVisibleContext } from '@/features/census/hooks/useCensusViewPreferences';
@@ -167,7 +168,7 @@ describe('VitalsCell', () => {
 
     expect(screen.getByText('126')).toHaveClass('text-slate-600');
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    expect(await screen.findByText('Última toma')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /^Última toma/ })).toBeInTheDocument();
     expect(screen.queryByText(/rangos RN/i)).not.toBeInTheDocument();
   });
 
@@ -184,7 +185,7 @@ describe('VitalsCell', () => {
 
     expect(screen.getByText('145')).toHaveClass('text-amber-600');
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     expect(screen.queryByText(/pediátrico|años|perfil/i)).not.toBeInTheDocument();
   });
 
@@ -211,9 +212,7 @@ describe('VitalsCell', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    const historySection = (await screen.findByText('2 controles · 2 guardados')).closest(
-      'section'
-    );
+    const historySection = (await findVitalsControls(2))[0]!.closest('section');
     expect(historySection).not.toBeNull();
     const history = within(historySection as HTMLElement);
     // The latest row keeps the census cell's tone; an older one cannot be classified by age alone.
@@ -225,7 +224,7 @@ describe('VitalsCell', () => {
     expect(history.getByText('78').parentElement).toHaveClass('text-slate-600');
   });
 
-  it('keeps the severity tone of the census cell in the detail cards and history', async () => {
+  it('keeps the severity tone of the census cell in the history, not in the detail cards', async () => {
     renderCell(VITALS, 'R3', {
       age: '52',
       birthDate: undefined,
@@ -234,14 +233,13 @@ describe('VitalsCell', () => {
     expect(screen.getByText('88')).toHaveClass('text-red-600');
 
     fireEvent.click(screen.getByRole('button', { name: /^Signos vitales:/ }));
-    await screen.findByText('Última toma');
+    await screen.findByRole('region', { name: /^Última toma/ });
     const dialog = within(screen.getByRole('dialog'));
+    // The cards stay neutral; the history keeps the tone.
     const card = dialog.getAllByText('88')[0];
-    expect(card).toHaveClass('text-red-600');
-    expect(card.parentElement).toHaveClass('border-red-200', 'bg-red-50');
-    const history = within(
-      (await screen.findByText('2 controles · 2 guardados')).closest('section') as HTMLElement
-    );
+    expect(card).toHaveClass('text-slate-800');
+    expect(card.closest('button')?.outerHTML).not.toMatch(/red-|amber|#dc2626|#d97706/);
+    const history = within((await findVitalsControls(2))[0]!.closest('section') as HTMLElement);
     // Newest first: the latest row matches the cell.
     expect(history.getAllByText('88')[0].parentElement).toHaveClass('text-red-600');
   });

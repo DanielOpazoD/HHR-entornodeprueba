@@ -298,6 +298,7 @@ export const runClinicalFill = async (
         if (fluidBalanceRead.censusDate !== fecha)
           throw new Error('El balance corresponde a otro día.');
         merged = { ...merged, fluidBalance: parseFluidBalance(fluidBalanceRead.entries, fecha) };
+        deps.archiveFluidBalance?.(encId, fluidBalanceRead);
       } catch {
         reportPatientError(
           'fluid_balance',

@@ -922,6 +922,48 @@ service cloud.firestore {
         request.resource.data.markedBy == request.auth.uid;
       allow delete: if isAdmin();
     }
+    // Diuresis typed in HHR: one entry per write, signed by its author and never rewritten or taken
+    // out. A mistake is voided, which is signed too.
+    function keepsManualDiuresis(data, before) {
+      let now = data.get('manual', {});
+      return now == before || (
+        data.manualId is string && data.manualId.matches('[0-9a-f-]{36}') &&
+        now.diff(before).affectedKeys().hasOnly([data.manualId]) &&
+        (data.manualId in before
+          ? isVoidedDiuresis(now[data.manualId], before[data.manualId])
+          : isNewDiuresis(now[data.manualId]))
+      );
+    }
+    function isNewDiuresis(entry) {
+      return entry.keys().hasOnly(['at', 'ml', 'createdAt', 'createdBy']) &&
+        entry.at is int && entry.ml is number && entry.ml >= 0 && entry.ml <= 5000 &&
+        entry.createdAt == request.time && entry.createdBy == request.auth.uid;
+    }
+    function isVoidedDiuresis(entry, before) {
+      return !('voidedAt' in before) &&
+        entry.diff(before).affectedKeys().hasOnly(['voidedAt', 'voidedBy']) &&
+        entry.voidedAt == request.time && entry.voidedBy == request.auth.uid;
+    }
+    function isValidFluidBalance(data, encounterId) {
+      return data.keys().hasOnly(['encounterId', 'days', 'unread', 'readAt', 'weightKg', 'manual', 'manualId', 'updatedAt', 'updatedBy']) &&
+        encounterId.matches('[0-9]{1,20}') &&
+        data.encounterId == encounterId &&
+        data.updatedAt == request.time &&
+        data.updatedBy == request.auth.uid &&
+        (!('days' in data) || (data.days is map && data.unread is int && data.unread >= 0 && data.readAt is timestamp)) &&
+        (!('weightKg' in data) || data.weightKg == null ||
+          (data.weightKg is number && data.weightKg >= 0.3 && data.weightKg <= 400));
+    }
+    // Permanent: a day already saved can be corrected, never taken out.
+    match /hospitals/{hospitalId}/fluidBalances/{encounterId} {
+      allow read: if canReadClinicalData();
+      allow create: if canEdit() && isValidFluidBalance(request.resource.data, encounterId) &&
+        keepsManualDiuresis(request.resource.data, {});
+      allow update: if canEdit() && isValidFluidBalance(request.resource.data, encounterId) &&
+        request.resource.data.get('days', {}).keys().hasAll(resource.data.get('days', {}).keys()) &&
+        keepsManualDiuresis(request.resource.data, resource.data.get('manual', {}));
+      allow delete: if false;
+    }
     match /hospitals/{hospitalId}/specialtyAiRequests/{requestId} {
       allow read, create, update, delete: if false;
     }

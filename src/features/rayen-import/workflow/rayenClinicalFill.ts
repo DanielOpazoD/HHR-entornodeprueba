@@ -3,7 +3,7 @@ import { readCudyrRecoveryPlan } from '@/services/cudyr/cudyrMonthProjectionServ
 import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
-import type { ClinicalFillSummary } from '../clinicalFillRunner';
+import type { ClinicalFillDeps, ClinicalFillSummary } from '../clinicalFillRunner';
 import type {
   HistoricalCudyrBatchExecutionResult,
   HistoricalCudyrBatchItem,
@@ -68,6 +68,22 @@ export const resolveClinicalFillDay = (
   source: DailyRecord | ConfirmedRayenCensusHandoff,
   record: DailyRecord
 ): string => (isConfirmedRayenCensusHandoff(source) ? source.clinicalDay : toIsoReportDate(record));
+
+/** On its own, after the census: a failure here leaves the sync as it was. */
+const archiveFluidBalance: ClinicalFillDeps['archiveFluidBalance'] = (encId, read) => {
+  const session = guardAuthoringSession();
+  void (async () => {
+    const [{ saveFluidBalanceReading }, { listFluidBalance }] = await Promise.all([
+      import('@/services/repositories/fluidBalanceArchive'),
+      import('../mapping/parseFluidBalance'),
+    ]);
+    session.check();
+    await saveFluidBalanceReading(encId, read.censusDate, {
+      ...listFluidBalance(read.entries),
+      windowStart: read.windowStart || read.censusDate,
+    });
+  })().catch(() => undefined);
+};
 
 /** Steps 2–3: read clinical sources, persist authoritative batches, and retry field conflicts. */
 const executeClinicalFillPass = async ({
@@ -171,6 +187,7 @@ const executeClinicalFillPass = async ({
           pendingReads: conflictRetry ? undefined : retryRequest?.pendingReads,
           ...createClinicalFillReaders(watchdog.signal, candidates),
           extractDeviceItems: runner.extractDeviceTextItems,
+          archiveFluidBalance,
           persistBatch: operations =>
             applyClinicalFillBatch({
               checkSession: check,

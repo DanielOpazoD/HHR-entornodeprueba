@@ -1,6 +1,5 @@
 /** Views and period of the vital signs window; every view reads the same controls. */
 import React from 'react';
-import { MAX_VITALS_HISTORY } from '@/constants/vitalSignsThresholds';
 import type { VitalsHistoryRow } from '@/features/census/controllers/vitalSignsView';
 import {
   resolveVitalsSpan,
@@ -9,10 +8,10 @@ import {
   type VitalsPeriod,
 } from '@/features/census/controllers/vitalsHistoryPeriod';
 import type { VitalSignKey } from '@/features/census/controllers/vitalsDisplay';
+import type { VitalsDayHours } from '@/services/storage/tableConfigDefaults';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { VitalsTable } from './VitalsTable';
 import { VitalsChartsView, VitalsGlycemiaView, VitalsPressureView } from './VitalsTrendViews';
-import type { StayVitalsState } from './useStayVitals';
 import { ChoiceButton, TextAction } from './vitalsUi';
 
 export type VitalsView = 'table' | 'charts' | 'pressure' | 'glycemia' | 'balance';
@@ -22,17 +21,15 @@ const VIEWS: ReadonlyArray<{ key: VitalsView; label: string }> = [
   { key: 'charts', label: 'Gráficos' },
   { key: 'pressure', label: 'Presión' },
   { key: 'glycemia', label: 'Glicemia' },
-  { key: 'balance', label: 'Balance' },
+  { key: 'balance', label: 'Balance I/E' },
 ];
-
-const counted = (count: number, one: string, many: string): string =>
-  `${count} ${count === 1 ? one : many}`;
 
 interface VitalsWorkspaceProps {
   /** Every control at hand and the ones of the period, newest first. */
   rows: VitalsHistoryRow[];
   inPeriod: VitalsHistoryRow[];
   reference: number;
+  periods: typeof VITALS_PERIODS;
   period: VitalsPeriod;
   onPeriod: (period: VitalsPeriod) => void;
   dates: VitalsDateRange;
@@ -41,12 +38,7 @@ interface VitalsWorkspaceProps {
   onView: (view: VitalsView) => void;
   focus: VitalSignKey | null;
   colorsVisible: boolean;
-  stay: {
-    state: StayVitalsState;
-    available: boolean;
-    load: () => void;
-    cancel: () => void;
-  };
+  dayHours: VitalsDayHours;
   /** Content of «Balance»; the tab exists only when Eloísa can be asked for it. */
   balance?: React.ReactNode;
 }
@@ -55,6 +47,7 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
   rows,
   inPeriod,
   reference,
+  periods,
   period,
   onPeriod,
   dates,
@@ -63,7 +56,7 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
   onView,
   focus,
   colorsVisible,
-  stay,
+  dayHours,
   balance,
 }) => {
   const [latest] = rows;
@@ -73,15 +66,6 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
     span: resolveVitalsSpan(inPeriod, period, reference),
     colorsVisible,
   };
-  const provenance = `${counted(inPeriod.length, 'control', 'controles')} · ${
-    stay.state.phase === 'ready'
-      ? `${rows.length} en la estadía, leída en Eloísa ${stay.state.readAt}${
-          stay.state.complete ? '' : ' (puede faltar algún control)'
-        }`
-      : `${counted(rows.length, 'guardado', 'guardados')}${
-          rows.length >= MAX_VITALS_HISTORY ? ` (máximo ${MAX_VITALS_HISTORY})` : ''
-        }`
-  }`;
   const moveTab = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
@@ -117,7 +101,7 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
           ))}
         </div>
         <div role="group" aria-label="Período" className="hidden gap-0.5 sm:flex">
-          {VITALS_PERIODS.map(option => (
+          {periods.map(option => (
             <ChoiceButton
               key={option.value}
               selected={period === option.value}
@@ -133,13 +117,12 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
           value={String(period)}
           onChange={event =>
             onPeriod(
-              VITALS_PERIODS.find(option => String(option.value) === event.target.value)?.value ??
-                period
+              periods.find(option => String(option.value) === event.target.value)?.value ?? period
             )
           }
           className="ml-auto h-8 rounded-lg border border-slate-300 bg-white px-1 text-[12px] text-slate-700 sm:hidden [@media(pointer:coarse)]:h-11"
         >
-          {VITALS_PERIODS.map(option => (
+          {periods.map(option => (
             <option key={option.value} value={String(option.value)}>
               {option.label}
             </option>
@@ -174,42 +157,19 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
           balance
         ) : inPeriod.length === 0 ? (
           <p className="py-6 text-center text-[12px] text-slate-500">
-            Sin controles en {VITALS_PERIODS.find(option => option.value === period)?.name}. El
-            último es del {formatDateDDMMYYYY(latest?.recordedDate)} {latest?.time}.{' '}
+            Sin controles en {periods.find(option => option.value === period)?.name}. El último es
+            del {formatDateDDMMYYYY(latest?.recordedDate)} {latest?.time}.{' '}
             <TextAction onClick={() => onPeriod('all')}>Ver todo</TextAction>
           </p>
         ) : (
           <>
             {view === 'table' && <VitalsTable rows={inPeriod} colorsVisible={colorsVisible} />}
             {view === 'charts' && <VitalsChartsView {...trend} focus={focus} />}
-            {view === 'pressure' && <VitalsPressureView {...trend} />}
-            {view === 'glycemia' && <VitalsGlycemiaView {...trend} />}
+            {view === 'pressure' && <VitalsPressureView {...trend} dayHours={dayHours} />}
+            {view === 'glycemia' && <VitalsGlycemiaView {...trend} dayHours={dayHours} />}
           </>
         )}
       </div>
-
-      {view !== 'balance' && (
-        <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
-          <span>{provenance}</span>
-          {stay.available && stay.state.phase !== 'ready' && (
-            <span className="inline-flex items-center gap-2">
-              {stay.state.phase === 'loading' && <span role="status">Leyendo en Eloísa…</span>}
-              {stay.state.phase === 'error' && (
-                <span role="alert" className="text-amber-800">
-                  {stay.state.message}
-                </span>
-              )}
-              <TextAction onClick={stay.state.phase === 'loading' ? stay.cancel : stay.load}>
-                {
-                  { idle: 'Traer toda la estadía', loading: 'Cancelar', error: 'Reintentar' }[
-                    stay.state.phase
-                  ]
-                }
-              </TextAction>
-            </span>
-          )}
-        </footer>
-      )}
     </section>
   );
 };

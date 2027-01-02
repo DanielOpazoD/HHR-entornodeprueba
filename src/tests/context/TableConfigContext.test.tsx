@@ -232,14 +232,14 @@ describe('TableConfigProvider', () => {
       expect(result.current.isEditMode).toBe(false);
 
       await act(async () => {
-        await result.current.setCensusSwitch?.('nursingScalesVisible', false);
+        await result.current.setCensusSetting?.('nursingScalesVisible', false);
       });
       expect(result.current.config.nursingScalesVisible).toBe(false);
       expect(save).toHaveBeenCalledWith(expect.objectContaining({ nursingScalesVisible: false }));
 
       await expect(
         act(async () => {
-          await result.current.setCensusSwitch?.('nursingScalesVisible', true);
+          await result.current.setCensusSetting?.('nursingScalesVisible', true);
         })
       ).rejects.toThrow('offline');
       expect(result.current.config.nursingScalesVisible).toBe(false);
@@ -263,17 +263,24 @@ describe('TableConfigProvider', () => {
     try {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       await act(async () => {
-        await result.current.setCensusSwitch?.('vitalColorsVisible', false);
+        await result.current.setCensusSetting?.('vitalColorsVisible', false);
+      });
+      await act(async () => {
+        await result.current.setCensusSetting?.('vitalsDayHours', { day: 7, night: 19 });
       });
       act(() => result.current.resetToDefaults());
       expect(save).toHaveBeenLastCalledWith(
-        expect.objectContaining({ nursingScalesVisible: false, vitalColorsVisible: false })
+        expect.objectContaining({
+          nursingScalesVisible: false,
+          vitalColorsVisible: false,
+          vitalsDayHours: { day: 7, night: 19 },
+        })
       );
 
       save.mockRejectedValueOnce(new Error('offline'));
       await expect(
         act(async () => {
-          await result.current.setCensusSwitch?.('vitalColorsVisible', true);
+          await result.current.setCensusSetting?.('vitalColorsVisible', true);
         })
       ).rejects.toThrow('offline');
       expect(result.current.config).toMatchObject({
@@ -308,7 +315,7 @@ describe('TableConfigProvider', () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
 
       await act(async () => {
-        await result.current.setCensusSwitch?.('nursingScalesVisible', false);
+        await result.current.setCensusSetting?.('nursingScalesVisible', false);
       });
       expect(result.current.config.nursingScalesVisible).toBe(false);
 
@@ -359,10 +366,10 @@ describe('TableConfigProvider', () => {
       let firstPromise!: Promise<void>;
       let secondPromise!: Promise<void>;
       act(() => {
-        firstPromise = result.current.setCensusSwitch!('nursingScalesVisible', false);
+        firstPromise = result.current.setCensusSetting!('nursingScalesVisible', false);
       });
       act(() => {
-        secondPromise = result.current.setCensusSwitch!('nursingScalesVisible', true);
+        secondPromise = result.current.setCensusSetting!('nursingScalesVisible', true);
       });
 
       const firstAssertion = expect(firstPromise).rejects.toThrow('first-failed');

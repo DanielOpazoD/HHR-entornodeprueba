@@ -242,6 +242,9 @@ export const mayBeAdminRole = (role: SupportedRole): boolean =>
 const isAdminOrHospitalNurse = (role: SupportedRole): boolean =>
   isAdmin(knownRole(role)) || role === 'nurse_hospital';
 
+/** The balance read from Eloísa is kept by whoever may write the census. */
+export const canSaveFluidBalance = (role: SupportedRole): boolean => isAdminOrHospitalNurse(role);
+
 export const canUseBookmarks = (role: SupportedRole): boolean => isAdminOrHospitalNurse(role);
 
 /**
