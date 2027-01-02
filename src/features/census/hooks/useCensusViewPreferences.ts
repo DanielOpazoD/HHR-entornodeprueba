@@ -38,3 +38,8 @@ export const useCensusViewPreferences = (): CensusViewPreferences =>
 export const NursingScalesVisibleContext = createContext(true);
 
 export const useNursingScalesVisible = (): boolean => useContext(NursingScalesVisibleContext);
+
+/** An admin can turn off the colours of vital signs out of range; without a provider they show. */
+export const VitalColorsVisibleContext = createContext(true);
+
+export const useVitalColorsVisible = (): boolean => useContext(VitalColorsVisibleContext);

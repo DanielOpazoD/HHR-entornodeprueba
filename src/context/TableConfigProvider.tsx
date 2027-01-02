@@ -9,6 +9,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   getDefaultConfig,
   getInitialTableConfig,
+  pickCensusSwitches,
+  type CensusSwitch,
   type TableColumnConfig,
   type TableConfig,
 } from '@/services/storage/tableConfigDefaults';
@@ -36,12 +38,12 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const remoteEnabled = remoteSyncStatus === 'ready' && !remoteTableConfigDisabled;
   const localUpdateRef = useRef(false);
   const isSubscribedRef = useRef(false);
-  const confirmedNursingScalesRef = useRef<boolean | undefined>(config.nursingScalesVisible);
-  const scalesRequestIdRef = useRef(0);
+  const confirmedSwitchesRef = useRef(pickCensusSwitches(config));
+  const switchRequestIdsRef = useRef<Partial<Record<CensusSwitch, number>>>({});
 
   const receiveConfig = useCallback((next: TableConfig) => {
     if (!localUpdateRef.current) {
-      confirmedNursingScalesRef.current = next.nursingScalesVisible;
+      confirmedSwitchesRef.current = pickCensusSwitches(next);
       setView(current => (current.pending ? current : { config: next, pending: false }));
     }
     localUpdateRef.current = false;
@@ -88,7 +90,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setView(current => (current.config === config ? { config, pending: false } : current));
       saveTableConfig(config)
         .then(() => {
-          confirmedNursingScalesRef.current = config.nursingScalesVisible;
+          confirmedSwitchesRef.current = pickCensusSwitches(config);
         })
         .catch(error => {
           localUpdateRef.current = false;
@@ -124,51 +126,48 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [edit]
   );
 
-  const setNursingScalesVisible = useCallback(
-    async (visible: boolean): Promise<void> => {
-      const requestId = ++scalesRequestIdRef.current;
-      const nextConfig: TableConfig = { ...config, nursingScalesVisible: visible };
+  const setCensusSwitch = useCallback(
+    async (key: CensusSwitch, visible: boolean): Promise<void> => {
+      const requestId = (switchRequestIdsRef.current[key] ?? 0) + 1;
+      switchRequestIdsRef.current[key] = requestId;
+      const nextConfig: TableConfig = { ...config, [key]: visible };
       if (isSubscribedRef.current) {
         localUpdateRef.current = true;
       }
       setView({ config: nextConfig, pending: false });
       try {
         await saveTableConfig(nextConfig);
-        if (requestId === scalesRequestIdRef.current) {
-          confirmedNursingScalesRef.current = visible;
+        if (requestId === switchRequestIdsRef.current[key]) {
+          confirmedSwitchesRef.current = { ...confirmedSwitchesRef.current, [key]: visible };
         }
       } catch (error) {
         localUpdateRef.current = false;
-        if (requestId === scalesRequestIdRef.current) {
-          const confirmedVisible = confirmedNursingScalesRef.current;
+        if (requestId === switchRequestIdsRef.current[key]) {
+          const confirmedVisible = confirmedSwitchesRef.current[key];
           setView(current => ({
-            config: { ...current.config, nursingScalesVisible: confirmedVisible },
+            config: { ...current.config, [key]: confirmedVisible },
             pending: false,
           }));
         }
-        tableConfigLogger.error('Failed to persist nursing scales visibility', error);
+        tableConfigLogger.error('Failed to persist census switch', error);
         throw error;
       }
     },
     [config]
   );
 
-  // Column reset only affects layout dimensions; global clinical toggles (e.g. nursing scales) stay intact.
+  // Column reset only affects layout dimensions; the global clinical switches stay as they were.
   const resetToDefaults = useCallback(() => {
-    const defaults = getDefaultConfig();
-    const newConfig: TableConfig =
-      config.nursingScalesVisible !== undefined
-        ? { ...defaults, nursingScalesVisible: config.nursingScalesVisible }
-        : defaults;
+    const newConfig: TableConfig = { ...getDefaultConfig(), ...pickCensusSwitches(config) };
     setView({ config: newConfig, pending: false });
     saveTableConfig(newConfig)
       .then(() => {
-        confirmedNursingScalesRef.current = newConfig.nursingScalesVisible;
+        confirmedSwitchesRef.current = pickCensusSwitches(newConfig);
       })
       .catch(error => {
         tableConfigLogger.error('Failed to reset table config to defaults', error);
       });
-  }, [config.nursingScalesVisible]);
+  }, [config]);
 
   const exportConfig = useCallback(() => {
     void import('@/services/storage/tableConfigTransfer')
@@ -183,20 +182,20 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       try {
         const { importTableConfig } = await import('@/services/storage/tableConfigTransfer');
         const importedConfig = await importTableConfig(file);
-        const mergedConfig: TableConfig =
-          importedConfig.nursingScalesVisible === undefined &&
-          config.nursingScalesVisible !== undefined
-            ? { ...importedConfig, nursingScalesVisible: config.nursingScalesVisible }
-            : importedConfig;
+        const mergedConfig: TableConfig = {
+          ...importedConfig,
+          ...pickCensusSwitches(config),
+          ...pickCensusSwitches(importedConfig),
+        };
         setView({ config: mergedConfig, pending: false });
         await saveTableConfig(mergedConfig);
-        confirmedNursingScalesRef.current = mergedConfig.nursingScalesVisible;
+        confirmedSwitchesRef.current = pickCensusSwitches(mergedConfig);
       } catch (error) {
         tableConfigLogger.error('Failed to import config', error);
         throw error;
       }
     },
-    [config.nursingScalesVisible]
+    [config]
   );
 
   const defaultConfig = useMemo(() => getDefaultConfig(), []);
@@ -215,7 +214,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEditMode,
       updateColumnWidth,
       updatePageMargin,
-      setNursingScalesVisible,
+      setCensusSwitch,
       resetToDefaults,
       exportConfig,
       importConfig: handleImportConfig,
@@ -227,7 +226,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEditMode,
       updateColumnWidth,
       updatePageMargin,
-      setNursingScalesVisible,
+      setCensusSwitch,
       resetToDefaults,
       exportConfig,
       handleImportConfig,

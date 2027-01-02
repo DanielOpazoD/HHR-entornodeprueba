@@ -232,17 +232,54 @@ describe('TableConfigProvider', () => {
       expect(result.current.isEditMode).toBe(false);
 
       await act(async () => {
-        await result.current.setNursingScalesVisible?.(false);
+        await result.current.setCensusSwitch?.('nursingScalesVisible', false);
       });
       expect(result.current.config.nursingScalesVisible).toBe(false);
       expect(save).toHaveBeenCalledWith(expect.objectContaining({ nursingScalesVisible: false }));
 
       await expect(
         act(async () => {
-          await result.current.setNursingScalesVisible?.(true);
+          await result.current.setCensusSwitch?.('nursingScalesVisible', true);
         })
       ).rejects.toThrow('offline');
       expect(result.current.config.nursingScalesVisible).toBe(false);
+    } finally {
+      unmount();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  });
+
+  it('keeps both global switches when columns are reset and rolls back only the one that failed', async () => {
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
+    const load = vi
+      .spyOn(tableConfigService, 'loadTableConfig')
+      .mockResolvedValue({ ...getDefaultConfig(), nursingScalesVisible: false });
+    const save = vi.spyOn(tableConfigService, 'saveTableConfig').mockResolvedValue(undefined);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, unmount } = renderHook(() => useTableConfig(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await act(async () => {
+        await result.current.setCensusSwitch?.('vitalColorsVisible', false);
+      });
+      act(() => result.current.resetToDefaults());
+      expect(save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ nursingScalesVisible: false, vitalColorsVisible: false })
+      );
+
+      save.mockRejectedValueOnce(new Error('offline'));
+      await expect(
+        act(async () => {
+          await result.current.setCensusSwitch?.('vitalColorsVisible', true);
+        })
+      ).rejects.toThrow('offline');
+      expect(result.current.config).toMatchObject({
+        nursingScalesVisible: false,
+        vitalColorsVisible: false,
+      });
     } finally {
       unmount();
       load.mockRestore();
@@ -271,7 +308,7 @@ describe('TableConfigProvider', () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
 
       await act(async () => {
-        await result.current.setNursingScalesVisible?.(false);
+        await result.current.setCensusSwitch?.('nursingScalesVisible', false);
       });
       expect(result.current.config.nursingScalesVisible).toBe(false);
 
@@ -322,10 +359,10 @@ describe('TableConfigProvider', () => {
       let firstPromise!: Promise<void>;
       let secondPromise!: Promise<void>;
       act(() => {
-        firstPromise = result.current.setNursingScalesVisible!(false);
+        firstPromise = result.current.setCensusSwitch!('nursingScalesVisible', false);
       });
       act(() => {
-        secondPromise = result.current.setNursingScalesVisible!(true);
+        secondPromise = result.current.setCensusSwitch!('nursingScalesVisible', true);
       });
 
       const firstAssertion = expect(firstPromise).rejects.toThrow('first-failed');

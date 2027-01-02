@@ -8,6 +8,8 @@ import type { LabVariable } from '@/features/census/components/clinical-explorer
 import { EvolutionCard } from '@/features/census/components/patient-row/ClinicalPanelSections';
 import { listClinicalExplorerPatients } from '@/features/census/controllers/clinicalExplorerController';
 import { parseClinicalPanel } from '@/features/rayen-import/clinical-panel';
+import { TableConfigContext } from '@/context/TableConfigContext';
+import { createCensusTestTableConfigValue } from '@/tests/support/censusTestHarness';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -205,6 +207,19 @@ describe('ClinicalExplorerVitals', () => {
       expect(screen.queryByText('130/82')).toBeNull();
       expect(screen.queryByText('Observación sintética')).toBeNull();
       expect(screen.getByText('Sin signos vitales disponibles en este censo.')).toBeVisible();
+    });
+
+    it('shows the same values without alert colours once an admin turns them off', () => {
+      const base = createCensusTestTableConfigValue();
+      render(
+        <TableConfigContext.Provider
+          value={{ ...base, config: { ...base.config, vitalColorsVisible: false } }}
+        >
+          <ClinicalExplorerVitals patient={patient(reading)} censusDate="2026-07-11" />
+        </TableConfigContext.Provider>
+      );
+      expect(screen.getByText('88')).toHaveClass('text-slate-600');
+      expect(screen.getByText('88').closest('button')).not.toHaveClass('bg-red-50');
     });
 
     it('uses the pediatric profile instead of adult thresholds for a young infant', () => {

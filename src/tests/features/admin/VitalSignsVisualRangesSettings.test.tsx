@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { VitalSignsVisualRangesSettings } from '@/features/admin/components/VitalSignsVisualRangesSettings';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  VitalSignsColorsSetting,
+  VitalSignsVisualRangesSettings,
+} from '@/features/admin/components/VitalSignsVisualRangesSettings';
+import { TableConfigContext } from '@/context/TableConfigContext';
+import { UIProvider } from '@/context/UIContext';
+import { createCensusTestTableConfigValue } from '@/tests/support/censusTestHarness';
 
 describe('VitalSignsVisualRangesSettings', () => {
   it('documents every age profile without suggesting that a bed selects it', () => {
@@ -17,5 +23,26 @@ describe('VitalSignsVisualRangesSettings', () => {
     expect(screen.getByText('Adulto · ≥18 años')).toBeInTheDocument();
     expect(screen.getByText(/la cama no lo modifica/i)).toBeInTheDocument();
     expect(screen.getByText(/Queensland Health CEWT/i)).toBeInTheDocument();
+  });
+});
+
+describe('Configuración › Colores de alerta en signos vitales', () => {
+  it('starts on and turns the colours off for every user through the shared configuration', () => {
+    const setCensusSwitch = vi.fn().mockResolvedValue(undefined);
+    render(
+      <UIProvider>
+        <TableConfigContext.Provider value={createCensusTestTableConfigValue({ setCensusSwitch })}>
+          <VitalSignsColorsSetting />
+        </TableConfigContext.Provider>
+      </UIProvider>
+    );
+    const toggle = screen.getByRole('button', {
+      name: 'Mostrar colores de alerta en signos vitales',
+    });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Los rangos no cambian/)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(setCensusSwitch).toHaveBeenCalledWith('vitalColorsVisible', false);
   });
 });

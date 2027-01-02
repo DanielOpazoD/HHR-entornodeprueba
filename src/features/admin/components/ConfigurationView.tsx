@@ -17,7 +17,10 @@ import { AdminTabsShell } from './internal/AdminTabsShell';
 import { ClinicalAIProviderRoutingPanel } from './ClinicalAIProviderRoutingPanel';
 import { SettingsTableTab } from '@/features/admin/components/SettingsModalTabs';
 import { TreatingPhysiciansSettings } from './TreatingPhysiciansSettings';
-import { VitalSignsVisualRangesSettings } from './VitalSignsVisualRangesSettings';
+import {
+  VitalSignsColorsSetting,
+  VitalSignsVisualRangesSettings,
+} from './VitalSignsVisualRangesSettings';
 import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
 import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
@@ -109,6 +112,7 @@ export const ConfigurationView: React.FC = () => {
           content: (
             <div className="space-y-4">
               <CensusNursingScalesSetting />
+              <VitalSignsColorsSetting />
               <SettingsTableTab
                 pageMargin={config.pageMargin}
                 exportConfig={exportConfig}

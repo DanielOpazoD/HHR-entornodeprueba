@@ -1,4 +1,4 @@
-import React, { lazy, useState } from 'react';
+import React, { lazy, useContext, useState } from 'react';
 import { Activity, AlertTriangle } from 'lucide-react';
 import type { ClinicalExplorerPatient } from '@/features/census/controllers/clinicalExplorerController';
 import {
@@ -6,8 +6,13 @@ import {
   type VitalReadingView,
 } from '@/features/census/controllers/vitalSignsView';
 import { resolveVitalSignsProfile } from '@/features/census/domain/vitalSignsProfileResolver';
+import { TableConfigContext } from '@/context/TableConfigContext';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import { VITAL_STATUS_CARD, VITAL_STATUS_TEXT } from '../patient-row/vitalStatusTone';
+import {
+  VITAL_STATUS_CARD,
+  VITAL_STATUS_TEXT,
+  visibleVitalStatus,
+} from '../patient-row/vitalStatusTone';
 import { ClinicalDetailLoadBoundary } from '../patient-row/ClinicalDetailLoadBoundary';
 import { FluidBalanceDetail } from '../patient-row/FluidBalanceDetail';
 import { clinicalAlertStamp } from '../patient-row/clinicalAlertStamp';
@@ -32,6 +37,7 @@ export const ClinicalExplorerVitals: React.FC<{
   if (opened && opened !== scope) setOpened(null);
   const layoutGeneration = useClinicalDerivedEpisodeGeneration(episodeId);
   const dayRevision = useClinicalDerivedDayRevision();
+  const colorsVisible = useContext(TableConfigContext)?.config.vitalColorsVisible !== false;
   const profile = resolveVitalSignsProfile({
     age: data.age,
     birthDate: data.birthDate,
@@ -72,13 +78,13 @@ export const ClinicalExplorerVitals: React.FC<{
                 key={reading.label}
                 onClick={showHistory}
                 aria-label={`${reading.label}: ${reading.value} ${reading.unit}. Ver historial`}
-                className={`rounded-lg border px-1 py-1.5 text-center hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${VITAL_STATUS_CARD[reading.status]}`}
+                className={`rounded-lg border px-1 py-1.5 text-center hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${VITAL_STATUS_CARD[visibleVitalStatus(reading.status, colorsVisible)]}`}
               >
                 <span className="block text-[11px] font-medium text-slate-500">
                   {reading.label}
                 </span>
                 <span
-                  className={`block font-semibold tabular-nums ${readings.length > 4 ? 'text-sm' : 'text-xl'} ${VITAL_STATUS_TEXT[reading.status]}`}
+                  className={`block font-semibold tabular-nums ${readings.length > 4 ? 'text-sm' : 'text-xl'} ${VITAL_STATUS_TEXT[visibleVitalStatus(reading.status, colorsVisible)]}`}
                 >
                   {reading.value}
                   <span className="block text-[10px] font-normal text-slate-500">
@@ -142,6 +148,7 @@ export const ClinicalExplorerVitals: React.FC<{
             age={data.age}
             birthDate={data.birthDate}
             profile={profile}
+            colorsVisible={colorsVisible}
             onClose={() => setOpened(null)}
           />
         </ClinicalDetailLoadBoundary>

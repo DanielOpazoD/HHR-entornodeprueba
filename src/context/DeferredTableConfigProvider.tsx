@@ -74,7 +74,7 @@ export const DeferredTableConfigProvider: React.FC<DeferredTableConfigProviderPr
       setEditMode: setDeferredEditMode,
       updateColumnWidth: noop,
       updatePageMargin: noop,
-      setNursingScalesVisible: rejectedImport,
+      setCensusSwitch: rejectedImport,
       resetToDefaults: noop,
       exportConfig: noop,
       importConfig: rejectedImport,
