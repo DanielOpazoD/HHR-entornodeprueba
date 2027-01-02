@@ -11,7 +11,7 @@ import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryCont
 import { resetDailyRecordFreshnessGateForTests } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { createDailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createTestQueryClient } from '@/tests/utils/queryClientTestUtils';

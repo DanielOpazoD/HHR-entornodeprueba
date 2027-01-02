@@ -1,12 +1,14 @@
 import type { DailyRecordPartialWriteOptions } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
+import { isMovementField } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import { isPlainObject } from '@/utils/recordGuards';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 
 const CLINICAL_CRIB_ROOT_PATH = /^beds\.([^.]+)\.clinicalCrib$/;
+const WHOLE_BED_PATH = /^beds\.[^.]+$/;
 
 const collectCreatedClinicalCribPrefixes = (partialData: Record<string, unknown>): string[] => {
   const dottedPrefixes = Object.entries(partialData)
@@ -67,8 +69,15 @@ export const prepareFirestorePartialData = ({
 }): Record<string, unknown> => {
   if (!intentionalBedClear) {
     if (clinicalEventsOnlyPatch) return partialData;
-    // Preserve clinical objects (including UPC checklists) at their authorized path in one pass.
-    const flattenedData = flattenObject(partialData, '', isClinicalAuthorityCallablePatchPath);
+    const hasMovementList = Object.keys(partialData).some(isMovementField);
+    // Preserve clinical objects (including UPC checklists) and whole-bed replacements paired
+    // with movement lists (`discharges`/`transfers`/`cma`) at their authorized path in one pass.
+    const flattenedData = flattenObject(
+      partialData,
+      '',
+      path =>
+        isClinicalAuthorityCallablePatchPath(path) || (hasMovementList && WHOLE_BED_PATH.test(path))
+    );
     return clinicalCribCreate
       ? stripServerOwnedFieldsFromClinicalCribCreates(partialData, flattenedData)
       : flattenedData;

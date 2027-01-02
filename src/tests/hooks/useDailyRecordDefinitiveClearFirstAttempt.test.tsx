@@ -9,7 +9,7 @@ import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });

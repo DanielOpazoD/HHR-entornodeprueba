@@ -41,7 +41,6 @@ interface BootstrapSeededRecordOptions {
   forceEditableRecord?: boolean;
   forceLocalOnlySync?: boolean;
   seedRemoteAuthority?: boolean;
-  forceAuthorityCallable?: boolean;
 }
 
 // Firestore can keep requests open after the UI is ready. This only proves the
@@ -334,7 +333,6 @@ export async function bootstrapSeededRecord(
     forceEditableRecord = true,
     forceLocalOnlySync = true,
     seedRemoteAuthority = false,
-    forceAuthorityCallable = false,
   }: BootstrapSeededRecordOptions
 ) {
   const mockUser = MOCK_USERS[role];
@@ -344,7 +342,6 @@ export async function bootstrapSeededRecord(
       user,
       editableRecordOverride,
       localOnlySync,
-      authorityCallable,
       dateStr,
       seededRecord,
       remoteAuthoritySeed,
@@ -352,7 +349,6 @@ export async function bootstrapSeededRecord(
       user: typeof mockUser;
       editableRecordOverride: boolean;
       localOnlySync: boolean;
-      authorityCallable: boolean;
       dateStr: string;
       seededRecord: Record<string, unknown>;
       remoteAuthoritySeed: boolean;
@@ -362,11 +358,6 @@ export async function bootstrapSeededRecord(
         localStorage.setItem('hhr_e2e_force_local_only_sync', 'true');
       } else {
         localStorage.removeItem('hhr_e2e_force_local_only_sync');
-      }
-      if (authorityCallable) {
-        localStorage.setItem('hhr_e2e_force_authority_callable', 'true');
-      } else {
-        localStorage.removeItem('hhr_e2e_force_authority_callable');
       }
       if (editableRecordOverride) {
         localStorage.setItem('hhr_e2e_force_editable_record', 'true');
@@ -424,7 +415,6 @@ export async function bootstrapSeededRecord(
       user: mockUser,
       editableRecordOverride: forceEditableRecord,
       localOnlySync: forceLocalOnlySync,
-      authorityCallable: forceAuthorityCallable,
       dateStr: date,
       seededRecord: record,
       remoteAuthoritySeed: seedRemoteAuthority,
@@ -443,7 +433,6 @@ export async function bootstrapSeededRecord(
       editableRecordOverride,
       localOnlySync,
       remoteAuthoritySeed,
-      authorityCallable,
     }: {
       dateStr: string;
       seededRecord: Record<string, unknown>;
@@ -451,7 +440,6 @@ export async function bootstrapSeededRecord(
       editableRecordOverride: boolean;
       localOnlySync: boolean;
       remoteAuthoritySeed: boolean;
-      authorityCallable: boolean;
     }) => {
       const STORAGE_KEY = 'hanga_roa_hospital_data';
       const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Record<
@@ -466,11 +454,6 @@ export async function bootstrapSeededRecord(
         localStorage.setItem('hhr_e2e_force_local_only_sync', 'true');
       } else {
         localStorage.removeItem('hhr_e2e_force_local_only_sync');
-      }
-      if (authorityCallable) {
-        localStorage.setItem('hhr_e2e_force_authority_callable', 'true');
-      } else {
-        localStorage.removeItem('hhr_e2e_force_authority_callable');
       }
 
       if (editableRecordOverride) {
@@ -501,7 +484,6 @@ export async function bootstrapSeededRecord(
       editableRecordOverride: forceEditableRecord,
       localOnlySync: forceLocalOnlySync,
       remoteAuthoritySeed: seedRemoteAuthority,
-      authorityCallable: forceAuthorityCallable,
     }
   );
 

@@ -37,7 +37,7 @@ describeMissingRemoteDay('demo-hhr-e8e', h => {
       };
       transport.reject = code;
       await expect(patch('B', { handoffNovedadesDayShift: 'EDITADO' })).rejects.toMatchObject({
-        code,
+        code: `functions/${code}`,
       });
       expect(transport.attempts).toBe(attempts);
       expect((await h.admin.doc(dayPath).get()).data()).toBeUndefined();
@@ -59,7 +59,7 @@ describeMissingRemoteDay('demo-hhr-e8e', h => {
       ]);
     });
   }
-  it('a write the rules deny is not retried with backoff on the atomic path', async () => {
+  it('a write the authority rejects by role is not retried with backoff', async () => {
     h.clients.B = {
       uid: 'synthetic-B',
       role: 'doctor_urgency',
@@ -73,37 +73,32 @@ describeMissingRemoteDay('demo-hhr-e8e', h => {
     await h.admin.doc(dayPath).set(baseRecord());
 
     await expect(patch('B', { nursesDayShift: ['ENFERMERA NUEVA', ''] })).rejects.toMatchObject({
-      code: 'permission-denied',
+      code: 'invalid-argument',
     });
-    // One attempt, then one more after the role refresh: the recovery that can succeed.
-    expect(calls.transaction).toBe(2);
+    expect(calls.patch).toBe(1);
     expect((await h.admin.doc(dayPath).get()).data()?.nursesDayShift).toEqual(
       baseRecord().nursesDayShift
     );
   });
-  // Staffing and plain day fields both commit through the versioned transaction.
+  // Staffing and plain day fields both commit through the server authority patch callable.
   it.each<[string, DailyRecordPatch]>([
     ['staffing', { nursesDayShift: ['ENFERMERA NUEVA', ''] }],
     ['handoff novedades', { handoffNovedadesDayShift: 'NOVEDAD NUEVA' }],
-  ])(
-    '%s: a transient SDK error that outlasts the transaction retries is still saved',
-    async (_label, edit) => {
-      h.clients.B = {
-        uid: 'synthetic-B',
-        role: 'nurse_hospital',
-        db: h.env
-          .authenticatedContext('synthetic-B', {
-            email: 'synthetic@example.invalid',
-            role: 'nurse_hospital',
-          })
-          .firestore(),
-      };
-      await h.admin.doc(dayPath).set(baseRecord());
-      // The SDK makes five attempts of its own; only the outer retry reaches the sixth.
-      transport.transactionFailures = 5;
-      await patch('B', edit);
-      expect(transport.transactionAttempts).toBe(6);
-      expect((await h.admin.doc(dayPath).get()).data()).toMatchObject(edit);
-    }
-  );
+  ])('%s: a transient callable error is retried and saved', async (_label, edit) => {
+    h.clients.B = {
+      uid: 'synthetic-B',
+      role: 'nurse_hospital',
+      db: h.env
+        .authenticatedContext('synthetic-B', {
+          email: 'synthetic@example.invalid',
+          role: 'nurse_hospital',
+        })
+        .firestore(),
+    };
+    await h.admin.doc(dayPath).set(baseRecord());
+    transport.transactionFailures = 2;
+    await patch('B', edit);
+    expect(transport.transactionAttempts).toBe(3);
+    expect((await h.admin.doc(dayPath).get()).data()).toMatchObject(edit);
+  });
 });

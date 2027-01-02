@@ -9,10 +9,8 @@ import {
 } from './firestoreRecordWritesTestSupport';
 import { getDoc, updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { updateRecordPartiallyAtomically } from '@/services/storage/firestore/firestoreWriteSupport';
 
 const mockGetDoc = vi.mocked(getDoc);
-const mockAtomicUpdate = vi.mocked(updateRecordPartiallyAtomically);
 
 describe('firestoreRecordWrites authority patch routing', () => {
   beforeEach(() => {
@@ -328,47 +326,59 @@ describe('firestoreRecordWrites authority patch routing', () => {
     expect(updateDoc).not.toHaveBeenCalled();
   });
 
-  it('fails closed when one update mixes a bed-tree edit with unrelated document fields', async () => {
+  it('routes atomic bed + movement patches through the server authority callable in a single call', async () => {
     mockGetCurrentUser.mockReturnValue({
       uid: 'nurse-1',
       email: 'nurse@example.com',
       isAnonymous: false,
     });
 
-    await expect(
-      updateRecordPartial(
-        '2026-03-14',
-        {
-          'beds.R1.patientName': 'Nombre estructural actualizado',
-          handoffNovedadesDayShift: 'Cambio no relacionado',
-        },
-        '2026-03-14T10:00:00.000Z'
-      )
-    ).rejects.toThrow('mezcla cambios de cama con otros campos');
+    await updateRecordPartial(
+      '2026-03-14',
+      {
+        discharges: [{ id: 'dis-1', bedId: 'R1', patientName: 'Paciente Uno' }],
+        'beds.R1': { bedId: 'R1', patientName: '', rut: '' },
+      } as never,
+      '2026-03-14T10:00:00.000Z'
+    );
 
-    expect(mockAuthorityCallable).not.toHaveBeenCalled();
+    expect(mockAuthorityCallable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: '2026-03-14',
+        patch: {
+          discharges: [{ id: 'dis-1', bedId: 'R1', patientName: 'Paciente Uno' }],
+          'beds.R1': { bedId: 'R1', patientName: '', rut: '' },
+        },
+      })
+    );
     expect(updateDoc).not.toHaveBeenCalled();
   });
 
-  it('fails closed instead of dropping either side of a mixed clinical and structural patch', async () => {
+  it('routes mixed clinical and structural bed fields atomically in a single authority call', async () => {
     mockGetCurrentUser.mockReturnValue({
       uid: 'nurse-1',
       email: 'nurse@example.com',
       isAnonymous: false,
     });
 
-    await expect(
-      updateRecordPartial(
-        '2026-03-14',
-        {
+    await updateRecordPartial(
+      '2026-03-14',
+      {
+        'beds.R1.pathology': 'Diagnóstico clínico actualizado',
+        'beds.R1.patientName': 'Nombre estructural actualizado',
+      },
+      '2026-03-14T10:00:00.000Z'
+    );
+
+    expect(mockAuthorityCallable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: '2026-03-14',
+        patch: {
           'beds.R1.pathology': 'Diagnóstico clínico actualizado',
           'beds.R1.patientName': 'Nombre estructural actualizado',
         },
-        '2026-03-14T10:00:00.000Z'
-      )
-    ).rejects.toThrow('mezcla campos clínicos y estructurales');
-
-    expect(mockAuthorityCallable).not.toHaveBeenCalled();
+      })
+    );
     expect(updateDoc).not.toHaveBeenCalled();
   });
 
@@ -416,8 +426,8 @@ describe('firestoreRecordWrites authority patch routing', () => {
         patch: { rayenSync, rayenSyncHistory: [event] },
       })
     );
-    // Repairing that same run keeps the older event, even if the transaction fails.
-    mockAtomicUpdate.mockRejectedValueOnce(new Error('synthetic interruption'));
+    // Repairing that same run routes through the authority callable with the entire merged history.
+    mockAuthorityCallable.mockRejectedValueOnce(new Error('synthetic interruption'));
     await expect(
       updateRecordPartial(date, partial, at, {
         ...options,
@@ -430,8 +440,14 @@ describe('firestoreRecordWrites authority patch routing', () => {
         } as never,
       })
     ).rejects.toThrow('synthetic interruption');
-    expect(mockAtomicUpdate.mock.calls[0][1].rayenSyncHistory).toEqual(partial.rayenSyncHistory);
-    expect(mockAuthorityCallable).toHaveBeenCalledOnce();
+    expect(mockAuthorityCallable).toHaveBeenCalledTimes(2);
+    expect(mockAuthorityCallable.mock.calls[1][0]).toEqual(
+      expect.objectContaining({
+        exactCas: true,
+        historyPolicy: 'skip',
+        patch: { rayenSync, rayenSyncHistory: partial.rayenSyncHistory },
+      })
+    );
     expect(mockGetDoc).not.toHaveBeenCalled();
   });
 

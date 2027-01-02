@@ -11,7 +11,7 @@ import type { SpecialtyManualIntent } from '@/types/domain/specialtyDecision';
 import { Specialty } from '@/types/domain/patientClassification';
 import { hasSameValuesAtPaths } from '@/services/repositories/conflictResolutionUtils';
 import { prepareFirestorePartialData } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
 import type { ResolveAlreadyAppliedRemoteRecord } from './dailyRecordRemotePersistenceState';
 

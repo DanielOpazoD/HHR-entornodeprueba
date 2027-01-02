@@ -15,7 +15,6 @@ vi.mock('firebase/firestore', async importOriginal => {
   return { ...sdk, getDoc: vi.fn(sdk.getDoc) };
 });
 import * as writes from '@/services/storage/firestore/firestoreRecordWrites';
-import * as guards from '@/services/storage/firestore/firestoreWriteSupport';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -218,9 +217,13 @@ describe('an offline edit resent by the queue', () => {
         });
     };
     vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
-      async payload => {
+      async (payload, assertCanPublish) => {
         reachable();
         calls.authority++;
+        const hook = beforeFieldTransaction;
+        beforeFieldTransaction = undefined;
+        await hook?.();
+        assertCanPublish?.();
         try {
           return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
             data: payload,
@@ -245,15 +248,7 @@ describe('an offline edit resent by the queue', () => {
         }
       }
     );
-    const fieldTransaction = guards.updateRecordPartiallyAtomically;
     beforeFieldTransaction = undefined;
-    vi.spyOn(guards, 'updateRecordPartiallyAtomically').mockImplementation(async (...args) => {
-      calls.fieldTransaction++;
-      const hook = beforeFieldTransaction;
-      beforeFieldTransaction = undefined;
-      await hook?.();
-      return fieldTransaction(...args);
-    });
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -325,7 +320,7 @@ describe('an offline edit resent by the queue', () => {
       handoffNovedadesDayShift: 'OFFLINE B',
       handoffNovedadesNightShift: 'NOCHE A',
     });
-    expect(calls).toEqual({ authority: 0, fieldTransaction: tasks });
+    expect(calls).toEqual({ authority: tasks, fieldTransaction: 0 });
     // Replay already read the day from the server. Keep the transactional read only.
     expect(getDoc).not.toHaveBeenCalled();
   });
@@ -353,12 +348,12 @@ describe('an offline edit resent by the queue', () => {
     expect((await hospitalDB.dailyRecords.get(date))?.handoffNovedadesDayShift).toBe('OFFLINE B');
     // Further rounds neither retry nor drop it, and the server keeps A's version untouched.
     const retries = task.retryCount;
-    calls.fieldTransaction = 0;
+    calls.authority = 0;
     await runQueueOnB();
     expect(await queue()).toEqual([
       expect.objectContaining({ status: 'CONFLICT', retryCount: retries }),
     ]);
-    expect(calls.fieldTransaction).toBe(0);
+    expect(calls.authority).toBe(0);
     expect((await read()).lastUpdated).toBe(writtenByA.lastUpdated);
   });
 
@@ -409,13 +404,13 @@ describe('an offline edit resent by the queue', () => {
           return write(...args);
         });
       }
-      calls.fieldTransaction = 0;
+      calls.authority = 0;
       await db.enableNetwork();
       Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
       await runQueueOnB();
 
       expect(localStorage.getItem(SESSION_OWNER_KEY)).toBe('user:synthetic-C');
-      expect(calls.fieldTransaction).toBe(when === 'as the write starts' ? 0 : 1);
+      expect(calls.authority).toBe(when === 'as the write starts' ? 0 : 1);
       // Nothing reached the server, and the task stays queued for B: the stop adds no error.
       expect(await read()).toEqual(before);
       const [task] = await queue();

@@ -96,7 +96,6 @@ test.describe('Sync conflict resolution', () => {
       useRuntimeOverride: true,
       forceLocalOnlySync: false,
       seedRemoteAuthority: true,
-      forceAuthorityCallable: true,
     });
 
     await page.goto(`/censo?date=${CONFLICT_DATE}`);

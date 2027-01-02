@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getRecordFromFirestore,
-  updateRecordPartial,
   subscribeToRecord,
   getNurseCatalogFromFirestore,
   saveNurseCatalogToFirestore,
@@ -12,7 +11,6 @@ import {
   getMonthRecordsFromFirestore,
   moveRecordToTrash,
   subscribeToTensCatalog,
-  ConcurrencyError,
 } from '@/services/storage/firestore';
 import * as firestore from 'firebase/firestore';
 import { DocumentSnapshot, QuerySnapshot, Timestamp, DocumentData } from 'firebase/firestore';
@@ -125,38 +123,6 @@ describe('firestoreService', () => {
 
     const result = await getRecordFromFirestore(mockDate);
     expect(result).toBeNull();
-  });
-
-  it('should perform a partial update with snapshot', async () => {
-    const updateDocMock = vi.mocked(firestore.updateDoc);
-    const getDocMock = vi.mocked(firestore.getDoc);
-
-    const stored = createDocSnapshot({});
-    // The reachability read and the write's transaction each read the day.
-    getDocMock.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
-
-    await updateRecordPartial(mockDate, {
-      handoffNovedadesDayShift: 'Novedad sintética',
-    });
-
-    expect(updateDocMock).toHaveBeenCalled();
-  });
-
-  it('should reject partial update when remote record is newer than local base', async () => {
-    const getDocMock = vi.mocked(firestore.getDoc);
-
-    const newer = createDocSnapshot({ lastUpdated: Timestamp.now() });
-    getDocMock.mockResolvedValueOnce(newer).mockResolvedValueOnce(newer);
-
-    await expect(
-      updateRecordPartial(
-        mockDate,
-        {
-          handoffNovedadesDayShift: 'Novedad sintética',
-        },
-        '2026-02-19T00:00:00.000Z'
-      )
-    ).rejects.toBeInstanceOf(ConcurrencyError);
   });
 
   it('should sanitize corrupted array data from Firestore (object with numeric keys)', async () => {

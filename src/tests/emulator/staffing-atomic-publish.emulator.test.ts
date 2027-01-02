@@ -1,87 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import {
-  getDocFromServer,
-  type DocumentReference,
-  type Firestore,
-  type Transaction,
-  type UpdateData,
-  type DocumentData,
-} from 'firebase/firestore';
+  getFirestore,
+  Timestamp,
+  type Firestore as AdminFirestore,
+} from 'firebase-admin/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
-
-const race = vi.hoisted(() => ({
-  db: null as Firestore | null,
-  secondDb: null as Firestore | null,
-  armed: false,
-  reads: 0,
-  bothRead: () => {},
-  firstRead: () => {},
-  release: Promise.resolve(),
-  firstCommitted: Promise.resolve(),
-  commitFirst: () => {},
-}));
-
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: {
-    getDb: () => {
-      if (!race.db) throw new Error('Synthetic Firestore not initialized');
-      return race.db;
-    },
-    ready: Promise.resolve(),
-  },
-}));
-vi.mock('firebase/firestore', async original => {
-  const sdk = await original<typeof import('firebase/firestore')>();
-  const afterRead = async (ref: DocumentReference) => {
-    if (!race.armed) return;
-    race.reads += 1;
-    if (race.reads === 1) race.firstRead();
-    if (race.reads === 2) race.bothRead();
-    await race.release;
-    if (ref.firestore === race.secondDb) await race.firstCommitted;
-  };
-  return {
-    ...sdk,
-    getDoc: async (ref: DocumentReference) => {
-      const snapshot = await sdk.getDoc(ref);
-      await afterRead(ref);
-      return snapshot;
-    },
-    updateDoc: async (ref: DocumentReference, patch: UpdateData<DocumentData>) => {
-      await sdk.updateDoc(ref, patch);
-      if (race.armed && ref.firestore !== race.secondDb) race.commitFirst();
-    },
-    runTransaction: (db: Firestore, update: (tx: Transaction) => Promise<unknown>) =>
-      sdk
-        .runTransaction(db, tx =>
-          update(
-            new Proxy(tx, {
-              get(target, key) {
-                if (key === 'get')
-                  return async (ref: DocumentReference) => {
-                    const snapshot = await target.get(ref);
-                    await afterRead(ref);
-                    return snapshot;
-                  };
-                const value = Reflect.get(target, key);
-                return typeof value === 'function' ? value.bind(target) : value;
-              },
-            })
-          )
-        )
-        .then(result => {
-          if (race.armed && db !== race.secondDb) race.commitFirst();
-          return result;
-        }),
-  };
-});
-
+import { createDailyRecordWriteAuthorityFunctions } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
+import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { getRecordDocRef, docToRecord } from '@/services/storage/firestore/firestoreShared';
+import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import {
   buildDetailedStaffingPatch,
   resolveDetailedStaffingState,
@@ -90,58 +22,81 @@ import {
 
 const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
 const date = '2026-10-27';
+const dayPath = `hospitals/hanga_roa/dailyRecords/${date}`;
+const projectId = 'demo-hhr-staffing-atomic';
 const base = () =>
   DataFactory.createMockDailyRecord(date, {
     beds: {},
     lastUpdated: `${date}T10:00:00.000Z`,
+    dateTimestamp: Date.parse(`${date}T00:00:00.000Z`),
     nursesDayShift: ['SYNTHETIC BASE NURSE'],
     tensDayShift: ['SYNTHETIC BASE TENS'],
   });
+
 let environment: RulesTestEnvironment;
+let app: App;
+let admin: AdminFirestore;
+let api: ReturnType<typeof createDailyRecordWriteAuthorityFunctions>;
+
 beforeAll(async () => {
   if (!enabled) return;
   const { host, port } = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);
   expect(['127.0.0.1', 'localhost']).toContain(host);
   environment = await initializeTestEnvironment({
-    projectId: 'demo-hhr-staffing-atomic',
+    projectId,
     firestore: { host, port, rules: readFileSync(resolve('firestore.rules'), 'utf8') },
   });
   await environment.clearFirestore();
-});
-afterAll(async () => {
-  if (environment) await environment.cleanup();
+  app = initializeApp({ projectId }, 'staffing-atomic-publish');
+  admin = getFirestore(app);
+  admin.settings({ ignoreUndefinedProperties: true });
+  api = createDailyRecordWriteAuthorityFunctions({
+    firestore: admin,
+    Timestamp,
+    resolveRoleForEmail: async () => 'admin',
+  });
 });
 
-it('preserves concurrent staffing and accepts the second edit only after a fresh base', async () => {
-  await environment.withSecurityRulesDisabled(async context => {
-    await context.firestore().doc(`hospitals/hanga_roa/dailyRecords/${date}`).set(base());
-  });
-  const first = environment
-    .authenticatedContext('synthetic-staff-a', { role: 'admin' })
-    .firestore() as unknown as Firestore;
-  const second = environment
-    .authenticatedContext('synthetic-staff-b', { role: 'admin' })
-    .firestore() as unknown as Firestore;
-  const firstRef = getRecordDocRef(date, { getDb: () => first, ready: Promise.resolve() });
-  race.secondDb = getRecordDocRef(date, {
-    getDb: () => second,
-    ready: Promise.resolve(),
-  }).firestore;
-  let release = () => {};
-  const firstRead = new Promise<void>(resolve => {
-    race.firstRead = resolve;
-  });
-  const bothRead = new Promise<void>(resolve => {
-    race.bothRead = resolve;
-  });
-  race.release = new Promise<void>(resolve => {
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+afterAll(async () => {
+  if (environment) await environment.cleanup();
+  if (admin) await admin.terminate();
+  if (app) await deleteApp(app);
+});
+
+it('preserves concurrent staffing through server authority and accepts the second edit only after a fresh base', async () => {
+  await admin.doc(dayPath).set(base());
+
+  let arrivals = 0;
+  let release!: () => void;
+  const bothArrived = new Promise<void>(resolve => {
     release = resolve;
   });
-  race.firstCommitted = new Promise<void>(resolve => {
-    race.commitFirst = resolve;
-  });
-  race.reads = 0;
-  race.armed = true;
+  let gateArmed = true;
+
+  vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+    async payload => {
+      if (gateArmed) {
+        if (++arrivals === 2) release();
+        await bothArrived;
+      }
+      try {
+        return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          auth: {
+            uid: `synthetic-staff-${arrivals}`,
+            token: { email: 'admin@example.invalid' },
+          },
+        });
+      } catch (error) {
+        throw authority.normalizeDailyRecordAuthorityError(error);
+      }
+    }
+  );
+
   const patch = (role: 'nurse' | 'tens', name: string, record = base()) =>
     buildDetailedStaffingPatch(
       updateDetailedStaffingStandardSlot(
@@ -152,32 +107,41 @@ it('preserves concurrent staffing and accepts the second edit only after a fresh
         name
       )
     );
-  race.db = first;
-  const a = updateRecordPartial(date, patch('nurse', 'SYNTHETIC A'), base().lastUpdated, {
+
+  const results = await Promise.allSettled([
+    updateRecordPartial(date, patch('nurse', 'SYNTHETIC A'), base().lastUpdated, {
+      historyPolicy: 'skip',
+    }),
+    updateRecordPartial(date, patch('tens', 'SYNTHETIC B'), base().lastUpdated, {
+      historyPolicy: 'skip',
+    }),
+  ]);
+  gateArmed = false;
+
+  const fulfilled = results.filter(result => result.status === 'fulfilled');
+  const rejected = results.filter(result => result.status === 'rejected');
+  expect(fulfilled).toHaveLength(1);
+  expect(rejected).toMatchObject([{ reason: { name: 'ConcurrencyError' } }]);
+
+  const storedData = (await admin.doc(dayPath).get()).data();
+  if (!storedData) throw new Error('Missing synthetic census after concurrent writes');
+  const fresh = docToRecord(
+    {
+      ...storedData,
+      lastUpdated:
+        storedData.lastUpdated instanceof Timestamp
+          ? storedData.lastUpdated.toDate().toISOString()
+          : storedData.lastUpdated,
+    },
+    date
+  );
+  const loserRole = results[0].status === 'fulfilled' ? 'tens' : 'nurse';
+  const loserName = loserRole === 'tens' ? 'SYNTHETIC B' : 'SYNTHETIC A';
+
+  await updateRecordPartial(date, patch(loserRole, loserName, fresh), fresh.lastUpdated, {
     historyPolicy: 'skip',
   });
-  await firstRead;
-  race.db = second;
-  const b = updateRecordPartial(date, patch('tens', 'SYNTHETIC B'), base().lastUpdated, {
-    historyPolicy: 'skip',
-  });
-  const resultsPromise = Promise.allSettled([a, b]);
-  await bothRead;
-  release();
-  const results = await resultsPromise;
-  race.armed = false;
-  expect(race.reads).toBeGreaterThanOrEqual(2);
-  const stored = await getDocFromServer(firstRef);
-  if (!stored.exists()) throw new Error('Missing synthetic census after concurrent writes');
-  expect(stored.data()?.nursesDayShift).toContain('SYNTHETIC A');
-  expect(results[0].status).toBe('fulfilled');
-  expect(results[1]).toMatchObject({ status: 'rejected', reason: { name: 'ConcurrencyError' } });
-  const fresh = docToRecord(stored.data(), date);
-  race.db = second;
-  await updateRecordPartial(date, patch('tens', 'SYNTHETIC B', fresh), fresh.lastUpdated, {
-    historyPolicy: 'skip',
-  });
-  const final = await getDocFromServer(firstRef);
-  expect(final.data()?.nursesDayShift).toContain('SYNTHETIC A');
-  expect(final.data()?.tensDayShift).toContain('SYNTHETIC B');
+  const finalData = (await admin.doc(dayPath).get()).data();
+  expect(finalData?.nursesDayShift).toContain('SYNTHETIC A');
+  expect(finalData?.tensDayShift).toContain('SYNTHETIC B');
 });

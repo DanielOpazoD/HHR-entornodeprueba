@@ -4,7 +4,7 @@ import { rebasePendingDailyRecordWrite } from '@/services/repositories/dailyReco
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 
 describe('rebasePendingDailyRecordWrite', () => {

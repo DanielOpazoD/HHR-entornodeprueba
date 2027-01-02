@@ -1,10 +1,5 @@
-import { isMovementField } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import {
-  isE2EDailyRecordAuthorityCallableForced,
-  isE2ELocalOnlySyncForced,
-  isE2ERuntimeEnabled,
-} from '@/shared/runtime/e2eRuntime';
+import { isE2ELocalOnlySyncForced, isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 
 export const hasLocalRecordOverride = (): boolean =>
   isE2ERuntimeEnabled() && typeof window !== 'undefined' && Boolean(window.__HHR_E2E_OVERRIDE__);
@@ -45,18 +40,6 @@ export const isRemoteTableConfigDisabled = (): boolean => {
     window.__HHR_E2E_OVERRIDE__ || window.localStorage?.getItem('hhr_e2e_bootstrap_user')
   );
 };
-
-export const isForcedMovementAuthorityPatch = (patch: Record<string, unknown>): boolean => {
-  const paths = Object.keys(patch).filter(path => path !== 'dateTimestamp');
-  return (
-    isE2EDailyRecordAuthorityCallableForced() && paths.length > 0 && paths.every(isMovementField)
-  );
-};
-
-export const extractForcedMovementAuthorityPatch = (
-  patch: Record<string, unknown>
-): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(patch).filter(([path]) => path !== 'dateTimestamp'));
 
 export const runSyncTaskOverride = async <T>(task: T): Promise<boolean> => {
   if (!isE2ERuntimeEnabled() || typeof window === 'undefined') return false;

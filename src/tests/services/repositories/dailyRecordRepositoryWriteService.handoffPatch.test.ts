@@ -11,7 +11,7 @@ import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/sto
 import { saveRecordStrict as saveToIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 const clinicalEvents = [
   { id: 'event-1', name: 'Procedimiento', date: '2026-02-11', createdAt: '2026-02-11T10:00:00Z' },

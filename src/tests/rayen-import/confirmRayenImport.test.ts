@@ -14,7 +14,7 @@ import {
   motherAndNewbornDiff,
   repository,
 } from './previousDayAdmissionCorrections.fixtures';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 const record = (lastUpdated: string): DailyRecord =>
   ({
     date: '2026-07-16',

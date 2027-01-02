@@ -3,7 +3,10 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import type { IntentionalBedClearRequest } from '@/types/domain/intentionalBedClear';
 import type { SpecialtyManualIntent } from '@/types/domain/specialtyDecision';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import {
+  ConcurrencyError,
+  createFieldChangedElsewhereError,
+} from '@/services/storage/syncErrorCatalog';
 
 const NON_RETRYABLE_AUTHORITY_CODES = new Set([
   'aborted',
@@ -26,6 +29,14 @@ const authorityErrorMessage = (error: unknown): string =>
 export const normalizeDailyRecordAuthorityError = (error: unknown): unknown => {
   const code = authorityErrorCode(error);
   const message = authorityErrorMessage(error);
+  if (/field_changed_elsewhere|movement_lineage_conflict/i.test(message)) {
+    return createFieldChangedElsewhereError();
+  }
+  if (code === 'failed-precondition' && /requires an existing record/i.test(message)) {
+    return Object.assign(new Error('El censo aún no existe en el servidor.'), {
+      code: 'not-found',
+    });
+  }
   const versionConflict =
     /revision_mismatch|version_mismatch|base revision|remote revision/i.test(message) ||
     message === 'Daily record changed remotely before the authorized write transaction.';

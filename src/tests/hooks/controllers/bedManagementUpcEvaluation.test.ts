@@ -86,14 +86,23 @@ describe('UPC evaluation persistence boundary', () => {
     expect(await executeBedManagementAction(input)).toBe(false);
     expect(input.patchRecord).not.toHaveBeenCalled();
   });
-  it('never splits a signed review or sends it as an unconfirmed field', async () => {
+  it('sends a signed review with structural fields atomically and never as an unconfirmed field', async () => {
     const input = setup();
     expect(
       await executeBedManagementAction({
         ...input,
         action: { ...input.action, fields: { ...input.action.fields, admissionTime: '14:21' } },
       })
-    ).toBe(false);
+    ).toBe(true);
+    expect(input.patchRecord).toHaveBeenCalledTimes(1);
+    expect(input.patchRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        'beds.R1.admissionTime': '14:21',
+        'beds.R1.upcChecklist': input.action.fields.upcChecklist,
+      }),
+      { consistency: 'remote_confirmed', requireAtomicCas: true }
+    );
+    input.patchRecord.mockClear();
     expect(
       await executeBedManagementAction({
         ...input,
@@ -109,7 +118,7 @@ describe('UPC evaluation persistence boundary', () => {
   });
 
   it.each(['confirmation', 'structural write'])(
-    'stops a mixed update if the user changes during %s',
+    'does not audit a mixed update if the user changes during %s',
     async stage => {
       const input = setup();
       const previous = getSessionGeneration();

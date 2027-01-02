@@ -8,7 +8,6 @@ import {
 } from './firestoreRecordWritesTestSupport';
 import { getDoc, updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { updateRecordPartiallyAtomically } from '@/services/storage/firestore/firestoreWriteSupport';
 
 describe('firestoreRecordWrites intentional bed clear routing', () => {
   beforeEach(() => {
@@ -87,7 +86,6 @@ describe('firestoreRecordWrites intentional bed clear routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(updateRecordPartiallyAtomically).not.toHaveBeenCalled();
   });
 
   it('routes an intentional clinical crib clear without replacing the parent bed', async () => {
@@ -131,7 +129,6 @@ describe('firestoreRecordWrites intentional bed clear routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(updateRecordPartiallyAtomically).not.toHaveBeenCalled();
   });
 
   it('rejects an intentional clear whose declared bed does not match the whole-bed patch', async () => {

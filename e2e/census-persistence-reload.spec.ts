@@ -140,7 +140,6 @@ test.describe('Census persistence and reload', () => {
       role: 'editor',
       forceLocalOnlySync: false,
       seedRemoteAuthority: true,
-      forceAuthorityCallable: true,
       date: PERSISTENCE_DATE,
       record,
       useRuntimeOverride: true,

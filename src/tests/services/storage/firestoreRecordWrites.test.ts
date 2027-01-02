@@ -8,28 +8,23 @@ import {
   mockHttpsCallable,
   mockCallable,
   mockGetFunctions,
-  occupiedSnapshot,
 } from './firestoreRecordWritesTestSupport';
-import { deleteDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { createMockDocSnapshot } from '@/tests/factories/firestoreSdkMocks';
 import {
   deleteRecordFromFirestore,
   moveRecordToTrash,
   saveRecordToFirestore,
   updateRecordPartial,
 } from '@/services/storage/firestore/firestoreRecordWrites';
-import {
-  createDeletedRecordRef,
-  updateRecordPartiallyAtomically,
-} from '@/services/storage/firestore/firestoreWriteSupport';
+import { createDeletedRecordRef } from '@/services/storage/firestore/firestoreShared';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { withRetry } from '@/services/utils/networkUtils';
 
 describe('firestoreRecordWrites', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(withRetry).mockImplementation(operation => operation());
-    vi.mocked(getDoc).mockResolvedValue(createMockDocSnapshot(occupiedSnapshot().data()));
     mockGetCurrentUser.mockReturnValue(null);
     mockResolveFirebaseUserRole.mockResolvedValue(null);
     mockEnsureUserRoleClaim.mockResolvedValue(undefined);
@@ -108,53 +103,74 @@ describe('firestoreRecordWrites', () => {
     expect(setDoc).not.toHaveBeenCalled();
   });
 
-  it('updates existing records but never creates a day from a missing-target patch', async () => {
-    await updateRecordPartial('2026-03-14', { status: 'ok' }, '2026-03-14T10:00:00.000Z');
-    // The version is checked when committing, not by a read before the write.
-    expect(updateRecordPartiallyAtomically).toHaveBeenCalledWith(
-      { date: '2026-03-14' },
-      expect.objectContaining({ status: 'ok' }),
+  it('routes ordinary day-field partial updates through the server authority callable with baseValues', async () => {
+    const baseRecord = DataFactory.createMockDailyRecord('2026-03-14', {
+      handoffNovedadesDayShift: 'Base anterior',
+    });
+    await updateRecordPartial(
+      '2026-03-14',
+      { handoffNovedadesDayShift: 'Actualizado' },
       '2026-03-14T10:00:00.000Z',
-      'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
-      'partial update',
-      { resolvePlainPatch: expect.any(Function) }
+      { baseRecord }
+    );
+    expect(mockHttpsCallable).toHaveBeenCalledWith(
+      { name: 'functions-runtime' },
+      'patchDailyRecordWithClinicalAuthoritySantiago',
+      { timeout: 45_000 }
+    );
+    expect(mockCallable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: '2026-03-14',
+        expectedLastUpdated: '2026-03-14T10:00:00.000Z',
+        mode: 'enforced',
+        patch: { handoffNovedadesDayShift: 'Actualizado' },
+        baseValues: { handoffNovedadesDayShift: 'Base anterior' },
+      })
     );
     expect(updateDoc).not.toHaveBeenCalled();
 
-    vi.mocked(updateRecordPartiallyAtomically).mockRejectedValueOnce({ code: 'not-found' });
-    await expect(updateRecordPartial('2026-03-15', { status: 'EDITED' })).rejects.toMatchObject({
+    mockCallable.mockRejectedValueOnce({
+      code: 'functions/failed-precondition',
+      message: 'Daily record partial patch requires an existing record.',
+    });
+    await expect(
+      updateRecordPartial('2026-03-15', { handoffNovedadesDayShift: 'EDITED' })
+    ).rejects.toMatchObject({
       code: 'not-found',
     });
     expect(setDoc).not.toHaveBeenCalled();
-  });
-
-  it('offline, fails at the reachability read instead of waiting in a transaction', async () => {
-    vi.mocked(getDoc).mockRejectedValueOnce({ code: 'unavailable' });
-    await expect(
-      updateRecordPartial('2026-03-14', { status: 'ok' }, '2026-03-14T10:00:00.000Z')
-    ).rejects.toMatchObject({ code: 'unavailable' });
-    expect(updateRecordPartiallyAtomically).not.toHaveBeenCalled();
   });
 
   it.each([
     { nursesDayShift: ['SYNTHETIC NURSE'], tensDayShift: ['SYNTHETIC TENS'] },
     { 'staffingDetailsV1.day.nurses': [] },
     { nurseName: 'SYNTHETIC LEGACY NURSE' },
-  ])('uses an atomic version check for staffing without a caller flag: %j', async patch => {
+  ])('forces exactCas and maps staffing concurrency conflict for %j', async patch => {
     await updateRecordPartial('2026-03-14', patch, '2026-03-14T10:00:00.000Z');
 
-    expect(updateRecordPartiallyAtomically).toHaveBeenCalledWith(
-      { date: '2026-03-14' },
-      expect.objectContaining(patch),
-      '2026-03-14T10:00:00.000Z',
-      expect.stringContaining('dotación'),
-      'staffing update',
-      {}
+    expect(mockCallable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: '2026-03-14',
+        expectedLastUpdated: '2026-03-14T10:00:00.000Z',
+        exactCas: true,
+        patch,
+      })
     );
     expect(updateDoc).not.toHaveBeenCalled();
+
+    mockCallable.mockRejectedValueOnce({
+      code: 'functions/aborted',
+      message: 'revision_mismatch: stale staffing base',
+    });
+    await expect(
+      updateRecordPartial('2026-03-14', patch, '2026-03-14T10:00:00.000Z')
+    ).rejects.toMatchObject({
+      name: 'ConcurrencyError',
+      message: expect.stringContaining('Este cambio de dotación no se guardó'),
+    });
   });
 
-  it('lets atomic partial updates perform the only authoritative concurrency check', async () => {
+  it('forces exactCas and forwards historyPolicy for requireAtomicCas patches', async () => {
     await updateRecordPartial(
       '2026-03-14',
       {
@@ -168,16 +184,16 @@ describe('firestoreRecordWrites', () => {
       '2026-03-14T10:00:00.000Z',
       { requireAtomicCas: true, historyPolicy: 'skip' }
     );
-    expect(updateRecordPartiallyAtomically).toHaveBeenCalledWith(
-      { date: '2026-03-14' },
+    expect(mockCallable).toHaveBeenCalledWith(
       expect.objectContaining({
-        rayenSync: expect.objectContaining({ runId: 'run-1' }),
-        lastUpdated: expect.anything(),
-      }),
-      '2026-03-14T10:00:00.000Z',
-      'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
-      'movement reclassification',
-      {}
+        date: '2026-03-14',
+        expectedLastUpdated: '2026-03-14T10:00:00.000Z',
+        exactCas: true,
+        historyPolicy: 'skip',
+        patch: expect.objectContaining({
+          rayenSync: expect.objectContaining({ runId: 'run-1' }),
+        }),
+      })
     );
     expect(updateDoc).not.toHaveBeenCalled();
   });
@@ -190,18 +206,18 @@ describe('firestoreRecordWrites', () => {
     };
     mockGetCurrentUser.mockReturnValue(currentUser);
     mockResolveFirebaseUserRole.mockResolvedValue('doctor_specialist');
-    vi.mocked(updateRecordPartiallyAtomically)
+    mockCallable
       .mockRejectedValueOnce({
-        code: 'permission-denied',
+        code: 'functions/permission-denied',
         message: 'Missing or insufficient permissions.',
       })
-      .mockResolvedValueOnce({});
+      .mockResolvedValueOnce({ data: { success: true } });
 
-    await updateRecordPartial('2026-03-14', { status: 'ok' });
+    await updateRecordPartial('2026-03-14', { handoffNovedadesDayShift: 'ok' });
 
     expect(mockResolveFirebaseUserRole).toHaveBeenCalledWith(currentUser);
     expect(mockEnsureUserRoleClaim).toHaveBeenCalledWith(currentUser, 'doctor_specialist');
-    expect(updateRecordPartiallyAtomically).toHaveBeenCalledTimes(2);
+    expect(mockCallable).toHaveBeenCalledTimes(2);
     expect(firestoreWriteLoggerWarn).toHaveBeenCalledWith(
       'Firestore write auth refresh succeeded',
       expect.objectContaining({
@@ -237,12 +253,13 @@ describe('firestoreRecordWrites', () => {
       { timeout: 45_000 }
     );
     expect(mockCallable).toHaveBeenCalledOnce();
-    expect(updateRecordPartiallyAtomically).not.toHaveBeenCalled();
   });
 
   it('rethrows write failures that are not recoverable', async () => {
-    vi.mocked(updateRecordPartiallyAtomically).mockRejectedValueOnce(new Error('boom'));
-    await expect(updateRecordPartial('2026-03-16', { status: 'broken' })).rejects.toThrow('boom');
+    mockCallable.mockRejectedValueOnce(new Error('boom'));
+    await expect(
+      updateRecordPartial('2026-03-16', { handoffNovedadesDayShift: 'broken' })
+    ).rejects.toThrow('boom');
 
     mockCallable.mockRejectedValueOnce(new Error('save failed'));
     await expect(
@@ -307,11 +324,10 @@ describe('firestoreRecordWrites', () => {
     );
 
     await saveRecordToFirestore(DataFactory.createMockDailyRecord('2026-03-19', { beds: {} }));
-    await updateRecordPartial('2026-03-19', { status: 'ok' });
+    await updateRecordPartial('2026-03-19', { handoffNovedadesDayShift: 'ok' });
     await deleteRecordFromFirestore('2026-03-19');
 
-    expect(mockCallable).toHaveBeenCalled();
-    expect(updateRecordPartiallyAtomically).toHaveBeenCalled();
+    expect(mockCallable).toHaveBeenCalledTimes(2);
     expect(deleteDoc).toHaveBeenCalled();
     expect(firestoreWriteLoggerWarn).toHaveBeenCalledWith(
       'Firestore write retry: save',
@@ -325,6 +341,7 @@ describe('firestoreRecordWrites', () => {
       'Firestore write retry: delete',
       expect.objectContaining({ attempt: 1, date: '2026-03-19', error: expect.any(Error) })
     );
+    expect(new ConcurrencyError('synthetic').name).toBe('ConcurrencyError');
   });
 });
 
@@ -336,10 +353,6 @@ describe('protected specialty rejection routing', () => {
     mockEnsureUserRoleClaim.mockResolvedValue(undefined);
     mockHttpsCallable.mockReturnValue(mockCallable);
     mockCallable.mockResolvedValue({ data: { success: true } });
-    vi.mocked(getDoc).mockResolvedValue({
-      exists: () => true,
-      data: () => ({ schemaVersion: 2, clinicalBatchMode: 'enforced' }),
-    } as never);
   });
 
   it.each(['functions/permission-denied', 'permission-denied', 'functions/not-found', 'not-found'])(

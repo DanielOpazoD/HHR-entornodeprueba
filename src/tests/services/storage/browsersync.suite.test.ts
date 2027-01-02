@@ -2,9 +2,7 @@
 import { getE2EBootstrapUser } from '@/hooks/useAuthStateSessionSupport';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
-  extractForcedMovementAuthorityPatch,
   hasLocalRecordOverride,
-  isForcedMovementAuthorityPatch,
   isRemoteTableConfigDisabled,
   readLocalRecordOverride,
 } from '@/shared/runtime/localRuntimeOverrides';
@@ -168,30 +166,6 @@ describe('sessionGenerationBridge', () => {
 });
 
 describe('storageBrowserRuntimeContracts', () => {
-  describe('firestore E2E authority routing', () => {
-    beforeEach(() => localStorage.clear());
-
-    it('routes only movement patches when the authority callable is forced', () => {
-      const movementPatch = {
-        discharges: [{ id: 'd-1', clinicalEpisodeId: '910001' }],
-        transfers: [],
-        cma: [],
-        dateTimestamp: 1773360000000,
-      };
-
-      expect(isForcedMovementAuthorityPatch(movementPatch)).toBe(false);
-
-      localStorage.setItem('hhr_e2e_force_authority_callable', 'true');
-      expect(isForcedMovementAuthorityPatch(movementPatch)).toBe(true);
-      expect(isForcedMovementAuthorityPatch({ ...movementPatch, handoff: 'mixed' })).toBe(false);
-      expect(extractForcedMovementAuthorityPatch(movementPatch)).toEqual({
-        discharges: movementPatch.discharges,
-        transfers: [],
-        cma: [],
-      });
-    });
-  });
-
   describe('syncMutationIdentity optional storage', () => {
     beforeEach(() => resetSyncMutationIdentityForTests());
     afterEach(() => vi.restoreAllMocks());

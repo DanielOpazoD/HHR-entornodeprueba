@@ -32,7 +32,6 @@ import {
 } from '@/services/session/sessionStorageTransition';
 import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import { bedManagementReducer, type BedAction } from '@/hooks/useBedManagementReducer';
-import { splitMixedClinicalStructuralPatch } from '@/hooks/controllers/bedManagementDispatchController';
 import {
   buildConfirmedBedOccupantIdentity,
   canRebaseIntentionalBedClear,
@@ -404,11 +403,10 @@ const command = (
   toString: describe,
 });
 
-/** The census's own patch for a bed action, split as the census sends it (structural first). */
+/** The census's own patch for a bed action, sent atomically through server authority. */
 const bedPatches = (record: DailyRecord, action: BedAction): DailyRecordPatch[] => {
   const patch = bedManagementReducer(record, action) ?? {};
-  const split = splitMixedClinicalStructuralPatch(patch);
-  return split ? [split.structural, split.clinical] : [patch];
+  return [patch];
 };
 const patchOf = (record: DailyRecord, path: Path, value: string): DailyRecordPatch[] =>
   path === BED_PATH

@@ -273,7 +273,6 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
           forceEditableRecord: false,
           forceLocalOnlySync: false,
           seedRemoteAuthority: true,
-          forceAuthorityCallable: true,
         });
         await page.goto(`/censo?date=${CENSUS_DAY}`);
         await ensureAuthenticated(page);

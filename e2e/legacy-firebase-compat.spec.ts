@@ -14,7 +14,6 @@ test.describe('Legacy Firebase compatibility', () => {
       role: 'editor',
       forceLocalOnlySync: false,
       seedRemoteAuthority: true,
-      forceAuthorityCallable: true,
       date: LEGACY_DATE,
       record,
       useRuntimeOverride: false,

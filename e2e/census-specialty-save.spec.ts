@@ -67,7 +67,6 @@ const openCensus = async (page: Page) => {
     forceEditableRecord: true,
     forceLocalOnlySync: false,
     seedRemoteAuthority: true,
-    forceAuthorityCallable: true,
   });
   await page.goto(`/censo?date=${E2E_DATE}`);
   await ensureAuthenticated(page);

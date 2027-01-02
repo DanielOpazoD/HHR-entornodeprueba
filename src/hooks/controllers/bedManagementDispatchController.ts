@@ -3,7 +3,6 @@ import type { PatientData } from '@/types/domain/patient';
 
 import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
 import type { PatientFieldValue } from '@/types/valueTypes';
 import { BEDS } from '@/constants/beds';
@@ -15,7 +14,6 @@ import { bedManagementDispatchLogger } from '@/hooks/hookLoggers';
 import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEventCatalog';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
-import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/dailyRecordAuthorityContract';
 import { resolveSpecialtyEdit } from '@/hooks/controllers/bedManagementSpecialtyIntentController';
 import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 import { isFutureDate } from '@/utils/dateCoreUtils';
@@ -81,36 +79,6 @@ interface ExecuteBedManagementActionInput {
 }
 
 const MULTIPLE_PATIENT_AUDIT_FIELD_PRIORITY = ['rut', 'patientName'];
-
-// Sobre clínico = CONTRATO ÚNICO de autoridad: la misma definición que usan
-// el enrutamiento, el aplanador y las functions. La divergencia histórica de
-// este splitter (no conocía bedTypeOverrides) dejaba la clasificación UPC a
-// medias — verificado en vivo 31-08.
-const isClinicalEnvelopeBedFieldPath = isClinicalAuthorityCallablePatchPath;
-
-/**
- * Con la autoridad clínica enforced, un patch que mezcla campos clínicos
- * (diagnóstico, estado, especialidad…) con campos estructurales/identidad es
- * rechazado por el servidor («debe guardarse por separado») y, al ser una
- * escritura local-first, quedaba reintentando para siempre en el outbox: así se
- * perdía en silencio una admisión con diagnóstico. Este split convierte ese
- * guardado en dos comandos secuenciales válidos.
- */
-export const splitMixedClinicalStructuralPatch = (
-  patch: DailyRecordPatch
-): { structural: DailyRecordPatch; clinical: DailyRecordPatch } | null => {
-  const entries = Object.entries(patch);
-  const clinicalEntries = entries.filter(([path]) => isClinicalEnvelopeBedFieldPath(path));
-  if (clinicalEntries.length === 0 || clinicalEntries.length === entries.length) {
-    return null;
-  }
-  return {
-    structural: Object.fromEntries(
-      entries.filter(([path]) => !isClinicalEnvelopeBedFieldPath(path))
-    ) as DailyRecordPatch,
-    clinical: Object.fromEntries(clinicalEntries) as DailyRecordPatch,
-  };
-};
 
 const getOrderedPatientAuditFields = (
   fields: Partial<PatientData>
@@ -350,18 +318,7 @@ export const executeBedManagementAction = async ({
       } else {
         const signedReview =
           'fields' in validatedAction && validatedAction.fields.upcChecklist?.evaluatedForDate;
-        const mixedSplit = splitMixedClinicalStructuralPatch(patch);
-        if (mixedSplit) {
-          // Never split a signed review into two independently recoverable commands.
-          if (
-            signedReview &&
-            Object.keys(mixedSplit.clinical).some(path => path.endsWith('.upcChecklist'))
-          )
-            return false;
-          await patchRecord(mixedSplit.structural);
-          if (!session.isCurrent()) return false;
-          await patchRecord(mixedSplit.clinical);
-        } else if (signedReview || specialtyIntent) {
+        if (signedReview || specialtyIntent) {
           await patchRecord(
             patch,
             specialtyIntent
@@ -372,6 +329,8 @@ export const executeBedManagementAction = async ({
           await patchRecord(patch);
         }
       }
+      // A session change during the write never audits under the next user.
+      if (!session.isCurrent()) return false;
       try {
         auditActionIntent(validatedAction, currentRecord, bedAudit);
       } catch (error) {
