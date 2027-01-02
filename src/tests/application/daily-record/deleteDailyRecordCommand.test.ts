@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { executeDeleteDailyRecord } from '@/application/daily-record/commands/deleteDailyRecordCommand';
+import { executeDeleteDailyRecord } from '@/hooks/controllers/dailyRecordLifecycleUseCases';
 
 describe('executeDeleteDailyRecord (fail-closed)', () => {
   it('audits BEFORE deleting and succeeds when the audit succeeds', async () => {

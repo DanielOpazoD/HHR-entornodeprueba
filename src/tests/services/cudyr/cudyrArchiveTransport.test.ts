@@ -9,7 +9,10 @@ vi.mock('firebase/firestore', () => ({ getDocFromServer: h.get }));
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordDocRef: (date: string) => date,
 }));
-vi.mock('@/services/cudyr/cudyrHistoryService', () => ({ archiveCudyrHistory: h.archive }));
+vi.mock('@/services/cudyr/cudyrHistoryService', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/cudyr/cudyrHistoryService')>()),
+  archiveCudyrHistory: h.archive,
+}));
 import { replayCudyrArchive } from '@/services/storage/sync/cudyrArchiveTransport';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';

@@ -3,7 +3,7 @@ import { setSessionGeneration } from '@/services/session/sessionStorageTransitio
 import {
   areGlobalEmailRecipientsEqual,
   buildGlobalEmailRecipientListId,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   getGlobalEmailRecipientListsWithResult,
@@ -11,7 +11,7 @@ import {
   saveGlobalEmailRecipientListWithResult,
   deleteGlobalEmailRecipientListWithResult,
   ensureGlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListService';
+} from '@/features/census/email/services/emailRecipientListService';
 
 const tx = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({

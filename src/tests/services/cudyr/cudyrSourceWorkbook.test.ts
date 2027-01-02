@@ -9,7 +9,7 @@ import { addCudyrSourceSheets } from '@/features/cudyr/export/cudyrSourceWorkboo
 import {
   loadCudyrSourceSheets,
   selectCudyrSourceReports,
-} from '@/features/cudyr/export/cudyrSourceLoader';
+} from '@/features/cudyr/export/cudyrEssentialWorkbook';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import { confirmedReportInput } from './reportFixtures';
 const mocks = vi.hoisted(() => ({ load: vi.fn(), call: vi.fn(), generation: 1 }));

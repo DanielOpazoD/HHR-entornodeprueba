@@ -16,7 +16,7 @@ vi.mock('@/features/wound-care/public', () => ({
   useWoundCarePhotoCount: vi.fn(() => ({ status: 'ready', count: 2 })),
 }));
 
-vi.mock('@/features/wound-care/modal', () => ({
+vi.mock('@/features/wound-care/components/WoundCareModal', () => ({
   WoundCareModal: ({
     episodeContext,
     patientName,

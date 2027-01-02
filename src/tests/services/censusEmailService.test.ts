@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveCensusEmailRecipients,
   triggerCensusEmail,
-} from '@/services/integrations/censusEmailService';
+} from '@/features/census/email/services/censusEmailService';
 
 describe('censusEmailService', () => {
   beforeEach(() => {

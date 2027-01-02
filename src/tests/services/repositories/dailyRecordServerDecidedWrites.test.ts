@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { updateHistoricalPatient } from '@/application/daily-record/commands/updateHistoricalPatient';
+import { updateHistoricalPatient } from '@/application/shared/dailyRecordCoreContracts';
 import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { cleanInvalidEpisodeFromPreviousDay } from '@/features/census/controllers/invalidEpisodePreviousDayCleanup';
 import {

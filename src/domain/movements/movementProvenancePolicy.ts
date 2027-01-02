@@ -16,8 +16,7 @@ interface BedManagementMovementProvenanceSeed extends MovementProvenanceSeedBase
 }
 
 export type MovementProvenanceSeed =
-  | ManualMovementProvenanceSeed
-  | BedManagementMovementProvenanceSeed;
+  ManualMovementProvenanceSeed | BedManagementMovementProvenanceSeed;
 
 type BuildMovementProvenanceInput = MovementProvenanceSeed & { movementId: string };
 

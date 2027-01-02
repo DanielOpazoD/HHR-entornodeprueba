@@ -7,7 +7,7 @@ import type { PatientData } from '@/types/domain/patient';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { fieldValueDigest } from '@/services/storage/sync/fieldWriteAttribution';
 import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
-import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 import { getTransferPaperworkSubject } from './transferPaperworkSubject';
 
 export const getPreparedPaperworkForHospital = (

@@ -2,7 +2,29 @@
 import * as cudyrOperationTelemetryModule from '@/features/cudyr/report/cudyrOperationTelemetry';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CudyrMonthlyRecovery } from '@/features/cudyr/components/CudyrMonthlyRecovery';
+import {
+  CudyrMonthlyRecoveryStrip,
+  CudyrMonthlyRecoveryTrigger,
+} from '@/features/cudyr/components/CudyrMonthlyRecovery';
+import { useCudyrMonthlyRecovery } from '@/features/cudyr/hooks/useCudyrMonthlyRecovery';
+
+const RecoveryHarness = ({
+  month,
+  onSaved,
+  disabled = false,
+}: {
+  month: string;
+  onSaved: () => void;
+  disabled?: boolean;
+}) => {
+  const recovery = useCudyrMonthlyRecovery({ month, disabled, onSaved });
+  return (
+    <div>
+      <CudyrMonthlyRecoveryTrigger recovery={recovery} disabled={disabled} />
+      <CudyrMonthlyRecoveryStrip month={month} recovery={recovery} />
+    </div>
+  );
+};
 let recordCudyrOperation: ReturnType<typeof vi.spyOn>;
 const recover = vi.hoisted(() => vi.fn());
 const clock = vi.hoisted(() => ({ closed: true }));
@@ -27,7 +49,7 @@ describe('explicit monthly documentary action', () => {
   it('enables the action when the first night closes without navigation or source queries', () => {
     vi.useFakeTimers();
     clock.closed = false;
-    const view = render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    const view = render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     try {
       expect(screen.getByText('Actualizar CUDYR')).toBeDisabled();
       clock.closed = true;
@@ -49,20 +71,20 @@ describe('explicit monthly documentary action', () => {
           finish = resolve;
         })
     );
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     fireEvent.click(screen.getByText('Detener'));
-    expect(screen.getByText('Detener')).toBeDisabled();
-    expect(screen.getByText('Recuperando…')).toBeDisabled();
-    fireEvent.click(screen.getByText('Recuperando…'));
+    expect(screen.getByText('Deteniendo…')).toBeDisabled();
+    expect(screen.getByText('Actualizando…')).toBeDisabled();
+    fireEvent.click(screen.getByText('Actualizando…'));
     expect(recover).toHaveBeenCalledTimes(1);
     finish({ recovered: 1, reused: 0, failures: [] });
     await waitFor(() => expect(screen.getByText('Actualizar CUDYR')).toBeEnabled());
   });
-  it('does not synchronize when opening and makes the incomplete scope visible', () => {
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+  it('does not synchronize when opening and stays idle until requested', () => {
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     expect(recover).not.toHaveBeenCalled();
-    expect(screen.getByText(/Autor y hora se conservan cuando existen/)).toBeInTheDocument();
+    expect(screen.queryByTestId('cudyr-monthly-recovery')).not.toBeInTheDocument();
   });
   it('shows reuse and pending states without declaring the month verified', async () => {
     const saved = vi.fn();
@@ -72,7 +94,7 @@ describe('explicit monthly documentary action', () => {
       failures: [],
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={saved} />);
+    render(<RecoveryHarness month="2026-08" onSaved={saved} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     await waitFor(() => expect(saved).toHaveBeenCalledOnce());
     expect(recordCudyrOperation).toHaveBeenCalledExactlyOnceWith(
@@ -81,9 +103,8 @@ describe('explicit monthly documentary action', () => {
       'success',
       { recordCount: 1, unchangedCount: 1, failedCount: 0 }
     );
-    expect(screen.getByText(/1 informes guardados · 1 reutilizados/)).toHaveTextContent(
-      'Resultados y elegibilidad se informan por separado.'
-    );
+    expect(screen.getByText('Actualización de respaldos completada.')).toBeInTheDocument();
+    expect(screen.queryByText(/quedaron verificados/)).not.toBeInTheDocument();
   });
   it('guides reconnection without claiming an interrupted month is complete', async () => {
     recover
@@ -100,11 +121,11 @@ describe('explicit monthly documentary action', () => {
         pendingDays: 1,
         remainingDays: [],
       });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Gestión de Camas.*F5/);
     expect(screen.queryByText(/quedaron verificados/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reanudar' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reanudar' })[0]);
     expect(await screen.findByText(/quedaron verificados/)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -118,10 +139,10 @@ describe('explicit monthly documentary action', () => {
       });
       return { recovered: 0, reused: 0, failures: ['2026-10'] };
     });
-    render(<CudyrMonthlyRecovery month="2026-10" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-10" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     await waitFor(() => expect(screen.getByText(/Conecta Gestión de Camas/)).toBeInTheDocument());
-    expect(screen.getByText(/1 consultas pendientes/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     expect(recordCudyrOperation).toHaveBeenCalledExactlyOnceWith(
       'cudyr_monthly_recovery',
       expect.any(Number),
@@ -138,12 +159,12 @@ describe('explicit monthly documentary action', () => {
       remainingDays: ['2026-08-12', '2026-08-24', '2026-08-31'],
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     const remaining = await screen.findByText(/Quedan 3 días sin verificar/);
     expect(remaining).toHaveTextContent('12-08-2026, 24-08-2026, 31-08-2026.');
-    expect(remaining).toHaveTextContent('volver a actualizar no los completa');
-    expect(remaining).not.toHaveTextContent('puede volver a actualizar');
+    expect(remaining).toHaveTextContent('revise los casos pendientes en cada día');
+    expect(remaining).not.toHaveTextContent('puede reintentar');
   });
   it.each([
     {
@@ -177,7 +198,7 @@ describe('explicit monthly documentary action', () => {
       localPendingDays: ['2026-08-12'],
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery compact month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     const remaining = await screen.findByText(/sin verificar/);
     expect(remaining).toHaveTextContent(shown);
@@ -192,10 +213,10 @@ describe('explicit monthly documentary action', () => {
       remainingDays: ['2026-08-31'],
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     expect(await screen.findByText(/Queda 1 día sin verificar/)).toHaveTextContent(
-      'puede volver a actualizar'
+      'puede reintentar'
     );
   });
   it('confirms when the run leaves every closed day verified', async () => {
@@ -207,7 +228,7 @@ describe('explicit monthly documentary action', () => {
       remainingDays: [],
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     expect(
       await screen.findByText('Todos los turnos cerrados quedaron verificados.')
@@ -226,7 +247,7 @@ describe('explicit monthly documentary action', () => {
         'La lectura final de HHR quedó incompleta; falta completar la conciliación. Puede reintentar.',
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     expect(await screen.findByText(/Puede reintentar/)).toBeInTheDocument();
     expect(screen.queryByText(/sin verificar/)).not.toBeInTheDocument();
@@ -250,7 +271,7 @@ describe('explicit monthly documentary action', () => {
         'La lectura final de HHR quedó incompleta; falta completar la conciliación. Puede reintentar.',
       verification: 'documentary',
     });
-    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    render(<RecoveryHarness month="2026-08" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     expect(await screen.findByText(/Puede reintentar/)).toBeInTheDocument();
     expect(screen.queryByText(/quedaron verificados/)).not.toBeInTheDocument();
@@ -264,7 +285,7 @@ describe('explicit monthly documentary action', () => {
         })
     );
     const saved = vi.fn();
-    const view = render(<CudyrMonthlyRecovery month="2026-08" onSaved={saved} />);
+    const view = render(<RecoveryHarness month="2026-08" onSaved={saved} />);
     fireEvent.click(screen.getByText('Actualizar CUDYR'));
     const signal = recover.mock.calls[0][1];
     view.unmount();

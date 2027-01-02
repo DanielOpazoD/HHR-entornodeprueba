@@ -50,7 +50,9 @@ import { createRayenSyncRequestController } from '../workflow/rayenSyncRequestLi
 
 /** Loaded with the sync run, not with the census button. */
 const loadInvalidEpisodeIds = async () =>
-  (await import('@/services/census/invalidClinicalEpisodeService')).loadInvalidClinicalEpisodeIds();
+  (
+    await import('@/services/repositories/invalidClinicalEpisodeService')
+  ).loadInvalidClinicalEpisodeIds();
 
 export interface RayenImportEngineInput {
   selectedDate?: string;

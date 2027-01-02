@@ -6,7 +6,7 @@ import { postExtensionMessage } from '@/services/transport/postExtensionMessage'
 import { useEffect } from 'react';
 import type { AuthContextType } from '@/context/AuthContext';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
-import type { ExtensionChecklistRequest } from '@/services/clinical-checklists/checklistService';
+import type { ExtensionChecklistRequest } from '@/features/clinical-library/services/checklistService';
 
 export function useClinicalChecklistBridge(auth: AuthContextType) {
   const uid = auth.isAuthorizedSession ? auth.authorizedUser?.uid : undefined;
@@ -30,7 +30,7 @@ export function useClinicalChecklistBridge(auth: AuthContextType) {
         if (!sameUser() || (request?.action === 'apply' && request.uid !== uid))
           throw new Error('Cambió la sesión de HHR.');
         const { clinicalChecklist } =
-          await import('@/services/clinical-checklists/checklistService');
+          await import('@/features/clinical-library/services/checklistService');
         if (!sameUser()) throw new Error('Cambió la sesión de HHR.');
         const result = await clinicalChecklist(request as ExtensionChecklistRequest);
         if (sameUser()) reply({ data: result });

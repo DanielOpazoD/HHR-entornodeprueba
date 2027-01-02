@@ -54,7 +54,7 @@ const bundleDelivery = async (entries: string[], modules: string[]) => {
 
 describe('authenticated shell delivery boundaries', () => {
   it('keeps recipient state pure and loads the remote service through the existing lazy use case', async () => {
-    const service = 'src/services/email/emailRecipientListService.ts';
+    const service = 'src/features/census/email/services/emailRecipientListService.ts';
     const graph = await bundleDelivery(
       [
         'src/features/census/email/hooks/useCensusEmailRecipientLists.ts',
@@ -63,7 +63,7 @@ describe('authenticated shell delivery boundaries', () => {
       ],
       [
         service,
-        'src/services/email/emailRecipientListSupport.ts',
+        'src/features/census/email/services/emailRecipientListSupport.ts',
         'src/features/census/email/use-cases/censusRecipientListUseCases.ts',
         'src/features/census/email/controllers/censusEmailRecipientsBootstrapController.ts',
       ]

@@ -12,15 +12,8 @@ import { createScopedLogger } from '@/services/utils/loggerScope';
 const logger = createScopedLogger('useFileOperations');
 
 const loadExportService = () => import('@/services/exporters/exportService');
-// The import and its feedback load together, so a completed import never lacks its notices.
-const loadJsonImport = () =>
-  Promise.all([
-    import('@/application/backup-export/backupExportMaintenanceUseCases'),
-    import('@/hooks/controllers/fileImportFeedbackController'),
-  ]).then(([useCases, feedback]) => ({
-    executeImportJsonBackup: useCases.executeImportJsonBackup,
-    buildJsonImportNotifications: feedback.buildJsonImportNotifications,
-  }));
+// The import and its feedback live in one lazy module, so a completed import never lacks its notices.
+const loadJsonImport = () => import('@/hooks/controllers/fileImportFeedbackController');
 const loadBackupExportOutcomePresenter = () =>
   import('@/hooks/controllers/backupExportOutcomeController').then(
     module => module.presentBackupExportOutcome

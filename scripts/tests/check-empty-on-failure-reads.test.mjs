@@ -117,7 +117,7 @@ describe('check-empty-on-failure-reads', () => {
     'src/features/census/services/patientHistoryService.ts',
     'src/features/cudyr/services/cudyrReportLoader.ts',
     'src/services/cudyr/cudyrStorageQuery.ts',
-    'src/services/email/emailRecipientListService.ts',
+    'src/features/census/email/services/emailRecipientListService.ts',
     'src/services/user-profile/userSignatureService.ts',
     'src/services/user-profile/userAvatarProfileService.ts',
     'src/services/admin/healthService.ts',

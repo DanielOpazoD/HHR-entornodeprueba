@@ -3,7 +3,7 @@ import type { BedDefinition } from '@/types/domain/beds';
 import {
   buildMovementProvenance,
   type MovementProvenanceSeed,
-} from '@/application/census/movementProvenancePolicy';
+} from '@/domain/movements/movementProvenancePolicy';
 
 /**
  * Snapshot del paciente que viaja dentro de un movimiento (egreso, traslado,

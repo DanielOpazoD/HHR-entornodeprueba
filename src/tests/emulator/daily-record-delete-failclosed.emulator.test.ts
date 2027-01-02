@@ -19,7 +19,7 @@ setEmulatorFirebaseBinding({
   },
 });
 
-import { executeDeleteDailyRecord } from '@/application/daily-record/commands/deleteDailyRecordCommand';
+import { executeDeleteDailyRecord } from '@/hooks/controllers/dailyRecordLifecycleUseCases';
 import { defaultDailyRecordWritePort } from '@/application/ports/dailyRecordPort';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';

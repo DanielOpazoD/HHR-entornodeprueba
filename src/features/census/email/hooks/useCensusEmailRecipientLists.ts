@@ -5,7 +5,7 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import {
   resolveDeferredRecipientSyncInput,

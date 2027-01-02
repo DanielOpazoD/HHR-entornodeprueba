@@ -14,7 +14,7 @@ import {
   getPreviousDayWithMeta,
 } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { copyPatientToDateDetailed } from '@/services/repositories/dailyRecordRepositoryInitializationService';
-import { fetchExistingDaysInMonth } from '@/services/records/recordQueryService';
+import { fetchExistingDaysInMonth } from '@/services/repositories/recordQueryService';
 
 let activeDb: unknown;
 setEmulatorFirebaseBinding({

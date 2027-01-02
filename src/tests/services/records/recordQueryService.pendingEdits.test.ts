@@ -3,7 +3,7 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { syncRecordsRange } from '@/services/records/recordQueryService';
+import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 
 const remote = vi.hoisted(() => vi.fn());
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordCoreContracts';
 import { censusPatchOptions } from '@/hooks/useDailyRecordSyncQuery';
 import { resolveDailyRecordWriteIntent } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -105,7 +105,7 @@ describe('census actions name their write', () => {
   it('no caller spells out the options by hand', () => {
     const spelledOut = productionSources('src').filter(
       file =>
-        file !== 'src/application/shared/dailyRecordWriteIntents.ts' &&
+        file !== 'src/application/shared/dailyRecordCoreContracts.ts' &&
         /consistency:\s*'(?:remote_confirmed|eventual)'/.test(
           fs.readFileSync(path.join(ROOT, file), 'utf8')
         )

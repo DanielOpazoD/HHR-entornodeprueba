@@ -65,13 +65,13 @@ const BookmarkBar = lazyWithRetry(() =>
 );
 
 const ReminderBadge = lazyWithRetry(() =>
-  import('@/features/reminders/badge').then(module => ({
+  import('@/features/reminders/components/ReminderBadge').then(module => ({
     default: module.ReminderBadge,
   }))
 );
 
 const ReminderModal = lazyWithRetry(() =>
-  import('@/features/reminders/modal').then(module => ({
+  import('@/features/reminders/components/ReminderModal').then(module => ({
     default: module.ReminderModal,
   }))
 );
@@ -79,7 +79,7 @@ const ReminderModal = lazyWithRetry(() =>
 const loadReminderCenterProvider = async (): Promise<
   React.ComponentType<{ children: React.ReactNode }>
 > => {
-  const module = await import('@/features/reminders/provider');
+  const module = await import('@/features/reminders/context/ReminderCenterContext');
   return module.ReminderCenterProvider;
 };
 

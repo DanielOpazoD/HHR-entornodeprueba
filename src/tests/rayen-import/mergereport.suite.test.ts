@@ -1,4 +1,4 @@
-import { buildMovementUndoSnapshot } from '@/application/census/movementRowBuilder';
+import { buildMovementUndoSnapshot } from '@/domain/movements/movementRowBuilder';
 import { recoverMissingSnapshotPlacements } from '@/features/rayen-import/bedTraceabilityResolver';
 import type {
   RayenCensusSnapshot,

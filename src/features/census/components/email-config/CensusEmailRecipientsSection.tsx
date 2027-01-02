@@ -5,7 +5,7 @@ import { useCensusEmailRecipientsEditor } from '@/features/census/hooks/useCensu
 import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 
 import type { CensusEmailRecipients } from '@/context/CensusContext';
 

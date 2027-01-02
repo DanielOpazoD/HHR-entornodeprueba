@@ -34,7 +34,7 @@ export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) 
       await defaultAuthRuntime.ready;
       if (defaultAuthRuntime.getCurrentUser()?.uid !== user.uid) throw new Error('session changed');
       const { connectNursingHandoff, registerNursingHandoffDevice } =
-        await import('@/services/handoff/nursingHandoffConnectionService');
+        await import('@/app-shell/runtime/nursingHandoffConnectionService');
       if (defaultAuthRuntime.getCurrentUser()?.uid !== user.uid) throw new Error('session changed');
       if (request.registerDevice) {
         await registerNursingHandoffDevice(request.deviceId, request.challenge);

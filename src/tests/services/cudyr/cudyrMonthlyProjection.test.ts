@@ -11,7 +11,7 @@ import {
 } from './reportFixtures';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
-import { cudyrControlStatus } from '@/features/cudyr/report/cudyrDailyControl';
+import { cudyrControlStatus } from '@/features/cudyr/services/cudyrReportPresentation';
 import { verifyCudyrMonthlySources } from '@/features/cudyr/recovery/cudyrMonthlyVerification';
 const make = () => {
   const data = buildCudyrReport(

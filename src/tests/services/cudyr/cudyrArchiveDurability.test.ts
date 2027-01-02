@@ -10,7 +10,10 @@ const h = vi.hoisted(() => {
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
   return { archive: vi.fn() };
 });
-vi.mock('@/services/cudyr/cudyrHistoryService', () => ({ archiveCudyrHistory: h.archive }));
+vi.mock('@/services/cudyr/cudyrHistoryService', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/cudyr/cudyrHistoryService')>()),
+  archiveCudyrHistory: h.archive,
+}));
 vi.mock('firebase/firestore', async importOriginal => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
   getDocFromServer: vi.fn().mockResolvedValue({

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as core from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { getRecordsForMonth } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { fetchExistingDaysInMonth } from '@/services/records/recordQueryService';
+import { fetchExistingDaysInMonth } from '@/services/repositories/recordQueryService';
 import { generateCensusMasterExcel } from '@/services/exporters/censusMasterExport';
 import { useExistingDaysQuery } from '@/hooks/useExistingDaysQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';

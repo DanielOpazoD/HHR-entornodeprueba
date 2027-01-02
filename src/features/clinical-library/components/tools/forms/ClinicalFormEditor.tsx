@@ -138,7 +138,8 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
     setLoadingBradenEpisode(bradenEpisodeId);
     draft.setNotice('Consultando evaluaciones Braden guardadas en HHR…');
     try {
-      const { clinicalChecklist } = await import('@/services/clinical-checklists/checklistService');
+      const { clinicalChecklist } =
+        await import('@/features/clinical-library/services/checklistService');
       const result = await clinicalChecklist({
         action: 'history',
         episode: bradenEpisodeId,

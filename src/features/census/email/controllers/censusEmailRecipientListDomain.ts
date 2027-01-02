@@ -4,7 +4,7 @@ import {
   buildGlobalEmailRecipientListId,
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListSupport';
+} from '@/features/census/email/services/emailRecipientListSupport';
 import { resolveStoredRecipients } from '@/features/census/email/controllers/censusEmailRecipientsController';
 
 interface RecipientListActor {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { executeExportHandoffPdf } from '@/application/backup-export/backupExportArchiveUseCases';
+import { executeExportHandoffPdf } from '@/hooks/controllers/handoffPdfExportController';
 
 const { generateHandoffPdf } = vi.hoisted(() => ({
   generateHandoffPdf: vi.fn(),

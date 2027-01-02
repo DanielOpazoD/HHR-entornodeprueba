@@ -11,7 +11,7 @@ import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
 
 const LazyWoundCareModalWithBoundary = React.lazy(() =>
-  import('@/features/wound-care/modal').then(module => ({
+  import('@/features/wound-care/components/WoundCareModal').then(module => ({
     default: ({
       patientName,
       ...modalProps

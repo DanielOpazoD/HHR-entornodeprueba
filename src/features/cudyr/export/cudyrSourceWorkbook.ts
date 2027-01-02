@@ -1,14 +1,148 @@
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import type { Workbook } from 'exceljs';
+import type { Cell, Workbook, Worksheet } from 'exceljs';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import type { CudyrSourceSheet } from './cudyrExportSupport';
 export type { CudyrSourceSheet } from './cudyrExportSupport';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
+import { parseCudyrSupplementMatrix } from '@/services/cudyr/cudyrSupplementParser';
 import { prepareCudyrSourceTable } from './cudyrSourceTable';
 import { markCudyrSourceMovements } from './cudyrSourceMovements';
-import { validateCudyrSourceSheet } from './cudyrSourceValidation';
 import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrExportSupport';
-import { fitCudyrSourceSheet } from './cudyrSourceSheetLayout';
+
+/** Check original episodes and values independently of the presentation projection. */
+export const validateCudyrSourceSheet = (
+  sheet: Worksheet,
+  source: CudyrSourceSheet,
+  excerpt: boolean
+) => {
+  const parsed = parseCudyrSupplementMatrix(source.matrix);
+  if (!parsed.ok) {
+    // Unrecognized legacy layouts are copied verbatim, not projected into this table.
+    if (!excerpt) return;
+    throw new Error('No se pudo comprobar el extracto de Eloísa.');
+  }
+  if (parsed.report.month !== source.month)
+    throw new Error('El mes del informe de Eloísa no coincide con el archivo guardado.');
+  const fail = () => {
+    throw new Error('El Excel no conserva todos los episodios y valores de Eloísa.');
+  };
+  const patients = parsed.report.patients.filter(
+    p => !excerpt || p.days.some(d => d.sourceDay === 1 && d.originalValue)
+  );
+  const days = excerpt ? 1 : (parsed.report.patients[0]?.days.length ?? 0);
+  if (sheet.rowCount !== patients.length + 6 || sheet.columnCount !== 8 + days) fail();
+  patients.forEach((patient, index) => {
+    const row = sheet.getRow(index + 2);
+    const identity = [
+      [1, patient.ordinal],
+      [2, patient.patientName],
+      [3, patient.document],
+      [5, patient.diagnosis],
+      [7, patient.service],
+      [8, patient.dischargeCondition],
+    ] as const;
+    for (const [column, expected] of identity)
+      if (row.getCell(column).text !== String(expected)) fail();
+    for (const day of patient.days.filter(d => !excerpt || d.sourceDay === 1)) {
+      const column = columns.firstDay + day.sourceDay - 1;
+      if (sheet.getCell(1, column).text !== `Día ${day.sourceDay}`) fail();
+      const value = row.getCell(column).value;
+      // Only the explicitly added movement runs may be removed, never source content.
+      const original =
+        value && typeof value === 'object' && 'richText' in value
+          ? value.richText
+              .filter(run => !['▼ ', '▲ '].includes(run.text))
+              .map(run => run.text)
+              .join('')
+          : row.getCell(column).text;
+      if (original !== day.originalValue) fail();
+    }
+  });
+};
+
+const displayCellText = (cell: Cell) => {
+  if (cell.value instanceof Date && cell.numFmt === 'dd-mm-yyyy') {
+    // clinical-clock-allow instant-calendar-slice: Excel dd-mm-yyyy cells encode calendar dates in UTC, not clinical event instants.
+    return cell.value.toISOString().slice(0, 10).split('-').reverse().join('-');
+  }
+  return cell.text;
+};
+
+/** Source widths are a starting point, not a constraint on readable values. */
+export const fitCudyrSourceSheet = (
+  sheet: Worksheet,
+  layout: {
+    widths: Array<number | undefined>;
+    heights: Array<number | undefined>;
+    merges: string[];
+  }
+) => {
+  // Empty spacer rows are not visited by eachRow(), but their original height
+  // is part of the source layout too.
+  layout.heights.forEach((height, index) => {
+    if (height && Number.isFinite(height) && height > 0)
+      sheet.getRow(index + 1).height = Math.min(409, height);
+  });
+  const spans = new Map<string, { first: number; last: number }>();
+  layout.merges.forEach(merge => {
+    const [start, end = start] = merge.split(':');
+    if (!start || !end) return;
+    spans.set(start, {
+      first: Number(sheet.getCell(start).col),
+      last: Number(sheet.getCell(end).col),
+    });
+  });
+  for (let column = 1; column <= sheet.columnCount; column++) {
+    const original = layout.widths[column - 1];
+    sheet.getColumn(column).width =
+      original && Number.isFinite(original) && original > 0 ? Math.min(48, original) : 8;
+  }
+  const columnsFor = (address: string, column: number) =>
+    spans.get(address) || { first: column, last: column };
+  const widthFor = ({ first, last }: { first: number; last: number }) => {
+    let width = 0;
+    for (let column = first; column <= last; column++) width += sheet.getColumn(column).width!;
+    return width;
+  };
+  // Size data columns before spanning titles, so a title cannot unnecessarily
+  // widen the ordinal column before the patient/diagnosis columns are fitted.
+  for (const merged of [false, true]) {
+    sheet.eachRow(row => {
+      row.eachCell(cell => {
+        if (cell.isMerged !== merged || (merged && cell.master.address !== cell.address)) return;
+        const span = columnsFor(cell.address, Number(cell.col));
+        const longest = Math.max(
+          ...displayCellText(cell)
+            .split(/\r?\n/)
+            .map(line => line.length)
+        );
+        const desired = Math.min(48, Math.max(8, longest + 2));
+        const missing = desired - widthFor(span);
+        if (missing > 0) sheet.getColumn(span.first).width! += missing;
+      });
+    });
+  }
+  sheet.eachRow(row => {
+    let lines = 1;
+    row.eachCell(cell => {
+      if (cell.isMerged && cell.master.address !== cell.address) return;
+      cell.alignment = { vertical: 'top', wrapText: true };
+      if (typeof cell.value === 'string') cell.numFmt = '@';
+      const width = Math.max(1, widthFor(columnsFor(cell.address, Number(cell.col))) - 2);
+      lines = Math.max(
+        lines,
+        displayCellText(cell)
+          .split(/\r?\n/)
+          .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / width)), 0)
+      );
+    });
+    const original = layout.heights[row.number - 1];
+    row.height = Math.min(
+      409,
+      Math.max(18, lines * 15 + 4, original && Number.isFinite(original) ? original : 0)
+    );
+  });
+};
 
 /** Complete calendar-day source view with explicitly linked HHR exclusions annotated. */
 export const addCudyrSourceSheets = (

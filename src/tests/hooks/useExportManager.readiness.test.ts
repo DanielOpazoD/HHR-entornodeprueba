@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from '@testing-library/react';
 import { useExportManager } from '@/hooks/useExportManager';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import * as backupExportArchiveUseCases from '@/application/backup-export/backupExportArchiveUseCases';
+import * as backupExportArchiveUseCases from '@/hooks/controllers/handoffPdfExportController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createTestUIValue, createUIRenderHook } from '@/tests/support/uiTestContext';
 
@@ -15,10 +15,10 @@ const notificationApi = {
 
 const renderHook = createUIRenderHook(createTestUIValue(notificationApi));
 
-vi.mock('@/application/backup-export/backupExportArchiveUseCases', async () => {
+vi.mock('@/hooks/controllers/handoffPdfExportController', async () => {
   const actual = await vi.importActual<
-    typeof import('@/application/backup-export/backupExportArchiveUseCases')
-  >('@/application/backup-export/backupExportArchiveUseCases');
+    typeof import('@/hooks/controllers/handoffPdfExportController')
+  >('@/hooks/controllers/handoffPdfExportController');
   return {
     ...actual,
     executeExportHandoffPdf: vi.fn().mockResolvedValue({

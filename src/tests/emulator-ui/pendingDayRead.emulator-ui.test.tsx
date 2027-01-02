@@ -42,7 +42,7 @@ import type { DailyRecordQueryResult } from '@/services/repositories/contracts/d
  */
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
-import { syncRecordsRange } from '@/services/records/recordQueryService';
+import { syncRecordsRange } from '@/services/repositories/recordQueryService';
 import { useDevicesCellController } from '@/features/census/components/patient-row/useDevicesCellController';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';

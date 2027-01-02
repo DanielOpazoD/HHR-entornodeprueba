@@ -4,8 +4,8 @@ import { cudyrApplicationClosesAt } from '@/domain/cudyr/cudyrPending';
 import type {
   CudyrIndicatorRead,
   CudyrIndicatorSummary,
-} from '@/features/cudyr/indicator/cudyrIndicatorHistory';
-import { cudyrIndicatorFirstSync } from '@/features/cudyr/indicator/cudyrIndicatorRefresh';
+} from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
+import { cudyrIndicatorFirstSync } from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
 import { cudyrMonthlyIndicatorRange } from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
 import {
   readCudyrIndicatorSummary,

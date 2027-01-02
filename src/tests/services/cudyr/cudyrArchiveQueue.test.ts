@@ -14,7 +14,10 @@ const h = vi.hoisted(() => ({
   release: vi.fn(),
   fallback: false,
 }));
-vi.mock('@/services/cudyr/cudyrHistoryService', () => ({ archiveCudyrHistory: h.archive }));
+vi.mock('@/services/cudyr/cudyrHistoryService', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/cudyr/cudyrHistoryService')>()),
+  archiveCudyrHistory: h.archive,
+}));
 vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
   ensureDbReady: h.ready,
   isDatabaseInFallbackMode: () => h.fallback,

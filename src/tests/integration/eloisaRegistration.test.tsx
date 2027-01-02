@@ -9,7 +9,7 @@ const register = vi.hoisted(() => vi.fn());
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { ready: Promise.resolve(), getCurrentUser: () => ({ uid: 'demo' }) },
 }));
-vi.mock('@/services/handoff/nursingHandoffConnectionService', () => ({
+vi.mock('@/app-shell/runtime/nursingHandoffConnectionService', () => ({
   connectNursingHandoff: vi.fn(),
   registerNursingHandoffDevice: register,
 }));

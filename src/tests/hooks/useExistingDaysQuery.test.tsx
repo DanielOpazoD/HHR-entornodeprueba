@@ -11,7 +11,7 @@ import {
 const mockFetchExistingDaysInMonth = vi.fn();
 const mockDoStoredDaysHavePatientData = vi.fn();
 
-vi.mock('@/services/records/recordQueryService', () => ({
+vi.mock('@/services/repositories/recordQueryService', () => ({
   fetchExistingDaysInMonth: (...args: unknown[]) => mockFetchExistingDaysInMonth(...args),
   doStoredDaysHavePatientData: (...args: unknown[]) => mockDoStoredDaysHavePatientData(...args),
 }));
