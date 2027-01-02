@@ -1,8 +1,4 @@
 import { DailyRecord } from '@/types/domain/dailyRecord';
-import {
-  LegacyMigrationRule,
-  MigrationCompatibilityIntensity,
-} from '@/services/repositories/dataMigrationContracts';
 import type {
   DailyRecordConsistencyMetadata,
   DailyRecordReadConsistencyState,
@@ -22,8 +18,6 @@ export interface DailyRecordReadResult extends DailyRecordConsistencyMetadata {
   record: DailyRecord | null;
   source: DailyRecordReadSource;
   compatibilityTier: 'local_runtime' | 'current_firestore' | 'none';
-  compatibilityIntensity: MigrationCompatibilityIntensity;
-  migrationRulesApplied: LegacyMigrationRule[];
 }
 
 export interface LocalDailyRecordReadResult {
@@ -101,8 +95,6 @@ export const createDailyRecordReadResult = (
     ...(options.publication ? { publication: options.publication } : {}),
     serverConfirmed: options.serverConfirmed ?? false,
     compatibilityTier: options.compatibilityTier || 'none',
-    compatibilityIntensity: options.compatibilityIntensity || 'none',
-    migrationRulesApplied: options.migrationRulesApplied || [],
     consistencyState: options.consistencyState || resolveDefaultReadConsistencyState(source),
     sourceOfTruth:
       options.sourceOfTruth || (source === 'firestore' ? 'remote' : record ? 'local' : 'none'),

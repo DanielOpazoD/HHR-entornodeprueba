@@ -166,8 +166,6 @@ describe('useDailyRecordCopyActions', () => {
         sourceBedId: 'R1',
         targetBedId: 'R1',
         outcome: 'clean' as const,
-        sourceCompatibilityIntensity: 'none' as const,
-        sourceMigrationRulesApplied: [],
       })),
     };
     const refresh = vi.fn();

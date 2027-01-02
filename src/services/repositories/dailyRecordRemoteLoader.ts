@@ -9,10 +9,6 @@ import {
   consumeRecentMigrationReport,
   migrateLegacyDataWithReport,
 } from '@/services/repositories/dataMigration';
-import {
-  LegacyMigrationRule,
-  MigrationCompatibilityIntensity,
-} from '@/services/repositories/dataMigrationContracts';
 import { measureRepositoryOperation } from '@/services/repositories/repositoryPerformance';
 import { confirmDailyRecordMissingOnServer } from '@/services/repositories/dailyRecordServerAbsence';
 
@@ -25,8 +21,7 @@ export interface DailyRecordRemoteLoadResult {
   record: DailyRecord | null;
   source: DailyRecordRemoteSource;
   compatibilityTier: DailyRecordRemoteCompatibilityTier;
-  compatibilityIntensity: MigrationCompatibilityIntensity;
-  migrationRulesApplied: LegacyMigrationRule[];
+  repairApplied: boolean;
   cachedLocally: boolean;
   hasPendingWrites?: boolean;
 }
@@ -52,8 +47,7 @@ export const describeRemoteDailyRecord = async (
     record: migrated?.record ?? null,
     source: record ? 'firestore' : 'not_found',
     compatibilityTier: record ? 'current_firestore' : 'none',
-    compatibilityIntensity: migrated?.compatibilityIntensity ?? 'none',
-    migrationRulesApplied: migrated?.appliedRules ?? [],
+    repairApplied: migrated?.salvagedLegacyBeds ?? false,
     cachedLocally: false,
   };
 };

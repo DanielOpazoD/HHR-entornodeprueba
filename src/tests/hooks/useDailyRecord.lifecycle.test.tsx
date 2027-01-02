@@ -61,8 +61,6 @@ describe('useDailyRecord lifecycle and guards', () => {
         targetDate,
         targetBedId,
         outcome: 'clean',
-        sourceCompatibilityIntensity: 'none',
-        sourceMigrationRulesApplied: [],
       })
     );
   });

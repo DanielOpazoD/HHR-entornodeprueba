@@ -163,17 +163,10 @@ describe('dataMigration', () => {
       expect(migrated.record.beds.R1.identityStatus).toBe('official');
       expect(migrated.record.beds.R2.rut).toBe('');
       expect(migrated.record.beds.R2.identityStatus).toBe('provisional');
-      expect(migrated.recoveredIssues).toEqual(
-        expect.arrayContaining([
-          'document_type_reconciled:R1',
-          'identity_status_reconciled:R1',
-          'identity_value_normalized:R2',
-          'identity_status_reconciled:R2',
-        ])
-      );
+      expect(migrated.salvagedLegacyBeds).toBe(false);
     });
 
-    it('should report the legacy compatibility rules that were applied', () => {
+    it('should normalize legacy staff, sparse beds, and schema version floor without flagging bed salvage', () => {
       const record = createBaseRecord({
         nurseName: 'Nurse Legacy',
         tens: ['TENS 1'],
@@ -189,29 +182,24 @@ describe('dataMigration', () => {
       const migrated = migrateLegacyDataWithReport(record, mockDate);
 
       expect(migrated.record.schemaVersion).toBe(1);
-      expect(migrated.appliedRules).toContain('schema_defaults_applied');
-      expect(migrated.appliedRules).toContain('record_invariants_normalized');
-      expect(migrated.appliedRules).toContain('legacy_single_nurse_promoted');
-      expect(migrated.appliedRules).toContain('legacy_tens_promoted_to_day_shift');
-      expect(migrated.appliedRules).toContain('schema_version_floor_enforced');
-      expect(migrated.compatibilityIntensity).toBe('legacy_schema_bridge');
-      expect(migrated.compatibilityDisposition).toBe('legacy_bridge');
-      expect(migrated.schemaPlan.appliedSteps).toContain('v0->v1');
+      expect(migrated.record.nursesDayShift?.[0]).toBe('Nurse Legacy');
+      expect(migrated.record.tensDayShift).toEqual(['TENS 1', '', '']);
+      expect(migrated.salvagedLegacyBeds).toBe(false);
     });
 
-    it('classifies normalized current records as normalized_only compatibility', () => {
+    it('leaves ahead-of-runtime schema versions intact without flagging bed salvage', () => {
       const record = createBaseRecord({
         beds: {},
-        schemaVersion: 1,
+        schemaVersion: 99,
       });
 
       const migrated = migrateLegacyDataWithReport(record, mockDate);
 
-      expect(migrated.compatibilityIntensity).toBe('normalized_only');
-      expect(migrated.compatibilityDisposition).toBe('current');
+      expect(migrated.record.schemaVersion).toBe(99);
+      expect(migrated.salvagedLegacyBeds).toBe(false);
     });
 
-    it('reports null normalization and patient fallback when legacy records are malformed', () => {
+    it('flags salvagedLegacyBeds when malformed legacy beds require patient fallback', () => {
       const record = createBaseRecord({
         beds: {
           R1: asStoredDailyRecordShape<DailyRecord['beds'][string]>({
@@ -226,10 +214,8 @@ describe('dataMigration', () => {
 
       const migrated = migrateLegacyDataWithReport(record, mockDate);
 
-      expect(migrated.appliedRules).toContain('legacy_nulls_normalized');
-      expect(migrated.appliedRules).toContain('salvage_patient_fallback_applied');
+      expect(migrated.salvagedLegacyBeds).toBe(true);
       expect(migrated.record.beds.R1.patientName).toBe('Paciente Legacy');
-      expect(migrated.compatibilityIntensity).toBe('normalized_only');
     });
 
     it('hands off the migration report once for the exact freshly migrated record instance', () => {
@@ -242,7 +228,7 @@ describe('dataMigration', () => {
       // First matching consumption returns the exact report.
       const report = consumeRecentMigrationReport(migrated, mockDate);
       expect(report?.record).toBe(migrated);
-      expect(report?.appliedRules).toContain('schema_defaults_applied');
+      expect(report?.salvagedLegacyBeds).toBe(false);
 
       // One-shot: a second consumption returns null so subsequent callers re-validate cleanly.
       expect(consumeRecentMigrationReport(migrated, mockDate)).toBeNull();

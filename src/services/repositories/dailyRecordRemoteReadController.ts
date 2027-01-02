@@ -74,8 +74,7 @@ export const resolveRemoteGoldenPathReadResult = async ({
   return createDailyRecordReadResult(date, record, remote.source, {
     serverConfirmed: remote.serverConfirmed,
     compatibilityTier: remote.compatibilityTier,
-    compatibilityIntensity: remote.compatibilityIntensity,
-    migrationRulesApplied: remote.migrationRulesApplied,
+    repairApplied: remote.repairApplied,
     consistencyState: 'remote_authoritative',
     sourceOfTruth: 'remote',
   });

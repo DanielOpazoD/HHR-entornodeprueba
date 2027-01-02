@@ -63,8 +63,7 @@ const remoteLoad = (remote: DailyRecord): DailyRecordRemoteLoadResult => ({
   record: remote,
   source: 'firestore',
   compatibilityTier: 'current_firestore',
-  compatibilityIntensity: 'none',
-  migrationRulesApplied: [],
+  repairApplied: false,
   cachedLocally: false,
 });
 

@@ -1,7 +1,4 @@
-import {
-  buildCopyPatientNotifications,
-  hasCriticalLegacyRepairSignal,
-} from '@/hooks/controllers/persistenceFeedbackController';
+import { buildCopyPatientNotifications } from '@/hooks/controllers/persistenceFeedbackController';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 export type CopyPatientToDateResultLike = {
@@ -10,9 +7,6 @@ export type CopyPatientToDateResultLike = {
   sourceBedId: string;
   targetBedId: string;
   outcome: 'clean' | 'repaired';
-  sourceCompatibilityIntensity:
-    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
-  sourceMigrationRulesApplied: string[];
 };
 
 const dailyRecordCopyLogger = createScopedLogger('useDailyRecordCopyActions');
@@ -50,7 +44,6 @@ export const runCopyPatientToDateAction = async ({
     );
     const notifications = buildCopyPatientNotifications({
       outcome: copyResult.outcome,
-      hasCriticalLegacyRepair: hasCriticalLegacyRepairSignal(copyResult),
     });
     for (const notification of notifications) {
       warning(notification.title, notification.message);

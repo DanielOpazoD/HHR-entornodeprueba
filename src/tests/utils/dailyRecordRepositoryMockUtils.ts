@@ -44,8 +44,6 @@ export const wireStatefulDailyRecordRepoMock = (
         record,
         source: record ? 'indexeddb' : 'not_found',
         compatibilityTier: 'none',
-        compatibilityIntensity: 'none',
-        migrationRulesApplied: [],
         consistencyState: record ? 'local_only' : 'missing',
         sourceOfTruth: record ? 'local' : 'none',
         retryability: 'not_applicable',

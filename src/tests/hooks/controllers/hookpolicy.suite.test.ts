@@ -23,7 +23,6 @@ import {
 import {
   buildCopyPatientNotifications,
   buildCreateDayNotifications,
-  hasCriticalLegacyRepairSignal,
   resolveCreateDayFailureNotice,
 } from '@/hooks/controllers/persistenceFeedbackController';
 import { resolveStaleDayEditDecision } from '@/hooks/useStaleDayEditGuard';
@@ -105,35 +104,6 @@ describe('hookPolicyAndFeedbackControllers', () => {
     it('builds import error notifications by reason', () => {
       expect(buildImportFileErrorNotification('invalid_format').message).toBe('Formato Inválido');
       expect(buildImportFileErrorNotification('processing_failed').title).toContain('procesar');
-    });
-  });
-
-  describe('legacyRepairWarningController', () => {
-    it('ignores minor legacy normalization rules', () => {
-      expect(
-        hasCriticalLegacyRepairSignal({
-          compatibilityIntensity: 'moderate',
-          migrationRulesApplied: ['legacy_nulls_normalized', 'schema_defaults_applied'],
-        })
-      ).toBe(false);
-    });
-
-    it('flags critical fallback repair rules', () => {
-      expect(
-        hasCriticalLegacyRepairSignal({
-          compatibilityIntensity: 'high',
-          migrationRulesApplied: ['salvage_patient_fallback_applied'],
-        })
-      ).toBe(true);
-    });
-
-    it('detects critical source compatibility repairs', () => {
-      expect(
-        hasCriticalLegacyRepairSignal({
-          sourceCompatibilityIntensity: 'high',
-          sourceMigrationRulesApplied: ['salvage_patient_fallback_applied'],
-        })
-      ).toBe(true);
     });
   });
 
@@ -257,7 +227,6 @@ describe('persistenceFeedbackController', () => {
         buildCreateDayNotifications({
           sourceDate: '2026-03-03',
           outcome: 'clean',
-          hasCriticalLegacyRepair: false,
         })
       ).toEqual([
         {
@@ -268,28 +237,25 @@ describe('persistenceFeedbackController', () => {
       ]);
     });
 
-    it('adds warning only for critical repaired day creation', () => {
+    it('adds warning only for repaired day creation', () => {
       expect(
         buildCreateDayNotifications({
           sourceDate: '2026-03-03',
           outcome: 'repaired',
-          hasCriticalLegacyRepair: true,
         })
       ).toHaveLength(2);
     });
 
-    it('warns only for critically repaired patient copies', () => {
+    it('warns only for repaired patient copies', () => {
       expect(
         buildCopyPatientNotifications({
           outcome: 'clean',
-          hasCriticalLegacyRepair: true,
         })
       ).toEqual([]);
 
       expect(
         buildCopyPatientNotifications({
           outcome: 'repaired',
-          hasCriticalLegacyRepair: true,
         })
       ).toEqual([
         {

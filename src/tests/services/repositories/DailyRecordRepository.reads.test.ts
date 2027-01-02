@@ -45,7 +45,7 @@ describe('DailyRecordRepository reads', () => {
 
     expect(result.source).toBe('indexeddb');
     expect(result.compatibilityTier).toBe('local_runtime');
-    expect(result.compatibilityIntensity).toBe('normalized_only');
+    expect(result.repairApplied).toBe(false);
     expect(result.record?.date).toBe(mockDate);
   });
 

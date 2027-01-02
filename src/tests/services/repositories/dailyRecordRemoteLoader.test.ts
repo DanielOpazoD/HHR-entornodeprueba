@@ -27,9 +27,8 @@ describe('dailyRecordRemoteLoader', () => {
 
     expect(result.source).toBe('firestore');
     expect(result.compatibilityTier).toBe('current_firestore');
-    expect(result.compatibilityIntensity).toBe('normalized_only');
+    expect(result.repairApplied).toBe(false);
     expect(result.cachedLocally).toBe(false);
-    expect(result.migrationRulesApplied).toContain('schema_defaults_applied');
   });
 
   it('returns not_found metadata when neither remote source has data', async () => {
@@ -44,9 +43,8 @@ describe('dailyRecordRemoteLoader', () => {
     expect(result.record).toBeNull();
     expect(result.source).toBe('not_found');
     expect(result.compatibilityTier).toBe('none');
-    expect(result.compatibilityIntensity).toBe('none');
+    expect(result.repairApplied).toBe(false);
     expect(result.cachedLocally).toBe(false);
-    expect(result.migrationRulesApplied).toEqual([]);
   });
 
   it('deduplicates concurrent remote loads for the same date', async () => {

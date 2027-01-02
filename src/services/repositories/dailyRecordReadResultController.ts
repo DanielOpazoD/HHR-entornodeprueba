@@ -15,18 +15,14 @@ export const createLocalRuntimeReadResult = (
     conflictSummary: null,
   }
 ): DailyRecordReadResult => {
-  const {
-    record: migrated,
-    compatibilityIntensity,
-    appliedRules,
-  } = migrateLegacyDataWithReport(record, date);
+  const { record: migrated, salvagedLegacyBeds: repairApplied } = migrateLegacyDataWithReport(
+    record,
+    date
+  );
   const selected = mode === 'previous' ? migrated : record;
-  const repairApplied = compatibilityIntensity !== 'none' || appliedRules.length > 0;
   return createDailyRecordReadResult(date, selected, 'indexeddb', {
     serverConfirmed: options.serverConfirmed,
     compatibilityTier: 'local_runtime',
-    compatibilityIntensity,
-    migrationRulesApplied: appliedRules,
     repairApplied,
     ...(mode === 'retained'
       ? {

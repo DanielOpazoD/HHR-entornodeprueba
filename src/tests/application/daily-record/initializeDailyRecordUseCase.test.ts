@@ -17,8 +17,6 @@ describe('initializeDailyRecordUseCase', () => {
         record,
         date: '2026-03-05',
         outcome: 'clean',
-        sourceCompatibilityIntensity: 'none',
-        sourceMigrationRulesApplied: [],
       }),
     };
 
@@ -38,8 +36,6 @@ describe('initializeDailyRecordUseCase', () => {
         record,
         date: '2026-03-05',
         outcome: 'repaired',
-        sourceCompatibilityIntensity: 'legacy_schema_bridge',
-        sourceMigrationRulesApplied: ['bridge-legacy'],
       }),
     };
 
@@ -50,7 +46,7 @@ describe('initializeDailyRecordUseCase', () => {
     });
 
     expect(outcome.status).toBe('degraded');
-    expect(outcome.issues[0]?.code).toBe('legacy_schema_bridge');
+    expect(outcome.issues[0]?.code).toBe('salvaged_legacy_beds');
   });
 
   it('returns failed without a record when the repository throws', async () => {

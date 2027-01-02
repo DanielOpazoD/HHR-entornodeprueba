@@ -114,8 +114,6 @@ describe('DailyRecord Sync Integration', () => {
     record,
     source: record ? ('indexeddb' as const) : ('not_found' as const),
     compatibilityTier: 'none' as const,
-    compatibilityIntensity: 'none' as const,
-    migrationRulesApplied: [],
     consistencyState: record ? ('local_only' as const) : ('missing' as const),
     sourceOfTruth: record ? ('local' as const) : ('none' as const),
     retryability: 'not_applicable' as const,

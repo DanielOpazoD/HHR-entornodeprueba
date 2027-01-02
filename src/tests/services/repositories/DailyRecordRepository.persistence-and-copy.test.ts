@@ -221,7 +221,6 @@ describe('DailyRecordRepository persistence and copy flows', () => {
 
     expect(result.sourceDate).toBe(sourceDate);
     expect(result.outcome).toBe('repaired');
-    expect(result.sourceMigrationRulesApplied).toContain('salvage_patient_fallback_applied');
   });
 
   it('rejects empty bed ids on copyPatientToDate', async () => {

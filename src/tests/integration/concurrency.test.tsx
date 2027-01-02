@@ -54,8 +54,6 @@ describe('Concurrency Handling Integration', () => {
       record,
       source: 'indexeddb',
       compatibilityTier: 'none',
-      compatibilityIntensity: 'none',
-      migrationRulesApplied: [],
       consistencyState: 'local_only',
       sourceOfTruth: 'local',
       retryability: 'not_applicable',

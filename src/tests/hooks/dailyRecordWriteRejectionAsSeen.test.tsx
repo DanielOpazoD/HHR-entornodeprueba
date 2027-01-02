@@ -109,8 +109,6 @@ const readResult = (record: DailyRecord | null) => ({
   record,
   source: 'indexeddb' as const,
   compatibilityTier: 'none' as const,
-  compatibilityIntensity: 'none' as const,
-  migrationRulesApplied: [],
   consistencyState: 'local_only' as const,
   sourceOfTruth: 'local' as const,
   retryability: 'not_applicable' as const,

@@ -72,7 +72,7 @@ describe('bootstrapAppRuntime', () => {
   it('returns reload when client recovery requires a reload', async () => {
     mockPrepareClientBootstrap.mockResolvedValue({
       status: 'reload',
-      reason: 'legacy-sw',
+      reason: 'version-change',
     });
 
     const result = await bootstrapAppRuntime();
@@ -82,7 +82,7 @@ describe('bootstrapAppRuntime', () => {
       stage: 'client_recovery',
       clientRecovery: {
         status: 'reload',
-        reason: 'legacy-sw',
+        reason: 'version-change',
       },
     });
     expect(mockGetFirebaseReady).not.toHaveBeenCalled();

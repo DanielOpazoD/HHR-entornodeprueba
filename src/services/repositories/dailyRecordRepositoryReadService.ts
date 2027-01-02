@@ -145,8 +145,7 @@ export const getForDateWithMeta = async (
             serverConfirmed: true,
             source: 'firestore',
             compatibilityTier: 'current_firestore',
-            compatibilityIntensity: 'none',
-            migrationRulesApplied: [],
+            repairApplied: false,
             cachedLocally: false,
           },
         });

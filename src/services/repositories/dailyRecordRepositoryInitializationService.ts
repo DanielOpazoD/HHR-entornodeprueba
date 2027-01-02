@@ -1,5 +1,4 @@
 import { DailyRecordRemoteCompatibilityTier } from '@/services/repositories/dailyRecordRemoteLoader';
-import { MigrationCompatibilityIntensity } from '@/services/repositories/dataMigrationContracts';
 import {
   captureAuthoringSession,
   guardAuthoringSession,
@@ -19,7 +18,6 @@ import {
 } from '@/services/repositories/dailyRecordInitializationSupport';
 import { createCopyPatientToDateCommand } from '@/services/repositories/contracts/dailyRecordLifecycleCommands';
 import { measureRepositoryOperation } from '@/services/repositories/repositoryPerformance';
-import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import {
   createCopyPatientResult,
   createInitializeDayResult,
@@ -37,9 +35,6 @@ export interface DailyRecordInitializationResult {
   record: DailyRecord;
   outcome: 'clean' | 'repaired';
   sourceDate?: string;
-  sourceCompatibilityIntensity:
-    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
-  sourceMigrationRulesApplied: string[];
 }
 
 export interface CopyPatientToDateResult {
@@ -48,39 +43,11 @@ export interface CopyPatientToDateResult {
   sourceBedId: string;
   targetBedId: string;
   outcome: 'clean' | 'repaired';
-  sourceCompatibilityIntensity:
-    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
-  sourceMigrationRulesApplied: string[];
 }
 
 const loadCopySourceRecord = async (copyFromDate?: string): Promise<DailyRecord | null> => {
   if (!copyFromDate) return null;
   return getForDate(copyFromDate);
-};
-
-const buildCopySourceMeta = (
-  copySourceRecord: DailyRecord | null,
-  copyFromDate?: string
-): Omit<DailyRecordInitializationResult, 'record'> => {
-  if (!copySourceRecord) {
-    return {
-      outcome: 'clean',
-      sourceDate: copyFromDate,
-      sourceCompatibilityIntensity: 'none',
-      sourceMigrationRulesApplied: [],
-    };
-  }
-
-  const migration = migrateLegacyDataWithReport(copySourceRecord, copySourceRecord.date);
-  return {
-    outcome:
-      migration.compatibilityIntensity !== 'none' && migration.appliedRules.length > 0
-        ? 'repaired'
-        : 'clean',
-    sourceDate: copySourceRecord.date,
-    sourceCompatibilityIntensity: migration.compatibilityIntensity,
-    sourceMigrationRulesApplied: migration.appliedRules,
-  };
 };
 
 const captureInitializationSession = () => {
@@ -132,7 +99,6 @@ const loadRemoteInitializationSeed = async (
         record: result.record,
         source: 'local_current',
         compatibilityTier: result.compatibilityTier,
-        compatibilityIntensity: result.compatibilityIntensity,
       }
     : null;
 };
@@ -245,14 +211,16 @@ export const initializeDayDetailed = async (
         return {
           record: existing,
           ...createInitializeDayResult({ date, outcome: 'clean', sourceDate: copyFromDate }),
-          sourceCompatibilityIntensity: 'none',
-          sourceMigrationRulesApplied: [],
         };
       }
 
-      const copySourceRecord = copyFromDate ? await loadCopySourceRecord(copyFromDate) : null;
+      const copySourceResult = copyFromDate ? await getForDateWithMeta(copyFromDate) : null;
       assertCurrentSession();
-      const copyMeta = buildCopySourceMeta(copySourceRecord, copyFromDate);
+      const copySourceRecord = copySourceResult?.record ?? null;
+      const copyMeta = {
+        outcome: (copySourceResult?.repairApplied ? 'repaired' : 'clean') as 'clean' | 'repaired',
+        sourceDate: copySourceRecord?.date ?? copyFromDate,
+      };
       const record = await initializeMissingDay(
         date,
         copyFromDate,
@@ -268,7 +236,6 @@ export const initializeDayDetailed = async (
           outcome: copyMeta.outcome,
           sourceDate: copyMeta.sourceDate,
         }),
-        ...copyMeta,
       };
     },
     { thresholdMs: 180, context: `${date}${copyFromDate ? `<-${copyFromDate}` : ''}` }
@@ -310,16 +277,10 @@ export const copyPatientToDateDetailed = async (
     ...createCopyPatientResult({
       sourceDate: command.sourceDate,
       targetDate: command.targetDate,
-      outcome:
-        sourceResult.compatibilityIntensity !== 'none' &&
-        sourceResult.migrationRulesApplied.length > 0
-          ? 'repaired'
-          : 'clean',
+      outcome: sourceResult.repairApplied ? 'repaired' : 'clean',
     }),
     sourceBedId: command.sourceBedId,
     targetBedId: command.targetBedId,
-    sourceCompatibilityIntensity: sourceResult.compatibilityIntensity,
-    sourceMigrationRulesApplied: sourceResult.migrationRulesApplied,
   };
 };
 
@@ -330,7 +291,6 @@ export interface DailyRecordInitializationSeed {
   record: DailyRecord | null;
   source: DailyRecordInitializationSeedSource;
   compatibilityTier: DailyRecordRemoteCompatibilityTier | 'local_runtime';
-  compatibilityIntensity: MigrationCompatibilityIntensity;
 }
 
 export const createCopySourceInitializationSeed = (
@@ -339,14 +299,12 @@ export const createCopySourceInitializationSeed = (
   record,
   source: 'copy_source',
   compatibilityTier: 'local_runtime',
-  compatibilityIntensity: 'none',
 });
 
 export const createFreshInitializationSeed = (): DailyRecordInitializationSeed => ({
   record: null,
   source: 'fresh',
   compatibilityTier: 'none',
-  compatibilityIntensity: 'none',
 });
 
 export const shouldReturnSeedRecord = (
