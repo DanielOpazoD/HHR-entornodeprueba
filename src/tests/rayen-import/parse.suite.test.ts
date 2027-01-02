@@ -469,7 +469,8 @@ describe('parseFluidBalance', () => {
       expect(result.day).toEqual({ intakeMl: 125.5, urineOutputMl: 250, records: 2 });
     });
     it.each([
-      { regDatetime: '2026-11-04T10:00:00' },
+      { regDatetime: '2026-11-04' },
+      { regDatetime: '2026-11-04T25:00:00' },
       { regDatetime: 'badZ' },
       { inputQuantity: '' },
       { inputQuantity: -10 },
@@ -505,7 +506,7 @@ describe('parseFluidBalance', () => {
         output(3, ' Diurésis '),
         entry(1, `${DAY}T13:15:00Z`, { inputQuantity: '125,5' }),
         output(4, 'Vómito', { outputQuantity: null }),
-        output(5, 'Vómito', { regDatetime: '2026-11-04T10:00:00' }),
+        output(5, 'Vómito', { regDatetime: '2026-11-04' }),
         output(6, 'Vómito', { deleted: true, outputQuantity: null }),
       ]);
       expect(unread).toBe(2);
@@ -525,6 +526,44 @@ describe('parseFluidBalance', () => {
       expect(() =>
         listFluidBalance([output(7, 'Vómito'), output(7, 'Vómito', { outputQuantity: -90 })])
       ).toThrow();
+    });
+    it('reads the hour Eloísa writes without a zone on the Rapa Nui clock, in both seasons', () => {
+      const urine = (id: number, regDatetime: string, ml: number) => ({
+        id,
+        regDatetime,
+        hydBalType: 'EG',
+        hydBalName: 'Diuresis ',
+        inputQuantity: 0,
+        outputQuantity: -ml,
+        archived: false,
+        deleted: false,
+        deletedDateTime: null,
+      });
+      for (const [day, next] of [
+        ['2026-01-05', '2026-01-06'],
+        ['2026-07-10', '2026-07-11'],
+      ] as const) {
+        const entries = [
+          urine(1, `${day}T19:00:33`, 200),
+          urine(2, `${day}T21:51:13`, 300),
+          urine(3, `${next}T02:53:07`, 150),
+        ];
+        const { records, unread } = listFluidBalance(entries);
+        expect(unread).toBe(0);
+        expect(
+          records.map(({ at, ml, isUrine }) => [
+            new Date(at).toISOString().slice(0, 16),
+            ml,
+            isUrine,
+          ])
+        ).toEqual([
+          [`${day}T19:00`, 200, true],
+          [`${day}T21:51`, 300, true],
+          [`${next}T02:53`, 150, true],
+        ]);
+        const census = parseFluidBalance(entries, day);
+        expect([census.day.urineOutputMl, census.night.urineOutputMl]).toEqual([200, 450]);
+      }
     });
     it('distinguishes a verified empty period from zero volume explicitly recorded', () => {
       expect(parseFluidBalance([], DAY).day.records).toBe(0);

@@ -4,8 +4,8 @@ import type {
   PatientFluidBalance,
 } from '@/types/domain/patient';
 import { addCalendarDays, calendarDayAtUtcNoon } from '@/utils/clinicalDateUtils';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { removeAccents } from '@/utils/stringUtils';
+import { encounterWallClockInRapaNui } from './encounterWallClock';
 
 /*
  * Eloísa's balance periods, fixed whatever the day: 08:00–19:59 and 20:00–07:59 (TIME-02,
@@ -31,13 +31,15 @@ const normalizedName = (value: unknown): string =>
     .trim()
     .toLowerCase();
 
-/** The hospital moment of an entry; one without a time zone could belong to either shift. */
+/**
+ * The hospital moment of an entry. Eloísa writes `regDatetime` without a zone, already on the Rapa
+ * Nui clock: entries saved within seconds carry a mainland server stamp exactly two hours ahead
+ * (checked 2027-01-01). A stamp with a zone is converted; one without an hour is not readable.
+ */
 const moment = (entry: Record<string, unknown>) => {
-  const stamp = typeof entry.regDatetime === 'string' ? entry.regDatetime : '';
-  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp)) return invalid();
-  const date = new Date(stamp);
-  if (!Number.isFinite(date.getTime())) return invalid();
-  return { stamp, ...calendarStampInClinicalTimeZone(date) };
+  const stamp = typeof entry.regDatetime === 'string' ? entry.regDatetime.trim() : '';
+  const wall = /[T\s]\d{1,2}:\d{2}/.test(stamp) ? encounterWallClockInRapaNui(stamp) : null;
+  return wall ? { stamp, iso: wall.slice(0, 10), hhmm: wall.slice(11, 16) } : invalid();
 };
 const volume = (entry: Record<string, unknown>, type: 'IN' | 'EG'): number => {
   const value = type === 'IN' ? quantity(entry.inputQuantity) : quantity(entry.outputQuantity);
@@ -71,8 +73,6 @@ export const parseFluidBalance = (entries: unknown[], censusDate: string): Patie
     const type = entry.hydBalType;
     if (type !== 'IN' && type !== 'EG') return invalid();
     if (type === 'EG' && normalizedName(entry.hydBalName) !== 'diuresis') continue;
-    // The empty inspected episode could not establish a timezone for naive regDatetime.
-    // Reject ambiguous timestamps instead of silently assigning volumes to the wrong shift.
     const { stamp, iso, hhmm } = moment(entry);
     const shift =
       iso === censusDate && hhmm >= FLUID_BALANCE_DAY_START
