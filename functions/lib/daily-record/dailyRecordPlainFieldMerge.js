@@ -1,6 +1,7 @@
 // Plain day-field concurrency helpers (SAVE-02): value comparison, 3-way movement list merge,
 // and active movement lineage conflict detection.
 const { clonePlainValue, isPlainObject, readValueAtPath } = require('../runtime/plainValue');
+const { toIsoTimestamp } = require('./dailyRecordWriteVersionGuards');
 
 const MOVEMENT_FIELDS = new Set(['discharges', 'transfers', 'cma']);
 const MOVEMENT_CLASSIFICATION_BY_KEY = {
@@ -194,6 +195,15 @@ const MOVEMENT_DEFAULT_EMPTY_STRING_FIELDS = {
 const stripNullObjectProperties = value => {
   if (Array.isArray(value)) {
     return value.map(item => (item === undefined ? null : stripNullObjectProperties(item)));
+  }
+  if (
+    value instanceof Date ||
+    (value !== null &&
+      typeof value === 'object' &&
+      (typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function' ||
+        typeof (/** @type {{ seconds?: unknown }} */ (value).seconds) === 'number'))
+  ) {
+    return toIsoTimestamp(value) ?? null;
   }
   if (isPlainObject(value)) {
     /** @type {JsonRecord} */
@@ -470,12 +480,15 @@ const reconcileMovementListThreeWay = (
     const baseItem = base.get(id);
     const storedItem = stored.get(id);
     const incomingItem = incoming.get(id);
+    const normalizedBase = normalizeMovementItemForComparison(baseItem, movementKey);
+    const normalizedStored = normalizeMovementItemForComparison(storedItem, movementKey);
+    const normalizedIncoming = normalizeMovementItemForComparison(incomingItem, movementKey);
     if (
-      hasSameMovementItem(incomingItem, baseItem, movementKey) ||
-      hasSameMovementItem(storedItem, incomingItem, movementKey)
+      hasSameComparableValue(normalizedIncoming, normalizedBase) ||
+      hasSameComparableValue(normalizedStored, normalizedIncoming)
     ) {
       if (storedItem !== undefined) merged.push(clonePlainValue(storedItem));
-    } else if (hasSameMovementItem(storedItem, baseItem, movementKey)) {
+    } else if (hasSameComparableValue(normalizedStored, normalizedBase)) {
       if (incomingItem !== undefined) merged.push(clonePlainValue(incomingItem));
     } else {
       return null;
