@@ -313,7 +313,7 @@ describe('fluid balance read from Eloísa', () => {
   const STAY = { encounterId: '142040', admissionDate: '2026-02-01' };
   const fluid = (id: number, at: string, name: string, ml: number) => ({
     id,
-    regDatetime: `${at}:00-05:00`,
+    regDatetime: `${at}:33`,
     hydBalName: name,
     hydBalType: ml < 0 ? 'EG' : 'IN',
     inputQuantity: ml < 0 ? null : ml,

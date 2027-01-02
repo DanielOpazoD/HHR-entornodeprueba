@@ -78,9 +78,7 @@ describe('clinicalFillRunner.domains', () => {
       { censusDate: '2026-11-03', entries: [] },
       {
         censusDate: DAY,
-        entries: [
-          { id: 1, hydBalType: 'IN', inputQuantity: 100, regDatetime: '2026-11-04T09:00:00' },
-        ],
+        entries: [{ id: 1, hydBalType: 'IN', inputQuantity: 100, regDatetime: '2026-11-04' }],
       },
     ])('preserves stored totals on unsupported, failed or unverifiable reads: %j', async value => {
       const d = deps(value);
