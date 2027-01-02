@@ -9,6 +9,7 @@ import {
   requestRayenSyncBundle,
   subscribeToRayenSnapshots,
 } from '@/features/rayen-import/bridge/rayenSnapshotBridge';
+import { readStayFluidBalance } from '@/features/rayen-import/stay-vitals';
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -446,6 +447,79 @@ describe('clinicalAuthorizationSnapshot', () => {
       expect(await pending).toBeNull();
       expect(vi.getTimerCount()).toBe(0);
     });
+
+    // The extension forgets the tab's patients five minutes after the last census read.
+    it.each([
+      { name: 'renewed by a whole census', census: {}, allowed: true, expected: 'ready' },
+      { name: 'renewed by a partial census', census: null, allowed: true, expected: 'ready' },
+      {
+        name: 'patient not in the census',
+        census: {},
+        allowed: false,
+        expected: /no muestra a este/,
+      },
+      {
+        name: 'census not read',
+        census: null,
+        allowed: false,
+        expected: /leer el censo de Eloísa/,
+      },
+    ])(
+      'reads the balance once more with the permit $name',
+      async ({ census, allowed, expected }) => {
+        let asked = 0;
+        let censusReads = 0;
+        vi.spyOn(window, 'postMessage').mockImplementation(((message: Record<string, string>) => {
+          const reply = (data: Record<string, unknown>) =>
+            window.dispatchEvent(
+              new MessageEvent('message', {
+                source: window,
+                origin: window.location.origin,
+                data: { reqId: message.reqId, ...data },
+              })
+            );
+          const ready = { status: 'ready', message: '' };
+          if (message.type === 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST')
+            reply({
+              type: 'HHR_RAYEN_EXTENSION_HEALTH_RESULT',
+              report: {
+                version: '1.0.0',
+                protocolVersion: 5,
+                capabilities: ['fluid-balance-entries'],
+                checkedAt: stamp,
+                fichaMedico: ready,
+                gestionCamas: ready,
+              },
+            });
+          if (message.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST') {
+            asked += 1;
+            reply({
+              type: 'HHR_RAYEN_FLUID_BALANCE_RESULT',
+              censusDate: message.fecha,
+              ...(allowed && censusReads > 0
+                ? { entries: [], windowStartIsoDay: '2026-10-07' }
+                : { error: 'No autorizado', errorCode: 'episode_not_authorized' }),
+            });
+          }
+          if (message.requestId?.startsWith('clinical-authorization-')) {
+            censusReads += 1;
+            deliver(message.requestId, census ?? { type: 'HHR_RAYEN_IMPORT_ERROR' });
+          }
+        }) as typeof window.postMessage);
+        const result = await readStayFluidBalance({
+          encounterId: '142040',
+          censusDate: '2026-10-15',
+          lookbackDays: 8,
+        });
+        if (expected === 'ready') expect(result).toMatchObject({ status: 'ready', records: [] });
+        else
+          expect(result).toMatchObject({
+            status: 'error',
+            message: expect.stringMatching(expected),
+          });
+        expect([asked, censusReads]).toEqual([2, 1]);
+      }
+    );
 
     it('does not start a cancelled capture and cleans up a broken message transport', async () => {
       const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {

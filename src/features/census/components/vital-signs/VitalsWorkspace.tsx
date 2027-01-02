@@ -93,7 +93,8 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
   };
 
   return (
-    <section>
+    // From tablet up the window does not scroll: the open view does, under its fixed controls.
+    <section className="sm:flex sm:min-h-44 sm:flex-col">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 pb-1.5">
         <div
           role="tablist"
@@ -164,7 +165,11 @@ export const VitalsWorkspace: React.FC<VitalsWorkspaceProps> = ({
         </div>
       )}
 
-      <div role="tabpanel" aria-label={VIEWS.find(item => item.key === view)?.label}>
+      <div
+        role="tabpanel"
+        aria-label={VIEWS.find(item => item.key === view)?.label}
+        className={`sm:min-h-0 sm:overflow-y-auto ${view === 'table' ? 'sm:flex sm:flex-col' : ''}`}
+      >
         {view === 'balance' ? (
           balance
         ) : inPeriod.length === 0 ? (

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildVitalsPrintHtml } from '@/features/census/components/vital-signs/vitalsPrint';
+import {
+  buildFluidBalancePrintHtml,
+  buildVitalsPrintHtml,
+} from '@/features/census/components/vital-signs/vitalsPrint';
 import { buildVitalsHistory } from '@/features/census/controllers/vitalSignsView';
 import { describeVitalsAge } from '@/features/census/controllers/vitalsHistoryPeriod';
 
@@ -39,8 +42,27 @@ describe('vital signs sheet', () => {
     expect(sheet).toContain('Las últimas 24 horas · 1 control<');
     expect(sheet).toContain('<b>▲190/100</b>');
     expect(sheet).toContain('36,5');
+    expect(sheet).toContain('<th class="hour">20:00</th>');
+    expect(sheet).toContain('.hour { font-weight: 400; }');
     expect(sheet).toContain('&lt;b&gt;Nota&lt;/b&gt; sintética');
     expect(sheet).not.toContain('<th>FC</th>');
+  });
+
+  it('leaves the orientation to the print window and carries no disclaimer', () => {
+    const balance = buildFluidBalancePrintHtml({
+      patientName: 'Paciente Sintético',
+      period: 'Últimos 7 días',
+      netLabel: 'Balance',
+      totals: [],
+      rows: [],
+      groups: [],
+      notes: [],
+    });
+    for (const sheet of [html(true), balance]) {
+      expect(sheet).toContain('@page { margin: 12mm; }');
+      expect(sheet).not.toMatch(/landscape;|portrait;|size:\s*letter|no reemplaza/);
+      expect(sheet).toContain('Hospital Hanga Roa · Impreso ');
+    }
   });
 
   it('prints without marks when the alert colours are off', () => {
