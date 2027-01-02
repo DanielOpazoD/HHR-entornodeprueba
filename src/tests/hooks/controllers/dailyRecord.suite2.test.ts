@@ -10,7 +10,7 @@ import {
   rebaseLocalProjectionOntoNewerRecord,
   shouldPublishAuthoritativeConflictRecord,
   shouldRollbackOptimisticDailyRecord,
-} from '@/hooks/controllers/dailyRecordLocalProjectionController';
+} from '@/hooks/usePatchDailyRecordMutation';
 import { persistDailyRecordSaveMutation } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import {
   applyPendingExplicitCensusPatch,

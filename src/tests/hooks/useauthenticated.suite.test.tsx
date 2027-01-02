@@ -16,7 +16,7 @@ import { ensureFreshDailyRecordQuery } from '@/hooks/controllers/dailyRecordMuta
 import { useInactivityLogout } from '@/hooks/useAuthStateSessionSupport';
 import { useAuthenticatedStorageUrl } from '@/features/wound-care/hooks/useAuthenticatedStorageUrl';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
-import { useDailyRecordFreshnessRecovery } from '@/hooks/useDailyRecordFreshnessRecovery';
+import { useDailyRecordFreshnessRecovery } from '@/hooks/useDailyRecordQuery';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 import { useCensusStartupReady, useIdleReady } from '@/hooks/useDeferredStartupReady';
 import {

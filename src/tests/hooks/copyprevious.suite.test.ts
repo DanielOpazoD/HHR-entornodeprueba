@@ -1,5 +1,7 @@
-import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
-import type { DailyRecordMutationFlags } from '@/hooks/controllers/dailyRecordSyncStatusController';
+import {
+  resolveDailyRecordSyncStatus,
+  type DailyRecordMutationFlags,
+} from '@/hooks/useDailyRecordSyncQuery';
 import { buildStabilityRules } from '@/hooks/stabilityRulesController';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { DataFactory } from '@/tests/factories/DataFactory';

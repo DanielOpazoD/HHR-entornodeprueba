@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { ClinicalDocumentIndicationsPanelHeader } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsPanelHeader';
+import { ClinicalDocumentIndicationsPanelHeader } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsPanel';
 import { ClinicalDocumentIndicationsTabSettings } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsTabSettings';
-import { ClinicalDocumentLockBanner } from '@/features/clinical-documents/components/ClinicalDocumentLockBanner';
+import { ClinicalDocumentLockBanner } from '@/features/clinical-documents/components/ClinicalDocumentSheet';
 import { ClinicalDocumentRichTextEditor } from '@/features/clinical-documents/components/ClinicalDocumentRichTextEditor';
 import { UIProvider } from '@/context/UIContext';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';

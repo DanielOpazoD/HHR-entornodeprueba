@@ -22,11 +22,33 @@ import {
 } from './previousDayCorrections';
 import { planRayenCensusImport } from '../importRayenCensusUseCase';
 import { previousCensusContinuityConflicts } from '../domain/previousCensusContinuity';
-import { collectEgresoLookupTargets } from './rayenSnapshotLookupTargets';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from '../domain/egresoLookupIdentity';
 import {
   scrubInvalidEpisodesFromDiff,
   type InvalidClinicalEpisodeIds,
 } from '../domain/invalidClinicalEpisodePolicy';
+
+export const collectEgresoLookupTargets = (
+  diff: CensusImportDiff,
+  existingResults: EgresoLookupResult[] = []
+) =>
+  diff.pendingAdministrativeDischarges
+    .filter(entry => entry.rut && entry.encounterId)
+    .filter(
+      entry =>
+        !existingResults.some(result =>
+          matchesEgresoLookup(
+            { run: entry.rut, encounterId: entry.encounterId, documentType: entry.documentType },
+            result,
+            EGRESO_LOOKUP_SITE_RULES.pendingCoverage
+          )
+        )
+    )
+    .map(entry => ({
+      run: entry.rut,
+      encounterId: entry.encounterId as string,
+      ...(entry.documentType === 'Pasaporte' ? { documentType: 'Pasaporte' as const } : {}),
+    }));
 
 export interface CapturedRayenStructuralEvidence {
   /** Immutable Ficha Medico capture used throughout this execution. */

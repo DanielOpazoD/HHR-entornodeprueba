@@ -6,7 +6,7 @@ import {
   groupLibraryEntriesByCategory,
   matchesLibraryQuery,
   normalizeSearchText,
-} from '@/features/clinical-library/domain/librarySearch';
+} from '@/features/clinical-library/domain/libraryGroups';
 import { parseLocalizedDecimal } from '@/features/clinical-library/domain/numberInput';
 
 const byId = (id: string) => {

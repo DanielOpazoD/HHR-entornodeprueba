@@ -1,3 +1,13 @@
+import {
+  deleteObject,
+  getBlob,
+  getDownloadURL,
+  listAll,
+  ref,
+  uploadBytes,
+  type FirebaseStorage,
+} from 'firebase/storage';
+
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import type {
   ClinicalAttachmentAuditActor as ClinicalDocumentAuditActor,
@@ -14,13 +24,37 @@ import { doesClinicalDocumentMatchPatientIdentity } from '@/domain/clinical-epis
 import { parseClinicalAttachmentRecord } from '@/features/clinical-documents/contracts/clinicalAttachmentRuntimeContracts';
 import { resolveClinicalAttachmentFilePolicy } from '@/features/clinical-documents/controllers/clinicalAttachmentFilePolicy';
 import {
+  defaultFirebaseConfigRuntimeAdapter,
+  type FirebaseConfigRuntimeAdapter,
+} from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
+import {
   firestoreDb,
   type IDatabaseProvider,
 } from '@/services/storage/firestore/firestoreDatabaseProvider';
-import {
-  defaultClinicalAttachmentStorageRuntime,
-  type ClinicalAttachmentStorageRuntime,
-} from '@/features/clinical-documents/services/clinicalAttachmentRuntime';
+
+export interface ClinicalAttachmentStorageRuntime {
+  getStorage: () => Promise<FirebaseStorage>;
+  ref: typeof ref;
+  uploadBytes: typeof uploadBytes;
+  getBlob: typeof getBlob;
+  getDownloadURL: typeof getDownloadURL;
+  deleteObject: typeof deleteObject;
+  listAll: typeof listAll;
+}
+
+export const createClinicalAttachmentStorageRuntime = (
+  adapter: FirebaseConfigRuntimeAdapter = defaultFirebaseConfigRuntimeAdapter
+): ClinicalAttachmentStorageRuntime => ({
+  getStorage: () => adapter.getStorage(),
+  ref,
+  uploadBytes,
+  getBlob,
+  getDownloadURL,
+  deleteObject,
+  listAll,
+});
+
+export const defaultClinicalAttachmentStorageRuntime = createClinicalAttachmentStorageRuntime();
 
 const getClinicalAttachmentsCollectionPath = (hospitalId: string = getActiveHospitalId()): string =>
   `hospitals/${hospitalId}/clinicalAttachments`;

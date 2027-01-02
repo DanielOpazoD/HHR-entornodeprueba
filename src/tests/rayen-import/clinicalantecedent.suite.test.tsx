@@ -6,7 +6,7 @@ import {
 } from './previousDayAdmissionCorrections.fixtures';
 import { ClinicalAntecedentDau } from '@/features/census/components/patient-row/ClinicalAntecedentDau';
 import { resolveIsNewAdmissionForRecord } from '@/features/census/controllers/patientRowIndicatorsController';
-import { decodeClinicalDauAuth } from '@/features/rayen-import/bridge/clinicalDauAuth';
+import { decodeClinicalDauAuth } from '@/features/rayen-import/bridge/clinicalActionsBridge';
 import { EloisaLinksButton } from '@/features/census/components/EloisaLinksButton';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';

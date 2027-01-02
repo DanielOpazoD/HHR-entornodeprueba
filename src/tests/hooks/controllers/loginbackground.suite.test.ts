@@ -6,7 +6,7 @@ import {
   resolveLoginBackgroundImage,
   resolveTimeBasedLoginBackgroundMode,
 } from '@/hooks/controllers/loginBackgroundModeController';
-import { usePatientLifecycleAuditLoggers } from '@/hooks/controllers/usePatientLifecycleAuditLoggers';
+import { usePatientLifecycleAuditLoggers } from '@/hooks/useAudit';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

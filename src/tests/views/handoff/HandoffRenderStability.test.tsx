@@ -5,7 +5,7 @@ import { MessageSquare } from 'lucide-react';
 import { BEDS } from '@/constants/beds';
 import * as clinicalDayUtils from '@/utils/clinicalDayUtils';
 import * as handoffViewController from '@/features/handoff/controllers/handoffViewController';
-import * as movementsSummaryController from '@/features/handoff/controllers/movementsSummaryController';
+import * as handoffReport from '@/domain/handoff/handoffReport';
 import { HandoffChecklistSection } from '@/features/handoff/components/HandoffChecklistSection';
 import { HandoffNursingContent } from '@/features/handoff/components/HandoffNursingContent';
 import { HandoffPrintHeader } from '@/features/handoff/components/HandoffPrintHeader';
@@ -39,7 +39,7 @@ describe('Handoff render stability across unrelated record updates', () => {
   it('skips re-rendering print header, checklist, movements, novedades bindings and untouched bed rows when only one bed note changes', () => {
     const checklistVmSpy = vi.spyOn(handoffViewController, 'buildHandoffChecklistSectionViewModel');
     const novedadesBindingsSpy = vi.spyOn(handoffViewController, 'buildHandoffNovedadesBindings');
-    const movementsVmSpy = vi.spyOn(movementsSummaryController, 'buildMovementsSummaryViewModel');
+    const movementsVmSpy = vi.spyOn(handoffReport, 'handoffMovements');
     const daysSpy = vi.spyOn(clinicalDayUtils, 'calculateOperationalHospitalizedDays');
     const scheduleReadSpy = vi.fn(() => '08:00');
     const schedule = {

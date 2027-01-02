@@ -38,7 +38,7 @@ import {
   parseMmradStamp,
   sortByMmradStampDesc,
 } from '@/features/radiology/services/mmradStamp';
-import { readDicomBytes } from '@/features/radiology/services/readDicomBytes';
+import { readDicomBytes } from '@/features/radiology/services/mmradDicomService';
 import type { Types as ToolTypes } from '@cornerstonejs/tools';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

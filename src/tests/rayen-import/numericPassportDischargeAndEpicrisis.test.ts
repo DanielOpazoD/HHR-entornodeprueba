@@ -8,7 +8,7 @@ import {
   resolveOccupiedBedTraceability,
 } from '@/features/rayen-import/bedTraceabilityResolver';
 import { createEmptyCensusImportDiff } from '@/features/rayen-import/domain/censusImportDiffFactory';
-import { collectEgresoLookupTargets } from '@/features/rayen-import/workflow/rayenSnapshotLookupTargets';
+import { collectEgresoLookupTargets } from '@/features/rayen-import/workflow/replanRayenStructure';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

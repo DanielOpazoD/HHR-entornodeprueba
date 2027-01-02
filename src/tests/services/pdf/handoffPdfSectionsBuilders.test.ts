@@ -8,7 +8,7 @@ import { buildMovementsSummaryTables } from '@/services/pdf/handoffPdfMovementsS
 import { resolveStatusTextStyles } from '@/services/pdf/handoffPdfTableFormattingController';
 import { HANDOFF_PDF_PAGE_LAYOUT } from '@/services/pdf/handoffPdfPageLayout';
 import { EXTRA_BEDS } from '@/constants/beds';
-import { buildMovementsSummaryViewModel } from '@/features/handoff/controllers/movementsSummaryController';
+import { buildMovementsSummaryViewModel } from '@/features/handoff/components/MovementsSummary';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const baseRecord: DailyRecord = {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RayenSyncSessionReportButton } from '@/features/rayen-import/components/RayenSyncSessionReportButton';
+import { RayenSyncSessionReportButton } from '@/features/rayen-import/components/RayenSyncHistoryModal';
 import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
 vi.mock('@/shared/runtime/browserClipboardRuntime', () => ({ writeClipboardText: vi.fn() }));
 

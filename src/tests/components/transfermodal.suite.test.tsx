@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { UserAvatarPanel } from '@/components/layout/UserAvatarPanel';
-import { useAppContentEventBridge } from '@/components/layout/app-content/useAppContentEventBridge';
+import { useAppContentEventBridge } from '@/components/layout/app-content/useAppContentShellEffects';
 import { useDateStripWheelNavigation } from '@/components/layout/date-strip/useDateStripWheelNavigation';
-import * as avatarImageController from '@/components/layout/userAvatarImageController';
 import {
   DEFAULT_RECEIVING_CENTER,
   EVACUATION_METHOD_AEROCARDAL,
@@ -501,7 +500,7 @@ describe('usePortalPopoverRuntime', () => {
 });
 
 describe('UserAvatarPanel', () => {
-  const renderModal = () => {
+  const renderModal = (prepareAvatarFile?: (file: File) => Promise<File>) => {
     const onSelectPreset = vi.fn(async () => undefined);
     const onClose = vi.fn();
     render(
@@ -511,6 +510,7 @@ describe('UserAvatarPanel', () => {
         onUpload={vi.fn()}
         onSelectPreset={onSelectPreset}
         onRemove={vi.fn()}
+        prepareAvatarFile={prepareAvatarFile}
       />
     );
     return { onSelectPreset, onClose };
@@ -556,10 +556,11 @@ describe('UserAvatarPanel', () => {
 
     it('ignores stale image preparation when the user switches to a preset before cropping finishes', async () => {
       let resolveCropped!: (file: File) => void;
-      vi.spyOn(avatarImageController, 'createCenteredAvatarFile').mockReturnValueOnce(
-        new Promise<File>(resolve => {
-          resolveCropped = resolve;
-        })
+      const prepareAvatarFile = vi.fn(
+        () =>
+          new Promise<File>(resolve => {
+            resolveCropped = resolve;
+          })
       );
       const createObjectUrlSpy = vi
         .spyOn(URL, 'createObjectURL')
@@ -568,7 +569,7 @@ describe('UserAvatarPanel', () => {
         .spyOn(URL, 'revokeObjectURL')
         .mockImplementation(() => undefined);
 
-      const { onSelectPreset } = renderModal();
+      const { onSelectPreset } = renderModal(prepareAvatarFile);
       const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
       const rawFile = new File(['raw'], 'avatar.png', { type: 'image/png' });
 

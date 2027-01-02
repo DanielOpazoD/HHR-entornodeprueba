@@ -11,8 +11,8 @@
  * ```
  */
 
-import { useEffect, useMemo, useState } from 'react';
-import { useModal, UseModalReturn } from './useModal';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useManagedTimeout } from '@/hooks/useManagedTimeout';
 import type { ModuleType } from '@/constants/navigationConfig';
 import {
   resolveInitialModuleFromLocation,
@@ -20,6 +20,61 @@ import {
   syncModuleToUrl,
 } from '@/hooks/controllers/appStateNavigationController';
 import { getCurrentShift } from '@/utils/clinicalDayAdmissionUtils';
+
+export interface UseModalReturn<T = void> {
+  /** Whether the modal is currently open */
+  isOpen: boolean;
+  /** Data passed when opening the modal (null when closed) */
+  data: T | null;
+  /** Open the modal, optionally with initial data */
+  open: (initialData?: T) => void;
+  /** Close the modal and clear data */
+  close: () => void;
+  /** Toggle modal state */
+  toggle: () => void;
+}
+
+/**
+ * Generic hook for modal state management
+ *
+ * @template T - Type of data to pass to the modal
+ * @returns Modal state and control functions
+ */
+export function useModal<T = void>(): UseModalReturn<T> {
+  const [isOpen, setIsOpen] = useState(false);
+  const [data, setData] = useState<T | null>(null);
+  const setManagedTimeout = useManagedTimeout();
+
+  const open = useCallback((initialData?: T) => {
+    setData(initialData ?? null);
+    setIsOpen(true);
+  }, []);
+
+  const close = useCallback(() => {
+    setIsOpen(false);
+    // Delay clearing data to allow exit animations (cleared on unmount).
+    setManagedTimeout(() => setData(null), 300);
+  }, [setManagedTimeout]);
+
+  const toggle = useCallback(() => {
+    if (isOpen) {
+      close();
+    } else {
+      open();
+    }
+  }, [isOpen, open, close]);
+
+  return useMemo(
+    () => ({
+      isOpen,
+      data,
+      open,
+      close,
+      toggle,
+    }),
+    [isOpen, data, open, close, toggle]
+  );
+}
 
 const resolveInitialModule = (): ModuleType => {
   if (typeof window === 'undefined') return 'CENSUS';

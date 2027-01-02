@@ -1,7 +1,9 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { ClinicalAttachmentRecord } from '@/features/clinical-documents/contracts/clinicalAttachmentContracts';
-import { createClinicalAttachmentRepository } from '@/features/clinical-documents/services/ClinicalAttachmentRepository';
-import type { ClinicalAttachmentStorageRuntime } from '@/features/clinical-documents/services/clinicalAttachmentRuntime';
+import {
+  createClinicalAttachmentRepository,
+  type ClinicalAttachmentStorageRuntime,
+} from '@/features/clinical-documents/services/ClinicalAttachmentRepository';
 import {
   executeListClinicalAttachmentsByEpisode,
   executeListClinicalAttachmentsByPatient,

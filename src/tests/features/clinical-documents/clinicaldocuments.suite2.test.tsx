@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { buildDocument } from './useClinicalDocumentWorkspaceBootstrap.fixtures';
 import { ClinicalDocumentsSidebar } from '@/features/clinical-documents/components/ClinicalDocumentsSidebar';
-import { ClinicalUpdateDateTimeHeader } from '@/features/clinical-documents/components/ClinicalUpdateDateTimeHeader';
+import { ClinicalUpdateDateTimeHeader } from '@/features/clinical-documents/components/ClinicalDocumentSectionList';
 import { InlineEditableTitle } from '@/features/clinical-documents/components/InlineEditableTitle';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

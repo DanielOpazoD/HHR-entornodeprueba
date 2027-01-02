@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileSpreadsheet, LoaderCircle } from 'lucide-react';
+import * as z from 'zod/mini';
 
 import { useNotification } from '@/context/UIContext';
 import {
@@ -9,15 +10,52 @@ import {
   type MedicalHandoffSpreadsheetRow,
 } from '@/features/handoff/controllers/medicalHandoffSpreadsheetController';
 import {
-  openOrCreateMedicalHandoffSpreadsheet,
-  type OpenMedicalHandoffSpreadsheetResult,
-} from '@/features/handoff/services/medicalHandoffSpreadsheetService';
+  defaultFunctionsRuntime,
+  type FunctionsRuntime,
+} from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { getErrorMessage } from '@/types/valueTypes';
 import type { BedDefinition } from '@/types/domain/beds';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
+
+interface OpenMedicalHandoffSpreadsheetRequest {
+  date: string;
+  rows: MedicalHandoffSpreadsheetRow[];
+}
+
+const responseSchema = z.object({
+  spreadsheetUrl: z.url(),
+  created: z.boolean(),
+  rowCount: z.int().check(z.nonnegative()),
+  date: z.string(),
+  storageStatus: z._default(z.enum(['configured', 'created', 'recovered', 'unknown']), 'unknown'),
+});
+
+export type OpenMedicalHandoffSpreadsheetResult = z.infer<typeof responseSchema>;
+
+export const createMedicalHandoffSpreadsheetService = (
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
+) => ({
+  openOrCreate: async (
+    payload: OpenMedicalHandoffSpreadsheetRequest
+  ): Promise<OpenMedicalHandoffSpreadsheetResult> => {
+    const rawData = await invokeSantiagoCallable<
+      OpenMedicalHandoffSpreadsheetRequest,
+      OpenMedicalHandoffSpreadsheetResult
+    >(payload, {
+      name: 'openMedicalHandoffSpreadsheetSantiago',
+      runtime: functionsRuntime,
+    });
+    return responseSchema.parse(rawData);
+  },
+});
+
+const spreadsheetService = createMedicalHandoffSpreadsheetService();
+export const openOrCreateMedicalHandoffSpreadsheet = spreadsheetService.openOrCreate;
 
 interface MedicalHandoffSpreadsheetActionProps {
   record: HandoffDailyRecordContract;

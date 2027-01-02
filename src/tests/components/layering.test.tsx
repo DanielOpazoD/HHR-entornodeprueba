@@ -384,7 +384,7 @@ describe('escala de capas', () => {
   });
 
   it('pega marcadores y cabecera del censo debajo del aviso de día antiguo, no en su sitio', () => {
-    const notice = readSource('src/components/layout/app-content/CensusStaleDayBanner.tsx');
+    const notice = readSource('src/components/layout/app-content/AppContentChrome.tsx');
     expect(notice).toContain('zIndex: LAYER_Z_INDEX.staleDayNotice');
     expect(notice).toMatch(/sticky top-\[var\(--hhr-chrome-height\)\] flex h-7 /);
 

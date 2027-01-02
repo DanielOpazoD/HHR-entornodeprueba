@@ -2,14 +2,16 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 const audit = vi.hoisted(() => ({ available: vi.fn(), mark: vi.fn(), flush: vi.fn() }));
-vi.mock('@/shared/runtime/censusStartupPerf', () => ({
+vi.mock('@/shared/runtime/censusStartupPerf', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/shared/runtime/censusStartupPerf')>()),
   recordCensusAvailability: audit.available,
 }));
-vi.mock('@/shared/runtime/perfAudit', () => ({
+vi.mock('@/shared/runtime/perfAudit', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/shared/runtime/perfAudit')>()),
   markPerf: audit.mark,
   flushPerfReport: audit.flush,
 }));
-import { useCensusBootstrapPerf, useCensusRecordPerf } from '@/hooks/useCensusRecordPerf';
+import { useCensusBootstrapPerf, useCensusRecordPerf } from '@/hooks/useDailyRecordSyncQuery';
 beforeEach(() => vi.clearAllMocks());
 it('does not attribute a previous day record to the newly selected day', () => {
   const { rerender } = renderHook(

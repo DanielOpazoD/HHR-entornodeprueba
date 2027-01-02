@@ -8,8 +8,10 @@ import { createClinicalFormsAuthorizationRecovery } from '@/features/rayen-impor
 import { mergeClinicalSourceCheckpoint } from '@/features/rayen-import/domain/clinicalIncrementalSync';
 import { compareStamps } from '@/features/rayen-import/mapping/clinicalPanelParsingUtils';
 import type { ClinicalPanelEntry } from '@/features/rayen-import/mapping/clinicalPanelTypes';
-import { parseClinicalPanel } from '@/features/rayen-import/mapping/parseClinicalPanel';
-import { projectValidatedMedicationDays } from '@/features/rayen-import/mapping/projectValidatedMedicationDays';
+import {
+  parseClinicalPanel,
+  projectValidatedMedicationDays,
+} from '@/features/rayen-import/mapping/parseClinicalPanel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 describe('clinicalIncrementalSync', () => {

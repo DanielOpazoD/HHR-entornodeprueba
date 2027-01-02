@@ -1,12 +1,160 @@
 import React from 'react';
 import clsx from 'clsx';
-import { Braces } from 'lucide-react';
-import type { AuditTrailEvent, AuditTrailLine } from '@/features/admin/types/auditTrailTypes';
+import { Braces, Copy } from 'lucide-react';
+import type {
+  AuditTrailChange,
+  AuditTrailEvent,
+  AuditTrailLine,
+} from '@/features/admin/types/auditTrailTypes';
 import type { AuditTrailViewPreferences } from '@/features/admin/services/auditTrail/auditTrailPreferences';
 import { AUDIT_TRAIL_STATUS_LABELS } from '@/features/admin/services/auditTrail/auditTrailCatalog';
-import { AuditTrailChanges } from './AuditTrailChanges';
-import { AuditTrailTechnicalDetails } from './AuditTrailTechnicalDetails';
+import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
+import { formatClinicalClock, formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 import { FOCUS_RING, formatAuditTrailMoment } from './auditTrailDisplay';
+
+const LONG_VALUE = 120;
+/** Longer lists show their first lines; the rest one click away (export always has all). */
+const COLLAPSE_AFTER = 8;
+const COLLAPSED_LINES = 6;
+
+const ChangeValue: React.FC<{ value?: string; tone: 'before' | 'after' }> = ({ value, tone }) => {
+  const [expanded, setExpanded] = React.useState(false);
+  if (!value) return <span className="text-slate-400">vacío</span>;
+  const isLong = value.length > LONG_VALUE;
+  const text = isLong && !expanded ? `${value.slice(0, LONG_VALUE - 1)}…` : value;
+  return (
+    <span
+      className={
+        tone === 'before' ? 'text-slate-400 line-through decoration-slate-300' : 'text-slate-800'
+      }
+    >
+      {text}
+      {isLong && (
+        <button
+          type="button"
+          onClick={() => setExpanded(current => !current)}
+          className="ml-1 text-[11px] font-medium text-sky-700 no-underline hover:underline"
+        >
+          {expanded ? 'menos' : 'más'}
+        </button>
+      )}
+    </span>
+  );
+};
+
+interface AuditTrailChangesProps {
+  changes: AuditTrailChange[];
+  /** Field already named by the statement ("Edad"): only the values are shown. */
+  hideField?: string;
+}
+
+/** "Campo: antes → después", one per line. */
+export const AuditTrailChanges: React.FC<AuditTrailChangesProps> = ({ changes, hideField }) => {
+  const [showAll, setShowAll] = React.useState(false);
+  if (changes.length === 0) return null;
+  const collapsible = changes.length > COLLAPSE_AFTER;
+  const visible = collapsible && !showAll ? changes.slice(0, COLLAPSED_LINES) : changes;
+  return (
+    <ul className="mt-0.5 space-y-0.5">
+      {visible.map((change, index) => (
+        <li key={`${change.field}-${index}`} className="break-words text-xs leading-5">
+          {change.field !== hideField && <span className="text-slate-500">{change.field}: </span>}
+          <ChangeValue value={change.before} tone="before" />
+          <span className="mx-1 text-slate-400" aria-hidden>
+            →
+          </span>
+          <span className="sr-only">cambió a</span>
+          <ChangeValue value={change.after} tone="after" />
+        </li>
+      ))}
+      {collapsible && (
+        <li>
+          <button
+            type="button"
+            onClick={() => setShowAll(current => !current)}
+            className="text-[11px] font-medium text-sky-700 hover:underline"
+          >
+            {showAll ? 'menos' : `${changes.length - COLLAPSED_LINES} más`}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+};
+
+/** Raw exception internals are never shown, even if an old record still carries them. */
+const HIDDEN_KEYS = new Set(['stack', 'componentStack']);
+
+const withoutHiddenKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(withoutHiddenKeys);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([key]) => !HIDDEN_KEYS.has(key))
+        .map(([key, item]) => [key, withoutHiddenKeys(item)])
+    );
+  }
+  return value;
+};
+
+const Fact: React.FC<{ label: string; value?: string }> = ({ label, value }) =>
+  value ? (
+    <>
+      <dt className="text-slate-400">{label}</dt>
+      <dd className="break-all font-mono text-slate-700">{value}</dd>
+    </>
+  ) : null;
+
+/** What is behind the statement: identifiers, origin and the stored document. */
+const AuditTrailTechnicalDetails: React.FC<{ events: AuditTrailEvent[] }> = ({ events }) => (
+  <div className="space-y-3">
+    {events.map(event => {
+      const { source } = event;
+      const json = JSON.stringify(withoutHiddenKeys(source.details ?? {}), null, 2);
+      return (
+        <div key={event.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+          <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-[11px]">
+            <Fact
+              label="Fecha y hora"
+              value={`${formatClinicalDayMonthYear(event.at)} ${formatClinicalClock(event.at, true)}`}
+            />
+            <Fact label="Acción" value={source.action} />
+            <Fact label="Entidad" value={`${source.entityType} · ${source.entityId}`} />
+            <Fact
+              label="Funcionario"
+              value={[event.actor.email, event.actor.uid].filter(Boolean).join(' · ')}
+            />
+            <Fact label="Responsables" value={event.authors} />
+            <Fact label="Conexión" value={event.sessionId} />
+            <Fact label="Dispositivo" value={event.device} />
+            <Fact label="IP" value={event.ipAddress} />
+            <Fact
+              label="Censo"
+              value={event.censusDate ? formatClinicalDayMonthYear(event.censusDate) : undefined}
+            />
+            <Fact label="ID" value={event.id} />
+          </dl>
+          <div className="mt-2 flex items-start gap-2">
+            <pre className="max-h-48 flex-1 overflow-auto rounded-md bg-white p-2 font-mono text-[11px] leading-4 text-slate-600 ring-1 ring-slate-200">
+              {json}
+            </pre>
+            <button
+              type="button"
+              aria-label="Copiar detalle técnico"
+              onClick={() => void writeClipboardText(json).catch(() => undefined)}
+              className={clsx(
+                'rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:text-slate-800',
+                FOCUS_RING
+              )}
+            >
+              <Copy size={13} />
+            </button>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+);
 
 interface AuditTrailLineRowProps {
   line: AuditTrailLine;

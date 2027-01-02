@@ -29,7 +29,7 @@ import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSy
 import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/workflow/confirmRayenImport';
-import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/workflow/rayenSnapshotPlanningDecision';
+import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/workflow/rayenSnapshotPreview';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
 import { DischargeDataSchema } from '@/schemas/zod/movements';
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';

@@ -6,7 +6,7 @@ import {
   isTransferCoverPrintable,
   normalizeCoverDateInput,
 } from '@/features/clinical-library/domain/transferCover';
-import { buildTransferCoverDocument } from '@/features/clinical-library/controllers/transferCoverPrint';
+import { buildTransferCoverDocument } from '@/features/clinical-library/components/tools/TransferCoverTool';
 
 describe('transfer cover', () => {
   it('needs a name and a RUT before printing', () => {

@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ClinicalDocumentPatientInfoSection } from '@/features/clinical-documents/components/ClinicalDocumentPatientInfoSection';
+import { ClinicalDocumentPatientInfoSection } from '@/features/clinical-documents/components/ClinicalDocumentSheet';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 
 vi.mock('@/features/clinical-documents/components/InlineEditableTitle', () => ({

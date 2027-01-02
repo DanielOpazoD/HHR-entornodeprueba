@@ -7,7 +7,7 @@ import {
   resolveSaveOutcomeFeedback,
 } from '@/hooks/controllers/dailyRecordSyncNotificationController';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
-import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
+import { resolveDailyRecordSyncStatus } from '@/hooks/useDailyRecordSyncQuery';
 
 describe('dailyRecordSyncNotificationController', () => {
   it('reports a server-confirmed save and patch as successful', () => {

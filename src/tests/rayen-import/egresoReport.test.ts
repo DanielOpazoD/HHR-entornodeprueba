@@ -1,7 +1,7 @@
 import { recordedOutcomes } from '@/features/rayen-import/domain/censusDischargeHistory';
 import { describe, expect, it } from 'vitest';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
-import { mapDestinoDeAlta } from '@/features/rayen-import/mapping/mapDestinoDeAlta';
+import { mapDestinoDeAlta } from '@/features/rayen-import/domain/egresoReportStamps';
 import { requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';

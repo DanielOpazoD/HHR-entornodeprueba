@@ -4,7 +4,7 @@ import type { StackViewport } from '@cornerstonejs/core';
 vi.mock('@/features/radiology/services/dicomRenderReady', () => ({
   waitForDicomRender: async (_: unknown, render: () => void) => render(),
 }));
-import { openDicomCineSession } from '@/features/radiology/services/dicomCineSession';
+import { openDicomCineSession } from '@/features/radiology/services/dicomRuntimeLifecycle';
 import type { createProgressiveStack } from '@/features/radiology/services/dicomProgressiveStack';
 
 const setup = () => {

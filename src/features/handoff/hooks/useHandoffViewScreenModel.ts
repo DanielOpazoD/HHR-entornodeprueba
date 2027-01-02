@@ -16,9 +16,16 @@ import {
   useDailyRecordBedActions,
   useDailyRecordPersistenceActions,
 } from '@/context/useDailyRecordScopedActions';
+import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCoreContracts';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { isValidSharedChecklistValue } from '@/domain/handoff/sharedChecklist';
+import {
+  buildChecklistPatch,
+  buildHandoffReceivesPatch,
+  buildNovedadesPatch,
+} from '@/features/handoff/domain/management';
 import { useStaffContext } from '@/context/StaffContext';
 import { useNotification } from '@/context/UIContext';
-import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffManagement';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { getAttributedAuthors } from '@/features/handoff/services/attributionService';
 import { resolveHandoffShiftStaff } from '@/services/staff/dailyRecordStaffing';
@@ -34,6 +41,74 @@ import {
 } from '@/features/handoff/controllers/handoffViewController';
 import { getVisibleHandoffBeds, shouldShowHandoffPatient } from '@/domain/handoff/handoffReport';
 import type { HandoffClinicalEventActions } from '../components/handoffRowContracts';
+
+/**
+ * A handoff field has nobody to answer to. patchRecord already told the user and kept the edit
+ * in its queue, so a refusal ends here, as it does for the shift staff selects.
+ */
+const settleHandoffWrite = (write: Promise<void>): Promise<boolean> =>
+  Promise.resolve(write).then(
+    () => true,
+    () => false
+  );
+
+export const useHandoffManagement = (
+  readHandoffDay: () => DailyRecord | null,
+  patchRecord: ApplyDailyRecordPatch
+) => {
+  const { error: notifyError } = useNotification();
+  const { logHandoffNovedadesModified, userId } = useAuditContext();
+
+  const updateHandoffChecklist = useCallback(
+    (shift: 'day' | 'night' | 'shared', field: string, value: boolean | string) => {
+      if (!readHandoffDay()) return;
+      if (shift === 'shared' && !isValidSharedChecklistValue(field, value)) {
+        notifyError(
+          'Error al guardar',
+          'Revise la fecha del carro de paro y use un código de 8 dígitos.'
+        );
+        return;
+      }
+      void settleHandoffWrite(patchRecord(buildChecklistPatch(shift, field, value)));
+    },
+    [notifyError, patchRecord, readHandoffDay]
+  );
+
+  const updateHandoffNovedades = useCallback(
+    (shift: 'day' | 'night', value: string) => {
+      const currentRecord = readHandoffDay();
+      if (!currentRecord) return;
+      void settleHandoffWrite(patchRecord(buildNovedadesPatch(shift, value))).then(saved => {
+        if (!saved) return;
+        const previous =
+          shift === 'day'
+            ? currentRecord.handoffNovedadesDayShift
+            : currentRecord.handoffNovedadesNightShift;
+        logHandoffNovedadesModified(
+          shift,
+          value,
+          previous || '',
+          currentRecord.date,
+          getAttributedAuthors(userId, currentRecord, shift) ?? ''
+        );
+      });
+    },
+    [logHandoffNovedadesModified, patchRecord, readHandoffDay, userId]
+  );
+
+  const updateHandoffReceives = useCallback(
+    (shift: 'day' | 'night', staffList: string[]) => {
+      if (!readHandoffDay()) return;
+      void settleHandoffWrite(patchRecord(buildHandoffReceivesPatch(shift, staffList)));
+    },
+    [patchRecord, readHandoffDay]
+  );
+
+  return useMemo(
+    () => ({ updateHandoffChecklist, updateHandoffNovedades, updateHandoffReceives }),
+    [updateHandoffChecklist, updateHandoffNovedades, updateHandoffReceives]
+  );
+};
 
 const EMPTY_BEDS: BedDefinition[] = [];
 const EMPTY_STRING_ARRAY: string[] = [];

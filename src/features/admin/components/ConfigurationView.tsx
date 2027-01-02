@@ -1,5 +1,6 @@
 import React, { Suspense, useRef } from 'react';
 import {
+  Bandage,
   Bot,
   Files,
   Puzzle,
@@ -14,6 +15,7 @@ import { useTableConfig } from '@/context/TableConfigContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { AccessRestricted } from './internal/AccessRestricted';
 import { AdminTabsShell } from './internal/AdminTabsShell';
+import { CensusSwitchSetting } from './CensusSwitchSetting';
 import { ClinicalAIProviderRoutingPanel } from './ClinicalAIProviderRoutingPanel';
 import { SettingsTableTab } from '@/features/admin/components/SettingsModalTabs';
 import { TreatingPhysiciansSettings } from './TreatingPhysiciansSettings';
@@ -21,9 +23,18 @@ import {
   VitalSignsColorsSetting,
   VitalSignsVisualRangesSettings,
 } from './VitalSignsVisualRangesSettings';
-import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
 import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
+
+export const CensusNursingScalesSetting: React.FC = () => (
+  <CensusSwitchSetting
+    switchKey="nursingScalesVisible"
+    icon={<Bandage size={16} aria-hidden="true" />}
+    title="Braden y Downton en el censo diario"
+    description="Para todos los usuarios. Apagado oculta ambas escalas y el botón de escalas por reaplicar; CUDYR sigue visible."
+    label="Mostrar Braden y Downton en el censo diario"
+  />
+);
 
 const EloisaExtensionPolicyPanel = React.lazy(() =>
   import('./EloisaExtensionPolicyPanel').then(mod => ({

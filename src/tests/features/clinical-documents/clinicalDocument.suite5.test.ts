@@ -27,7 +27,7 @@ import {
   TABLE_MIN_COLS,
   TABLE_MIN_ROWS,
   validateTableConfig,
-} from '@/features/clinical-documents/controllers/clinicalDocumentTableController';
+} from '@/features/clinical-documents/components/ClinicalDocumentTableDialog';
 import {
   getClinicalDocumentTypeLabel,
   listActiveClinicalDocumentTemplates,

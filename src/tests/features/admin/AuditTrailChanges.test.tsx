@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { AuditTrailChanges } from '@/features/admin/components/internal/audit/AuditTrailChanges';
+import { AuditTrailChanges } from '@/features/admin/components/internal/audit/AuditTrailLineRow';
 
 const changes = (count: number) =>
   Array.from({ length: count }, (_, index) => ({

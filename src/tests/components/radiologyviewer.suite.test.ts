@@ -1,4 +1,4 @@
-import { calculateCenteredAvatarCrop } from '@/components/layout/userAvatarImageController';
+import { calculateCenteredAvatarCrop } from '@/components/layout/UserAvatarPanel';
 import {
   buildRadiologyResultsEmptyMessage,
   countMMRADExamsForModality,

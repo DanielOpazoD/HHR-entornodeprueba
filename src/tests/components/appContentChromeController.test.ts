@@ -12,8 +12,7 @@ import type { AppContentRuntime } from '@/components/layout/app-content/useAppCo
 import { buildAuthContextValue, type AuthContextType } from '@/context/authContextController';
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { UseExportManagerReturn } from '@/hooks/useExportManager';
-import type { UseModalReturn } from '@/hooks/useModal';
-import type { UseUIStateReturn } from '@/hooks/useAppState';
+import type { UseModalReturn, UseUIStateReturn } from '@/hooks/useAppState';
 import { resolveNormalizedAuthOperationalState } from '@/services/auth/authOperationalState';
 import type { UserRole } from '@/types/authRoleTypes';
 import { DataFactory } from '@/tests/factories/DataFactory';

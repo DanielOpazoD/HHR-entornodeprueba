@@ -5,7 +5,10 @@ import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react
 import type { ReactNode } from 'react';
 import { UIContext } from '@/context/UIContext';
 import { createTestUIValue } from '@/tests/support/uiTestContext';
-import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
+import {
+  resolveDailyRecordSyncStatus,
+  useDailyRecordSyncQuery,
+} from '@/hooks/useDailyRecordSyncQuery';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { DailyRecordWriteBlockedOutcomeError } from '@/hooks/controllers/dailyRecordWriteOutcomeGuard';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
@@ -29,7 +32,6 @@ import {
   isDailyRecordWriteRejectedResult,
   type DailyRecordWriteResult,
 } from '@/services/repositories/contracts/dailyRecordResults';
-import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   BEFORE,

@@ -8,7 +8,7 @@ const read = (file: string) => fs.readFileSync(file, 'utf8');
 const SELECTED_STATE_FILES = [
   'src/components/layout/MyAccountModal.tsx',
   'src/features/laboratory/components/LabTrendToolbar.tsx',
-  'src/features/laboratory/components/LabViewerComparisonToolbar.tsx',
+  'src/features/laboratory/components/LabViewerComparisonTable.tsx',
   'src/features/reminders/components/admin/ReminderFormModal.tsx',
 ];
 

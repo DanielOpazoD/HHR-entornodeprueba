@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMovementsSummaryViewModel,
   resolveTransferEscortLabel,
-} from '@/features/handoff/controllers/movementsSummaryController';
+} from '@/features/handoff/components/MovementsSummary';
 import { resolveTransferDestinationLabel } from '@/domain/handoff/handoffReport';
 import { DataFactory } from '@/tests/factories/DataFactory';
 

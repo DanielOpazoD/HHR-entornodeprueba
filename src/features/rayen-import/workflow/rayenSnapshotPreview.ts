@@ -1,6 +1,8 @@
 import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import type { Dispatch } from 'react';
+import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
+import { cribMovement } from '../domain/rayenPreviewClosePolicy';
 import { describeRayenPlanningFailure, type RayenImportState } from './rayenImportState';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { logError } from '@/services/utils/errorService';
@@ -12,10 +14,6 @@ import {
   type RayenSyncExecutionOutcome,
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
-import {
-  canSyncWithoutMovementConfirmation,
-  resolveRayenSnapshotPlanningStage,
-} from './rayenSnapshotPlanningDecision';
 import type { RayenSnapshotPreviewInput } from './rayenSnapshotPreviewContracts';
 import type { prepareRayenStructuralPlan } from './prepareRayenStructuralPlan';
 import { persistRayenStructureThenClinical } from './rayenSnapshotPersistenceExecution';
@@ -33,6 +31,29 @@ import { raceWithTimeout } from './raceWithTimeout';
 import { buildSyncIncidentsFromDiff } from '../domain/syncIncident';
 import { rememberPreviewSyncIncidents } from './syncIncidentMemoryStore';
 import { recordSyncIncidents } from '@/services/admin/syncIncidentService';
+
+/** Clinical and demographic updates follow the same verified write path without a modal. */
+export const canSyncWithoutMovementConfirmation = (diff: CensusImportDiff): boolean =>
+  !diff.admissions.length &&
+  !diff.moves.length &&
+  !diff.discharges.length &&
+  !diff.reportEgresos?.length &&
+  !diff.neonatalSourceChanges?.length &&
+  !diff.neonatalPlacementReviews?.length &&
+  !diff.maternalDischargeReviews?.length &&
+  !diff.clinicalCribDischargeRepairs?.length &&
+  !diff.previousDayEdits?.length &&
+  !diff.updates.some(cribMovement);
+
+/** A conflict-only plan is already checkpointed, so closing its review must not cancel clinical work. */
+export const resolveRayenSnapshotPlanningStage = (
+  canSyncAutomatically: boolean,
+  hasUnresolvedConflicts: boolean
+): RayenSyncStage => {
+  if (canSyncAutomatically) return { type: 'syncing_clinical' };
+  if (hasUnresolvedConflicts) return { type: 'needs_review', scope: 'structure' };
+  return { type: 'awaiting_review' };
+};
 
 interface RayenSnapshotExecutionIdentity {
   runId: string;
