@@ -72,7 +72,7 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
       patch: {
         handoffNovedadesDayShift: 'Turno sin incidentes.',
         'handoffDayChecklist.escalaBraden': true,
-        'handoffSharedChecklist.crashCartCode': 'CC-12',
+        'handoffSharedChecklist.crashCartCode': '00123456',
         handoffNightReceives: ['Enf. Noche 1'],
       },
     });
@@ -86,7 +86,7 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
           values: {
             handoffNovedadesDayShift: 'Turno sin incidentes.',
             'handoffDayChecklist.escalaBraden': true,
-            'handoffSharedChecklist.crashCartCode': 'CC-12',
+            'handoffSharedChecklist.crashCartCode': '00123456',
             handoffNightReceives: ['Enf. Noche 1'],
           },
         },
@@ -184,7 +184,153 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
     await expect(patch({ patch: { unknownRootField: 'rejected' } })).rejects.toMatchObject({
       code: 'invalid-argument',
     });
+    // Strict checklist validation for both dot-paths and whole-object patches.
+    await expect(
+      patch({ patch: { 'handoffDayChecklist.escalaBraden': 'false' } })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      patch({ patch: { handoffDayChecklist: { escalaBraden: 'false' } } })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      patch({ patch: { 'handoffNightChecklist.estadistica': 'true' } })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      patch({ patch: { 'handoffNightChecklist.conteoNoControladosProximaFecha': true } })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      patch({ patch: { handoffNightChecklist: { unknownCheck: true } } })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(update).not.toHaveBeenCalled();
+
+    // Valid night date string and boolean fields still pass.
+    await expect(
+      patch({
+        historyPolicy: 'skip',
+        patch: {
+          'handoffNightChecklist.estadistica': true,
+          'handoffNightChecklist.conteoNoControladosProximaFecha': '2026-05-20',
+        },
+      })
+    ).resolves.toMatchObject({ success: true, revision: 4 });
+  });
+
+  it('preserves promoted newborn inline moved fields during mother-only discharge on a clinicalDerived split day', async () => {
+    const newbornHistory = [{ recordedAt: BASE_TIME, systolic: 72 }];
+    const newbornCheckpoint = { lastRunId: 'run-rn-1', completedAt: BASE_TIME };
+    const motherDischarge = {
+      id: 'dis-mother-1',
+      bedId: 'R1',
+      bedName: 'R1',
+      bedType: 'UCI',
+      patientName: 'Paciente Uno',
+      rut: '11.111.111-1',
+      clinicalEpisodeId: 'ep-1',
+      diagnosis: 'Puerperio',
+      time: '11:45',
+      status: 'Vivo',
+      isNested: false,
+    };
+    const splitDay = setup({
+      remoteOverrides: {
+        clinicalDerivedLayout: { schemaVersion: 1, layoutId: 'layout-split-1' },
+        beds: {
+          R1: {
+            ...makeRecord().beds.R1,
+            clinicalEpisodeId: 'ep_mother_1',
+            clinicalCrib: {
+              bedId: 'R1',
+              bedMode: 'Cuna',
+              patientName: 'RN de Paciente Uno',
+              rut: '11.111.111-1',
+              admissionDate: DATE,
+              admissionTime: '08:00',
+              clinicalEpisodeId: 'ep_newborn_1',
+              isBlocked: false,
+              vitalSignsHistory: newbornHistory,
+              clinicalSyncCheckpoint: newbornCheckpoint,
+            },
+          },
+        },
+      },
+    });
+    const promotedNewbornBed = {
+      bedId: 'R1',
+      bedMode: 'Cama',
+      patientName: 'RN de Paciente Uno',
+      rut: '11.111.111-1',
+      admissionDate: DATE,
+      admissionTime: '08:00',
+      clinicalEpisodeId: 'ep_newborn_1',
+      isBlocked: false,
+      clinicalCrib: null,
+    };
+    const res = await splitDay.patch({
+      patch: {
+        discharges: [{ ...motherDischarge, clinicalEpisodeId: 'ep_mother_1' }],
+        'beds.R1': promotedNewbornBed,
+      },
+    });
+    expect(res).toMatchObject({ success: true, revision: 4 });
+    expect(splitDay.update).toHaveBeenCalledWith(
+      splitDay.docRef,
+      expect.objectContaining({
+        'beds.R1': expect.objectContaining({
+          clinicalEpisodeId: 'ep_newborn_1',
+          vitalSignsHistory: newbornHistory,
+          clinicalSyncCheckpoint: newbornCheckpoint,
+        }),
+      })
+    );
+  });
+
+  it('normalizes stored null fields and schema defaults when reconciling movement edits over newer revisions', async () => {
+    const storedDischarge = {
+      id: 'dis-null-1',
+      patientName: 'Paciente A',
+      rut: '11.111.111-1',
+      diagnosis: 'Dx A',
+      time: '10:00',
+      age: null,
+      insurance: null,
+      bedName: null,
+    };
+    const hydratedBaseDischarge = {
+      id: 'dis-null-1',
+      patientName: 'Paciente A',
+      rut: '11.111.111-1',
+      diagnosis: 'Dx A',
+      time: '10:00',
+      bedName: '',
+      bedId: '',
+      bedType: '',
+      status: 'Vivo',
+    };
+    const editedDischarge = {
+      ...hydratedBaseDischarge,
+      time: '10:30',
+    };
+
+    const mock = setup({
+      remoteOverrides: {
+        lastUpdated: NEWER_TIME,
+        meta: { revision: 5, lastMutationId: 'unrelated-writer' },
+        handoffNovedadesNightShift: 'Cambio no relacionado',
+        discharges: [storedDischarge],
+      },
+    });
+    const res = await mock.patch({
+      expectedLastUpdated: BASE_TIME,
+      syncContract: { baseRevision: 3, expectedVersion: BASE_TIME, mutationId: 'mut-dis-time' },
+      baseValues: { discharges: [hydratedBaseDischarge] },
+      patch: { discharges: [editedDischarge] },
+    });
+    expect(res).toMatchObject({ success: true, revision: 6 });
+    expect(mock.update).toHaveBeenCalledWith(
+      mock.docRef,
+      expect.objectContaining({
+        discharges: [editedDischarge],
+      })
+    );
   });
 
   it('commits atomic discharge + 2-segment bed clear in one transaction and still enforces erasure guard', async () => {

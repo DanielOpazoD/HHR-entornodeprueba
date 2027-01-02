@@ -11,7 +11,11 @@ const {
   assertExactExpectedVersion,
 } = require('./dailyRecordWriteVersionGuards');
 const { getHospitalRef } = require('../runtime/runtimeConfig');
-const { createClinicalDerivedStore, isClinicalDerivedSplitDay } = require('./clinicalDerivedStore');
+const {
+  createClinicalDerivedStore,
+  isClinicalDerivedSplitDay,
+  remoteHoldersByEpisode,
+} = require('./clinicalDerivedStore');
 const { withMovedFieldsOf } = require('./clinicalDerivedHolders');
 const {
   collectClinicalEpisodeCoverage,
@@ -33,6 +37,7 @@ const {
   RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
   isRayenClinicalWriteFenceActive,
   preserveRayenClinicalFields,
+  verifiedAdoptedManualEpisodeId,
 } = require('./dailyRecordClinicalFieldPreservation');
 const {
   isPlainObject,
@@ -54,6 +59,7 @@ const {
 const {
   findActiveMovementLineageConflicts,
   hasSameValuesAtPaths,
+  isBedTreePath,
   isMovementReclassificationPatch,
   isMovementRootPath,
   isPlainDayFieldPatch,
@@ -271,8 +277,11 @@ const isPatchBaseCurrent = ({ remoteData, syncContract, expectedLastUpdated }) =
 };
 
 /**
- * On a clinicalDerived split day, a whole-bed replacement (e.g. atomic discharge/undo) must not
- * re-embed moved fields (`vitalSigns`, `clinicalHistory`) for splittable episodes.
+ * On a clinicalDerived split day, a whole-bed replacement (e.g. atomic discharge, mother-only
+ * discharge promoting a newborn from `clinicalCrib`, or movement undo) preserves trusted moved
+ * fields (`vitalSignsHistory`, `clinicalSyncCheckpoint`) by episode across beds, cribs, and
+ * movement restores (matching `settleClinicalDerivedFullSave`), while stripping untrusted inline
+ * client values.
  *
  * @param {DailyRecordDoc} remoteData
  * @param {DailyRecordDoc} patchedRecord
@@ -289,31 +298,24 @@ const stripReembeddedSplitFieldsOnReplacedBeds = (remoteData, patchedRecord, aut
   if (replacedBedIds.length === 0) return patchedRecord;
   /** @type {Record<string, DailyRecordPatientDoc | undefined>} */
   const nextBeds = { ...patchedRecord.beds };
-  const remoteBeds = isPlainObject(remoteData.beds) ? remoteData.beds : {};
+  const remoteHolders = remoteHoldersByEpisode(remoteData, patchedRecord);
+  /** @param {JsonRecord} holder @returns {JsonRecord} */
+  const settleHolder = holder => {
+    const id = String(holder.clinicalEpisodeId ?? '').trim();
+    if (!isClinicalDerivedDocId(id)) return holder;
+    const adoptedId = verifiedAdoptedManualEpisodeId(holder);
+    const adoptedRemote = adoptedId ? remoteHolders.get(adoptedId) : undefined;
+    const remoteMatch =
+      remoteHolders.get(id) ??
+      (adoptedRemote && !String(adoptedRemote.rut ?? '').trim() ? adoptedRemote : undefined);
+    return withMovedFieldsOf(holder, remoteMatch);
+  };
   for (const bedId of replacedBedIds) {
     const incomingBed = nextBeds[bedId];
     if (!isPlainObject(incomingBed)) continue;
-    const remoteBed = isPlainObject(remoteBeds[bedId]) ? remoteBeds[bedId] : null;
-    const bedIdStr = String(incomingBed.clinicalEpisodeId ?? '').trim();
-    const settledBed = isClinicalDerivedDocId(bedIdStr)
-      ? withMovedFieldsOf(
-          incomingBed,
-          remoteBed && String(remoteBed.clinicalEpisodeId ?? '').trim() === bedIdStr
-            ? remoteBed
-            : null
-        )
-      : incomingBed;
+    const settledBed = settleHolder(incomingBed);
     if (isPlainObject(settledBed.clinicalCrib)) {
-      const cribId = String(settledBed.clinicalCrib.clinicalEpisodeId ?? '').trim();
-      const remoteCrib = isPlainObject(remoteBed?.clinicalCrib) ? remoteBed.clinicalCrib : null;
-      if (isClinicalDerivedDocId(cribId)) {
-        settledBed.clinicalCrib = withMovedFieldsOf(
-          settledBed.clinicalCrib,
-          remoteCrib && String(remoteCrib.clinicalEpisodeId ?? '').trim() === cribId
-            ? remoteCrib
-            : null
-        );
-      }
+      settledBed.clinicalCrib = settleHolder(settledBed.clinicalCrib);
     }
     nextBeds[bedId] = /** @type {DailyRecordPatientDoc} */ (settledBed);
   }
@@ -472,14 +474,13 @@ const createPatchHandler =
 
         if (allowPlainFieldMerge) {
           // Validate role, field shapes, and nurse editing window before inspecting/merging values.
-          const inspection = inspectAuthorizedPatch({
+          inspectAuthorizedPatch({
             remoteData,
             patch,
             role,
             intentionalBedClear,
             date,
           });
-          hasBedOrOverridePath = inspection.hasBedOrOverridePath;
           assertNursePatchWindow({ date, role });
 
           if (!dryRun) {
@@ -637,10 +638,10 @@ const createPatchHandler =
               intentionalBedClear,
               date,
             });
-            hasBedOrOverridePath = inspection.hasBedOrOverridePath;
             if (inspection.requiresStructuralAuthority)
               assertStructuralPatchPolicy({ policySnapshot });
           }
+          hasBedOrOverridePath = Object.keys(authorizedPatch).some(isBedTreePath);
           if (
             hasBedOrOverridePath &&
             isRayenClinicalWriteFenceActive(policySnapshot) &&

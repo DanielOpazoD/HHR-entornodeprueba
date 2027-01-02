@@ -572,5 +572,6 @@ module.exports = {
   isClinicalDerivedSplitDay,
   readClinicalDerivedSplitFrom,
   readPriorDayForCarryover,
+  remoteHoldersByEpisode,
   settleClinicalDerivedFullSave,
 };

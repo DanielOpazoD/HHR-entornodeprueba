@@ -168,8 +168,108 @@ const hasSameValuesAtPaths = (source, patch) => {
   );
 };
 
+const MOVEMENT_DEFAULT_EMPTY_STRING_FIELDS = {
+  discharges: ['bedName', 'bedId', 'bedType', 'patientName', 'rut', 'diagnosis', 'time'],
+  transfers: [
+    'bedName',
+    'bedId',
+    'bedType',
+    'patientName',
+    'rut',
+    'diagnosis',
+    'time',
+    'evacuationMethod',
+    'receivingCenter',
+  ],
+  cma: ['bedName', 'patientName', 'rut', 'age', 'diagnosis', 'specialty'],
+};
+
 /**
- * Whether `baseValue` matches an unset Firestore field via its hydrated empty default.
+ * Strips explicit null/undefined properties recursively inside plain objects (matching client
+ * read normalization where Firestore nulls hydrate to undefined), while preserving array slots.
+ *
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+const stripNullObjectProperties = value => {
+  if (Array.isArray(value)) {
+    return value.map(item => (item === undefined ? null : stripNullObjectProperties(item)));
+  }
+  if (isPlainObject(value)) {
+    /** @type {JsonRecord} */
+    const normalized = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (entry === null || entry === undefined) continue;
+      normalized[key] = stripNullObjectProperties(entry);
+    }
+    return normalized;
+  }
+  return value;
+};
+
+/**
+ * Normalizes a movement row for equality comparison only (never mutates stored/incoming values),
+ * aligning raw Firestore documents (which may store optional `null` fields or omit schema defaults)
+ * with client-hydrated `DailyRecordSchema` movement rows.
+ *
+ * @param {unknown} item
+ * @param {string | undefined} movementKey
+ * @returns {unknown}
+ */
+const normalizeMovementItemForComparison = (item, movementKey) => {
+  if (item === undefined || item === null) return undefined;
+  const cleaned = stripNullObjectProperties(item);
+  if (!isPlainObject(cleaned)) return cleaned;
+  const copy = /** @type {JsonRecord} */ ({ ...cleaned });
+  if (movementKey === 'discharges' || movementKey === 'transfers' || movementKey === 'cma') {
+    for (const field of MOVEMENT_DEFAULT_EMPTY_STRING_FIELDS[movementKey]) {
+      if (copy[field] === undefined) copy[field] = '';
+    }
+    if (movementKey === 'discharges' && copy.status === undefined) {
+      copy.status = 'Vivo';
+    }
+    if (movementKey === 'cma' && copy.interventionType === undefined) {
+      copy.interventionType = 'Cirugía Mayor Ambulatoria';
+    }
+    if (
+      movementKey === 'transfers' &&
+      isPlainObject(copy.paperwork) &&
+      Object.keys(copy.paperwork).length === 0
+    ) {
+      delete copy.paperwork;
+    }
+  }
+  return copy;
+};
+
+/**
+ * @param {unknown} left
+ * @param {unknown} right
+ * @param {string | undefined} movementKey
+ * @returns {boolean}
+ */
+const hasSameMovementItem = (left, right, movementKey) =>
+  hasSameComparableValue(
+    normalizeMovementItemForComparison(left, movementKey),
+    normalizeMovementItemForComparison(right, movementKey)
+  );
+
+/**
+ * @param {unknown} leftRaw
+ * @param {unknown} rightRaw
+ * @param {string} movementKey
+ * @returns {boolean}
+ */
+const hasSameMovementList = (leftRaw, rightRaw, movementKey) => {
+  const left = leftRaw == null ? [] : Array.isArray(leftRaw) ? leftRaw : null;
+  const right = rightRaw == null ? [] : Array.isArray(rightRaw) ? rightRaw : null;
+  if (!left || !right || left.length !== right.length) return false;
+  return left.every((item, index) => hasSameMovementItem(item, right[index], movementKey));
+};
+
+/**
+ * Whether `baseValue` matches an unset Firestore field via its hydrated empty default, or
+ * matches a stored movement list after aligning read-side null/default normalization.
  *
  * @param {unknown} storedValue
  * @param {unknown} baseValue
@@ -178,6 +278,7 @@ const hasSameValuesAtPaths = (source, patch) => {
  */
 const matchesBaseValue = (storedValue, baseValue, path) => {
   if (hasSameComparableValue(storedValue, baseValue)) return true;
+  if (MOVEMENT_FIELDS.has(path) && hasSameMovementList(storedValue, baseValue, path)) return true;
   if (storedValue !== undefined && storedValue !== null) return false;
   if (EMPTY_STRING_DEFAULT_PATHS.has(path) || path.startsWith('handoffSharedChecklist.')) {
     return baseValue === '' || baseValue === undefined || baseValue === null;
@@ -235,9 +336,15 @@ const indexMovementsByExplicitId = raw => {
  * @param {unknown} baseRaw
  * @param {unknown} storedRaw
  * @param {unknown} incomingRaw
+ * @param {string} [movementKey]
  * @returns {JsonRecord[] | null}
  */
-const reconcileMovementListThreeWay = (baseRaw, storedRaw, incomingRaw) => {
+const reconcileMovementListThreeWay = (
+  baseRaw,
+  storedRaw,
+  incomingRaw,
+  movementKey = undefined
+) => {
   const base = indexMovementsByExplicitId(baseRaw);
   const stored = indexMovementsByExplicitId(storedRaw);
   const incoming = indexMovementsByExplicitId(incomingRaw);
@@ -251,11 +358,11 @@ const reconcileMovementListThreeWay = (baseRaw, storedRaw, incomingRaw) => {
     const storedItem = stored.get(id);
     const incomingItem = incoming.get(id);
     if (
-      hasSameComparableValue(incomingItem, baseItem) ||
-      hasSameComparableValue(storedItem, incomingItem)
+      hasSameMovementItem(incomingItem, baseItem, movementKey) ||
+      hasSameMovementItem(storedItem, incomingItem, movementKey)
     ) {
       if (storedItem !== undefined) merged.push(clonePlainValue(storedItem));
-    } else if (hasSameComparableValue(storedItem, baseItem)) {
+    } else if (hasSameMovementItem(storedItem, baseItem, movementKey)) {
       if (incomingItem !== undefined) merged.push(clonePlainValue(incomingItem));
     } else {
       return null;
@@ -340,7 +447,7 @@ const resolvePlainDayFieldPatch = ({ remoteData, patch, baseValues }) => {
     }
 
     if (MOVEMENT_FIELDS.has(path) && hasBaseEntry) {
-      const mergedList = reconcileMovementListThreeWay(baseValue, storedValue, incomingValue);
+      const mergedList = reconcileMovementListThreeWay(baseValue, storedValue, incomingValue, path);
       if (!mergedList) {
         return { kind: 'conflict', path, reason: 'field_changed_elsewhere' };
       }

@@ -72,6 +72,21 @@ const DAY_FIELD_CHECKLIST_ROOTS = new Set([
   'handoffDayChecklist',
   'handoffNightChecklist',
 ]);
+const HANDOFF_SHARED_CHECKLIST_STRING_FIELDS = new Set(['crashCartReviewDate', 'crashCartCode']);
+const HANDOFF_DAY_CHECKLIST_BOOLEAN_FIELDS = new Set([
+  'escalaBraden',
+  'escalaRiesgoCaidas',
+  'escalaRiesgoLPP',
+]);
+const HANDOFF_NIGHT_CHECKLIST_BOOLEAN_FIELDS = new Set([
+  'estadistica',
+  'categorizacionCudyr',
+  'encuestaUTI',
+  'encuestaMedias',
+  'conteoMedicamento',
+  'conteoNoControlados',
+]);
+const HANDOFF_NIGHT_CHECKLIST_STRING_FIELDS = new Set(['conteoNoControladosProximaFecha']);
 const DAY_FIELD_OBJECT_ROOTS = new Set([
   'staffingDetailsV1',
   'rayenSync',
@@ -217,6 +232,73 @@ const parseAuthorizedPatchPath = (
 };
 
 /**
+ * Validates a single handoff checklist field value against the exact DailyRecordSchema contract.
+ *
+ * @param {string} root
+ * @param {string} key
+ * @param {unknown} value
+ * @param {string} path
+ * @returns {void}
+ */
+const assertValidChecklistFieldValue = (root, key, value, path) => {
+  if (root === 'handoffSharedChecklist') {
+    if (!HANDOFF_SHARED_CHECKLIST_STRING_FIELDS.has(key)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record checklist field is not allowed: ${path}`
+      );
+    }
+    if (value !== null && value !== undefined && typeof value !== 'string') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a string or null.`
+      );
+    }
+    return;
+  }
+
+  if (root === 'handoffDayChecklist') {
+    if (!HANDOFF_DAY_CHECKLIST_BOOLEAN_FIELDS.has(key)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record checklist field is not allowed: ${path}`
+      );
+    }
+    if (value !== null && value !== undefined && typeof value !== 'boolean') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a boolean or null.`
+      );
+    }
+    return;
+  }
+
+  if (root === 'handoffNightChecklist') {
+    if (HANDOFF_NIGHT_CHECKLIST_STRING_FIELDS.has(key)) {
+      if (value !== null && value !== undefined && typeof value !== 'string') {
+        throw new HttpsError(
+          'invalid-argument',
+          `Daily record patch field "${path}" must be a string or null.`
+        );
+      }
+      return;
+    }
+    if (!HANDOFF_NIGHT_CHECKLIST_BOOLEAN_FIELDS.has(key)) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record checklist field is not allowed: ${path}`
+      );
+    }
+    if (value !== null && value !== undefined && typeof value !== 'boolean') {
+      throw new HttpsError(
+        'invalid-argument',
+        `Daily record patch field "${path}" must be a boolean or null.`
+      );
+    }
+  }
+};
+
+/**
  * @param {{
  *   path: string,
  *   value: unknown,
@@ -305,29 +387,19 @@ const assertAuthorizedDayFieldValue = ({ path, value, parsedPath, date, remoteDa
 
   if (DAY_FIELD_CHECKLIST_ROOTS.has(root)) {
     if (field === root) {
-      if (value !== null && !isPlainObject(value)) {
+      if (value === null) return;
+      if (!isPlainObject(value)) {
         throw new HttpsError(
           'invalid-argument',
           `Daily record patch field "${path}" must be an object or null.`
         );
       }
+      Object.entries(value).forEach(([key, entryValue]) => {
+        assertValidChecklistFieldValue(root, key, entryValue, `${root}.${key}`);
+      });
       return;
     }
-    if (root === 'handoffSharedChecklist') {
-      if (value !== null && typeof value !== 'string') {
-        throw new HttpsError(
-          'invalid-argument',
-          `Daily record patch field "${path}" must be a string or null.`
-        );
-      }
-      return;
-    }
-    if (value !== null && typeof value !== 'boolean' && typeof value !== 'string') {
-      throw new HttpsError(
-        'invalid-argument',
-        `Daily record patch field "${path}" must be a boolean, string, or null.`
-      );
-    }
+    assertValidChecklistFieldValue(root, field, value, path);
   }
 };
 
@@ -371,7 +443,7 @@ const assertAuthorizedPatchValue = ({ path, value, parsedPath, patchPaths }) => 
  *   intentionalBedClear?: ParsedIntentionalBedClear | IntentionalBedClearInput | IntentionalBedClearRef | null,
  *   date?: string,
  * }} params
- * @returns {{ requiresStructuralAuthority: boolean, hasBedOrOverridePath: boolean, hasDayFieldPath: boolean }}
+ * @returns {{ requiresStructuralAuthority: boolean }}
  */
 const inspectAuthorizedPatch = ({
   remoteData,
@@ -386,18 +458,14 @@ const inspectAuthorizedPatch = ({
     ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (remoteData.beds)
     : null;
   let requiresStructuralAuthority = false;
-  let hasBedOrOverridePath = false;
-  let hasDayFieldPath = false;
   Object.entries(patch).forEach(([path, value]) => {
     const parsedPath = parseAuthorizedPatchPath(path, role, intentionalBedClear, {
       hasMovementList,
     });
     if (parsedPath.kind === 'dayField') {
       assertAuthorizedDayFieldValue({ path, value, parsedPath, date, remoteData });
-      hasDayFieldPath = true;
       return;
     }
-    hasBedOrOverridePath = true;
     if (parsedPath.kind === 'structuralField') {
       if (parsedPath.field === 'bed' && !isPlainObject(value)) {
         throw new HttpsError(
@@ -467,7 +535,7 @@ const inspectAuthorizedPatch = ({
       );
     }
   });
-  return { requiresStructuralAuthority, hasBedOrOverridePath, hasDayFieldPath };
+  return { requiresStructuralAuthority };
 };
 
 // Solo los campos EXCLUSIVOS del lote (mediciones y checkpoint) quedan
