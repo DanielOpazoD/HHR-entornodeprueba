@@ -209,9 +209,10 @@ describe('an offline edit resent by the queue', () => {
       },
     });
     // Only the callable transport is replaced: the shipped handler runs its real admin transaction.
-    // Without network the call never reaches it, as a real callable fails offline.
+    // Without network Device B's call never reaches it, as a real callable fails offline; Device A
+    // stays online in this two-device test.
     const reachable = () => {
-      if (!navigator.onLine)
+      if (scope.getStore()?.uid === 'synthetic-B' && !navigator.onLine)
         throw Object.assign(new Error('Synthetic offline callable'), {
           code: 'functions/unavailable',
         });

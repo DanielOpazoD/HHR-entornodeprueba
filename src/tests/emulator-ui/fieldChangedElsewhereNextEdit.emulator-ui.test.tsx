@@ -441,7 +441,7 @@ it.each(['discharge', 'transfer'] as const)(
     setFirestoreEnabled(true);
 
     const [saved] = await moveOut(mutate, kind);
-    expect(saved).toMatchObject({ state: 'local', cause: 'queue_route' });
+    expect(saved).toMatchObject({ state: 'confirmed' });
     await replay();
 
     const remote = await server();

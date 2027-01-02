@@ -44,6 +44,7 @@ import {
 import {
   buildAuthorityPatchSyncContract,
   prepareFirestorePartialData,
+  stripInheritedAuthorityRepair,
 } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
 
 export { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
@@ -170,7 +171,11 @@ export const updateRecordPartial = async (
           intentionalBedClear,
           clinicalCribCreate: Boolean(options.clinicalCribCreate),
         });
-    const sanitizedPatch = sanitizeForFirestore(flatData) as Record<string, unknown>;
+    const rawSanitizedPatch = sanitizeForFirestore(flatData) as Record<string, unknown>;
+    const sanitizedPatch =
+      checkpoint || intentionalBedClear || clinicalEventsOnlyPatch
+        ? rawSanitizedPatch
+        : stripInheritedAuthorityRepair(rawSanitizedPatch, options.syncContract?.changedPaths);
     const clinical = !checkpoint && shouldRouteClinicalAuthorityPatch(sanitizedPatch);
     const callablePatch = checkpoint
       ? sanitizedPatch

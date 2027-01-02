@@ -523,12 +523,15 @@ const inspectAuthorizedPatch = ({
         `Daily record patch target clinical crib is not present: ${bedId}`
       );
     }
-    if (
-      !patient.clinicalEpisodeId &&
-      !patient.rut &&
-      !patient.patientName &&
-      !patient.admissionDate
-    ) {
+    // An admission writes identity and clinical fields in one patch: its identity counts too.
+    const holder =
+      parsedPath.target === 'clinicalCrib' ? `beds.${bedId}.clinicalCrib` : `beds.${bedId}`;
+    const stored = parsedPath.target === 'clinicalCrib' ? patient.clinicalCrib : patient;
+    const hasIdentity = ['clinicalEpisodeId', 'rut', 'patientName', 'admissionDate'].some(field => {
+      const patched = patch[`${holder}.${field}`];
+      return typeof patched === 'string' ? Boolean(patched.trim()) : Boolean(stored?.[field]);
+    });
+    if (!hasIdentity) {
       throw new HttpsError(
         'failed-precondition',
         `Daily record patch target bed has no active clinical episode identity: ${bedId}`

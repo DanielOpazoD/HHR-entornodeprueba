@@ -1,5 +1,8 @@
 import { capturePatchBaseContext } from '@/services/storage/sync/dailyRecordPatchBase';
-import { prepareFirestorePartialData } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
+import {
+  prepareFirestorePartialData,
+  stripInheritedAuthorityRepair,
+} from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
 import type {
   IndexedDbDatabaseLike,
   IndexedDbTableMap,
@@ -26,6 +29,63 @@ import { describe, expect, it, vi } from 'vitest';
 
 describe('firestoreRecordWritePatchPolicy', () => {
   describe('firestoreRecordWritePatchPolicy', () => {
+    it('keeps whole-object day fields and atomic movement beds unflattened for the server', () => {
+      const rayenSync = {
+        runId: 'run-1',
+        at: '2026-08-29T10:00:00.000Z',
+        by: 'HHR',
+        status: 'complete',
+      };
+      const staffingDetailsV1 = { day: { nurses: [], tens: [] }, night: { nurses: [], tens: [] } };
+      const emptyBed = { bedId: 'R1', patientName: '', rut: '' };
+      expect(
+        prepareFirestorePartialData({
+          partialData: { rayenSync, staffingDetailsV1, rayenSyncHistory: [] },
+          clinicalEventsOnlyPatch: false,
+          intentionalBedClear: undefined,
+        })
+      ).toEqual({ rayenSync, staffingDetailsV1, rayenSyncHistory: [] });
+      expect(
+        prepareFirestorePartialData({
+          partialData: { discharges: [{ id: 'd-1' }], 'beds.R1': emptyBed },
+          clinicalEventsOnlyPatch: false,
+          intentionalBedClear: undefined,
+        })
+      ).toEqual({ discharges: [{ id: 'd-1' }], 'beds.R1': emptyBed });
+    });
+
+    it('keeps inherited invariant repairs scoped to the semantic authority and touched beds', () => {
+      expect(
+        stripInheritedAuthorityRepair(
+          { handoffNovedadesNightShift: 'B2', 'beds.R1.patientName': '', 'beds.R2': {} },
+          ['handoffNovedadesNightShift']
+        )
+      ).toEqual({ handoffNovedadesNightShift: 'B2' });
+
+      expect(
+        stripInheritedAuthorityRepair(
+          { 'beds.R1.pathology': 'DX', 'beds.R1.admissionDate': '2026-12-30', 'beds.R2': {} },
+          ['beds.R1.pathology']
+        )
+      ).toEqual({ 'beds.R1.pathology': 'DX' });
+
+      expect(
+        stripInheritedAuthorityRepair(
+          {
+            discharges: [{ id: 'd-1' }],
+            'beds.R4': { bedId: 'R4', patientName: '' },
+            'beds.R4.clinicalEpisodeId': '',
+            'beds.R1': { bedId: 'R1', patientName: '' },
+          },
+          ['discharges', 'beds.R4']
+        )
+      ).toEqual({
+        discharges: [{ id: 'd-1' }],
+        'beds.R4': { bedId: 'R4', patientName: '' },
+        'beds.R4.clinicalEpisodeId': '',
+      });
+    });
+
     it('omits Rayen-owned fields from a manual clinical crib creation', () => {
       const result = prepareFirestorePartialData({
         partialData: {

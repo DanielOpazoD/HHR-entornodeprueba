@@ -139,8 +139,12 @@ export const completeClaimedSyncTask = (
           local &&
           local.lastUpdated !== payload.lastUpdated &&
           local.lastUpdated !== authoritativeRecord.lastUpdated &&
-          // Releasing a later edit can leave its local timestamp on the confirmed day's contents.
-          !hasSameComparableValue(local, { ...authoritativeRecord, lastUpdated: local.lastUpdated })
+          // Releasing a later edit can leave its local timestamp (and pre-commit meta) on the
+          // confirmed day's contents.
+          !hasSameComparableValue(
+            { ...local, lastUpdated: undefined, meta: undefined },
+            { ...authoritativeRecord, lastUpdated: undefined, meta: undefined }
+          )
         )
           throw new SyncQueueAckError('sync_ack_projection_conflict', 'ACK version conflict.');
         await db.dailyRecords.put(authoritativeRecord);

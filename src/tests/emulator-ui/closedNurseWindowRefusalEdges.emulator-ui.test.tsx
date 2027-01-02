@@ -77,6 +77,7 @@ const h = vi.hoisted(() => ({
   db: undefined as unknown,
   role: 'nurse_hospital',
   uid: 'synthetic-N',
+  denyAuthorityWrite: false,
 }));
 vi.mock('@/context/StaffContext', () => ({ useStaffContext: () => ({}) }));
 vi.mock('firebase/functions', () => ({
@@ -187,6 +188,16 @@ beforeAll(async () => {
   admin.settings({ ignoreUndefinedProperties: true });
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const context = () => ({ auth: { uid: h.uid, token: { email: `${h.uid}@example.invalid` } } });
+  const realDateNow = Date.now.bind(Date);
+  const withServerClock = async <T,>(run: () => Promise<T>): Promise<T> => {
+    const currentNow = Date.now;
+    Date.now = realDateNow;
+    try {
+      return await run();
+    } finally {
+      Date.now = currentNow;
+    }
+  };
   const authorityApi = createDailyRecordWriteAuthorityFunctions({
     firestore: admin,
     Timestamp,
@@ -194,11 +205,18 @@ beforeAll(async () => {
   });
   vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
-      try {
-        return await authorityApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
-          data: payload,
-          ...context(),
+      if (h.denyAuthorityWrite) {
+        throw Object.assign(new Error('Synthetic administrative permission denial'), {
+          code: 'functions/permission-denied',
         });
+      }
+      try {
+        return await withServerClock(() =>
+          authorityApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context(),
+          })
+        );
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -206,11 +224,18 @@ beforeAll(async () => {
   );
   vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
-      try {
-        return await authorityApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
-          data: payload,
-          ...context(),
+      if (h.denyAuthorityWrite) {
+        throw Object.assign(new Error('Synthetic administrative permission denial'), {
+          code: 'functions/permission-denied',
         });
+      }
+      try {
+        return await withServerClock(() =>
+          authorityApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context(),
+          })
+        );
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -426,32 +451,18 @@ it('reads the current note while a pending diagnosis of the same day still waits
 
 // Review finding 3: a refusal of the administrator has nothing to do with the nurse window.
 it('keeps an administrative refusal and its retry when the same account becomes a nurse', async () => {
-  const rules = readFileSync('firestore.rules', 'utf8');
-  const denying = rules.replace(
-    'allow update: if canUpdatePersistedDailyRecord()',
-    'allow update: if false && canUpdatePersistedDailyRecord()'
-  );
-  expect(denying).not.toBe(rules);
-  const [host, port] = process.env.FIRESTORE_EMULATOR_HOST!.split(':');
-  const loadRules = async (text: string) => {
-    const loader = await initializeTestEnvironment({
-      projectId,
-      firestore: { host, port: Number(port), rules: text },
-    });
-    await loader.cleanup();
-  };
   actAs('admin');
   await reconcileAuthorizedSessionOwner(AUTHOR, 'admin');
   const c = await census();
   offline();
   await c.edit('note');
+  h.denyAuthorityWrite = true;
   try {
-    await loadRules(denying);
     c.live();
     await sendLater();
     await settled();
   } finally {
-    await loadRules(rules);
+    h.denyAuthorityWrite = false;
   }
   const [a] = await tasks();
   expect(a.lastErrorCode).toMatch(/permission-denied$/);

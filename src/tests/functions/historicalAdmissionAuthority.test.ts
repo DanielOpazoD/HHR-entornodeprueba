@@ -56,15 +56,16 @@ it('accepts a historical admission into an empty bed through the actual server a
     Timestamp: admin.firestore.Timestamp,
     resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
   });
-  // Even a single manual clinical field makes the old admission payload invalid:
-  // that channel requires an episode already present in the remote bed.
+  // Historical admission patches must never carry current-day clinical diagnoses,
+  // and orphan clinical fields targeting an empty bed without identity still fail closed.
+  expect(wirePatch).not.toHaveProperty('beds.R1.pathology');
   await expect(
     api.patchDailyRecordWithClinicalAuthoritySantiago.run({
       data: {
         date: remote.date,
         mode: 'enforced',
         expectedLastUpdated: remote.lastUpdated,
-        patch: { ...flattenObject(patch), 'beds.R1.pathology': 'Current-day diagnosis' },
+        patch: { 'beds.R1.pathology': 'Current-day diagnosis' },
       },
       ...makeContext(),
     })

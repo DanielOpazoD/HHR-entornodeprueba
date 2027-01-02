@@ -465,6 +465,13 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
         await page.evaluate(() => {
           window.dispatchEvent(new Event('finish-clinical-read'));
         });
+        const completeAuditWrite = await authority.nextCall();
+        expect(completeAuditWrite.payload.date).toBe(CENSUS_DAY);
+        expect(Object.keys(completeAuditWrite.payload.patch).sort()).toEqual([
+          'rayenSync',
+          'rayenSyncHistory',
+        ]);
+        await completeAuditWrite.succeed();
         await expect(page.getByText('Eloísa · Solo lectura')).toBeHidden({ timeout: 20_000 });
         if (!alreadyFiled) {
           await expect(page.locator('main textarea:enabled:not([readonly])').first()).toBeVisible();

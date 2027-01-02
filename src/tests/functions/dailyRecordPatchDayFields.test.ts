@@ -370,6 +370,37 @@ describe('patchDailyRecordWithClinicalAuthority day-level fields and atomic move
     );
   });
 
+  it('admits a patient into an empty bed with identity and clinical fields in one patch', async () => {
+    const empty = setup({
+      remoteOverrides: {
+        beds: { R1: { ...makeCanonicalEmptyBed('R1', ''), secondarySpecialty: null } },
+      },
+    });
+    await expect(
+      empty.patch({
+        patch: {
+          'beds.R1.patientName': 'Paciente Nuevo',
+          'beds.R1.rut': '22.222.222-2',
+          'beds.R1.admissionDate': DATE,
+          'beds.R1.pathology': 'Neumonia',
+        },
+      })
+    ).resolves.toMatchObject({ success: true, revision: 4 });
+
+    // Clinical fields alone still need a patient already in the bed.
+    const orphan = setup({
+      remoteOverrides: {
+        beds: { R1: { ...makeCanonicalEmptyBed('R1', ''), secondarySpecialty: null } },
+      },
+    });
+    await expect(
+      orphan.patch({ patch: { 'beds.R1.pathology': 'Sin paciente' } })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
+    expect(orphan.update).not.toHaveBeenCalled();
+  });
+
   it('commits atomic discharge + 2-segment bed clear in one transaction and still enforces erasure guard', async () => {
     const emptyR1 = {
       ...makeCanonicalEmptyBed('R1', ''),
