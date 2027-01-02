@@ -194,6 +194,12 @@ test('administrators change one switch at a time, with revision and audit checks
         }),
     },
   };
+  const off = { site: false, device: false, functions: false, firestore: false, storage: false };
+  const initial = { flags: off, revision: 0 };
+  assert.deepEqual(readPolicy({}), initial);
+  assert.deepEqual(await administer(services, token, ip, { action: 'settings' }), initial);
+  assert.equal(audit.length, 0);
+  assert.equal(policy.networkControls, undefined);
   const update = { action: 'update', control: 'storage', enabled: true, revision: 0 };
   await assert.rejects(
     administer({ ...services, resolveRole: async () => 'viewer' }, token, ip, update)
@@ -211,6 +217,24 @@ test('administrators change one switch at a time, with revision and audit checks
   await administer(services, token, ip, { ...update, enabled: false, revision: 1 });
   assert.equal(policy.networkControls.storage, false);
   assert.equal(audit.length, 2);
+  policy.deviceSessions = {
+    admin: { authTime: token.auth_time, ip, expiresAt: Date.now() + 60000 },
+  };
+  for (const control of ['site', 'functions', 'firestore', 'device']) {
+    const revision = audit.length;
+    const on = await administer(services, token, ip, { ...update, control, revision });
+    assert.deepEqual(on.flags, { ...off, [control]: true });
+    const result = await administer(services, token, ip, {
+      ...update,
+      control,
+      enabled: false,
+      revision: on.revision,
+    });
+    assert.deepEqual(result.flags, off);
+    assert.equal(result.revision, revision + 2);
+    assert.equal(policy.protectedRoles.admin, 'admin');
+  }
+  assert.equal(audit.length, 10);
 });
 
 test('the delegated credential never comes from the browser or an unapproved login', async t => {
@@ -356,3 +380,51 @@ for (const storage of [false, true]) {
     }
   );
 }
+
+test('HTTP secret binding is opt-in, preserves existing secrets and never duplicates them', t => {
+  const original = process.env.HHR_GATEWAY_READY;
+  t.after(() => {
+    if (original === undefined) delete process.env.HHR_GATEWAY_READY;
+    else process.env.HHR_GATEWAY_READY = original;
+  });
+  const endpoint = { httpsTrigger: {}, secretEnvironmentVariables: [{ key: 'EXISTING' }] };
+  const handler = Object.assign(() => {}, { __endpoint: endpoint });
+  delete process.env.HHR_GATEWAY_READY;
+  guardEndpoint('clinical', handler, {});
+  assert.deepEqual(endpoint.secretEnvironmentVariables, [{ key: 'EXISTING' }]);
+  process.env.HHR_GATEWAY_READY = 'true';
+  guardEndpoint('clinical', handler, {});
+  guardEndpoint('clinical', handler, {});
+  assert.deepEqual(endpoint.secretEnvironmentVariables, [
+    { key: 'EXISTING' },
+    { key: 'HHR_DEVICE_BRIDGE_SECRET' },
+  ]);
+});
+
+test('a prepared gateway with all controls OFF admits other networks without delegating a token', async t => {
+  const off = readPolicy({ enabled: true }).flags;
+  const outside = context('192.0.2.99');
+  const forwarded = [];
+  fakeGateway(
+    t,
+    (url, options) => {
+      forwarded.push([url.hostname, options.headers.get('authorization')]);
+      return new Response('ok');
+    },
+    off
+  );
+  assert.equal(await (await managedAccess(new Request(env.origin), outside, env)).text(), 'site');
+  assert.deepEqual(await (await managedAccess(new Request(base + 'status'), outside, env)).json(), {
+    device: false,
+  });
+  for (const path of [
+    'firestore/v1/projects/hhr-pruebas/databases/(default)/documents/config/roles',
+    'storage/v0/b/hhr-pruebas.appspot.com/o/avatar?alt=media',
+    'functions/checkUserRoleSantiago',
+  ]) {
+    const request = new Request(base + path, { headers: { authorization: 'Bearer original' } });
+    assert.equal((await managedAccess(request, outside, env)).status, 200);
+  }
+  assert.equal(forwarded.length, 3);
+  assert.ok(forwarded.every(([, authorization]) => authorization === 'Bearer original'));
+});

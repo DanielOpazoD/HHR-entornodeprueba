@@ -23,6 +23,7 @@ function guardEndpoint(name, handler, services) {
   }
   const secrets = endpoint.secretEnvironmentVariables ?? [];
   if (
+    process.env.HHR_GATEWAY_READY === 'true' &&
     !secrets.some((/** @type {{key: string}} */ item) => item.key === 'HHR_DEVICE_BRIDGE_SECRET')
   ) {
     endpoint.secretEnvironmentVariables = [...secrets, { key: 'HHR_DEVICE_BRIDGE_SECRET' }];

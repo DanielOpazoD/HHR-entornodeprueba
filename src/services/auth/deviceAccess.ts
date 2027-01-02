@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { usesFirebaseGateway } from '@/services/firebase-runtime/firebaseGateway';
 import { createAuthError } from './authShared';
 
 type StartResult =
@@ -79,7 +80,7 @@ async function verifyDevice(user: User): Promise<number> {
 // The popup and Firebase observer can resolve the same login concurrently.
 const checks = new WeakMap<User, Promise<number>>();
 
-const managed = import.meta.env.VITE_HHR_GATEWAY === 'true' && !import.meta.env.DEV;
+const managed = usesFirebaseGateway();
 export const deviceAccessEnabled = managed || import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true';
 
 async function admission(user: User, force: boolean): Promise<number> {

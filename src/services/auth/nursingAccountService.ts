@@ -1,3 +1,4 @@
+import { usesFirebaseGateway } from '@/services/firebase-runtime/firebaseGateway';
 import { isFunctionsReloadRequired } from '@/services/firebase-runtime/functionsModuleLoader';
 import type { ManagedUserRole } from '@/shared/access/roleAccessMatrix';
 import {
@@ -150,7 +151,11 @@ export const establishNursingSession = async (
   // Persist the confirmed F5 role outside the storage transition Web Lock so
   // onAuthStateChanged's reconcileAuthorizedSessionOwner does not stall behind
   // getIdTokenResult() during login admission.
-  if (signedIn && import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true') {
+  if (
+    signedIn &&
+    signedIn.isResultCurrent() &&
+    (usesFirebaseGateway() || import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true')
+  ) {
     const { requireDeviceAccess } = await import('./deviceAccess');
     await requireDeviceAccess(signedIn.user);
   }
