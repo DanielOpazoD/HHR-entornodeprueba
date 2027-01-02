@@ -1,20 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultAuditPort } from '@/application/ports/auditPort';
 import { createHandleLogout } from '@/hooks/useAuthStateSessionSupport';
+import * as authBroadcastChannel from '@/services/auth/authBroadcastChannel';
 import {
   readCachedUserAvatarProfile,
   writeCachedUserAvatarProfile,
 } from '@/services/user-profile/userAvatarProfileCache';
-
-vi.mock('@/application/ports/auditPort', () => ({
-  defaultAuditPort: {
-    logUserLogout: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@/services/auth/authBroadcastChannel', () => ({
-  broadcastLogout: vi.fn(),
-}));
 
 vi.mock('@/services/session/sessionScopedStorageService', () => ({
   clearSessionScopedClientState: vi.fn(async (_reason: string, close?: () => Promise<void>) => {
@@ -26,8 +18,14 @@ vi.mock('@/services/session/sessionScopedStorageService', () => ({
 describe('createHandleLogout avatar cache cleanup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(defaultAuditPort, 'logUserLogout').mockResolvedValue(undefined);
+    vi.spyOn(authBroadcastChannel, 'broadcastLogout').mockImplementation(() => {});
     localStorage.clear();
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('clears cached avatar profiles synchronously during logout', async () => {

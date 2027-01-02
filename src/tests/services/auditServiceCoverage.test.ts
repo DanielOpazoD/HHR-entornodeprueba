@@ -3,6 +3,8 @@ vi.unmock('../../services/admin/auditService');
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as auditService from '@/services/admin/auditService';
+import * as auditUtils from '@/services/admin/utils/auditUtils';
+import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { setDoc } from 'firebase/firestore';
 
 vi.mock('firebase/firestore', async importOriginal => {
@@ -23,43 +25,42 @@ vi.mock('firebase/firestore', async importOriginal => {
 
 import { AuditLogEntry } from '@/types/auditLogTypes';
 
-const mockSaveAuditLog = vi.fn();
-const mockGetAuditLogs = vi.fn();
-
-vi.mock('../../services/storage/indexeddb/indexedDbAuditLogService', () => ({
-  saveAuditLog: (log: AuditLogEntry) => mockSaveAuditLog(log),
-  getAuditLogs: (limit: number) => mockGetAuditLogs(limit),
-  getAuditLogsForDate: vi.fn(),
-  getAuditLogsInRange: vi.fn(),
-}));
-
-const { mockAuditUtils } = vi.hoisted(() => {
-  const getCurrentUserEmail = vi.fn(() => 'tester@hospital.cl');
-  return {
-    mockAuditUtils: {
-      getCurrentUserEmail,
-      getCurrentUserUid: vi.fn(),
-      getCurrentAuditSession: vi.fn(() => ({ uid: 'uid-tester', email: getCurrentUserEmail() })),
-    },
-  };
-});
-
-vi.mock('../../services/admin/utils/auditUtils', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/admin/utils/auditUtils')>()),
-  ...mockAuditUtils,
-}));
+const mockAuditUtils = {
+  getCurrentUserEmail: vi.fn(() => 'tester@hospital.cl'),
+  getCurrentUserUid: vi.fn<() => string | undefined>(),
+  getCurrentAuditSession: vi.fn(() => ({
+    uid: 'uid-tester',
+    email: mockAuditUtils.getCurrentUserEmail(),
+  })),
+};
 
 describe('AuditService Coverage', () => {
-  beforeEach(() => {
+  let auditLogsPutSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
     vi.clearAllMocks();
+    await hospitalDB.auditLogs.clear();
+    auditLogsPutSpy = vi.spyOn(hospitalDB.auditLogs, 'put');
     vi.useFakeTimers();
     vi.setSystemTime(Date.parse('2025-01-01T00:01:00.000Z'));
     localStorage.clear();
     sessionStorage.clear();
+    mockAuditUtils.getCurrentUserEmail.mockReturnValue('tester@hospital.cl');
+    vi.spyOn(auditUtils, 'getCurrentUserEmail').mockImplementation(() =>
+      mockAuditUtils.getCurrentUserEmail()
+    );
+    vi.spyOn(auditUtils, 'getCurrentUserUid').mockImplementation(() =>
+      mockAuditUtils.getCurrentUserUid()
+    );
+    vi.spyOn(auditUtils, 'getCurrentAuditSession').mockImplementation(() =>
+      mockAuditUtils.getCurrentAuditSession()
+    );
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    await hospitalDB.auditLogs.clear();
   });
 
   it('reports Firestore failures without keeping a second copy on the device', async () => {
@@ -76,7 +77,7 @@ describe('AuditService Coverage', () => {
       expect.any(Error)
     );
     // Firestore's offline cache already queues the write; patient data is not duplicated locally.
-    expect(mockSaveAuditLog).not.toHaveBeenCalled();
+    expect(auditLogsPutSpy).not.toHaveBeenCalled();
   });
 
   it('writes compact v2 events with the patient document', async () => {
@@ -106,7 +107,7 @@ describe('AuditService Coverage', () => {
     mockAuditUtils.getCurrentUserEmail.mockReturnValue('hospitalizados@hospitalhangaroa.cl');
 
     // Clear mocks to ensure clean state
-    mockSaveAuditLog.mockClear();
+    auditLogsPutSpy.mockClear();
 
     // Act
     await auditService.logThrottledViewEvent(
@@ -117,7 +118,7 @@ describe('AuditService Coverage', () => {
     );
 
     // Assert - for excluded users, saveAuditLog should NOT be called
-    expect(mockSaveAuditLog).not.toHaveBeenCalled();
+    expect(auditLogsPutSpy).not.toHaveBeenCalled();
   });
 
   it('should use throttled view event for patient views', async () => {

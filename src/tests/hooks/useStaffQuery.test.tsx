@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { CatalogRemoteSyncError } from '@/services/repositories/contracts/catalogContracts';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import {
   useNursesQuery,
@@ -13,9 +13,8 @@ import {
 } from '@/hooks/useStaffQuery';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import { listedStaffPerson } from '@/services/staff/eloisaStaffIdentity';
-import { useEloisaStaff } from '@/hooks/useEloisaStaff';
+import * as useEloisaStaffModule from '@/hooks/useEloisaStaff';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
-vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: vi.fn() }));
 import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
 import {
   createQueryClientTestWrapper,
@@ -40,9 +39,11 @@ describe('useStaffQuery Hooks', () => {
   type SubscribeTensFn = typeof CatalogRepository.subscribeTens;
   type SubscribeProfessionalsFn = typeof CatalogRepository.subscribeProfessionals;
 
+  let useEloisaStaffSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useEloisaStaff).mockReturnValue([]);
+    useEloisaStaffSpy = vi.spyOn(useEloisaStaffModule, 'useEloisaStaff').mockReturnValue([]);
     setFirestoreSyncState({
       mode: 'enabled',
       reason: 'ready',
@@ -50,9 +51,13 @@ describe('useStaffQuery Hooks', () => {
     auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe('Queries', () => {
     it('keeps discovered names available while manual catalog reads are pending', () => {
-      vi.mocked(useEloisaStaff).mockReturnValue([
+      useEloisaStaffSpy.mockReturnValue([
         { key: 'nurse:1', role: 'nurse', name: 'Ana Soto', aliases: [] },
         { key: 'tens:2', role: 'tens', name: 'Berta Perez', aliases: [] },
       ]);
@@ -68,7 +73,7 @@ describe('useStaffQuery Hooks', () => {
       expect(result.current.nurses.manualData).toBeUndefined();
     });
     it('offers discovered staff without treating them as manually curated or mixing roles', async () => {
-      vi.mocked(useEloisaStaff).mockReturnValue([
+      useEloisaStaffSpy.mockReturnValue([
         { key: 'nurse:1', role: 'nurse', name: 'Ana Soto Rojas', aliases: ['Ana Soto'] },
         { key: 'tens:2', role: 'tens', name: 'Berta Perez', aliases: [] },
       ]);

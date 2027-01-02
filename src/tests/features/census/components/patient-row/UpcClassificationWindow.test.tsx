@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { UpcClassificationWindow } from '@/features/census/components/patient-row/UpcClassificationWindow';
 import type { UpcRoundEvaluation } from '@/domain/upc/upcContracts';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { UPC_UCI_CRITERIA, UPC_UTI_CRITERIA } from '@/domain/upc/upcCriteria';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const mocks = vi.hoisted(() => ({
   beds: {} as Record<string, unknown>,
@@ -18,14 +22,22 @@ const mocks = vi.hoisted(() => ({
   loadPatientUpcHistory: vi.fn(async () => ({ entries: [], warning: null })),
 }));
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => mocks.beds,
-}));
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: () => ({ confirmUpcRound: mocks.confirmUpcRound }),
-}));
+const DailyRecordWrapper = ({ children }: { children: React.ReactNode }) => (
+  <DailyRecordProvider
+    value={createCensusTestDailyRecordValue({
+      beds: mocks.beds as DailyRecord['beds'],
+      overrides: { confirmUpcRound: mocks.confirmUpcRound },
+    })}
+  >
+    {children}
+  </DailyRecordProvider>
+);
+
 vi.unmock('@/context/AuthContext');
-const render = createAuthRender(() => createTestAuthValue({ currentUser: mocks.actor }));
+const render = createAuthRender(
+  () => createTestAuthValue({ currentUser: mocks.actor }),
+  DailyRecordWrapper
+);
 vi.mock('@/features/census/services/patientUpcHistoryService', () => ({
   loadPatientUpcHistory: mocks.loadPatientUpcHistory,
 }));

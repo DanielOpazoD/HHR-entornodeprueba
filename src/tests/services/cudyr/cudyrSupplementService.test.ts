@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import {
   importCudyrSupplement,
   loadCudyrSupplements,
@@ -7,14 +9,17 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 const { request, runtime } = vi.hoisted(() => ({ request: vi.fn(), runtime: vi.fn() }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => request }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: runtime },
-}));
 beforeEach(() => {
   request.mockReset();
   runtime.mockReset().mockResolvedValue({});
+  vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+    () => runtime() as Promise<Functions>
+  );
 });
-afterEach(clearSyntheticSession);
+afterEach(() => {
+  clearSyntheticSession();
+  vi.restoreAllMocks();
+});
 describe('complete persisted supplement pagination', () => {
   it('keeps the month readable beyond fifty immutable versions', async () => {
     for (let page = 0; page < 3; page++)

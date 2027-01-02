@@ -18,6 +18,7 @@ import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncM
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import type { saveDailyRecordWithClinicalAuthorityCallable } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
@@ -34,9 +35,6 @@ vi.mock('firebase/firestore', async original => ({
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: () => ({ id: 'synthetic-c1-day' }),
-}));
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
-  saveDailyRecordWithClinicalAuthorityCallable: boundary.publish,
 }));
 
 const date = '2026-10-29';
@@ -167,6 +165,9 @@ beforeEach(async () => {
         },
       };
     }
+  );
+  vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+    boundary.publish
   );
 });
 

@@ -34,7 +34,7 @@ const RUNTIME_CONTRACT_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const RUNTIME_CONTRACT_PASSIVE_RECHECK_COOLDOWN_MS = 60 * 1000;
 const APPLY_UPDATE_RESET_MS = 1_500;
 
-interface VersionContextType {
+export interface VersionContextType {
   isOutdated: boolean;
   appVersion: number;
   remoteVersion: number | null;
@@ -52,7 +52,7 @@ interface VersionContextType {
 const buildUpdateDismissKey = (update: AvailableBuildUpdate | null): string | null =>
   update ? `${update.serverVersion ?? 'unknown'}:${update.reason}` : null;
 
-const VersionContext = createContext<VersionContextType | undefined>(undefined);
+export const VersionContext = createContext<VersionContextType | undefined>(undefined);
 const versionLogger = createScopedLogger('VersionContext');
 
 export const VersionProvider: React.FC<{

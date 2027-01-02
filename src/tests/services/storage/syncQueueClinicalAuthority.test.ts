@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
@@ -37,13 +39,6 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: (...args: unknown[]) => mockHttpsCallable(...args),
 }));
 
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: () => mockGetFunctions(),
-    getRegionalFunctions: () => mockGetFunctions(),
-  },
-}));
-
 import { getDoc, setDoc } from 'firebase/firestore';
 import { processSyncQueue } from '@/services/storage/sync';
 import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
@@ -64,6 +59,12 @@ describe('sync queue clinical authority', () => {
   beforeEach(async () => {
     await hospitalDB.syncQueue.clear();
     vi.clearAllMocks();
+    vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(
+      () => mockGetFunctions() as Promise<Functions>
+    );
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+      () => mockGetFunctions() as Promise<Functions>
+    );
     vi.mocked(getDoc).mockResolvedValue({
       exists: () => false,
       data: () => undefined,
@@ -84,6 +85,10 @@ describe('sync queue clinical authority', () => {
       },
     });
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('keeps sync tasks in conflict when clinical authority blocks the publish', async () => {

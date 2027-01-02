@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
+
+vi.unmock('@/context/AuditContext');
+
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import type {
   ApplyDailyRecordPatch,
@@ -8,14 +11,9 @@ import type {
 } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
-import { useAuditContext } from '@/context/AuditContext';
 import { getActiveDischarges, isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
-
-// Mock dependencies
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: vi.fn(),
-}));
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
 describe('usePatientDischarges', () => {
   let mockRecord: DailyRecord;
@@ -23,14 +21,16 @@ describe('usePatientDischarges', () => {
   let mockPatchRecord: ApplyDailyRecordPatch;
   const mockLogEvent = vi.fn();
   const mockLogPatientDischarge = vi.fn();
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(useAuditContext).mockReturnValue({
+  const renderHook = createAuditRenderHook(
+    createTestAuditValue({
       logEvent: mockLogEvent,
       logPatientDischarge: mockLogPatientDischarge,
       userId: 'auditor@hospital.cl',
-    } as unknown as ReturnType<typeof useAuditContext>);
+    })
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
     mockSaveAndUpdate = vi.fn().mockResolvedValue(undefined) as PersistDailyRecord;
     mockPatchRecord = vi.fn().mockResolvedValue(undefined) as ApplyDailyRecordPatch;
     mockRecord = DataFactory.createMockDailyRecord('2024-12-28', {

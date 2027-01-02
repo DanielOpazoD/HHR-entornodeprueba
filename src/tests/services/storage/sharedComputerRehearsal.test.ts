@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import {
   clearSessionScopedClientState,
@@ -22,9 +24,6 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { SyncTransportPort } from '@/services/storage/sync/syncQueuePorts';
 
 // Network delivery is controlled; storage, ownership, worker and recovery are production code.
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'hhrn_synthetic-a' }) },
-}));
 
 const ownerA = 'user:hhrn_synthetic-a';
 const ownerB = 'user:hhrn_synthetic-b';
@@ -57,6 +56,9 @@ const engine = (run: SyncTransportPort['run'] = vi.fn(async () => undefined)) =>
   });
 
 beforeEach(async () => {
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+    uid: 'hhrn_synthetic-a',
+  } as unknown as User);
   localStorage.clear();
   sessionStorage.clear();
   persistOperationalTelemetryEvents([]);

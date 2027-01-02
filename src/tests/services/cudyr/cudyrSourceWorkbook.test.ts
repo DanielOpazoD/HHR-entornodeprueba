@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Workbook } from 'exceljs';
 import { utils, write } from 'xlsx';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
@@ -10,19 +10,12 @@ import {
   loadCudyrSourceSheets,
   selectCudyrSourceReports,
 } from '@/features/cudyr/export/cudyrEssentialWorkbook';
+import * as cudyrSupplementService from '@/services/cudyr/cudyrSupplementService';
+import * as cudyrFunctionsCall from '@/services/cudyr/cudyrFunctionsCall';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import { confirmedReportInput } from './reportFixtures';
-const mocks = vi.hoisted(() => ({ load: vi.fn(), call: vi.fn(), generation: 1 }));
-vi.mock('@/services/cudyr/cudyrSupplementService', () => ({
-  loadCudyrSupplements: mocks.load,
-}));
-vi.mock('@/services/cudyr/cudyrFunctionsCall', () => ({
-  callCudyrFunction: mocks.call,
-}));
-vi.mock('@/services/session/sessionStorageTransition', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/session/sessionStorageTransition')>()),
-  getSessionGeneration: () => mocks.generation,
-}));
+const mocks = { load: vi.fn(), call: vi.fn() };
 const archive = (id = 'first', month = '2026-10'): ArchivedCudyrSupplement => ({
   id,
   contentId: id,
@@ -36,7 +29,13 @@ const archive = (id = 'first', month = '2026-10'): ArchivedCudyrSupplement => ({
 });
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.generation = 1;
+  setSessionGeneration('gen-1');
+  vi.spyOn(cudyrSupplementService, 'loadCudyrSupplements').mockImplementation(mocks.load);
+  vi.spyOn(cudyrFunctionsCall, 'callCudyrFunction').mockImplementation(mocks.call);
+});
+afterEach(() => {
+  setSessionGeneration(null);
+  vi.restoreAllMocks();
 });
 describe('original Eloísa source in monthly Excel', () => {
   it('retains the original heights of blank spacer rows after binary export', async () => {
@@ -306,7 +305,7 @@ describe('original Eloísa source in monthly Excel', () => {
     mocks.load.mockResolvedValue([archive()]);
     // The door asks the operation's guard again once the reply arrives.
     mocks.call.mockImplementation(async (_endpoint, _request, guard) => {
-      mocks.generation++;
+      setSessionGeneration('gen-2');
       guard.check();
       return { ...archive().file, base64: supplementRequest().file.base64 };
     });

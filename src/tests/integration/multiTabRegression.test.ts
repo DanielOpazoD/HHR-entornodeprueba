@@ -24,7 +24,7 @@ import type {
  * saveDetailed path under multi-tab scenarios.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -88,33 +88,19 @@ vi.mock('@/services/storage/sync', () => ({
   renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
-
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: {
     batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('@/services/repositories/dailyRecordConflictAutoMergeController', () => ({
   attemptConflictAutoMergeRecovery: vi.fn(),
 }));
 
-const warnSpy = vi.fn();
-vi.mock('@/services/repositories/repositoryLoggers', () => ({
-  dailyRecordWriteLogger: {
-    warn: (...args: unknown[]) => warnSpy(...args),
-    error: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
+import * as validationHelper from '@/services/repositories/helpers/validationHelper';
+import * as repositoryAuditPort from '@/services/repositories/ports/repositoryAuditPort';
+import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 
 import {
   saveDetailed,
@@ -185,9 +171,20 @@ const buildSparseRecord = (date: string): DailyRecord => ({
 });
 
 describe('Multi-tab regression — stale snapshot writes are detected', () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    warnSpy.mockClear();
+    vi.spyOn(validationHelper, 'validateAndSalvageRecord').mockImplementation(record => record);
+    vi.spyOn(repositoryAuditPort, 'logRepositoryConflictAutoMerged').mockResolvedValue(undefined);
+    warnSpy = vi.spyOn(dailyRecordWriteLogger, 'warn').mockImplementation(() => {});
+    vi.spyOn(dailyRecordWriteLogger, 'error').mockImplementation(() => {});
+    vi.spyOn(dailyRecordWriteLogger, 'info').mockImplementation(() => {});
+    vi.spyOn(dailyRecordWriteLogger, 'debug').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('blocks a stale full save when the remote record is significantly denser (DataRegressionError)', async () => {
@@ -297,7 +294,7 @@ describe('Multi-tab regression — stale snapshot writes are detected', () => {
     expect(result.blockingError?.name).toBe('DataRegressionError');
 
     const shrinkageCall = warnSpy.mock.calls.find(
-      ([msg]) => typeof msg === 'string' && msg.includes('Field shrinkage')
+      ([msg]: unknown[]) => typeof msg === 'string' && msg.includes('Field shrinkage')
     );
     expect(shrinkageCall).toBeDefined();
     expect(shrinkageCall?.[0]).toContain('beds.R1.pathology');

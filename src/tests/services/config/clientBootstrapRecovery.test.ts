@@ -1,23 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
-const { mockGetLocalStorageItem, mockSetLocalStorageItem, mockReload } = vi.hoisted(() => ({
-  mockGetLocalStorageItem: vi.fn(),
-  mockSetLocalStorageItem: vi.fn(),
-  mockReload: vi.fn(),
-}));
-
-vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
-  const { createMockBrowserWindowRuntime } = await import('@/tests/utils/browserWindowRuntimeMock');
-
-  return {
-    defaultBrowserWindowRuntime: createMockBrowserWindowRuntime({
-      getLocalStorageItem: mockGetLocalStorageItem,
-      setLocalStorageItem: mockSetLocalStorageItem,
-      reload: mockReload,
-    }),
-  };
-});
+const mockGetLocalStorageItem = vi.fn();
+const mockSetLocalStorageItem = vi.fn();
+const mockReload = vi.fn();
 
 import {
   applyAvailableAppUpdate,
@@ -57,6 +44,13 @@ describe('prepareClientBootstrap', () => {
     mockGetLocalStorageItem.mockReset();
     mockSetLocalStorageItem.mockReset();
     mockReload.mockReset();
+    vi.spyOn(defaultBrowserWindowRuntime, 'getLocalStorageItem').mockImplementation(
+      mockGetLocalStorageItem
+    );
+    vi.spyOn(defaultBrowserWindowRuntime, 'setLocalStorageItem').mockImplementation(
+      mockSetLocalStorageItem
+    );
+    vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(mockReload);
     Object.defineProperty(globalThis.navigator, 'onLine', {
       configurable: true,
       value: true,
@@ -99,6 +93,10 @@ describe('prepareClientBootstrap', () => {
         }),
       })
     );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('shares concurrent recovery and releases it after completion', async () => {

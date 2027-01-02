@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 const { invoke, readServer } = vi.hoisted(() => ({ invoke: vi.fn(), readServer: vi.fn() }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => invoke }));
 vi.mock('firebase/firestore', () => ({ getDocFromServer: readServer }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: async () => ({}) },
-}));
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordDocRef: (date: string) => `hospitals/hanga_roa/dailyRecords/${date}`,
   docToRecord: (data: DailyRecord) => data,
@@ -61,6 +60,9 @@ const rejectCall = (error: Error) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockResolvedValue(
+    {} as unknown as Functions
+  );
   respondRead(() => snapshot());
 });
 
@@ -76,6 +78,7 @@ it('checks the leaving session again after loading the callable, before sending 
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('authority commit with lost response', () => {

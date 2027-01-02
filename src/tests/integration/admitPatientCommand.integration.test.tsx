@@ -20,7 +20,6 @@ import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authT
  * full chain. That is the gap PDF P1-3 named when it asked for "first real
  * consumer of the command layer".
  */
-import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act } from '@testing-library/react';
 
@@ -54,16 +53,7 @@ vi.mock('@/application/audit/writeAuditEventUseCase', async () => {
 
 // Re-expose the real ANONYMOUS_AUDIT_ACTOR / resolveAuditActor to defeat the
 // global setup mock that shadows these named exports.
-vi.mock('@/context/AuditContext', async () => {
-  const actual =
-    await vi.importActual<typeof import('@/context/AuditContext')>('@/context/AuditContext');
-  return {
-    ANONYMOUS_AUDIT_ACTOR: actual.ANONYMOUS_AUDIT_ACTOR,
-    resolveAuditActor: actual.resolveAuditActor,
-    AuditProvider: ({ children }: { children: React.ReactNode }) => children,
-    useAuditContext: () => ({}),
-  };
-});
+vi.unmock('@/context/AuditContext');
 
 import { useAdmitPatient } from '@/features/census/hooks/useAdmitPatient';
 

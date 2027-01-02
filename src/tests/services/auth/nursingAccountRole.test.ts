@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { User } from 'firebase/auth';
+import type { Auth, User } from 'firebase/auth';
 import type { AuthSessionState } from '@/types/authSessionTypes';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 vi.unmock('@/services/auth/authSession');
 const runtime = vi.hoisted(() => ({
   auth: { currentUser: null as User | null, app: { options: { apiKey: 'synthetic-key' } } },
@@ -36,19 +37,6 @@ vi.mock('firebase/functions', () => ({
       return { data: { role: runtime.role } };
     }
     return { data: runtime.response };
-  },
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: Promise.resolve(),
-    auth: runtime.auth,
-    getCurrentUser: () => runtime.auth.currentUser,
-  },
-}));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: async () => ({}),
-    getRegionalFunctions: async () => ({}),
   },
 }));
 vi.mock('@/services/auth/authClaimSyncService', () => ({
@@ -103,10 +91,15 @@ describe('RUT callable role and resulting Firebase account', () => {
     runtime.response = { uid, credentialEmail: email, role: 'admin' };
     runtime.roleCalls = 0;
     runtime.role = 'nurse_hospital';
+    vi.spyOn(defaultAuthRuntime, 'auth', 'get').mockReturnValue(runtime.auth as unknown as Auth);
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockImplementation(
+      () => runtime.auth.currentUser
+    );
   });
   afterEach(() => {
     stop();
     clearRecentAuthRoleLookups();
+    vi.restoreAllMocks();
   });
 
   it('admits the server-confirmed role without checkUserRole even when the observer runs before SDK completion', async () => {

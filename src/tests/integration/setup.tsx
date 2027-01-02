@@ -74,10 +74,11 @@ import { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 
 // Providers
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { StaffContext, type StaffContextType } from '@/context/StaffContext';
 import { StaffProvider } from '@/context/StaffProvider';
 import { AuthProvider } from '@/context/AuthProvider';
 import { AuditProvider } from '@/context/AuditContext';
-import { UIProvider } from '@/context/UIContext';
+import { UIContext, UIProvider, type UIContextType } from '@/context/UIContext';
 import { VersionProvider } from '@/context/VersionContext';
 import { UseModalReturn, UseUIStateReturn } from '@/hooks/useAppState';
 
@@ -217,6 +218,8 @@ export const createMockUIState = (overrides: Partial<UseUIStateReturn> = {}): Us
 
 interface CustomRenderOptions extends RenderOptions {
   contextValue?: DailyRecordContextType;
+  uiValue?: UIContextType;
+  staffValue?: StaffContextType;
 }
 
 /**
@@ -242,7 +245,7 @@ function customRender(
   ui: React.ReactElement,
   options: CustomRenderOptions = {}
 ): CustomRenderResult {
-  const { contextValue, ...renderOptions } = options;
+  const { contextValue, uiValue, staffValue, ...renderOptions } = options;
 
   // Use provided contextValue directly, or create a default one
   // DO NOT merge - this ensures tests can verify calls on their own mocks
@@ -258,19 +261,27 @@ function customRender(
   });
 
   const AllProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const withRecord = <DailyRecordProvider value={mockContext}>{children}</DailyRecordProvider>;
+    const withStaff = staffValue ? (
+      <StaffContext.Provider value={staffValue}>{withRecord}</StaffContext.Provider>
+    ) : (
+      <StaffProvider>{withRecord}</StaffProvider>
+    );
+    const withDomain = (
+      <AuthProvider>
+        <VersionProvider>
+          <AuditProvider>{withStaff}</AuditProvider>
+        </VersionProvider>
+      </AuthProvider>
+    );
+
     return (
       <QueryClientProvider client={queryClient}>
-        <UIProvider>
-          <AuthProvider>
-            <VersionProvider>
-              <AuditProvider>
-                <StaffProvider>
-                  <DailyRecordProvider value={mockContext}>{children}</DailyRecordProvider>
-                </StaffProvider>
-              </AuditProvider>
-            </VersionProvider>
-          </AuthProvider>
-        </UIProvider>
+        {uiValue ? (
+          <UIContext.Provider value={uiValue}>{withDomain}</UIContext.Provider>
+        ) : (
+          <UIProvider>{withDomain}</UIProvider>
+        )}
       </QueryClientProvider>
     );
   };

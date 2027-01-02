@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
+import React from 'react';
 import * as recoveryModule from '@/features/rayen-import/domain/rayenRecoveryCases';
 import { setAcknowledgedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import * as movementModule from '@/features/rayen-import/workflow/movementReview';
 import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { createRepositoryContainer, RepositoryProvider } from '@/context/RepositoryContext';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -11,6 +14,7 @@ import { buildRayenSyncCoverage } from '@/features/rayen-import/workflow/rayenSy
 import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/workflow/rebuildClinicalEnrichmentOperations';
 import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
 import {
   recoveryCases,
   occupancyKey,
@@ -26,6 +30,7 @@ import {
   createTestAuthUser,
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 import type { UserRole } from '@/types/authRoleTypes';
 
 const day = getClinicalCalendarDateISO();
@@ -73,15 +78,6 @@ const patchRecord = vi.fn();
 const save = vi.fn();
 const localState = vi.fn();
 const readRemote = vi.fn(async () => current);
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({
-    dailyRecord: {
-      getAuthoritativeForDate: readRemote,
-      getLocalForDateWithMeta: localState,
-      save,
-    },
-  }),
-}));
 vi.mock('@tanstack/react-query', async importOriginal => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => ({}),
@@ -94,14 +90,35 @@ vi.mock('@/hooks/controllers/dailyRecordFreshnessGateController', () => ({
 }));
 vi.mock('@/hooks/useBedAudit', () => ({ useBedAudit: () => ({ auditPatientMovement: vi.fn() }) }));
 vi.unmock('@/context/AuthContext');
-const render = createAuthRender(() =>
-  createTestAuthValue({ currentUser: createTestAuthUser({ uid: user, displayName: 'Demo' }), role })
+const ProvidersWrapper = ({ children }: { children: React.ReactNode }) => (
+  <RepositoryProvider
+    value={createRepositoryContainer({
+      dailyRecord: createMockDailyRecordRepositoryPort({
+        getAuthoritativeForDate: readRemote,
+        getLocalForDateWithMeta: localState,
+        save,
+      }),
+    })}
+  >
+    <DailyRecordProvider
+      value={createCensusTestDailyRecordValue({
+        record: current,
+        stabilityRules: { canPerformActions: true, canEditField: () => true },
+        overrides: { patchRecord },
+      })}
+    >
+      {children}
+    </DailyRecordProvider>
+  </RepositoryProvider>
 );
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecordReader: () => () => current,
-  useDailyRecordStability: () => ({ canPerformActions: true, canEditField: () => true }),
-  useDailyRecordPersistenceActions: () => ({ patchRecord }),
-}));
+const render = createAuthRender(
+  () =>
+    createTestAuthValue({
+      currentUser: createTestAuthUser({ uid: user, displayName: 'Demo' }),
+      role,
+    }),
+  ProvidersWrapper
+);
 const click = (text: string) => fireEvent.click(screen.getByText(text));
 const verify = () => {
   click('Revisar dispositivos');
@@ -219,6 +236,7 @@ it('blocks a stale episode, a changed session and a read-only role', async () =>
   verify();
   current = makeRecord();
   current.beds.R1 = patient('replaced');
+  view.rerender(modal());
   click('Confirmar dispositivos vigentes');
   await screen.findByText(/No se confirmó/);
   user = 'B';
@@ -437,18 +455,20 @@ it('records hospitalization only on confirmation and reopens a new report for th
   expect(recoveryCases(record).map(c => c.kind)).toEqual(['discharge']);
 });
 const selectFreeBed = () => {
-  render(modal());
+  const view = render(modal());
   click('Revisar ubicación');
   click('Está en otra cama');
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+  return view;
 };
 it('computes bed choices once while selecting, then rechecks before saving', async () => {
   movementRecord('R2');
   const options = vi.spyOn(movementModule, 'movementOptions');
   try {
-    selectFreeBed();
+    const view = selectFreeBed();
     expect(options).toHaveBeenCalledTimes(1);
     current = { ...record, beds: { ...record.beds, R2: patient('other') } };
+    view.rerender(modal());
     click('Confirmar cambio de R1 a R2');
     await screen.findByText(/No se confirmó el cambio de cama/);
     expect(save).not.toHaveBeenCalled();
@@ -542,7 +562,7 @@ it.each([
 ])('defers %s to the guarded census form without an early receipt', async (label, action) => {
   movementRecord();
   const onReviewExit = vi.fn();
-  render(modal(onReviewExit));
+  const view = render(modal(onReviewExit));
   click('Revisar egreso');
   click('Ya egresó');
   click(label);
@@ -552,6 +572,7 @@ it.each([
   const guard = onReviewExit.mock.calls[0]![3];
   expect(guard()).toBe(true);
   current = { ...record, beds: { R1: patient('new') } };
+  view.rerender(modal(onReviewExit));
   expect(guard()).toBe(false);
   expect(patchRecord).not.toHaveBeenCalled();
 });

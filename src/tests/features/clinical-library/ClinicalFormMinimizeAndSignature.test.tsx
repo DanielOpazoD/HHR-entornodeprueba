@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+  within,
+  type RenderOptions,
+} from '@testing-library/react';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import {
   ClinicalLibraryDrawerHost,
@@ -10,16 +17,16 @@ import {
 import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { ClinicalFormSignatureField } from '@/features/clinical-library/components/tools/forms/SicSignatureField';
 import type { DocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => null,
-  useDailyRecordMeta: () => ({
-    date: undefined,
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: [],
-  }),
-  useDailyRecordRecord: () => null,
-}));
+const DailyRecordWrapper = ({ children }: { children: React.ReactNode }) => (
+  <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: null })}>
+    {children}
+  </DailyRecordProvider>
+);
+
+const render = (ui: React.ReactElement, options?: Omit<RenderOptions, 'wrapper' | 'queries'>) =>
+  rtlRender(ui, { ...options, wrapper: DailyRecordWrapper });
 
 const createMockSlot = (kind: 'signature' | 'stamp', url: string) => ({
   kind,

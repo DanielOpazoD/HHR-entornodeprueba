@@ -1,14 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 
 const callableMock = vi.fn();
 const buildHtmlMock = vi.fn();
 const getFunctionsMock = vi.fn();
-
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: (...args: unknown[]) => getFunctionsMock(...args),
-  },
-}));
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: vi.fn(() => callableMock),
@@ -22,6 +17,7 @@ describe('clinicalDocumentPdfRenderService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getFunctionsMock.mockResolvedValue({});
+    vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(() => getFunctionsMock());
     buildHtmlMock.mockResolvedValue('<div id="clinical-document-sheet">Hoja</div>');
     callableMock.mockResolvedValue({
       data: {
@@ -29,6 +25,10 @@ describe('clinicalDocumentPdfRenderService', () => {
         mimeType: 'application/pdf',
       },
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('returns null when printable html is unavailable', async () => {

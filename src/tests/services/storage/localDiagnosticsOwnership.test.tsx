@@ -20,13 +20,10 @@ import {
   getOperationalTelemetryEvents,
   clearOperationalTelemetryEvents,
 } from '@/services/observability/operationalTelemetryRecorder';
-import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
+import * as operationalTelemetryExternalAdapter from '@/services/observability/operationalTelemetryExternalAdapter';
 import { LocalErrorLogsView } from '@/features/admin/components/LocalErrorLogsView';
 import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 import type { UserRole } from '@/types/authRoleTypes';
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: vi.fn().mockResolvedValue(true),
-}));
 const auth = vi.hoisted(() => ({ role: 'viewer' as UserRole }));
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(() => createTestAuthValue(auth));
@@ -42,6 +39,8 @@ const log = {
   severity: 'medium' as const,
   message: 'SYNTHETIC ERROR A',
 };
+let dispatchExternalSpy: ReturnType<typeof vi.spyOn>;
+
 beforeEach(async () => {
   auth.role = 'viewer';
   localStorage.clear();
@@ -51,6 +50,9 @@ beforeEach(async () => {
   await hospitalDB.errorLogs.clear();
   await reconcileAuthorizedSessionOwner('user:synthetic-a');
   vi.clearAllMocks();
+  dispatchExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapter, 'dispatchOperationalTelemetryExternally')
+    .mockResolvedValue(true);
 });
 afterEach(async () => {
   cleanup();
@@ -115,18 +117,18 @@ it('owner storage read failure must not suppress external dispatch', () => {
   });
   try {
     expect(() => recordOperationalTelemetry(event)).not.toThrow();
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledTimes(1);
+    expect(dispatchExternalSpy).toHaveBeenCalledTimes(1);
   } finally {
     vi.mocked(localStorage.getItem).mockImplementation(original);
   }
 });
 it('A outbound payload strips localOwnerKey and logout clears local telemetry storage', async () => {
   recordOperationalTelemetry(event);
-  const sent = structuredClone(vi.mocked(dispatchOperationalTelemetryExternally).mock.calls[0][0]);
+  const sent = structuredClone(dispatchExternalSpy.mock.calls[0][0]);
   expect(sent).not.toHaveProperty('localOwnerKey');
   await clearSessionScopedClientState('manual');
   await reconcileAuthorizedSessionOwner('user:synthetic-b');
-  expect(vi.mocked(dispatchOperationalTelemetryExternally).mock.calls[0][0]).toEqual(sent);
+  expect(dispatchExternalSpy.mock.calls[0][0]).toEqual(sent);
   await clearSessionScopedClientState('manual');
   await reconcileAuthorizedSessionOwner('user:synthetic-a');
   expect(
@@ -163,7 +165,7 @@ it('restricted storage without admission retains unowned errors and still dispat
   try {
     expect(() => recordOperationalTelemetry(event)).not.toThrow();
     await saveErrorLog(log);
-    expect(dispatchOperationalTelemetryExternally).toHaveBeenCalledTimes(1);
+    expect(dispatchExternalSpy).toHaveBeenCalledTimes(1);
     expect(await hospitalDB.errorLogs.get(log.id)).toMatchObject({ localOwnerKey: null });
   } finally {
     vi.mocked(localStorage.getItem).mockImplementation(original);

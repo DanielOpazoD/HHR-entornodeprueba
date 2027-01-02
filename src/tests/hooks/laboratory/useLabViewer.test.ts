@@ -4,10 +4,11 @@
  * Tests patient deduplication, search flow, PDF viewer, selection, and analysis.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as browserClipboardRuntime from '@/shared/runtime/browserClipboardRuntime';
 
 vi.unmock('@/features/laboratory/hooks/useLabViewer');
 vi.unmock('@/features/laboratory/controllers/labFormattingController');
@@ -18,7 +19,6 @@ const mockFetchSyslabExamDetails = vi.fn();
 const mockFetchSyslabPdfArrayBuffer = vi.fn();
 const mockEnrichMicrobiologyDetailsFromPdf = vi.fn();
 const mockEnrichUrineRatioDetailsFromPdf = vi.fn();
-const mockWriteClipboardText = vi.fn();
 const mockGetPatientByRut = vi.fn();
 const mockExtractPdfText = vi.fn();
 vi.mock('@/features/laboratory/services/syslabService', () => ({
@@ -27,10 +27,6 @@ vi.mock('@/features/laboratory/services/syslabService', () => ({
   fetchSyslabPdfArrayBuffer: (...args: unknown[]) => mockFetchSyslabPdfArrayBuffer(...args),
   buildSyslabPdfUrl: (link: string) =>
     `http://localhost:3000/api/exams/pdf?link=${encodeURIComponent(link)}`,
-}));
-
-vi.mock('@/shared/runtime/browserClipboardRuntime', () => ({
-  writeClipboardText: (...args: unknown[]) => mockWriteClipboardText(...args),
 }));
 
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
@@ -144,6 +140,8 @@ const MOCK_EXAM_2: SyslabExamItem = {
 /* ================================================================== */
 
 describe('useLabViewer', () => {
+  let mockWriteClipboardText: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockEnrichMicrobiologyDetailsFromPdf.mockImplementation(
@@ -152,10 +150,16 @@ describe('useLabViewer', () => {
     mockEnrichUrineRatioDetailsFromPdf.mockImplementation(
       async (details: SyslabExamDetail[]) => details
     );
-    mockWriteClipboardText.mockResolvedValue(undefined);
+    mockWriteClipboardText = vi
+      .spyOn(browserClipboardRuntime, 'writeClipboardText')
+      .mockResolvedValue(undefined);
     mockGetPatientByRut.mockResolvedValue(null);
     mockFetchSyslabPdfArrayBuffer.mockResolvedValue(new ArrayBuffer(0));
     mockExtractPdfText.mockResolvedValue('');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('deduplicates patients by RUT', () => {

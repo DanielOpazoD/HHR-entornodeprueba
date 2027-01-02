@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import { spyAuthorityCallableWithSetDoc } from './singleAttemptFirestoreTransactionMock';
 
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -8,9 +10,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     await import('./singleAttemptFirestoreTransactionMock');
   return { ...actual, ...createSingleAttemptFirestoreMock() };
 });
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (await import('./singleAttemptFirestoreTransactionMock')).createAuthorityCallableMock()
-);
 
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
   const actual =
@@ -44,6 +43,7 @@ describe('syncQueueRecentOperationsClinicalContext', () => {
     await hospitalDB.syncQueue.clear();
     resetSyncMutationIdentityForTests();
     vi.clearAllMocks();
+    spyAuthorityCallableWithSetDoc(authorityClient);
     vi.mocked(getDoc).mockResolvedValue({
       exists: () => false,
       data: () => undefined,
@@ -106,4 +106,7 @@ describe('syncQueueRecentOperationsClinicalContext', () => {
 });
 
 // Legacy setDoc fixture, independent of release build configuration.
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});

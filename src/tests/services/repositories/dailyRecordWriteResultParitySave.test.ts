@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
 import { cleanup } from '@testing-library/react';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   EDIT,
@@ -29,9 +31,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
   buildConflictId: () => 'synthetic-conflict',
   saveConflictVersionSnapshots: async () => ({ saved: false }),
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },
 }));
 
 /**
@@ -304,6 +303,9 @@ const observeSave = async (testCase: SaveCase) => {
 
 describe('write-result parity: a whole-day save', () => {
   beforeEach(async () => {
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+      uid: 'synthetic-parity-A',
+    } as unknown as User);
     await resetParityWorld();
   });
   afterEach(() => {

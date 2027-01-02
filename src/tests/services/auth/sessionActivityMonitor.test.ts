@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_TIMEOUT_MS } from '@/constants/security';
+import * as authBroadcastChannel from '@/services/auth/authBroadcastChannel';
 import type { AuthChannelMessage } from '@/services/auth/authBroadcastChannel';
-const { listeners, send } = vi.hoisted(() => ({
-  listeners: new Set<(message: AuthChannelMessage) => void>(),
-  send: vi.fn(),
-}));
-vi.mock('@/services/auth/authBroadcastChannel', () => ({
-  onAuthChannelMessage: (listener: (message: AuthChannelMessage) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  },
-  broadcastSessionActivity: send,
-}));
 import { startSessionActivityMonitor } from '@/services/auth/sessionActivityMonitor';
+
+const listeners = new Set<(message: AuthChannelMessage) => void>();
+const send = vi.fn();
 
 const tab = (storage: Storage = localStorage) =>
   Object.assign(new EventTarget(), {
@@ -30,12 +23,19 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-09-06T12:00:00Z'));
   localStorage.clear();
   send.mockClear();
+  listeners.clear();
+  vi.spyOn(authBroadcastChannel, 'onAuthChannelMessage').mockImplementation(listener => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  });
+  vi.spyOn(authBroadcastChannel, 'broadcastSessionActivity').mockImplementation(send);
 });
 afterEach(() => {
   cleanups.splice(0).forEach(stop => stop());
   vi.clearAllTimers();
   vi.useRealTimers();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 describe('shared inactivity', () => {

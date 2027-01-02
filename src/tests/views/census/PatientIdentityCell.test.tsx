@@ -1,43 +1,47 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { useStaffContext } from '@/context/StaffContext';
+import * as staffContextModule from '@/context/StaffContext';
+import { StaffContext } from '@/context/StaffContext';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { PatientIdentityCell } from '@/features/census/components/patient-row/PatientIdentityCell';
 import { UIProvider } from '@/context/UIContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createTestStaffValue } from '@/tests/support/staffTestContext';
 import * as browserClipboardRuntime from '@/shared/runtime/browserClipboardRuntime';
 import type { DebouncedTextHandler } from '@/features/census/components/patient-row/inputCellTypes';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 
-const mockedStaffContext = vi.hoisted(() => ({
-  professionalsCatalog: [] as ProfessionalCatalogItem[],
-}));
+vi.unmock('@/context/StaffContext');
 
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: vi.fn(() => mockedStaffContext),
-}));
+const mockedStaffContext = {
+  professionalsCatalog: [] as ProfessionalCatalogItem[],
+};
 
 const noopChange: DebouncedTextHandler = () => vi.fn();
 
 type CellProps = Partial<React.ComponentProps<typeof PatientIdentityCell>>;
 const renderCell = (props?: CellProps) => render(cell(props));
 const cell = (props?: CellProps) => (
-  <UIProvider>
-    <table>
-      <tbody>
-        <tr>
-          <PatientIdentityCell
-            data={DataFactory.createMockPatient('R1')}
-            hasRutError={false}
-            onNameChange={noopChange}
-            onOpenDemographics={vi.fn()}
-            {...props}
-          />
-        </tr>
-      </tbody>
-    </table>
-  </UIProvider>
+  <StaffContext.Provider
+    value={createTestStaffValue({ professionalsCatalog: mockedStaffContext.professionalsCatalog })}
+  >
+    <UIProvider>
+      <table>
+        <tbody>
+          <tr>
+            <PatientIdentityCell
+              data={DataFactory.createMockPatient('R1')}
+              hasRutError={false}
+              onNameChange={noopChange}
+              onOpenDemographics={vi.fn()}
+              {...props}
+            />
+          </tr>
+        </tbody>
+      </table>
+    </UIProvider>
+  </StaffContext.Provider>
 );
 
 describe('PatientIdentityCell', () => {
@@ -138,13 +142,18 @@ describe('PatientIdentityCell', () => {
   });
 
   it('skips the staff catalog for a row without a treating physician', () => {
-    renderCell({
-      data: DataFactory.createMockPatient('R1', {
-        treatingPhysicianId: undefined,
-        treatingPhysicianName: undefined,
-      }),
-    });
-    expect(useStaffContext).not.toHaveBeenCalled();
+    const useStaffContextSpy = vi.spyOn(staffContextModule, 'useStaffContext');
+    try {
+      renderCell({
+        data: DataFactory.createMockPatient('R1', {
+          treatingPhysicianId: undefined,
+          treatingPhysicianName: undefined,
+        }),
+      });
+      expect(useStaffContextSpy).not.toHaveBeenCalled();
+    } finally {
+      useStaffContextSpy.mockRestore();
+    }
   });
 
   it('shows the treating physician name without an abbreviated title', () => {

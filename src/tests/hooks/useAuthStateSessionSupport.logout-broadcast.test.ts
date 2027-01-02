@@ -10,9 +10,6 @@ import {
 import { clearSessionDailyRecords } from '@/services/session/sessionSyncQueuePreservation';
 import { defaultAuditPort } from '@/application/ports/auditPort';
 
-vi.mock('@/application/ports/auditPort', () => ({
-  defaultAuditPort: { logUserLogout: vi.fn().mockResolvedValue(undefined) },
-}));
 vi.mock('@/services/session/sessionSyncQueuePreservation', () => ({
   clearSessionDailyRecords: vi.fn().mockResolvedValue(undefined),
 }));
@@ -21,9 +18,11 @@ describe('createHandleLogout when the cross-tab channel fails', () => {
   const ownerKey = 'user:hhrn_synthetic';
   const persistedAuthKey = 'firebase:authUser:synthetic-key:synthetic-app';
   const postMessage = vi.fn();
+  let logUserLogoutSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    logUserLogoutSpy = vi.spyOn(defaultAuditPort, 'logUserLogout').mockResolvedValue(undefined);
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('hhr_session_owner_v1', ownerKey);
@@ -44,6 +43,7 @@ describe('createHandleLogout when the cross-tab channel fails', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     setSessionGeneration(null);
     localStorage.clear();
@@ -67,9 +67,7 @@ describe('createHandleLogout when the cross-tab channel fails', () => {
       );
 
       let finishAudit!: () => void;
-      vi.mocked(defaultAuditPort.logUserLogout).mockReturnValueOnce(
-        new Promise<void>(resolve => (finishAudit = resolve))
-      );
+      logUserLogoutSpy.mockReturnValueOnce(new Promise<void>(resolve => (finishAudit = resolve)));
       const finished = logout(reason);
       try {
         // A refresh at this point cannot restore the outgoing Firebase session.

@@ -4,7 +4,8 @@ vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryInitializationService');
 vi.unmock('@/services/repositories/dailyRecordRepositorySyncService');
 
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import * as errorServiceModule from '@/services/utils/errorService';
 import {
   copyPatientToDate,
   copyPatientToDateDetailed,
@@ -69,9 +70,13 @@ const { indexedDbFacadeMock, firestoreMock, logErrorMock } = vi.hoisted(() => ({
   logErrorMock: vi.fn(),
 }));
 
-vi.mock('@/services/utils/errorService', () => ({
-  logError: logErrorMock,
-}));
+let logErrorSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  logErrorSpy = vi.spyOn(errorServiceModule, 'logError').mockImplementation(logErrorMock);
+});
+afterEach(() => {
+  logErrorSpy?.mockRestore();
+});
 
 export { firestoreMock, indexedDbFacadeMock, logErrorMock };
 

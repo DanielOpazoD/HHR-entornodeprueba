@@ -1,14 +1,18 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { resolveClinicalDocumentOutcomeError } from '@/features/clinical-documents/hooks/clinicalDocumentWorkspaceActionSupport';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
+import { calculateAge, formatDateToCL, splitPatientName } from '@/utils/clinicalUtils';
 import { escapeCsvValue } from '@/utils/csvUtils';
 import { deepClone } from '@/utils/deepClone';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 import { escapeHtml } from '@/utils/htmlEscape';
 import {
   comparableName,
   normalizeNameSpacing,
   resolveLegacyNameParts,
 } from '@/utils/legacyNameParts';
+import { applyPatches, isPathWithin, pathsOverlap } from '@/utils/patchUtils';
 import { sha384Bytes, sha384Hex } from '@/utils/sha384';
 
 describe('createCachedRuntimeLoader', () => {
@@ -177,5 +181,141 @@ describe('sha384', () => {
     const expected = new Uint8Array(createHash('sha384').update(payload).digest());
 
     expect(sha384Bytes(payload)).toEqual(expected);
+  });
+});
+
+describe('clinicalUtils', () => {
+  it.each([
+    ['Munilep', ['Munilep', '', '']],
+    ['Munilep Vecasu', ['Munilep', 'Vecasu', '']],
+    ['Munilep Vecasu Acese', ['Munilep', 'Vecasu', 'Acese']],
+    ['Juan Carlos De La Fuente Perez', ['Juan Carlos De La', 'Fuente', 'Perez']],
+  ] as const)('splitPatientName separa los componentes de %s', (name, expected) => {
+    expect(splitPatientName(name)).toEqual(expected);
+  });
+
+  describe('calculateAge', () => {
+    it.each(['15-02-1990', '1990-02-15'])('acepta la fecha %s', date => {
+      expect(calculateAge(date)).toMatch(/\d+ años/);
+    });
+
+    it('should return empty for invalid', () => {
+      expect(calculateAge(undefined)).toBe('');
+      expect(calculateAge('invalid')).toBe('');
+      expect(calculateAge('2026-99-99')).toBe('');
+      expect(calculateAge('abcd-ef-gh')).toBe('');
+      expect(calculateAge('2026-02-31')).toBe('');
+      expect(calculateAge('31-02-1990')).toBe('');
+    });
+  });
+
+  describe('formatDateToCL', () => {
+    it('should convert YYYY-MM-DD to DD-MM-YYYY', () => {
+      expect(formatDateToCL('2026-02-15')).toBe('15-02-2026');
+    });
+
+    it('should keep DD-MM-YYYY', () => {
+      expect(formatDateToCL('15-02-2026')).toBe('15-02-2026');
+    });
+
+    it('should return empty for empty input', () => {
+      expect(formatDateToCL(undefined)).toBe('');
+    });
+  });
+});
+
+describe('resolveClinicalErrorMessage', () => {
+  it('replaces browser, network and Firebase SDK English error strings with Spanish fallback', () => {
+    const fallback = 'No se pudo completar la acción clínica.';
+    for (const raw of [
+      new Error('Failed to fetch'),
+      new Error('Missing or insufficient permissions.'),
+      new Error('Failed to get document because the client is offline.'),
+      new Error('Document exceeds the maximum allowed size of 1,048,576 bytes.'),
+      new Error('FirebaseError: storage/unauthorized'),
+      'PERMISSION_DENIED: caller lacks role',
+    ]) {
+      expect(resolveClinicalErrorMessage(raw, fallback)).toBe(fallback);
+    }
+  });
+
+  it('preserves intentional clinician-facing Spanish messages', () => {
+    expect(
+      resolveClinicalErrorMessage(
+        new Error('El archivo supera el límite permitido de 10 MB.'),
+        'Fallback'
+      )
+    ).toBe('El archivo supera el límite permitido de 10 MB.');
+    expect(
+      resolveClinicalErrorMessage(new Error('Error de red al guardar descripción.'), 'Fallback')
+    ).toBe('Error de red al guardar descripción.');
+  });
+
+  it('sanitizes raw technical issue messages in resolveClinicalDocumentOutcomeError', () => {
+    const message = resolveClinicalDocumentOutcomeError(
+      {
+        status: 'failed',
+        data: null,
+        issues: [{ kind: 'unknown', message: 'Missing or insufficient permissions.' }],
+      },
+      'No se pudo guardar el documento clínico.'
+    );
+    expect(message).toBe('No se pudo guardar el documento clínico.');
+  });
+});
+
+describe('patchUtils', () => {
+  it('distinguishes a whole bed from a sibling field or another bed with a similar ID', () => {
+    const note = 'beds.R1.clinicalCrib.pathology';
+    expect(isPathWithin(note, 'beds.R1')).toBe(true);
+    expect(isPathWithin('beds.R1', note)).toBe(false);
+    expect(pathsOverlap('beds.R1', note)).toBe(true);
+    expect(pathsOverlap(note, note)).toBe(true);
+    expect(pathsOverlap(note, 'beds.R1.pathology')).toBe(false);
+    expect(pathsOverlap('beds.R1', 'beds.R10.pathology')).toBe(false);
+    expect(pathsOverlap('*', note)).toBe(false);
+  });
+
+  it('should update a simple top-level property', () => {
+    const obj = { name: 'Old', age: 30 };
+    const patches = { name: 'New' };
+    const result = applyPatches(obj, patches);
+    expect(result.name).toBe('New');
+    expect(result.age).toBe(30);
+  });
+
+  it('should update a nested property using dot notation', () => {
+    const obj = { beds: { R1: { name: 'Old' } } };
+    const patches = { 'beds.R1.name': 'New' };
+    const result = applyPatches(obj, patches);
+    expect(result.beds.R1.name).toBe('New');
+  });
+
+  it('should auto-vivify missing paths', () => {
+    const obj = {};
+    const patches = { 'a.b.c': 123 };
+    const result = applyPatches(obj, patches) as { a: { b: { c: number } } };
+    expect(result.a.b.c).toBe(123);
+  });
+
+  it('should preserve other sibling properties during nested update', () => {
+    const obj = {
+      beds: {
+        R1: { name: 'Juan', age: 40 },
+        R2: { name: 'Maria' },
+      },
+    };
+    const patches = { 'beds.R1.age': 41 };
+    const result = applyPatches(obj, patches);
+    expect(result.beds.R1.name).toBe('Juan');
+    expect(result.beds.R1.age).toBe(41);
+    expect(result.beds.R2.name).toBe('Maria');
+  });
+
+  it('should handle array values correctly', () => {
+    const obj = { tags: ['old'] };
+    const patches = { tags: ['new', 'extra'] };
+    const result = applyPatches(obj, patches);
+    expect(result.tags).toEqual(['new', 'extra']);
   });
 });

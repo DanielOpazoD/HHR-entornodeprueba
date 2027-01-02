@@ -1,22 +1,35 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { UIProvider } from '@/context/UIContext';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { SyncStatusIndicator } from '@/components/layout/SyncStatusIndicator';
 import { OperationalSyncBanner } from '@/components/ui/OperationalSyncBanner';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
+
 const counts = vi.hoisted(() => ({ failed: 0, conflict: 0 }));
 vi.mock('@/hooks/useSyncQueueAlertCounts', () => ({ useSyncQueueAlertCounts: () => counts }));
 
 const fallback = vi.hoisted(() => vi.fn(() => false));
 vi.mock('@/hooks/useDatabaseFallbackStatus', () => ({ useDatabaseFallbackStatus: fallback }));
 
-const mockUseDailyRecordStatus = vi.hoisted(() => vi.fn());
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStatus: () => mockUseDailyRecordStatus(),
-}));
+const renderIndicator = (
+  element: React.ReactElement,
+  status: Pick<DailyRecordContextType, 'syncStatus' | 'lastSyncTime'>,
+  withUI = false
+) => {
+  const dailyRecord = createCensusTestDailyRecordValue({ overrides: status });
+  return render(element, {
+    wrapper: ({ children }) => {
+      const content = <DailyRecordProvider value={dailyRecord}>{children}</DailyRecordProvider>;
+      return withUI ? <UIProvider>{content}</UIProvider> : content;
+    },
+  });
+};
 
 describe('layout SyncStatusIndicator', () => {
   afterEach(() => {
@@ -29,9 +42,7 @@ describe('layout SyncStatusIndicator', () => {
   it.each(['idle', 'saved'] as const)(
     'keeps a reserved right-bar slot when sync status is %s',
     syncStatus => {
-      mockUseDailyRecordStatus.mockReturnValue({ syncStatus, lastSyncTime: null });
-
-      render(<SyncStatusIndicator />);
+      renderIndicator(<SyncStatusIndicator />, { syncStatus, lastSyncTime: null });
 
       const slot = screen.getByTestId('sync-status-indicator-slot');
       expect(slot).toHaveClass('h-8');
@@ -41,8 +52,7 @@ describe('layout SyncStatusIndicator', () => {
   );
 
   it('shows a confirmed save in the same slot without a queue action', () => {
-    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'saved', lastSyncTime: new Date() });
-    render(<SyncStatusIndicator />);
+    renderIndicator(<SyncStatusIndicator />, { syncStatus: 'saved', lastSyncTime: new Date() });
     expect(screen.getByRole('status', { name: /servidor confirmó/ })).toHaveClass('sm:w-[88px]');
     expect(screen.getByText('Guardado')).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
@@ -61,10 +71,13 @@ describe('layout SyncStatusIndicator', () => {
   ] as const)(
     'prioriza %s con fallos=%i, conflictos=%i, limitado=%s y red=%s → %s',
     (syncStatus, failed, conflict, limited, connected, label) => {
-      mockUseDailyRecordStatus.mockReturnValue({ syncStatus, lastSyncTime: new Date() });
       Object.assign(counts, { failed, conflict });
       fallback.mockReturnValue(limited);
-      render(<SyncStatusIndicator isFirebaseConnected={connected} />, { wrapper: UIProvider });
+      renderIndicator(
+        <SyncStatusIndicator isFirebaseConnected={connected} />,
+        { syncStatus, lastSyncTime: new Date() },
+        true
+      );
       const trigger = screen.getByRole('button');
       expect(trigger).toHaveTextContent(label);
       expect(screen.getByRole(label === 'Error' ? 'alert' : 'status')).not.toBeEmptyDOMElement();
@@ -81,12 +94,15 @@ describe('layout SyncStatusIndicator', () => {
   );
 
   it('conserva el detalle y la recuperación local si además hay fallos y conflictos', async () => {
-    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'saved', lastSyncTime: new Date() });
     counts.failed = 2;
     counts.conflict = 3;
     fallback.mockReturnValue(true);
     const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
-    render(<SyncStatusIndicator isFirebaseConnected={false} />, { wrapper: UIProvider });
+    renderIndicator(
+      <SyncStatusIndicator isFirebaseConnected={false} />,
+      { syncStatus: 'saved', lastSyncTime: new Date() },
+      true
+    );
     const trigger = screen.getByRole('button', { name: /Error/ });
     fireEvent.click(trigger);
     const panel = screen.getByRole('region');
@@ -107,9 +123,7 @@ describe('layout SyncStatusIndicator', () => {
   });
 
   it('uses the same reserved width while saving', () => {
-    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'saving', lastSyncTime: null });
-
-    render(<SyncStatusIndicator />);
+    renderIndicator(<SyncStatusIndicator />, { syncStatus: 'saving', lastSyncTime: null });
 
     const indicator = screen.getByTestId('sync-status-indicator-slot');
     expect(indicator).toHaveClass('h-8');

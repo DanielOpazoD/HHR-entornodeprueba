@@ -2,6 +2,8 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import { spyAuthorityCallableWithSetDoc } from './singleAttemptFirestoreTransactionMock';
 
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -9,9 +11,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     await import('./singleAttemptFirestoreTransactionMock');
   return { ...actual, ...createSingleAttemptFirestoreMock() };
 });
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (await import('./singleAttemptFirestoreTransactionMock')).createAuthorityCallableMock()
-);
 
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
   const actual =
@@ -22,11 +21,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
     sanitizeForFirestore: vi.fn(value => value),
   };
 });
-
-vi.mock('@/shared/runtime/e2eRuntime', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/shared/runtime/e2eRuntime')>()),
-  isE2ERuntimeEnabled: () => true,
-}));
 
 import { getDoc, setDoc } from 'firebase/firestore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -69,6 +63,8 @@ describe('sync queue transactional outbox and leases', () => {
     clearOperationalTelemetryEvents();
     window.__HHR_E2E_OVERRIDE__ = undefined;
     vi.clearAllMocks();
+    vi.stubEnv('VITE_E2E_MODE', 'true');
+    spyAuthorityCallableWithSetDoc(authorityClient);
     vi.mocked(getDoc).mockResolvedValue({
       exists: () => false,
       data: () => undefined,
@@ -79,6 +75,7 @@ describe('sync queue transactional outbox and leases', () => {
 
   afterEach(() => {
     clearSyntheticSession();
+    vi.restoreAllMocks();
   });
 
   it('keeps the outbox projection intact when a server snapshot arrives before write acknowledgement', async () => {

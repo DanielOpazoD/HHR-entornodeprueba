@@ -11,6 +11,7 @@ import {
   applyCensusDaySheetColumnLayout,
   createCensusWorkbookDaySheet,
 } from '@/services/exporters/excel/censusWorkbookDaySheetBuilder';
+import { __private__ as serializerPrivate } from '@/services/exporters/excel/censusWorkbookSerializer';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -199,5 +200,22 @@ describe('census workbook controllers', () => {
 
     expect(patientRow).toBeGreaterThan(0);
     expect(sheet?.getCell(`M${patientRow}`).value).toBe('UPC-UTI');
+  });
+});
+
+describe('censusWorkbookSerializer', () => {
+  it('produces the expected legacy workbook password hash for HHR', () => {
+    expect(serializerPrivate.hashLegacyWorkbookPassword('HHR')).toBe('CD68');
+  });
+
+  it('injects workbookProtection after workbookPr when it is missing', () => {
+    const xml =
+      '<workbook><workbookPr date1904="0"/><bookViews><workbookView activeTab="3" firstSheet="3"/></bookViews></workbook>';
+
+    const protectedXml = serializerPrivate.injectWorkbookProtectionXml(xml, 'CC44');
+
+    expect(protectedXml).toContain(
+      '<workbookPr date1904="0"/><workbookProtection lockStructure="1" workbookPassword="CC44"/>'
+    );
   });
 });

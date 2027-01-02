@@ -1,17 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const { mockLoggerWarn } = vi.hoisted(() => ({
-  mockLoggerWarn: vi.fn(),
-}));
-
-vi.mock('@/services/utils/loggerService', () => ({
-  logger: {
-    child: () => ({
-      warn: (...args: unknown[]) => mockLoggerWarn(...args),
-    }),
-  },
-}));
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@/services/utils/loggerService';
 
 import {
   clearRecentManualLogout,
@@ -33,12 +22,19 @@ import {
 } from '@/services/auth/authStorageHints';
 
 describe('authRuntimeSupport', () => {
+  let loggerWarnSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+    loggerWarnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     window.sessionStorage.clear();
     window.localStorage.clear();
     document.body.innerHTML = '<div id="root"></div>';
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('tracks recent manual logout state and expires stale entries', () => {
@@ -79,7 +75,11 @@ describe('authRuntimeSupport', () => {
       footnote: 'Sin esto la app no inicia.',
     });
 
-    expect(mockLoggerWarn).toHaveBeenCalledWith('firebase warning');
+    expect(loggerWarnSpy).toHaveBeenCalledWith(
+      'FirebaseStartupWarningRenderer',
+      'firebase warning',
+      undefined
+    );
     expect(document.getElementById('root')?.innerHTML).toContain(
       '<code>VITE_FIREBASE_API_KEY</code>'
     );

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { PatientData } from '@/types/domain/patient';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
@@ -10,14 +11,11 @@ import {
   hasGlycemiaLogIdentityConflict,
 } from '@/features/clinical-library/domain/glycemiaLog';
 import type { PrintableHtmlDocument } from '@/features/clinical-library/services/printHtmlDocument';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 const mocks = vi.hoisted(() => ({
   beds: {} as Record<string, PatientData>,
   print: vi.fn((_document: PrintableHtmlDocument) => 'printed' as const),
-}));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => mocks.beds,
-  useDailyRecordMeta: () => ({ date: '2026-12-18', activeExtraBeds: [] }),
 }));
 vi.mock('@/features/clinical-library/services/printHtmlDocument', async importOriginal => ({
   ...(await importOriginal<
@@ -38,7 +36,13 @@ const synthetic = (bedId: string, patch: Partial<PatientData> = {}): PatientData
 
 const openLog = async () => {
   const onClose = vi.fn();
-  render(<ClinicalLibraryDrawer onClose={onClose} />);
+  render(
+    <DailyRecordProvider
+      value={createCensusTestDailyRecordValue({ date: '2026-12-18', beds: mocks.beds })}
+    >
+      <ClinicalLibraryDrawer onClose={onClose} />
+    </DailyRecordProvider>
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Cuidados' }));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'glicemia' } });
   const card = within(screen.getByTestId('library-document-registro-glicemia'));

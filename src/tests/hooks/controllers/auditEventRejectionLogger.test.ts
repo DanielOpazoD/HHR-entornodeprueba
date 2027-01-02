@@ -1,24 +1,20 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-
-const { warnSpy } = vi.hoisted(() => ({ warnSpy: vi.fn() }));
-vi.mock('@/services/utils/loggerScope', () => ({
-  createScopedLogger: () => ({
-    warn: warnSpy,
-    info: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-}));
-
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportAuditOutcome } from '@/hooks/controllers/auditLogPolicyController';
+import { logger } from '@/services/utils/loggerService';
 import {
   createApplicationFailed,
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 
 describe('reportAuditOutcome', () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
-    warnSpy.mockReset();
+    warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('does not log on a successful audit outcome', () => {
@@ -47,7 +43,7 @@ describe('reportAuditOutcome', () => {
     });
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy).toHaveBeenCalledWith('Audit event rejected', {
+    expect(warnSpy).toHaveBeenCalledWith('AuditHook', 'Audit event rejected', {
       userId: 'anon',
       action: 'PATIENT_ADMITTED',
       entityType: 'patient',

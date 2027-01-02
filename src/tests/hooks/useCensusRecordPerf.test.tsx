@@ -1,36 +1,44 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
-const audit = vi.hoisted(() => ({ available: vi.fn(), mark: vi.fn(), flush: vi.fn() }));
-vi.mock('@/shared/runtime/censusStartupPerf', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/shared/runtime/censusStartupPerf')>()),
-  recordCensusAvailability: audit.available,
-}));
-vi.mock('@/shared/runtime/perfAudit', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/shared/runtime/perfAudit')>()),
-  markPerf: audit.mark,
-  flushPerfReport: audit.flush,
-}));
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useCensusBootstrapPerf, useCensusRecordPerf } from '@/hooks/useDailyRecordSyncQuery';
-beforeEach(() => vi.clearAllMocks());
+import * as censusStartupPerf from '@/shared/runtime/censusStartupPerf';
+import * as perfAudit from '@/shared/runtime/perfAudit';
+
+let availableSpy: ReturnType<typeof vi.spyOn>;
+let markSpy: ReturnType<typeof vi.spyOn>;
+let flushSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  availableSpy = vi
+    .spyOn(censusStartupPerf, 'recordCensusAvailability')
+    .mockImplementation(() => {});
+  markSpy = vi.spyOn(perfAudit, 'markPerf').mockImplementation(() => {});
+  flushSpy = vi.spyOn(perfAudit, 'flushPerfReport').mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 it('does not attribute a previous day record to the newly selected day', () => {
   const { rerender } = renderHook(
     ({ date, recordDate, source }) => useCensusRecordPerf(date, recordDate, source),
     { initialProps: { date: 'a', recordDate: 'a', source: 'local' } }
   );
-  expect(audit.available).toHaveBeenLastCalledWith('a', true, true);
+  expect(availableSpy).toHaveBeenLastCalledWith('a', true, true);
   rerender({ date: 'b', recordDate: 'a', source: 'local' });
-  expect(audit.available).toHaveBeenLastCalledWith('b', false, true);
+  expect(availableSpy).toHaveBeenLastCalledWith('b', false, true);
   rerender({ date: 'b', recordDate: 'b', source: 'remote' });
-  expect(audit.available).toHaveBeenLastCalledWith('b', true, false);
+  expect(availableSpy).toHaveBeenLastCalledWith('b', true, false);
 });
 it('keeps legacy record readiness distinct from the visible-table contract without free-form details', () => {
   const { rerender } = renderHook(({ date, phase }) => useCensusBootstrapPerf(date, phase), {
     initialProps: { date: 'private-day', phase: 'loading' },
   });
-  expect(audit.mark).not.toHaveBeenCalled();
+  expect(markSpy).not.toHaveBeenCalled();
   rerender({ date: 'private-day', phase: 'record_ready' });
-  expect(audit.mark).toHaveBeenCalledExactlyOnceWith('daily-record:ready');
-  expect(audit.flush).toHaveBeenCalledExactlyOnceWith('daily-record:record_ready');
-  expect(JSON.stringify(audit.mark.mock.calls)).not.toContain('private-day');
+  expect(markSpy).toHaveBeenCalledExactlyOnceWith('daily-record:ready');
+  expect(flushSpy).toHaveBeenCalledExactlyOnceWith('daily-record:record_ready');
+  expect(JSON.stringify(markSpy.mock.calls)).not.toContain('private-day');
 });

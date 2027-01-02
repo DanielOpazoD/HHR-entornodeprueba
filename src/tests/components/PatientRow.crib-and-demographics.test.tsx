@@ -5,24 +5,19 @@ import { createPortal } from 'react-dom';
 import { PatientRow } from '@/features/census/components/PatientRow';
 import { BedType } from '@/types/domain/beds';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
-import { render } from '../integration/setup';
+import { render as baseRender } from '../integration/setup';
 import { DataFactory } from '../factories/DataFactory';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
 
-const { mockAlert, mockConfirm } = vi.hoisted(() => ({
-  mockAlert: vi.fn().mockResolvedValue(true),
-  mockConfirm: vi.fn().mockResolvedValue(true),
-}));
+const mockAlert = vi.fn().mockResolvedValue(true);
+const mockConfirm = vi.fn().mockResolvedValue(true);
 
-vi.mock('@/context/UIContext', async () => {
-  const actual = await vi.importActual('@/context/UIContext');
-  return {
-    ...actual,
-    useConfirmDialog: () => ({
-      confirm: mockConfirm,
-      alert: mockAlert,
-    }),
-  };
+const uiValue = createTestUIValue({
+  confirm: mockConfirm,
+  alert: mockAlert,
 });
+
+const render: typeof baseRender = (ui, options = {}) => baseRender(ui, { uiValue, ...options });
 
 vi.mock('@/features/census/components/demographics/DemographicsModal', () => ({
   DemographicsModal: ({

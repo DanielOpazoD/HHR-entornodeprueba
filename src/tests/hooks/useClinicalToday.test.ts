@@ -1,24 +1,22 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const resolveCurrentClinicalDay = vi.fn();
-vi.mock('@/utils/clinicalDayUtils', () => ({
-  resolveCurrentClinicalDay: () => resolveCurrentClinicalDay(),
-}));
-
 import { useClinicalToday } from '@/hooks/useClinicalToday';
+
+// In Rapa Nui (UTC-6 in June): 11:00Z is 05:00 local (still clinical day 2026-06-28);
+// 18:00Z is 12:00 local (clinical day 2026-06-29).
+const BEFORE_ROLLOVER = new Date('2026-06-29T11:00:00Z');
+const AFTER_ROLLOVER = new Date('2026-06-29T18:00:00Z');
 
 describe('useClinicalToday', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    resolveCurrentClinicalDay.mockReturnValue('2026-06-28');
+    vi.setSystemTime(BEFORE_ROLLOVER);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
-    resolveCurrentClinicalDay.mockReset();
   });
 
   it('shares one minute timer and releases it after the last consumer leaves', () => {
@@ -34,7 +32,7 @@ describe('useClinicalToday', () => {
   it('skips hidden ticks and catches up on focus', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     const { result } = renderHook(() => useClinicalToday());
-    resolveCurrentClinicalDay.mockReturnValue('2026-06-29');
+    vi.setSystemTime(AFTER_ROLLOVER);
     act(() => {
       vi.advanceTimersByTime(120_000);
     });
@@ -55,7 +53,7 @@ describe('useClinicalToday', () => {
     const { result } = renderHook(() => useClinicalToday());
     expect(result.current).toBe('2026-06-28');
 
-    resolveCurrentClinicalDay.mockReturnValue('2026-06-29');
+    vi.setSystemTime(AFTER_ROLLOVER);
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
@@ -66,7 +64,7 @@ describe('useClinicalToday', () => {
   it('advances when the tab regains visibility (left open overnight)', () => {
     const { result } = renderHook(() => useClinicalToday());
 
-    resolveCurrentClinicalDay.mockReturnValue('2026-06-29');
+    vi.setSystemTime(AFTER_ROLLOVER);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });

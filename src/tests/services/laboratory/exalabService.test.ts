@@ -1,17 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@/services/auth/authRequestHeaders', () => ({
-  resolveCurrentUserAuthHeaders: vi.fn().mockResolvedValue({
-    Authorization: 'Bearer fixture-user-credential',
-  }),
-}));
-vi.mock('@/services/session/sessionStorageTransition', () => ({
-  sessionEpochGuard: () => () => true,
-}));
-
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authRequestHeaders from '@/services/auth/authRequestHeaders';
 import { exalabStatus, fetchExalabPdf } from '@/features/laboratory/services/exalabService';
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.spyOn(authRequestHeaders, 'resolveCurrentUserAuthHeaders').mockResolvedValue({
+    Authorization: 'Bearer fixture-user-credential',
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('Exalab Santiago client', () => {
   it('fetches status and sends the report capability only in the authenticated PDF body', async () => {

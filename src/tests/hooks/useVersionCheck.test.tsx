@@ -3,22 +3,14 @@ import { StrictMode } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockWarn = vi.fn();
 const mockReconcileBootstrapRuntime = vi.fn();
-
-vi.mock('@/services/utils/loggerService', () => ({
-  logger: {
-    child: () => ({
-      warn: (...args: unknown[]) => mockWarn(...args),
-    }),
-  },
-}));
 
 vi.mock('@/app-shell/bootstrap/bootstrapAppRuntime', () => ({
   reconcileBootstrapRuntime: (...args: unknown[]) => mockReconcileBootstrapRuntime(...args),
 }));
 
 import { VERSION_RELOAD_IDLE_MS, useVersionCheck } from '@/app-shell/bootstrap/useVersionCheck';
+import { versionCheckLogger } from '@/hooks/hookLoggers';
 import {
   clearAvailableBuildUpdate,
   getAvailableBuildUpdate,
@@ -26,8 +18,11 @@ import {
 } from '@/shared/runtime/appBuildUpdateSignal';
 
 describe('useVersionCheck', () => {
+  let mockWarn: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    mockWarn = vi.spyOn(versionCheckLogger, 'warn').mockImplementation(() => {});
     clearAvailableBuildUpdate();
     vi.useFakeTimers();
     mockReconcileBootstrapRuntime.mockResolvedValue({ status: 'continue', reason: null });
@@ -35,6 +30,7 @@ describe('useVersionCheck', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -189,6 +185,7 @@ describe('useVersionCheck', () => {
 describe('useVersionCheck while the census is in use', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(versionCheckLogger, 'warn').mockImplementation(() => {});
     clearAvailableBuildUpdate();
     vi.useFakeTimers();
     mockReconcileBootstrapRuntime.mockResolvedValue({ status: 'continue', reason: null });
@@ -196,6 +193,7 @@ describe('useVersionCheck while the census is in use', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 

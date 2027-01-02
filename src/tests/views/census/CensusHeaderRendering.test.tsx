@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { CensusStaffHeader } from '@/features/census/components/CensusStaffHeader';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createStaffRender, createTestStaffValue } from '@/tests/support/staffTestContext';
+
+vi.unmock('@/context/StaffContext');
+
+const render = createStaffRender(createTestStaffValue());
 
 const calls = vi.hoisted(() => ({ nurse: vi.fn() }));
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ nursesList: [], tensList: [], professionalsCatalog: [] }),
-}));
 vi.mock('@/features/census/components/StaffSelector', () => ({
   StaffSelector: (props: { role: 'nurse' | 'tens'; dayShift: string[] }) => {
     if (props.role !== 'nurse') return null;

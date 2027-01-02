@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Functions } from 'firebase/functions';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import {
   SANTIAGO_FUNCTIONS_REGION,
   invokeSantiagoCallable,
@@ -46,13 +48,6 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
 }));
 
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getRegionalFunctions: mocks.getRegionalFunctions,
-    getFunctions: mocks.getFunctions,
-  },
-}));
-
 vi.mock('firebase/functions', () => ({
   httpsCallable: mocks.httpsCallable,
 }));
@@ -63,11 +58,18 @@ describe('santiagoCallableRouter', () => {
     vi.unstubAllEnvs();
     mocks.getRegionalFunctions.mockImplementation(async (region: string) => ({ region }));
     mocks.getFunctions.mockResolvedValue({ region: 'us-central1' });
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+      region => mocks.getRegionalFunctions(region) as Promise<Functions>
+    );
+    vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(
+      () => mocks.getFunctions() as Promise<Functions>
+    );
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it('invokeSantiagoCallable routes directly to southamerica-west1 with optional timeout', async () => {

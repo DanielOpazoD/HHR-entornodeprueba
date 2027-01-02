@@ -1,18 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import type { CensusActionNotification } from '@/features/census/controllers/censusActionNotificationController';
 import { useCensusDischargeCommand } from '@/features/census/hooks/useCensusDischargeCommand';
-
-const { mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
-  mockRecordCriticalClinicalAction: vi.fn(),
-}));
-
-vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
-  recordCriticalClinicalAction: mockRecordCriticalClinicalAction,
-}));
+import * as criticalClinicalActionRecorder from '@/services/observability/criticalClinicalActionRecorder';
 
 const createRecord = (): DailyRecord => ({
   date: '2026-03-03',
@@ -45,8 +38,17 @@ const createRecord = (): DailyRecord => ({
 });
 
 describe('useCensusDischargeCommand', () => {
+  let mockRecordCriticalClinicalAction: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRecordCriticalClinicalAction = vi
+      .spyOn(criticalClinicalActionRecorder, 'recordCriticalClinicalAction')
+      .mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   const createHook = (overrides?: {

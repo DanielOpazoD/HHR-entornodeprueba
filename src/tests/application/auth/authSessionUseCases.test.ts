@@ -2,20 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockSignInWithGoogle = vi.fn();
 const mockHandleSignInRedirectResult = vi.fn();
-const mockGetCurrentAuthSessionState = vi.fn();
-const mockResolveCurrentAuthSessionState = vi.fn();
 const mockIsPopupRecoverableAuthError = vi.fn();
 const mockIsPopupCancellationAuthError = vi.fn();
 const mockResolveAuthErrorCode = vi.fn();
 
 vi.mock('@/services/auth/authGoogleFlow', () => ({
   signInWithGoogle: (...args: unknown[]) => mockSignInWithGoogle(...args),
-}));
-
-vi.mock('@/services/auth/authSession', () => ({
-  getCurrentAuthSessionState: (...args: unknown[]) => mockGetCurrentAuthSessionState(...args),
-  resolveCurrentAuthSessionState: (...args: unknown[]) =>
-    mockResolveCurrentAuthSessionState(...args),
 }));
 
 vi.mock('@/services/auth/authFallback', () => ({
@@ -28,6 +20,7 @@ vi.mock('@/services/auth/authErrorPolicy', () => ({
   resolveAuthErrorCode: (...args: unknown[]) => mockResolveAuthErrorCode(...args),
 }));
 
+import * as authSession from '@/services/auth/authSession';
 import {
   executeGoogleSignIn,
   executeResolvedCurrentAuthSessionState,
@@ -157,7 +150,7 @@ describe('authSessionUseCases', () => {
   });
 
   it('returns resolved current auth session state when a persisted firebase session already exists', async () => {
-    mockResolveCurrentAuthSessionState.mockResolvedValue({
+    vi.mocked(authSession.resolveCurrentAuthSessionState).mockResolvedValue({
       status: 'authorized',
       user: {
         uid: 'existing-1',

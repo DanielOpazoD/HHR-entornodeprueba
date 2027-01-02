@@ -15,9 +15,6 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: (_functions: unknown, name: string) => (payload: unknown) =>
     transport.call(name, payload),
 }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getFunctions: async () => ({}) },
-}));
 const require = createRequire(import.meta.url);
 const {
   createSubmitScannedDocumentHandler,

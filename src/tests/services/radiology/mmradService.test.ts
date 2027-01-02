@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FirebaseApp } from 'firebase/app';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 
 vi.unmock('@/features/radiology/services/mmradService');
 
@@ -6,12 +8,6 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: vi.fn().mockResolvedValue({
     Authorization: 'Bearer token-123',
   }),
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
-  defaultFirebaseConfigRuntimeAdapter: {
-    getOptionalApp: () => ({ options: { projectId: 'demo-hhr-radiology' } }),
-  },
 }));
 
 const MMRAD_SANTIAGO =
@@ -30,6 +26,9 @@ describe('mmradService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(defaultFirebaseConfigRuntimeAdapter, 'getOptionalApp').mockReturnValue({
+      options: { projectId: 'demo-hhr-radiology' },
+    } as unknown as FirebaseApp);
     global.fetch = mockFetch;
     vi.stubGlobal('URL', {
       createObjectURL: vi.fn(() => 'blob:mmrad-pdf'),

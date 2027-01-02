@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createStaffRender, createTestStaffValue } from '@/tests/support/staffTestContext';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { StaffShiftDetailsModal } from '@/features/census/components/StaffShiftDetailsModal';
 import { inferNursingShifts } from '@/features/rayen-import/workflow/inferNursingShifts';
@@ -20,8 +21,7 @@ import { formatStaffDisplayName } from '@/features/census/services/staffDisplayN
 import type { DailyRecordStaffingDetailsV1 } from '@/types/domain/dailyRecordStaffingDetails';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-const staff = vi.hoisted(() => ({ staffIdentities: [] as EloisaStaffIdentity[] }));
-vi.mock('@/context/StaffContext', () => ({ useStaffContext: () => staff }));
+vi.unmock('@/context/StaffContext');
 afterEach(cleanup);
 
 /**
@@ -63,9 +63,8 @@ describe.each(['nurse', 'tens'] as const)('staff identity flows (%s)', role => {
     });
 
     it('header selector: options and the saved «a»', () => {
-      staff.staffIdentities = people;
       const slots = role === 'nurse' ? 2 : 3;
-      render(
+      createStaffRender(createTestStaffValue({ staffIdentities: people }))(
         <StaffSelector
           role={role}
           dayShift={[a, ...Array(slots - 1).fill('')]}
@@ -83,7 +82,6 @@ describe.each(['nurse', 'tens'] as const)('staff identity flows (%s)', role => {
     });
 
     it('shift detail: options and the saved «a»', () => {
-      staff.staffIdentities = people;
       const assignments = (who: 'nurses' | 'tens') =>
         role === (who === 'nurses' ? 'nurse' : 'tens')
           ? [
@@ -102,7 +100,7 @@ describe.each(['nurse', 'tens'] as const)('staff identity flows (%s)', role => {
         day: { nurses: assignments('nurses'), tens: assignments('tens') },
         night: { nurses: [], tens: [] },
       } as unknown as DailyRecordStaffingDetailsV1;
-      render(
+      createStaffRender(createTestStaffValue({ staffIdentities: people }))(
         <StaffShiftDetailsModal
           isOpen
           onClose={vi.fn()}

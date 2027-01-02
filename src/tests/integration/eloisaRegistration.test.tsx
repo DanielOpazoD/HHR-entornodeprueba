@@ -4,11 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { HandoffExtensionConnection } from '@/app-shell/runtime/HandoffExtensionConnection';
 import { useAppState } from '@/hooks/useAppState';
 import type { AuthContextType } from '@/context/AuthContext';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 
 const register = vi.hoisted(() => vi.fn());
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { ready: Promise.resolve(), getCurrentUser: () => ({ uid: 'demo' }) },
-}));
 vi.mock('@/app-shell/runtime/nursingHandoffConnectionService', () => ({
   connectNursingHandoff: vi.fn(),
   registerNursingHandoffDevice: register,
@@ -26,6 +24,7 @@ const auth = {
 } as AuthContextType;
 
 beforeEach(() => {
+  vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({ uid: 'demo' } as never);
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value(this: HTMLDialogElement) {

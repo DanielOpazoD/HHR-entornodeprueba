@@ -1,12 +1,10 @@
 import { patchDailyRecordWithClinicalAuthorityCallable } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { archiveCudyrHistory } from '@/services/cudyr/cudyrHistoryService';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 const h = vi.hoisted(() => ({ runtime: vi.fn(), invoke: vi.fn(), callable: vi.fn() }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: h.runtime },
-}));
 vi.mock('firebase/functions', () => ({ httpsCallable: h.callable }));
 const request = {
   schemaVersion: 1 as const,
@@ -19,9 +17,13 @@ describe('CUDYR archive transport session ownership', () => {
     vi.resetAllMocks();
     setSessionGeneration('session-a');
     h.runtime.mockResolvedValue({});
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(h.runtime);
     h.callable.mockReturnValue(h.invoke);
   });
-  afterEach(() => setSessionGeneration(null));
+  afterEach(() => {
+    setSessionGeneration(null);
+    vi.restoreAllMocks();
+  });
   it('does not send when regional runtime initialization crosses into B', async () => {
     h.runtime.mockImplementation(async () => {
       setSessionGeneration('session-b');

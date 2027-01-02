@@ -5,14 +5,19 @@ import { createElement, type ReactNode } from 'react';
 
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
+import { createAuditWrapper, createTestAuditValue } from '@/tests/support/auditTestContext';
 import {
   CensusTestHarness,
   createCensusTestDailyRecordValue,
   createCensusTestUIValue,
 } from '@/tests/support/censusTestHarness';
+import { createStaffWrapper, createTestStaffValue } from '@/tests/support/staffTestContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { ShiftType } from '@/types/domain/dailyRecord';
+
+vi.unmock('@/context/AuditContext');
+vi.unmock('@/context/StaffContext');
 
 const mockLogDebouncedEvent = vi.fn();
 const mockLogViewEvent = vi.fn();
@@ -21,18 +26,13 @@ const mockPatch = vi.fn().mockResolvedValue(undefined);
 const mockSuccess = vi.fn();
 const mockError = vi.fn();
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({
-    logDebouncedEvent: mockLogDebouncedEvent,
-    logViewEvent: mockLogViewEvent,
-    logHandoffNovedadesModified: mockLogHandoffNovedadesModified,
-    userId: 'test-user',
-  }),
-}));
-
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ nursesList: ['Enfermera A'] }),
-}));
+const auditValue = createTestAuditValue({
+  logDebouncedEvent: mockLogDebouncedEvent,
+  logViewEvent: mockLogViewEvent,
+  logHandoffNovedadesModified: mockLogHandoffNovedadesModified,
+  userId: 'test-user',
+});
+const staffValue = createTestStaffValue({ nursesList: ['Enfermera A'] });
 
 const bedActions = {
   updatePatient: vi.fn(),
@@ -99,8 +99,9 @@ const setRecord = (record: DailyRecord | null) => {
 };
 
 // Read on every render, so a rerender after `setRecord` sees the new record.
-const wrapper = ({ children }: { children: ReactNode }) =>
+const censusWrapper = ({ children }: { children: ReactNode }) =>
   createElement(CensusTestHarness, { ui, dailyRecord }, children);
+const wrapper = createAuditWrapper(auditValue, createStaffWrapper(staffValue, censusWrapper));
 const renderHook = <Result>(callback: () => Result) => renderHookBare(callback, { wrapper });
 
 const renderScreen = (selectedShift: ShiftType, readOnly = false) =>

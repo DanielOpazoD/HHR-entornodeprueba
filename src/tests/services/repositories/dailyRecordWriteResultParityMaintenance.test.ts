@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { importRecordsFromBackup } from '@/features/admin/services/dataMaintenanceService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -48,10 +50,6 @@ afterEach(() => {
   auditEmailSpy?.mockRestore();
 });
 
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },
-}));
-
 /**
  * W14-D1-1 — the backup restore's own «reached the server» rule (dataMaintenanceService.ts:318),
  * observed through the administrator's import report. The shipped repository saves the split
@@ -60,6 +58,9 @@ vi.mock('@/services/firebase-runtime/authRuntime', () => ({
  */
 describe('write-result parity: restoring a split day from a monthly backup', () => {
   beforeEach(async () => {
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+      uid: 'synthetic-parity-A',
+    } as unknown as User);
     await resetParityWorld();
     // No server copy of the backed-up day yet: nothing to compare the restore against.
     server.remoteDay = null;

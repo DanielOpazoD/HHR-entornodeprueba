@@ -7,8 +7,6 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 const fault = vi.hoisted(() => ({
   permanent: false,
   loads: vi.fn(),
-  confirm: vi.fn(),
-  reload: vi.fn(),
 }));
 // Fail the direct load first so the monthly indicator exercises the same recovery as sync.
 vi.mock('@/components/ui/createComponentLoader', async importOriginal => {
@@ -37,15 +35,6 @@ vi.mock('@/components/ui/lazyWithRetry', async importOriginal => {
     },
   };
 });
-vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
-  const { createMockBrowserWindowRuntime } = await import('@/tests/utils/browserWindowRuntimeMock');
-  return {
-    defaultBrowserWindowRuntime: createMockBrowserWindowRuntime({
-      confirm: fault.confirm,
-      reload: fault.reload,
-    }),
-  };
-});
 vi.mock('@/features/cudyr/public', () => ({
   CudyrMonthlyIndicator: ({ date }: { date: string }) => (
     <section aria-label="CUDYR recuperado">{date}</section>
@@ -58,6 +47,9 @@ vi.mock('@/features/census/components/StaffSelector', () => ({ StaffSelector: ()
 
 const online = (value: boolean) =>
   Object.defineProperty(navigator, 'onLine', { configurable: true, value });
+let browserWindowRuntime:
+  | typeof import('@/shared/runtime/browserWindowRuntimeCore').defaultBrowserWindowRuntime
+  | undefined;
 afterEach(() => {
   cleanup();
   online(true);
@@ -74,8 +66,12 @@ describe.each(['cudyr', 'sync'] as const)('deferred census %s recovery', panel =
       // Eloísa now waits for the network on a cold start. Drop it mid-import
       // to exercise the same transient transport failure as before.
       online(permanent || panel === 'sync');
-      const reload = fault.reload.mockReset();
-      const confirm = fault.confirm.mockReset().mockReturnValue(false);
+      // Hoisted vi.mock('@/components/ui/lazyWithRetry') caches importOriginal's module binding
+      // from the first resetModules pass, so keep spying on that exact singleton instance.
+      browserWindowRuntime ??= (await import('@/shared/runtime/browserWindowRuntimeCore'))
+        .defaultBrowserWindowRuntime;
+      const reload = vi.spyOn(browserWindowRuntime, 'reload').mockImplementation(() => {});
+      const confirm = vi.spyOn(browserWindowRuntime, 'confirm').mockReturnValue(false);
       const { CensusTestHarness, createCensusTestDailyRecordValue } =
         await import('@/tests/support/censusTestHarness');
       const { CensusSummarySwitcher } =

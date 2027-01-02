@@ -1,5 +1,10 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as repositoryAuditPort from '@/services/repositories/ports/repositoryAuditPort';
+import * as conflictSnapshotService from '@/services/storage/firestore/dailyRecordConflictSnapshotService';
+import * as conflictResolutionMatrix from '@/services/repositories/conflictResolutionMatrix';
+import * as conflictResolutionAuditSummary from '@/services/repositories/conflictResolutionAuditSummary';
+import * as postMergeInvariantChecker from '@/services/repositories/dailyRecordConflictPostMergeInvariantChecker';
 import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
 import {
   clearOperationalTelemetryEvents,
@@ -32,29 +37,8 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordFromFirestore: getRecordFromFirestoreMock,
 }));
 
-vi.mock('@/services/repositories/conflictResolutionMatrix', () => ({
-  resolveDailyRecordConflictWithTrace: resolveConflictMock,
-}));
-
-vi.mock('@/services/repositories/conflictResolutionAuditSummary', () => ({
-  buildConflictAutoMergeAuditDetails: buildConflictAutoMergeAuditDetailsMock,
-}));
-
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: logRepositoryConflictAutoMergedMock,
-}));
-
 vi.mock('@/services/storage/sync', () => ({
   queueDailyRecordSyncTaskWithLocalRecord: queueSyncTaskMock,
-}));
-
-vi.mock('@/services/storage/firestore/dailyRecordConflictSnapshotService', () => ({
-  buildConflictId: buildConflictIdMock,
-  saveConflictVersionSnapshots: saveConflictVersionSnapshotsMock,
-}));
-
-vi.mock('@/services/repositories/dailyRecordConflictPostMergeInvariantChecker', () => ({
-  evaluateDailyRecordConflictPostMergeInvariants: evaluatePostMergeInvariantsMock,
 }));
 
 const record = DataFactory.createMockDailyRecord('2026-04-15', {
@@ -80,10 +64,29 @@ describe('dailyRecordConflictAutoMergeController', () => {
       status: 'ok',
       violations: [],
     });
+    vi.spyOn(conflictResolutionMatrix, 'resolveDailyRecordConflictWithTrace').mockImplementation(
+      resolveConflictMock
+    );
+    vi.spyOn(
+      conflictResolutionAuditSummary,
+      'buildConflictAutoMergeAuditDetails'
+    ).mockImplementation(buildConflictAutoMergeAuditDetailsMock);
+    vi.spyOn(repositoryAuditPort, 'logRepositoryConflictAutoMerged').mockImplementation(
+      logRepositoryConflictAutoMergedMock
+    );
+    vi.spyOn(conflictSnapshotService, 'buildConflictId').mockImplementation(buildConflictIdMock);
+    vi.spyOn(conflictSnapshotService, 'saveConflictVersionSnapshots').mockImplementation(
+      saveConflictVersionSnapshotsMock
+    );
+    vi.spyOn(
+      postMergeInvariantChecker,
+      'evaluateDailyRecordConflictPostMergeInvariants'
+    ).mockImplementation(evaluatePostMergeInvariantsMock);
   });
 
   afterEach(() => {
     setSessionGeneration(null);
+    vi.restoreAllMocks();
   });
 
   it('returns not_possible when no remote record exists', async () => {

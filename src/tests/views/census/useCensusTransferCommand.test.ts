@@ -14,15 +14,12 @@ import {
   DEFAULT_TRANSFER_ESCORT,
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
+import * as criticalClinicalActionRecorder from '@/services/observability/criticalClinicalActionRecorder';
 import {
   createAuthRenderHook,
   createTestAuthUser,
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
-
-const { mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
-  mockRecordCriticalClinicalAction: vi.fn(),
-}));
 
 vi.unmock('@/context/AuthContext');
 
@@ -34,10 +31,6 @@ const renderHook = createAuthRenderHook(
   createTestAuthValue({ currentUser: createTestAuthUser({ email: 'doctor@example.com' }) }),
   wrapper
 );
-
-vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
-  recordCriticalClinicalAction: mockRecordCriticalClinicalAction,
-}));
 
 const createRecord = (): DailyRecord => ({
   date: '2026-03-03',
@@ -70,12 +63,20 @@ const createRecord = (): DailyRecord => ({
 });
 
 describe('useCensusTransferCommand', () => {
+  let mockRecordCriticalClinicalAction: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRecordCriticalClinicalAction = vi
+      .spyOn(criticalClinicalActionRecorder, 'recordCriticalClinicalAction')
+      .mockImplementation(() => {});
     repositories = createRepositoryContainer({ dailyRecord: buildMockDailyRecordRepository() });
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
 
   const createHook = (
     transferStateOverride?: Record<string, unknown>,

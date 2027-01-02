@@ -4,9 +4,6 @@ import type { User } from 'firebase/auth';
 
 const transport = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => transport.call }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getFunctions: async () => ({}) },
-}));
 
 import { clearRecentAuthRoleLookups, getDynamicRoleForEmail } from '@/services/auth/authRoleLookup';
 import { watchNursingSession } from '@/services/auth/nursingSessionMonitor';

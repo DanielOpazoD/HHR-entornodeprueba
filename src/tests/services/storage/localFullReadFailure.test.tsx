@@ -5,6 +5,7 @@ import { act, render as renderBare, screen, waitFor, fireEvent } from '@testing-
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import * as eloisaStaffRegistry from '@/services/staff/eloisaStaffRegistry';
 import * as core from '@/services/storage/indexeddb/indexedDbCore';
 import { getAllRecords } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { exportDataJSONWithResult } from '@/services/exporters/exportService';
@@ -52,10 +53,6 @@ vi.mock('@/services/storage/firestore', () => ({
     throw new Error('synthetic remote failure');
   },
 }));
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: { ready: Promise.resolve(), getDb: vi.fn() },
-}));
-vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ saveDiscoveredStaff: mocks.save }));
 
 const failRead = () => {
   vi.spyOn(core.hospitalDB.dailyRecords, 'toCollection').mockImplementation(() => {
@@ -71,6 +68,7 @@ describe('full local read consumers', () => {
     await core.ensureDbReady();
     await core.hospitalDB.dailyRecords.clear();
     vi.clearAllMocks();
+    vi.spyOn(eloisaStaffRegistry, 'saveDiscoveredStaff').mockImplementation(mocks.save);
   });
   afterEach(() => vi.restoreAllMocks());
   it('preserves a valid empty store and its backup', async () => {

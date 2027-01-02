@@ -1,6 +1,9 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
+import { getLocalPersistenceRuntimeSnapshot } from '@/services/storage/indexeddb/indexedDbCore';
 import {
   attachIndexedDbResumeWakeup,
+  buildLocalPersistenceRuntimeSnapshot,
   isDatabaseClosedError,
   isRecoverableIndexedDbConnectionError,
   openIndexedDbWithRetries,
@@ -9,6 +12,7 @@ import {
   resolveIndexedDbRecoveryDelay,
   runIndexedDbOperationWithTimeout,
   runWithIndexedDbConnectionRecovery,
+  shouldExposeDatabaseFallbackToUi,
   waitForIndexedDbOpenResolution,
 } from '@/services/storage/indexeddb/indexedDbCoreSupport';
 
@@ -317,5 +321,46 @@ describe('indexedDbCoreSupport', () => {
       Object.defineProperty(globalThis, 'document', { value: origDoc, configurable: true });
       Object.defineProperty(globalThis, 'window', { value: origWin, configurable: true });
     }
+  });
+});
+
+describe('indexedDbRuntimeModeController', () => {
+  it('hides only intentional local override fallback from recovery UI', () => {
+    expect(
+      shouldExposeDatabaseFallbackToUi({ fallbackMode: true, localOverrideActive: false })
+    ).toBe(true);
+    expect(
+      shouldExposeDatabaseFallbackToUi({ fallbackMode: true, localOverrideActive: true })
+    ).toBe(false);
+    expect(
+      shouldExposeDatabaseFallbackToUi({ fallbackMode: false, localOverrideActive: true })
+    ).toBe(false);
+  });
+
+  it('builds the local persistence snapshot without coupling callers to core state', () => {
+    expect(
+      buildLocalPersistenceRuntimeSnapshot({
+        indexedDbAvailable: true,
+        isUsingMock: true,
+      })
+    ).toEqual({
+      indexedDbAvailable: true,
+      fallbackMode: true,
+      runtimeState: 'recoverable',
+    });
+  });
+});
+
+describe('localPersistenceRuntimeSnapshot contract', () => {
+  it('exposes the snapshot through the canonical storage/core entrypoint', () => {
+    const snapshot = getLocalPersistenceRuntimeSnapshot();
+
+    expect(snapshot).toEqual(
+      expect.objectContaining({
+        indexedDbAvailable: expect.any(Boolean),
+        fallbackMode: expect.any(Boolean),
+      })
+    );
+    expect(snapshot.runtimeState).toBe(snapshot.fallbackMode ? 'recoverable' : 'ok');
   });
 });

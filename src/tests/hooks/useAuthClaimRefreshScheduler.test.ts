@@ -1,22 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import type { User } from 'firebase/auth';
 
-const { ensureUserRoleClaimMock, getCurrentUserMock } = vi.hoisted(() => ({
+const { ensureUserRoleClaimMock } = vi.hoisted(() => ({
   ensureUserRoleClaimMock: vi.fn().mockResolvedValue(undefined),
-  getCurrentUserMock: vi.fn(),
 }));
 
 vi.mock('@/services/auth/authClaimSyncService', () => ({
   ensureUserRoleClaim: ensureUserRoleClaimMock,
 }));
 
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    getCurrentUser: getCurrentUserMock,
-  },
-}));
-
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { useAuthClaimRefreshScheduler } from '@/hooks/useAuthClaimRefreshScheduler';
 
 const dispatchVisibilityChange = (state: 'visible' | 'hidden') => {
@@ -28,18 +23,21 @@ const dispatchVisibilityChange = (state: 'visible' | 'hidden') => {
 };
 
 describe('useAuthClaimRefreshScheduler', () => {
+  let getCurrentUserMock: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     ensureUserRoleClaimMock.mockClear();
-    getCurrentUserMock.mockReset();
+    getCurrentUserMock = vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue(null);
     vi.useFakeTimers();
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('does nothing when disabled', () => {
-    getCurrentUserMock.mockReturnValue({ uid: 'uid-1' });
+    getCurrentUserMock.mockReturnValue({ uid: 'uid-1' } as User);
     renderHook(() =>
       useAuthClaimRefreshScheduler({ enabled: false, role: 'nurse_hospital', intervalMs: 1000 })
     );
@@ -48,14 +46,14 @@ describe('useAuthClaimRefreshScheduler', () => {
   });
 
   it('does nothing when no role is resolved yet', () => {
-    getCurrentUserMock.mockReturnValue({ uid: 'uid-1' });
+    getCurrentUserMock.mockReturnValue({ uid: 'uid-1' } as User);
     renderHook(() => useAuthClaimRefreshScheduler({ enabled: true, role: null, intervalMs: 1000 }));
     vi.advanceTimersByTime(5000);
     expect(ensureUserRoleClaimMock).not.toHaveBeenCalled();
   });
 
   it('reconciles the claim on every interval tick when enabled and role resolved', () => {
-    const firebaseUser = { uid: 'uid-1' };
+    const firebaseUser = { uid: 'uid-1' } as User;
     getCurrentUserMock.mockReturnValue(firebaseUser);
 
     renderHook(() =>
@@ -75,7 +73,7 @@ describe('useAuthClaimRefreshScheduler', () => {
   });
 
   it('also reconciles immediately when the tab becomes visible again', () => {
-    const firebaseUser = { uid: 'uid-1' };
+    const firebaseUser = { uid: 'uid-1' } as User;
     getCurrentUserMock.mockReturnValue(firebaseUser);
 
     renderHook(() =>
@@ -111,7 +109,7 @@ describe('useAuthClaimRefreshScheduler', () => {
   });
 
   it('cleans up the interval and listener on unmount', () => {
-    getCurrentUserMock.mockReturnValue({ uid: 'uid-1' });
+    getCurrentUserMock.mockReturnValue({ uid: 'uid-1' } as User);
 
     const { unmount } = renderHook(() =>
       useAuthClaimRefreshScheduler({

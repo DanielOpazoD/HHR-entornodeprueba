@@ -1,8 +1,9 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Firestore } from 'firebase/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import type { DailyRecordAuthorityCallablePayload } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 
 const mocks = vi.hoisted(() => ({
@@ -21,9 +22,6 @@ vi.mock('firebase/firestore', async original => ({
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: () => ({ id: 'synthetic-record' }),
-}));
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
-  saveDailyRecordWithClinicalAuthorityCallable: mocks.callable,
 }));
 const date = '2026-07-17';
 const record = (lastUpdated: string) =>
@@ -56,6 +54,12 @@ beforeEach(() => {
       recordState: { record: sent, lastUpdated: sent.lastUpdated },
     })
   );
+  vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+    mocks.callable
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 it('publishes through the authority callable, never a direct write', async () => {
   await expect(run()).resolves.toMatchObject({ authoritativeRecord: local() });

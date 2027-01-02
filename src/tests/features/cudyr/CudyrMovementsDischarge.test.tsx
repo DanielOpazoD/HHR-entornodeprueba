@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { CudyrView } from '@/features/cudyr';
 import { CudyrMovementsDialog } from '@/features/cudyr/components/CudyrMovementsDialog';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
@@ -8,6 +10,7 @@ import { canCorrectCudyrRowDischarge } from '@/services/cudyr/cudyrReportFacts';
 import { correctCudyrDischarge } from '@/features/cudyr/services/cudyrDischargeService';
 import { cudyrReportCache } from '@/features/cudyr/services/cudyrReportCache';
 import { sliceCudyrReportDataset } from '@/services/cudyr/cudyrMonthProjectionService';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import {
   confirmedReportInput,
   reportObservation,
@@ -20,6 +23,7 @@ import {
   createTestAuthUser,
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
@@ -35,20 +39,19 @@ vi.mock('@/features/cudyr/recovery/cudyrMonthlyRecovery', () => ({
   monthlyRecoveryWindow: () => ({ last: '2026-10-16' }),
   recoverCudyrMonthlyReports: vi.fn(),
 }));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => ({ date: '2026-10-02' }),
-  useDailyRecordBootstrapPhase: () => 'record_ready',
-}));
+const DailyRecordWrapper = ({ children }: { children: React.ReactNode }) => (
+  <DailyRecordProvider value={createCensusTestDailyRecordValue({ date: '2026-10-02' })}>
+    {children}
+  </DailyRecordProvider>
+);
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(
   createTestAuthValue({
     role: 'admin',
     currentUser: createTestAuthUser({ uid: 'synthetic-admin' }),
-  })
+  }),
+  DailyRecordWrapper
 );
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-admin' }) },
-}));
 vi.mock('@/features/cudyr/hooks/useCudyrReport', () => ({
   useCudyrReport: () => mocks.report(),
 }));
@@ -87,6 +90,9 @@ const buildDataset = (date = '2026-10-02') =>
 describe('CUDYR Movements & Alta real regressions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+      uid: 'synthetic-admin',
+    } as never);
     admitSyntheticSession('user:synthetic-admin', 'gen-1');
     mocks.report.mockReturnValue({
       data: buildDataset('2026-10-02'),
@@ -99,6 +105,7 @@ describe('CUDYR Movements & Alta real regressions', () => {
   afterEach(() => {
     cleanup();
     clearSyntheticSession();
+    vi.restoreAllMocks();
   });
 
   it('reloads the live selected date (never stale Oct 2) when a delayed save completes after switching to Oct 3', async () => {

@@ -1,5 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
+import type { Functions } from 'firebase/functions';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
@@ -20,15 +24,6 @@ vi.mock('firebase/firestore', async original => ({
   setDoc: mocks.directSave,
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => mocks.invoke }));
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: { getRegionalFunctions: async () => ({}) },
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: Promise.resolve(),
-    getCurrentUser: () => ({ uid: 'synthetic-nurse', isAnonymous: false }),
-  },
-}));
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: (date: string) => ({ date }),
@@ -55,6 +50,13 @@ const committed = () => ({
 describe('production authority route', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.spyOn(defaultAuthRuntime, 'getCurrentUser').mockReturnValue({
+      uid: 'synthetic-nurse',
+      isAnonymous: false,
+    } as unknown as User);
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockResolvedValue(
+      {} as unknown as Functions
+    );
     mocks.invoke.mockResolvedValue({
       data: {
         success: true,
@@ -67,6 +69,9 @@ describe('production authority route', () => {
       metadata: { fromCache: false, hasPendingWrites: false },
       data: committed,
     });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   const cases = [

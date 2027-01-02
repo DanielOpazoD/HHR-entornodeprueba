@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
+import React from 'react';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCensusContext } from '@/context/CensusContext';
+import { CensusProvider } from '@/context/CensusContext';
 import type { AuthContextType } from '@/context/AuthContext';
-import {
-  useDailyRecordRecordReader,
-  useDailyRecordSyncStateReader,
-} from '@/context/DailyRecordContext';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { UIContext } from '@/context/UIContext';
 import { useExportManager } from '@/hooks/useExportManager';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import {
@@ -14,7 +13,12 @@ import {
   createTestAuthUser,
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
-import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
+import {
+  createCensusTestContextValue,
+  createCensusTestDailyRecordValue,
+} from '@/tests/support/censusTestHarness';
+import { createTestUIValue } from '@/tests/support/uiTestContext';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const mockGenerateCensusMasterExcel = vi.fn();
 const warning = vi.fn();
@@ -25,29 +29,99 @@ vi.mock('@/services/exporters/censusMasterExport', () => ({
   generateCensusMasterExcel: (...args: unknown[]) => mockGenerateCensusMasterExcel(...args),
 }));
 
-vi.mock('@/context/CensusContext', () => ({
-  useCensusContext: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecordReader: vi.fn(),
-  useDailyRecordSyncStateReader: vi.fn(),
-}));
-
 vi.unmock('@/context/AuthContext');
 
 let auth = createTestAuthValue();
-const renderHook = createAuthRenderHook(
-  () => auth,
-  createUIWrapper(createTestUIValue({ error, warning, info }))
-);
+let syncStatusValue: 'saved' | 'saving' | 'error' = 'saved';
+let hasSaveException: boolean | undefined;
+let selectedDate = '2026-03-27';
+let recordAvailable = true;
+let recordOverride: DailyRecord | undefined;
+
+const uiValue = createTestUIValue({ error, warning, info });
+
+const RuntimeProviders = ({ children }: { children: React.ReactNode }) => {
+  const record =
+    recordOverride !== undefined
+      ? recordOverride
+      : recordAvailable
+        ? ({ date: selectedDate } as DailyRecord)
+        : null;
+  const dailyRecord = createCensusTestDailyRecordValue({
+    record,
+    overrides: {
+      syncStatus: syncStatusValue,
+      hasSaveException,
+    },
+  });
+  const censusContext = createCensusTestContextValue(selectedDate, {
+    dateNav: {
+      currentDateString: selectedDate,
+      selectedYear: 2026,
+      selectedMonth: 2,
+      selectedDay: 27,
+      setSelectedYear: vi.fn(),
+      setSelectedMonth: vi.fn(),
+      setSelectedDay: vi.fn(),
+      daysInMonth: 31,
+      existingDaysInMonth: [1, 4],
+      clinicalToday: selectedDate,
+      goToClinicalToday: vi.fn(),
+      navigateDays: vi.fn(),
+    },
+    censusEmail: {
+      showEmailConfig: false,
+      setShowEmailConfig: vi.fn(),
+      sendEmail: vi.fn(),
+      status: 'idle',
+      error: null,
+      resetStatus: vi.fn(),
+      recipients: [],
+      setRecipients: vi.fn(),
+      recipientLists: [],
+      activeRecipientListId: '',
+      setActiveRecipientListId: vi.fn(),
+      createRecipientList: vi.fn(),
+      renameActiveRecipientList: vi.fn(),
+      deleteRecipientList: vi.fn(),
+      recipientsSource: 'local',
+      isRecipientsSyncing: false,
+      recipientsSyncError: null,
+      message: '',
+      onMessageChange: vi.fn(),
+      onResetMessage: vi.fn(),
+      isAdminUser: true,
+      testModeEnabled: false,
+      setTestModeEnabled: vi.fn(),
+      testRecipient: '',
+      setTestRecipient: vi.fn(),
+    },
+    fileOps: {
+      handleExportJSON: vi.fn(),
+      handleExportCSV: vi.fn(),
+      handleImportJSON: vi.fn(),
+      handleImportFile: vi.fn(),
+      error: null,
+      clearError: vi.fn(),
+    },
+    nurseSignature: 'Night Nurse',
+  });
+  return (
+    <UIContext.Provider value={uiValue}>
+      <CensusProvider value={censusContext}>
+        <DailyRecordProvider value={dailyRecord}>{children}</DailyRecordProvider>
+      </CensusProvider>
+    </UIContext.Provider>
+  );
+};
+
+const renderHook = createAuthRenderHook(() => auth, RuntimeProviders);
 
 vi.mock('@/hooks/useExportManager', () => ({
   useExportManager: vi.fn(),
 }));
 
 describe('useAppContentRuntime', () => {
-  type CensusValue = ReturnType<typeof useCensusContext>;
   const createAuthStub = (
     overrides: Partial<{
       email: string;
@@ -61,11 +135,6 @@ describe('useAppContentRuntime', () => {
       isFirebaseConnected: true,
       remoteSyncStatus: overrides.remoteSyncStatus ?? 'ready',
     });
-  let syncStatusValue: 'saved' | 'saving' | 'error';
-
-  let hasSaveException: boolean | undefined;
-  let selectedDate = '2026-03-27';
-  let recordAvailable = true;
   const ui = {
     currentModule: 'CENSUS',
     setCurrentModule: vi.fn(),
@@ -113,6 +182,7 @@ describe('useAppContentRuntime', () => {
     hasSaveException = undefined;
     selectedDate = '2026-03-27';
     recordAvailable = true;
+    recordOverride = undefined;
     // Default to a successful outcome so existing specs do not need to set
     // it explicitly. The new handler reads result.outcome before deciding
     // whether to notify; without this default the mock would return
@@ -122,63 +192,6 @@ describe('useAppContentRuntime', () => {
       filename: 'census-master.xlsx',
       byteLength: 1024,
     });
-
-    vi.mocked(useDailyRecordRecordReader).mockImplementation(
-      () => () =>
-        (recordAvailable ? { date: selectedDate } : null) as unknown as ReturnType<
-          NonNullable<ReturnType<typeof useDailyRecordRecordReader>>
-        >
-    );
-    vi.mocked(useDailyRecordSyncStateReader).mockImplementation(() => () => ({
-      syncStatus: syncStatusValue,
-      hasSaveException,
-    }));
-
-    vi.mocked(useCensusContext).mockImplementation(
-      () =>
-        ({
-          dateNav: {
-            currentDateString: selectedDate,
-            selectedYear: 2026,
-            selectedMonth: 2,
-            selectedDay: 27,
-            setSelectedYear: vi.fn(),
-            setSelectedMonth: vi.fn(),
-            setSelectedDay: vi.fn(),
-            daysInMonth: 31,
-            existingDaysInMonth: [1, 4],
-            navigateDays: vi.fn(),
-          },
-          censusEmail: {
-            showEmailConfig: false,
-            setShowEmailConfig: vi.fn(),
-            sendEmail: vi.fn(),
-            status: 'idle',
-            error: null,
-            recipients: [],
-            setRecipients: vi.fn(),
-            recipientLists: [],
-            activeRecipientListId: null,
-            setActiveRecipientListId: vi.fn(),
-            createRecipientList: vi.fn(),
-            renameActiveRecipientList: vi.fn(),
-            deleteRecipientList: vi.fn(),
-            recipientsSource: 'local',
-            isRecipientsSyncing: false,
-            recipientsSyncError: null,
-            message: '',
-            onMessageChange: vi.fn(),
-            onResetMessage: vi.fn(),
-            isAdminUser: true,
-            testModeEnabled: false,
-            setTestModeEnabled: vi.fn(),
-            testRecipient: '',
-            setTestRecipient: vi.fn(),
-          },
-          fileOps: { handleExportCSV: vi.fn(), handleImportJSON: vi.fn() },
-          nurseSignature: 'Night Nurse',
-        }) as unknown as CensusValue
-    );
 
     auth = createAuthStub();
 
@@ -224,20 +237,14 @@ describe('useAppContentRuntime', () => {
   });
 
   it('passes a referentially stable getStableRecordForExport callback across record updates', () => {
-    const firstRecord = { date: selectedDate, lastUpdated: 't1' };
-    const secondRecord = { date: selectedDate, lastUpdated: 't2' };
-    let currentRecord = firstRecord;
-    vi.mocked(useDailyRecordRecordReader).mockImplementation(
-      () => () =>
-        currentRecord as unknown as ReturnType<
-          NonNullable<ReturnType<typeof useDailyRecordRecordReader>>
-        >
-    );
+    const firstRecord = { date: selectedDate, lastUpdated: 't1' } as DailyRecord;
+    const secondRecord = { date: selectedDate, lastUpdated: 't2' } as DailyRecord;
+    recordOverride = firstRecord;
 
     const { rerender } = renderHook(() => useAppContentRuntime({ ui }));
     const firstGetter = vi.mocked(useExportManager).mock.calls.at(-1)?.[0].getStableRecordForExport;
 
-    currentRecord = secondRecord;
+    recordOverride = secondRecord;
     rerender();
     const secondGetter = vi
       .mocked(useExportManager)

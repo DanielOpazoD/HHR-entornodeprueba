@@ -3,15 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as downloadBlobModule from '@/utils/downloadBlob';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
+import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { ClinicalFormTool } from '@/features/clinical-library/components/tools/ClinicalFormTool';
 import { MedifTool } from '@/features/clinical-library/components/tools/MedifTool';
+import { createCensusTestDailyRecordValue } from '@/tests/support/censusTestHarness';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), pdf: vi.fn() }));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => null,
-  useDailyRecordMeta: () => ({ date: '', activeExtraBeds: [] }),
-}));
 vi.mock('@/services/user-profile/userSignatureService', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/user-profile/userSignatureService')>()),
   userSignatureService: { load: mocks.load },
@@ -22,12 +20,14 @@ vi.mock('@/features/clinical-library/services/clinicalFormPdf', () => ({
 
 const Wrapper = ({ uid, role }: { uid: string; role?: string }) => (
   <AuthContext.Provider value={{ currentUser: { uid }, role } as unknown as AuthContextType}>
-    <ClinicalFormTool
-      formId="solicitud-interconsulta-hhr"
-      onFormChange={vi.fn()}
-      onBack={vi.fn()}
-      onClose={vi.fn()}
-    />
+    <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: null })}>
+      <ClinicalFormTool
+        formId="solicitud-interconsulta-hhr"
+        onFormChange={vi.fn()}
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </DailyRecordProvider>
   </AuthContext.Provider>
 );
 
@@ -90,7 +90,9 @@ describe('SIC session boundary', () => {
 
       render(
         <AuthContext.Provider value={{ currentUser: { uid }, role } as unknown as AuthContextType}>
-          <MedifTool onBack={vi.fn()} onClose={vi.fn()} patients={[]} />
+          <DailyRecordProvider value={createCensusTestDailyRecordValue({ record: null })}>
+            <MedifTool onBack={vi.fn()} onClose={vi.fn()} patients={[]} />
+          </DailyRecordProvider>
         </AuthContext.Provider>
       );
       expect(screen.queryAllByText('Configurar mi firma y timbre')).toHaveLength(offered ? 1 : 0);

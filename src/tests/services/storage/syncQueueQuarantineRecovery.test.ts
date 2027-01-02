@@ -2,7 +2,9 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { logError } from '@/services/utils/errorService';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
+import * as errorServiceModule from '@/services/utils/errorService';
+import { spyAuthorityCallableWithSetDoc } from './singleAttemptFirestoreTransactionMock';
 
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -10,9 +12,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     await import('./singleAttemptFirestoreTransactionMock');
   return { ...actual, ...createSingleAttemptFirestoreMock() };
 });
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (await import('./singleAttemptFirestoreTransactionMock')).createAuthorityCallableMock()
-);
 
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
   const actual =
@@ -21,14 +20,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
     ...actual,
     getRecordDocRef: vi.fn(() => ({ id: 'quarantine-test-doc-ref' })),
     sanitizeForFirestore: vi.fn(value => value),
-  };
-});
-
-vi.mock('@/services/utils/errorService', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/utils/errorService')>();
-  return {
-    ...actual,
-    logError: vi.fn(),
   };
 });
 
@@ -81,11 +72,15 @@ describe('storage/sync cuarentena y recuperación', () => {
     await processSyncQueue();
   };
 
+  let logErrorSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(async () => {
     await hospitalDB.syncQueue.clear();
     await hospitalDB.dailyRecords.clear();
     resetSyncMutationIdentityForTests();
     vi.clearAllMocks();
+    spyAuthorityCallableWithSetDoc(authorityClient);
+    logErrorSpy = vi.spyOn(errorServiceModule, 'logError').mockImplementation(() => {});
     vi.mocked(getDoc).mockResolvedValue({
       exists: () => false,
       data: () => undefined,
@@ -231,7 +226,7 @@ describe('storage/sync cuarentena y recuperación', () => {
       message: 'Missing or insufficient permissions',
     });
 
-    expect(vi.mocked(logError)).toHaveBeenCalledWith(
+    expect(logErrorSpy).toHaveBeenCalledWith(
       'Sync task permanently failed',
       undefined,
       expect.objectContaining({ type: 'UPDATE_DAILY_RECORD', retryCount: 0 })
@@ -297,4 +292,7 @@ describe('storage/sync cuarentena y recuperación', () => {
 
 // These fixtures mock Firestore setDoc, not the callable transport.
 // Pin their legacy lane even when release verification inherits enforced mode.
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});

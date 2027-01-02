@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import * as firestore from 'firebase/firestore';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
+import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 
 // Force unmock because it's globally mocked in setup.ts
 vi.unmock('../../services/admin/auditService');
@@ -36,32 +37,6 @@ vi.mock('firebase/firestore', async importOriginal => {
   };
 });
 
-const mockSaveAuditLog = vi.fn();
-const mockGetAuditLogs = vi.fn();
-const mockGetAuditLogsForDate = vi.fn();
-
-vi.mock('../../services/storage/indexeddb/indexedDbAuditLogService', () => ({
-  saveAuditLog: (log: AuditLogEntry) => mockSaveAuditLog(log),
-  getAuditLogs: (limit: number) => mockGetAuditLogs(limit),
-  getAuditLogsForDate: (date: string) => mockGetAuditLogsForDate(date),
-  getAuditLogsInRange: vi.fn().mockResolvedValue([]),
-}));
-
-// Mock audit utils
-vi.mock('../../services/admin/utils/auditUtils', async importOriginal => {
-  const getCurrentUserEmail = vi.fn(() => 'tester@hospital.cl');
-  return {
-    ...(await importOriginal<typeof import('@/services/admin/utils/auditUtils')>()),
-    getCurrentUserEmail,
-    getCurrentUserUid: vi.fn(() => 'uid-123'),
-    getCurrentAuditSession: vi.fn(() => ({
-      uid: 'uid-123',
-      email: getCurrentUserEmail(),
-      displayName: 'Tester Account',
-    })),
-  };
-});
-
 // Now import the service
 import {
   logThrottledViewEvent,
@@ -76,11 +51,30 @@ describe('AuditService', () => {
   const mockPatientRut = '12345678-9';
   const mockDate = '2025-01-01';
 
-  beforeEach(() => {
+  let getCurrentUserEmailSpy: ReturnType<typeof vi.spyOn>;
+  let auditLogsPutSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
     vi.clearAllMocks();
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.clear();
     }
+    await hospitalDB.auditLogs.clear();
+    auditLogsPutSpy = vi.spyOn(hospitalDB.auditLogs, 'put');
+    getCurrentUserEmailSpy = vi
+      .spyOn(auditUtils, 'getCurrentUserEmail')
+      .mockReturnValue('tester@hospital.cl');
+    vi.spyOn(auditUtils, 'getCurrentUserUid').mockReturnValue('uid-123');
+    vi.spyOn(auditUtils, 'getCurrentAuditSession').mockImplementation(() => ({
+      uid: 'uid-123',
+      email: auditUtils.getCurrentUserEmail(),
+      displayName: 'Tester Account',
+    }));
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await hospitalDB.auditLogs.clear();
   });
 
   describe('Logging Helpers', () => {
@@ -98,7 +92,7 @@ describe('AuditService', () => {
       expect(entry.patientIdentifier).toBe('12345***-*');
       expect(entry.details.rut).toBe(mockPatientRut);
       // With Firestore available the device keeps no second copy of patient data.
-      expect(mockSaveAuditLog).not.toHaveBeenCalled();
+      expect(auditLogsPutSpy).not.toHaveBeenCalled();
     });
 
     it('should log patient discharge', async () => {
@@ -149,9 +143,7 @@ describe('AuditService', () => {
     });
 
     it('should log view events for institutional shared accounts too', async () => {
-      vi.mocked(auditUtils.getCurrentUserEmail).mockReturnValue(
-        'hospitalizados@hospitalhangaroa.cl'
-      );
+      getCurrentUserEmailSpy.mockReturnValue('hospitalizados@hospitalhangaroa.cl');
       await logThrottledViewEvent('VIEW_PATIENT', 'R1', { name: 'X' }, mockDate);
       expect(firestore.setDoc).toHaveBeenCalledTimes(1);
     });
@@ -180,12 +172,20 @@ describe('AuditService', () => {
     it('should fetch logs for specific date and fallback to IDB on error', async () => {
       const consoleSpies = suppressConsole(['error']);
       vi.mocked(firestore.getDocs).mockRejectedValue(new Error('Firestore down'));
-      mockGetAuditLogsForDate.mockResolvedValue([{ id: 'idb-1' }]);
+      await hospitalDB.auditLogs.put({
+        id: 'idb-1',
+        timestamp: '2025-01-01T10:00:00.000Z',
+        userId: 'tester@hospital.cl',
+        action: 'USER_LOGIN',
+        entityType: 'user',
+        entityId: 'uid-123',
+        details: {},
+        recordDate: mockDate,
+      });
 
       try {
         const logs = await getAuditLogsForDate(mockDate);
         expect(logs[0].id).toBe('idb-1');
-        expect(mockGetAuditLogsForDate).toHaveBeenCalledWith(mockDate);
       } finally {
         restoreConsole(consoleSpies);
       }

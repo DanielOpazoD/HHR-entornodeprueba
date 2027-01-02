@@ -18,8 +18,6 @@ const mocks = vi.hoisted(() => ({
   deleteReminderImage: vi.fn(),
   feedCallback: null as ((outcome: ApplicationOutcome<Reminder[]>) => void) | null,
   subscribeCount: 0,
-  sessionListeners: new Set<(generation: string | null) => void>(),
-  sessionIsCurrent: true,
 }));
 
 vi.unmock('@/context/AuthContext');
@@ -52,28 +50,10 @@ vi.mock('@/features/reminders/application/reminderUseCases', () => ({
   }),
 }));
 
-vi.mock('@/services/session/authoringSession', () => ({
-  guardAuthoringSession: () => ({
-    session: { ownerKey: mocks.currentUser?.uid ?? null, generation: 'gen-1' },
-    isCurrent: () => mocks.sessionIsCurrent,
-    check: () => {
-      if (!mocks.sessionIsCurrent) throw new Error('La sesión cambió.');
-    },
-  }),
-}));
-
-vi.mock('@/services/session/sessionStorageTransition', () => ({
-  onSessionChange: (listener: (generation: string | null) => void) => {
-    mocks.sessionListeners.add(listener);
-    return () => {
-      mocks.sessionListeners.delete(listener);
-    };
-  },
-}));
-
 import { useReminderAdmin } from '@/features/reminders/hooks/useReminderAdmin';
 import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
+import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 
 const createDeferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -128,19 +108,18 @@ const failedOutcome = (message: string): ApplicationOutcome<ReminderReadReceipt[
 describe('useReminderAdmin read status race, error and session safety', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    admitSyntheticSession('user:admin-a', 'gen-1');
     mocks.currentUser = {
       uid: 'admin-a',
       email: 'admin-a@hospital.cl',
       displayName: 'Jefatura A',
     };
-    mocks.sessionIsCurrent = true;
-    mocks.sessionListeners.clear();
     mocks.feedCallback = null;
     mocks.subscribeCount = 0;
   });
 
   afterEach(() => {
-    mocks.sessionListeners.clear();
+    clearSyntheticSession();
   });
 
   it('ignores out-of-order receipt responses from reminder A after switching to reminder B', async () => {
@@ -321,8 +300,7 @@ describe('useReminderAdmin read status race, error and session safety', () => {
     expect(result.current.receiptsReminder?.id).toBe('rem-a');
 
     act(() => {
-      mocks.sessionIsCurrent = false;
-      mocks.sessionListeners.forEach(listener => listener(null));
+      clearSyntheticSession();
     });
 
     expect(result.current.receiptsReminder).toBeNull();

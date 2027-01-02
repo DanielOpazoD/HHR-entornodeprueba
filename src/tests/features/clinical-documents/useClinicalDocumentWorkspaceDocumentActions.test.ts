@@ -1,23 +1,25 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import { useClinicalDocumentWorkspaceDocumentActions } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceDocumentActions';
 import * as clinicalDocumentUseCases from '@/features/clinical-documents/services/clinicalDocumentUseCases';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 
 const auditContextMocks = vi.hoisted(() => ({
   logClinicalDocumentCreated: vi.fn(),
   logClinicalDocumentDeleted: vi.fn(),
 }));
 
-vi.mock('@/context/AuditContext', () => ({
-  useAuditContext: () => ({
+vi.unmock('@/context/AuditContext');
+const renderHook = createAuditRenderHook(
+  createTestAuditValue({
     logClinicalDocumentCreated: auditContextMocks.logClinicalDocumentCreated,
     logClinicalDocumentDeleted: auditContextMocks.logClinicalDocumentDeleted,
-  }),
-}));
+  })
+);
 
 vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', async () => {
   const actual = await vi.importActual<

@@ -1,29 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUpdateBanner } from '@/components/shared/AppUpdateBanner';
-import { useVersion } from '@/context/VersionContext';
+import { VersionMismatchOverlay } from '@/components/shared/VersionMismatchOverlay';
+import type { VersionContextType } from '@/context/VersionContext';
+import { createTestVersionValue, createVersionRender } from '@/tests/support/versionTestContext';
 
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: vi.fn(),
-}));
+vi.unmock('@/context/VersionContext');
 
-const mockVersionState = (overrides: Partial<ReturnType<typeof useVersion>> = {}) => {
-  vi.mocked(useVersion).mockReturnValue({
-    isOutdated: false,
-    appVersion: 1,
-    remoteVersion: null,
-    updateReason: 'current',
-    runtimeContract: null,
-    availableBuildUpdate: null,
-    isApplyingBuildUpdate: false,
-    checkVersion: vi.fn(),
-    checkRuntimeContract: vi.fn().mockResolvedValue(undefined),
-    dismissBuildUpdate: vi.fn(),
-    applyBuildUpdate: vi.fn().mockResolvedValue(undefined),
-    forceUpdate: vi.fn(),
-    ...overrides,
-  });
+let versionState = createTestVersionValue({ appVersion: 1 });
+const render = createVersionRender(() => versionState);
+
+const mockVersionState = (overrides: Partial<VersionContextType> = {}) => {
+  versionState = createTestVersionValue({ appVersion: 1, ...overrides });
 };
 
 describe('AppUpdateBanner', () => {
@@ -98,5 +87,45 @@ describe('AppUpdateBanner', () => {
     expect(
       screen.queryByRole('button', { name: 'Ocultar aviso de actualización' })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('VersionMismatchOverlay', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockVersionState();
+  });
+
+  it('omits the remote version pill when runtime_contract_mismatch has no remoteVersion', () => {
+    mockVersionState({
+      isOutdated: true,
+      appVersion: 42,
+      remoteVersion: null,
+      forceUpdate: vi.fn(),
+      updateReason: 'runtime_contract_mismatch',
+    });
+
+    render(<VersionMismatchOverlay />);
+
+    expect(screen.getByText('App: v42')).toBeInTheDocument();
+    expect(screen.queryByText(/Nube:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/nueva versión del sistema disponible/i)).toBeInTheDocument();
+  });
+
+  it('shows both local and remote versions on schema mismatch', () => {
+    mockVersionState({
+      isOutdated: true,
+      appVersion: 42,
+      remoteVersion: 43,
+      forceUpdate: vi.fn(),
+      updateReason: 'schema_ahead_of_client',
+    });
+
+    render(<VersionMismatchOverlay />);
+
+    const dialog = screen.getByRole('alertdialog', { name: /actualización obligatoria/i });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByText('App: v42')).toBeInTheDocument();
+    expect(screen.getByText('Nube: v43')).toBeInTheDocument();
   });
 });

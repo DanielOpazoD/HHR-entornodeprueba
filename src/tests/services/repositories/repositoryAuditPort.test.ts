@@ -1,14 +1,11 @@
 import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
+import { logAuditEvent } from '@/services/admin/auditService';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const auditMocks = vi.hoisted(() => ({
-  logAuditEvent: vi.fn(),
   getCurrentUserEmail: vi.fn(() => 'doctor@hospital.cl'),
 }));
 
-vi.mock('@/services/admin/auditService', () => ({
-  logAuditEvent: auditMocks.logAuditEvent,
-}));
 let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   auditEmailSpy = vi
@@ -30,7 +27,7 @@ describe('repositoryAuditPort', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auditMocks.getCurrentUserEmail.mockReturnValue('doctor@hospital.cl');
-    auditMocks.logAuditEvent.mockResolvedValue('queued');
+    vi.mocked(logAuditEvent).mockResolvedValue('stored');
   });
 
   it('writes conflict auto-merge events through the audit service', async () => {
@@ -53,7 +50,7 @@ describe('repositoryAuditPort', () => {
 
     await logRepositoryConflictAutoMerged('2026-02-19', details);
 
-    expect(auditMocks.logAuditEvent).toHaveBeenCalledWith(
+    expect(vi.mocked(logAuditEvent)).toHaveBeenCalledWith(
       'doctor@hospital.cl',
       'CONFLICT_AUTO_MERGED',
       'dailyRecord',
@@ -65,7 +62,7 @@ describe('repositoryAuditPort', () => {
   });
 
   it('throws when the auto-merge audit delivery fails (no longer silently dropped)', async () => {
-    auditMocks.logAuditEvent.mockResolvedValueOnce('failed');
+    vi.mocked(logAuditEvent).mockResolvedValueOnce('failed');
 
     await expect(
       logRepositoryConflictAutoMerged('2026-02-19', {
@@ -114,7 +111,7 @@ describe('repositoryAuditPort', () => {
       },
     });
 
-    expect(auditMocks.logAuditEvent).toHaveBeenCalledWith(
+    expect(vi.mocked(logAuditEvent)).toHaveBeenCalledWith(
       'doctor@hospital.cl',
       'CONFLICT_VERSION_RESTORED',
       'dailyRecord',
@@ -143,6 +140,6 @@ describe('repositoryAuditPort', () => {
         origin: 'incoming_premerge',
       })
     ).rejects.toThrow(/CONFLICT_VERSION_RESTORED/);
-    expect(auditMocks.logAuditEvent).not.toHaveBeenCalled();
+    expect(vi.mocked(logAuditEvent)).not.toHaveBeenCalled();
   });
 });

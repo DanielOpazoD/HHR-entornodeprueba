@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { getSyncQueueTelemetry, processSyncQueue } from '@/services/storage/sync';
 import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
+import { spyAuthorityCallableWithSetDoc } from './singleAttemptFirestoreTransactionMock';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 vi.mock('firebase/firestore', async importOriginal => {
@@ -11,9 +13,6 @@ vi.mock('firebase/firestore', async importOriginal => {
     await import('./singleAttemptFirestoreTransactionMock');
   return { ...actual, ...createSingleAttemptFirestoreMock() };
 });
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', async () =>
-  (await import('./singleAttemptFirestoreTransactionMock')).createAuthorityCallableMock()
-);
 
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => {
   const actual =
@@ -55,12 +54,16 @@ describe('sync queue drain contract', () => {
   beforeEach(async () => {
     await hospitalDB.syncQueue.clear();
     vi.clearAllMocks();
+    spyAuthorityCallableWithSetDoc(authorityClient);
     vi.mocked(setDoc).mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
     for (const date of dates) await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord(date));
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
 
   it('writes every queued record once and keeps a second drain idempotent', async () => {
     await processSyncQueue();

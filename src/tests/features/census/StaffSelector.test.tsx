@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { VACANCY_LABEL } from '@/services/staff/staffSelectionPresentation';
 import { mergeEloisaStaff } from '@/services/staff/eloisaStaffDiscovery';
 import type { EloisaStaffIdentity } from '@/services/staff/eloisaStaffIdentity';
+import { createStaffRender, createTestStaffValue } from '@/tests/support/staffTestContext';
 
 const setShowNurseManager = vi.fn();
 const setShowTensManager = vi.fn();
@@ -25,8 +26,9 @@ const eloisaPeople = (role: 'nurse' | 'tens', observed: [id: string, author: str
     }))
   );
 
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({
+vi.unmock('@/context/StaffContext');
+const render = createStaffRender(() =>
+  createTestStaffValue({
     setShowNurseManager,
     setShowTensManager,
     staffUsage: { nurse: { 'text:ana habitual': 3 }, tens: { 'text:ana habitual': 3 } },
@@ -45,8 +47,8 @@ vi.mock('@/context/StaffContext', () => ({
       },
       ...eloisa.people.filter(person => person.role === role),
     ]),
-  }),
-}));
+  })
+);
 
 // `aliasShownAs`: what each role showed before the selectors were joined for an Eloísa alias
 // («A Pena» → «Ana Pena») whose catalog spelling is «Ana Peña» (#1506 reached only TENS).

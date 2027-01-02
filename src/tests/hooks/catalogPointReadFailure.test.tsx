@@ -24,7 +24,7 @@ vi.mock('@/services/storage/firestore', () => ({
 }));
 vi.unmock('@/context/AuthContext');
 const renderHook = createAuthRenderHook(createTestAuthValue({ remoteSyncStatus: 'local_only' }));
-vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => [] }));
+import * as useEloisaStaffModule from '@/hooks/useEloisaStaff';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { getCatalogValues } from '@/services/storage/indexeddb/indexedDbCatalogService';
@@ -78,6 +78,7 @@ afterEach(() => {
 describe('catalog point reads through repository and queries', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.spyOn(useEloisaStaffModule, 'useEloisaStaff').mockReturnValue([]);
     setFirestoreEnabled(true);
     await hospitalDB.open();
     await catalogs.clear();

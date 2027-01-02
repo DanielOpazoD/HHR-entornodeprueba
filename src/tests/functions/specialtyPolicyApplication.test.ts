@@ -6,6 +6,7 @@ const {
 } = require('../../../functions/lib/specialty/specialtyPolicyFunctions.js');
 const {
   applyPendingSpecialtyRules,
+  resolvePendingSpecialty,
 } = require('../../../functions/lib/specialty/specialtyRules.js');
 const date = '2026-10-16';
 const policyKey = 'specialtyPolicies/active';
@@ -252,5 +253,39 @@ describe('publishing persistent automatic specialty rules', () => {
     });
     expect(await run()).toMatchObject({ appliedDecisions: 0 });
     expect((docs.get(recordKey)?.beds as { R1: object }).R1).toEqual(confirmed);
+  });
+});
+
+describe('specialty policy precedence', () => {
+  it('honours explicit manual review before an active remembered assignment', () => {
+    const outcome = resolvePendingSpecialty(
+      {
+        patientName: 'Paciente sintético',
+        clinicalEpisodeId: 'episode-test',
+        cie10Code: 'F23',
+        specialty: '',
+      },
+      {
+        schemaVersion: 1,
+        revision: 2,
+        autoEnabled: true,
+        memoryEnabled: true,
+        aiMode: 'off',
+        rules: [
+          { id: 'clinical_F23', kind: 'review', cie10Code: 'F23', scope: 'all', revision: 2 },
+        ],
+        memory: [
+          {
+            id: 'memory_F23',
+            kind: 'assign',
+            cie10Code: 'F23',
+            specialty: 'Psiquiatría',
+            scope: 'all',
+            revision: 1,
+          },
+        ],
+      }
+    );
+    expect(outcome).toEqual({ kind: 'review', reason: 'manual_required' });
   });
 });

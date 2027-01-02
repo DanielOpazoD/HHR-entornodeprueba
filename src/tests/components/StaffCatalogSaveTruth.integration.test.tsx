@@ -24,10 +24,10 @@ vi.mock('@/services/storage/firestore', () => ({
 }));
 vi.unmock('@/context/AuthContext');
 const render = createAuthRender(createTestAuthValue({ remoteSyncStatus: 'ready' }));
-const eloisa = vi.hoisted(() => ({
+const eloisa = {
   staff: [] as { key: string; role: string; name: string; aliases: string[] }[],
-}));
-vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => eloisa.staff }));
+};
+import * as useEloisaStaffModule from '@/hooks/useEloisaStaff';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
@@ -75,6 +75,9 @@ afterEach(() => {
 describe('confirmed catalog saves', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
+    vi.spyOn(useEloisaStaffModule, 'useEloisaStaff').mockImplementation(
+      () => eloisa.staff as never
+    );
     setFirestoreEnabled(true);
     onlineManager.setOnline(true);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);

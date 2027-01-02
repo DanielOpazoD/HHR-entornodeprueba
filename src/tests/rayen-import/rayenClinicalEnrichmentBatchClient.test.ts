@@ -1,6 +1,7 @@
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLIENT_RUNTIME_CONTRACT_VERSION } from '@/constants/runtimeContracts';
+import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import {
   callRayenClinicalEnrichmentBatch,
   warmRayenClinicalEnrichmentBatch,
@@ -15,12 +16,6 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
 }));
 
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getRegionalFunctions: mocks.getRegionalFunctions,
-    getFunctions: mocks.getFunctions,
-  },
-}));
 vi.mock('firebase/functions', () => ({ httpsCallable: mocks.httpsCallable }));
 
 const payload: RayenClinicalEnrichmentBatchPayload = {
@@ -39,10 +34,17 @@ describe('clinical batch regional client', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.getRegionalFunctions.mockResolvedValue(mocks.regionalInstance);
+    vi.spyOn(defaultFunctionsRuntime, 'getRegionalFunctions').mockImplementation(
+      mocks.getRegionalFunctions
+    );
+    vi.spyOn(defaultFunctionsRuntime, 'getFunctions').mockImplementation(mocks.getFunctions);
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
   });
 
-  afterEach(() => setSessionGeneration(null));
+  afterEach(() => {
+    setSessionGeneration(null);
+    vi.restoreAllMocks();
+  });
 
   it('a recent save replaces only warm-up, never another mutation', async () => {
     mocks.invoke.mockResolvedValue({ data: { success: true, authorityStatus: 'ok' } });

@@ -1,22 +1,26 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as sessionOwnerKey from '@/services/session/sessionOwnerKey';
+import * as sessionStorageTransition from '@/services/session/sessionStorageTransition';
+import { createBrowserSyncRuntime } from '@/services/storage/sync/browserSyncRuntime';
+
+const state = {
   owner: 'user',
   generation: null as string | null,
   admitted: null as string | null,
   epoch: 0,
-}));
-vi.mock('@/services/session/sessionOwnerKey', () => ({
-  getStoredSessionOwnerKey: () => state.owner,
-  hasSessionCleanupFailed: vi.fn(() => false),
-  isSessionCleanupPending: vi.fn(() => false),
-}));
-vi.mock('@/services/session/sessionStorageTransition', () => ({
-  getSessionGeneration: () => state.generation,
-  getSessionOwner: () => state.admitted,
-  getSessionEpoch: () => state.epoch,
-}));
-import { createBrowserSyncRuntime } from '@/services/storage/sync/browserSyncRuntime';
+};
+
+beforeEach(() => {
+  vi.spyOn(sessionOwnerKey, 'getStoredSessionOwnerKey').mockImplementation(() => state.owner);
+  vi.spyOn(sessionOwnerKey, 'hasSessionCleanupFailed').mockReturnValue(false);
+  vi.spyOn(sessionOwnerKey, 'isSessionCleanupPending').mockReturnValue(false);
+  vi.spyOn(sessionStorageTransition, 'getSessionGeneration').mockImplementation(
+    () => state.generation
+  );
+  vi.spyOn(sessionStorageTransition, 'getSessionOwner').mockImplementation(() => state.admitted);
+  vi.spyOn(sessionStorageTransition, 'getSessionEpoch').mockImplementation(() => state.epoch);
+});
 
 afterEach(() => {
   vi.clearAllTimers();

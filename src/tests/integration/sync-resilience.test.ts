@@ -1,13 +1,11 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
-const { mockSaveDailyRecordWithClinicalAuthorityCallable } = vi.hoisted(() => ({
-  mockSaveDailyRecordWithClinicalAuthorityCallable: vi.fn(),
-}));
+const mockSaveDailyRecordWithClinicalAuthorityCallable = vi.fn();
 
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -45,16 +43,9 @@ vi.mock('@/services/storage/firestore', async importOriginal => {
   };
 });
 
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
-  saveDailyRecordWithClinicalAuthorityCallable: (...args: unknown[]) =>
-    mockSaveDailyRecordWithClinicalAuthorityCallable(...args),
-}));
-
 import { setDoc } from 'firebase/firestore';
+import * as repositoryAuditPort from '@/services/repositories/ports/repositoryAuditPort';
+import * as authorityClient from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveRecord as saveRecordLocal } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
@@ -107,6 +98,10 @@ const buildRecord = (date: string): DailyRecord => ({
 describe('Sync resilience integration', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.spyOn(repositoryAuditPort, 'logRepositoryConflictAutoMerged').mockResolvedValue(undefined);
+    vi.spyOn(authorityClient, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
+      (...args) => mockSaveDailyRecordWithClinicalAuthorityCallable(...args)
+    );
     // The authority commits the day it is sent.
     mockSaveDailyRecordWithClinicalAuthorityCallable.mockImplementation(
       async ({ record }: { record: DailyRecord }) => ({
@@ -117,6 +112,10 @@ describe('Sync resilience integration', () => {
     await clearAllRecordsForTests();
     await hospitalDB.syncQueue.clear();
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   // The queue publishes a day through the authority callable, never a direct write.

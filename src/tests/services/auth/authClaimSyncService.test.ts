@@ -6,7 +6,11 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: (...args: unknown[]) => httpsCallableMock(...args),
 }));
 
-import { createAuthClaimSyncService } from '@/services/auth/authClaimSyncService';
+import {
+  createAuthClaimSyncService,
+  getAuthClaimSyncSnapshot,
+  resetAuthClaimSyncSnapshot,
+} from '@/services/auth/authClaimSyncService';
 
 describe('authClaimSyncService Santiago routing', () => {
   beforeEach(() => {
@@ -74,5 +78,34 @@ describe('authClaimSyncService Santiago routing', () => {
       code: 'functions/unauthenticated',
     });
     expect(getFunctions).not.toHaveBeenCalled();
+  });
+});
+
+describe('authClaimSyncService runtime injection', () => {
+  const callableMock = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetAuthClaimSyncSnapshot();
+    callableMock.mockResolvedValue({
+      data: {
+        role: 'admin',
+      },
+    });
+    httpsCallableMock.mockReturnValue(callableMock);
+  });
+
+  it('syncs role claims through an injected functions runtime', async () => {
+    const service = createAuthClaimSyncService({
+      getFunctions: vi.fn().mockResolvedValue({ custom: true } as never),
+    });
+
+    await expect(service.syncCurrentUserRoleClaim()).resolves.toEqual({
+      role: 'admin',
+    });
+  });
+
+  it('resets the shared claim sync snapshot helper', () => {
+    expect(getAuthClaimSyncSnapshot().status).toBe('idle');
   });
 });

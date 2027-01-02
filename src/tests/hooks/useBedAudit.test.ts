@@ -1,21 +1,27 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.unmock('@/context/AuditContext');
+
 import { PATIENT_CLINICAL_AUDIT_DEBOUNCE_MS, useBedAudit } from '@/hooks/useBedAudit';
-import { useAuditContext } from '@/context/AuditContext';
+import { createAuditRenderHook, createTestAuditValue } from '@/tests/support/auditTestContext';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
-vi.mock('../../context/AuditContext', () => ({
-  useAuditContext: vi.fn(),
-}));
-
 describe('useBedAudit', () => {
   const mockLogDebouncedEvent = vi.fn();
   const mockLogEvent = vi.fn();
   const mockLogPatientAdmission = vi.fn();
+  const renderHook = createAuditRenderHook(
+    createTestAuditValue({
+      logDebouncedEvent: mockLogDebouncedEvent,
+      logEvent: mockLogEvent,
+      logPatientAdmission: mockLogPatientAdmission,
+      userId: 'user123',
+    })
+  );
   const buildCudyr = (overrides: Partial<CudyrScore> = {}): CudyrScore => ({
     changeClothes: 0,
     mobilization: 0,
@@ -79,12 +85,6 @@ describe('useBedAudit', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useAuditContext).mockReturnValue({
-      logDebouncedEvent: mockLogDebouncedEvent,
-      logEvent: mockLogEvent,
-      logPatientAdmission: mockLogPatientAdmission,
-      userId: 'user123',
-    } as unknown as ReturnType<typeof useAuditContext>);
   });
 
   it('should log patient admission when name is added', () => {

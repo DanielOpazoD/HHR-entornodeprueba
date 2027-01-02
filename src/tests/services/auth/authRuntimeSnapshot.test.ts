@@ -1,24 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authBootstrapState from '@/services/auth/authBootstrapState';
+import * as authLogoutState from '@/services/auth/authLogoutState';
+import * as authClaimSyncService from '@/services/auth/authClaimSyncService';
+import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 
 const mockIsAuthBootstrapPending = vi.fn();
 const mockGetAuthBootstrapPendingAgeMs = vi.fn();
 const mockHasRecentManualLogout = vi.fn();
 const mockGetAuthClaimSyncSnapshot = vi.fn();
-
-vi.mock('@/services/auth/authBootstrapState', () => ({
-  isAuthBootstrapPending: () => mockIsAuthBootstrapPending(),
-  getAuthBootstrapPendingAgeMs: () => mockGetAuthBootstrapPendingAgeMs(),
-}));
-
-vi.mock('@/services/auth/authLogoutState', () => ({
-  hasRecentManualLogout: () => mockHasRecentManualLogout(),
-}));
-
-vi.mock('@/services/auth/authClaimSyncService', () => ({
-  getAuthClaimSyncSnapshot: () => mockGetAuthClaimSyncSnapshot(),
-}));
-
-import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 
 describe('authRuntimeSnapshot', () => {
   const FIXED_ATTEMPT_AT = 1_777_000_000_000;
@@ -33,6 +22,22 @@ describe('authRuntimeSnapshot', () => {
       lastAttemptAt: null,
       lastResolvedRole: null,
     });
+    vi.spyOn(authBootstrapState, 'isAuthBootstrapPending').mockImplementation(() =>
+      mockIsAuthBootstrapPending()
+    );
+    vi.spyOn(authBootstrapState, 'getAuthBootstrapPendingAgeMs').mockImplementation(() =>
+      mockGetAuthBootstrapPendingAgeMs()
+    );
+    vi.spyOn(authLogoutState, 'hasRecentManualLogout').mockImplementation(() =>
+      mockHasRecentManualLogout()
+    );
+    vi.spyOn(authClaimSyncService, 'getAuthClaimSyncSnapshot').mockImplementation(() =>
+      mockGetAuthClaimSyncSnapshot()
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('classifies pending bootstrap as recoverable with redirect budget profile', () => {
