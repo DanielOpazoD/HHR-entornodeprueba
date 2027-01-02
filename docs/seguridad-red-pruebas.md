@@ -2,10 +2,10 @@
 
 El filtro se ejecuta en Netlify antes de servir la aplicación. Configurar las variables en el ámbito de Functions del sitio de pruebas, incluidos los contextos de preview. Mantener el inventario real fuera de Git, del bundle y de las variables VITE.
 
-| Variable | Valor |
-| --- | --- |
+| Variable         | Valor                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------- |
 | HHR_NETWORK_MODE | `audit` registra solo la decisión, `enforce` bloquea, `off` desactiva explícitamente. |
-| HHR_ALLOWED_IPS | IP públicas exactas separadas por comas, por ejemplo `192.0.2.10,2001:db8::1`. |
+| HHR_ALLOWED_IPS  | IP públicas exactas separadas por comas, por ejemplo `192.0.2.10,2001:db8::1`.        |
 
 Una configuración ausente o inválida devuelve 403. Validar en un deploy aislado con datos sintéticos antes de activar. Usar una salida institucional confirmada por TI y una IP pública verificada por cada conexión externa. Para IP dinámica, usar una VPN con salida fija y acceso individual. Revisar periódicamente la titularidad, vigencia y revocación.
 

@@ -24,7 +24,12 @@ test('forwarding headers cannot override the connection for any route', async t 
   globalThis.Netlify = { env: { get: key => env[key] } };
   t.after(() => delete globalThis.Netlify);
   const ctx = { ip: '192.0.2.11', next: () => new Response('ok') };
-  for (const path of ['/', '/assets/app.js', '/.netlify/functions/firebase-config', '/api/entrega-turno']) {
+  for (const path of [
+    '/',
+    '/assets/app.js',
+    '/.netlify/functions/firebase-config',
+    '/api/entrega-turno',
+  ]) {
     const request = new Request('https://example.test' + path, {
       headers: { 'X-Forwarded-For': '192.0.2.10', 'X-Real-IP': '192.0.2.10' },
     });
