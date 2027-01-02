@@ -91,6 +91,47 @@ describe('Storage Security Rules - clinical attachments', () => {
     }
   });
 
+  it('evalúa el permiso de equipo y la cuenta individual dentro de dos lecturas', async () => {
+    const authTime = Math.floor(Date.now() / 1000);
+    const uid = 'hhrn_storage_account';
+    const storage = testEnv
+      .authenticatedContext(uid, {
+        auth_time: authTime,
+        hhrAccountVersion: 3,
+        firebase: { sign_in_provider: 'password' },
+      })
+      .storage();
+    const path = storagePath.replace('att_1', 'att_managed');
+    const upload = () =>
+      uploadClinicalAttachment(storage, path, new Uint8Array(32), 'application/pdf');
+    try {
+      await testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'config/individualAccounts'), {
+          enabled: true,
+          deviceMode: 'enforce',
+          deviceSessions: { [uid]: { authTime, expiresAt: Date.now() + 600000 } },
+        });
+        await setDoc(doc(admin.firestore(), 'hhr_account_access', uid), {
+          status: 'active',
+          version: 3,
+          role: 'nurse_hospital',
+        });
+      });
+      await assertSucceeds(upload());
+      await assertSucceeds(getBytes(ref(storage, path)));
+      await testEnv.withSecurityRulesDisabled(async admin => {
+        await setDoc(doc(admin.firestore(), 'hhr_account_access', uid), {
+          status: 'disabled',
+          version: 3,
+          role: 'nurse_hospital',
+        });
+      });
+      await assertFails(getBytes(ref(storage, path)));
+    } finally {
+      await testEnv.clearFirestore();
+    }
+  });
+
   it('revokes Storage and Firestore access for the same already-authenticated token', async () => {
     const email = 'revoked@example.test';
     const context = testEnv.authenticatedContext('revoked-user', { email, role: 'nurse_hospital' });

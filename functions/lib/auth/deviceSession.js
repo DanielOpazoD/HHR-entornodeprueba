@@ -52,7 +52,7 @@ function guardEndpoint(name, handler, services) {
           allowed = true;
         } else {
           const bearer = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
-          if (bearer) {
+          if (bearer?.[1]) {
             const token = await services.auth.verifyIdToken(bearer[1], true);
             allowed = hasDeviceSession(policy, token, Date.now());
           }
