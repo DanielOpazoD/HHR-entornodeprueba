@@ -40,12 +40,24 @@ export const saveBackupImport = async (records: DailyRecord[], sourceDates: stri
           writeOrigin: 'backup_restore',
           dailyRecordWriteLease: leases.get(record.date),
         });
+        if (saved.state === 'confirmed') {
+          committedDates.push(record.date);
+        }
         assertDailyRecordRepositoryWriteAccepted(saved);
         if (!saved.savedHere) throw new Error('No fue posible guardar el respaldo.');
-        committedDates.push(record.date);
+        if (saved.state !== 'confirmed') {
+          committedDates.push(record.date);
+        }
       } catch (error) {
-        if (committedDates.length === 0) throw error;
-        return records.slice(i).map(remaining => remaining.date);
+        const committedSet = new Set(committedDates);
+        const remainingFailedDates = records
+          .slice(i)
+          .map(remaining => remaining.date)
+          .filter(remainingDate => !committedSet.has(remainingDate));
+        if (committedDates.length === 0 || remainingFailedDates.length === 0) {
+          throw error;
+        }
+        return remainingFailedDates;
       }
     }
     check();

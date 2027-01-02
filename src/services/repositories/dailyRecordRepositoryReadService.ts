@@ -104,15 +104,16 @@ export const getLocalForDateWithMeta = async (
       const payload = task.payload as { date?: unknown } | undefined;
       return payload?.date === date;
     });
-    const writeState = matchingTasks.length
+    const hasMatchingLegacyTask = matchingTasks.length > 0;
+    const writeState = hasMatchingLegacyTask
       ? matchingTasks.some(task => String(task.status) === 'CONFLICT')
         ? 'conflict'
         : 'failed'
       : 'none';
     return {
       record,
-      hasPendingWrites: true,
-      hasPendingWritesForDate: matchingTasks.length > 0,
+      hasPendingWrites: hasMatchingLegacyTask,
+      hasPendingWritesForDate: hasMatchingLegacyTask,
       writeState,
     };
   }

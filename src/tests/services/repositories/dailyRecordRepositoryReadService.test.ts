@@ -144,4 +144,36 @@ describe('dailyRecordRepositoryReadService on the real local store', () => {
     expect(result.record?.beds.R1.pathology).toBe('REMOTE DX');
     expect(result.record?.beds.R1.handoffNote).toBe('');
   });
+
+  it('scopes legacy UPDATE_DAILY_RECORD pending flags strictly to the matching date', async () => {
+    const ownerKey = 'user:synthetic-legacy-scope';
+    const { SESSION_OWNER_KEY } = await import('@/services/session/sessionOwnerKey');
+    const { setSessionGeneration } = await import('@/services/session/sessionStorageTransition');
+    localStorage.setItem(SESSION_OWNER_KEY, ownerKey);
+    setSessionGeneration('gen-scope', ownerKey, 'nurse_hospital');
+    await hospitalDB.syncQueue.add({
+      opId: 'legacy-other-day',
+      type: 'UPDATE_DAILY_RECORD',
+      key: 'daily:2026-03-18',
+      ownerKey,
+      payload: { date: '2026-03-18' },
+      timestamp: Date.now(),
+      retryCount: 0,
+      status: 'PENDING',
+    } as unknown as import('@/services/storage/syncQueueTypes').SyncTask);
+
+    const unrelatedDay = await getLocalForDateWithMeta('2026-03-19');
+    expect(unrelatedDay).toMatchObject({
+      hasPendingWrites: false,
+      hasPendingWritesForDate: false,
+      writeState: 'none',
+    });
+
+    const matchingDay = await getLocalForDateWithMeta('2026-03-18');
+    expect(matchingDay).toMatchObject({
+      hasPendingWrites: true,
+      hasPendingWritesForDate: true,
+      writeState: 'failed',
+    });
+  });
 });
