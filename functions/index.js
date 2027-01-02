@@ -61,13 +61,7 @@ const FUNCTION_GROUPS = [
       return {
         signInWithRutSantiago: createSignInWithRutFunction({
           getAuth: () => appContext.auth,
-          // Avoid gRPC startup for this isolated login. Discovery and emulators share the default client.
-          getFirestore: () =>
-            activeTarget === 'signInWithRutSantiago' && !process.env.FIRESTORE_EMULATOR_HOST
-              ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {
-                  preferRest: true,
-                })
-              : appContext.firestore,
+          getFirestore: () => appContext.firestore,
         }),
       };
     },
@@ -409,12 +403,7 @@ const FUNCTION_GROUPS = [
       const { createPublicSettingsFunction } = require('./lib/publicSettings');
       return {
         eloisaExtensionPolicySantiago: createPublicSettingsFunction({
-          getFirestore: () =>
-            activeTarget === 'eloisaExtensionPolicySantiago' && !process.env.FIRESTORE_EMULATOR_HOST
-              ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {
-                  preferRest: true,
-                })
-              : appContext.firestore,
+          getFirestore: () => appContext.firestore,
         }),
       };
     },
@@ -430,8 +419,11 @@ const selectedGroups = matchingGroup ? [matchingGroup] : FUNCTION_GROUPS;
 
 /** @type {Record<string, unknown>} */
 const exportedFunctions = {};
+const { guardEndpoint } = require('./lib/auth/deviceSession');
 for (const group of selectedGroups) {
-  Object.assign(exportedFunctions, group.load());
+  for (const [name, handler] of Object.entries(group.load())) {
+    exportedFunctions[name] = guardEndpoint(name, handler, appContext);
+  }
 }
 
 module.exports = exportedFunctions;

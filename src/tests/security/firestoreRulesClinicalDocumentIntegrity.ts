@@ -12,6 +12,23 @@ export function registerClinicalDocumentIntegrityRules(harness: FirestoreRulesHa
     audit: { createdBy: originalAuthor },
   };
   describe('Clinical document authority integrity', () => {
+    it('permite al especialista autorizado editar un borrador y bloquea la misma sesión revocada', async () => {
+      const authTime = Math.floor(harness.NOW_MS / 1000);
+      const writer = harness
+        .firestoreForUser('user_specialist', {
+          email: 'specialist@example.com',
+          auth_time: authTime,
+        })
+        .doc(path);
+      await harness.setupDocBypass(path, document);
+      await harness.setupDocBypass('config/individualAccounts', {
+        deviceMode: 'enforce',
+        deviceSessions: { user_specialist: { authTime, expiresAt: harness.NOW_MS + 600000 } },
+      });
+      await assertSucceeds(writer.update({ title: 'Borrador' }));
+      await harness.setupDocBypass('config/individualAccounts', { deviceMode: 'enforce' });
+      await assertFails(writer.update({ title: 'Revocado' }));
+    });
     for (const role of ['doctor', 'specialist'] as const) {
       const actor = { uid: `user_${role}`, email: `${role}@example.com` };
       it(`${role} cannot replace author then delete another author's document`, async () => {

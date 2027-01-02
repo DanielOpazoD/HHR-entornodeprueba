@@ -37,8 +37,16 @@ const getAuthInstance = () => {
 
 const getFirestoreInstance = () => {
   if (!cachedFirestore) {
-    const { getFirestore } = getFirestoreModule();
-    cachedFirestore = getFirestore(getAppInstance());
+    // The policy guard and the handler must share the same first Firestore
+    // initialization. Login and public settings use REST on isolated cold starts.
+    const target = process.env.FUNCTION_TARGET?.trim();
+    const useRest =
+      !process.env.FIRESTORE_EMULATOR_HOST &&
+      (target === 'signInWithRutSantiago' || target === 'eloisaExtensionPolicySantiago');
+    const { getFirestore, initializeFirestore } = getFirestoreModule();
+    cachedFirestore = useRest
+      ? initializeFirestore(getAppInstance(), { preferRest: true })
+      : getFirestore(getAppInstance());
   }
   return cachedFirestore;
 };

@@ -13,44 +13,41 @@ service firebase.storage {
         request.auth.token.keys().hasAny(['hhrAccountVersion']));
     }
 
-    function hasManagedAccount() {
-      return firestore.exists(/databases/(default)/documents/hhr_account_access/$(request.auth.uid));
-    }
-
     function managedAccount() {
       return firestore.get(/databases/(default)/documents/hhr_account_access/$(request.auth.uid)).data;
     }
 
-    function hasCurrentManagedSession() {
-      return hasManagedAccount() && hasCurrentManagedAccountSession(managedAccount());
-    }
-
     function hasCurrentManagedAccountSession(account) {
       let authTime = request.auth.token.get('auth_time', 0);
-      return account.status == 'active' && account.get('credentialOperation', null) == null &&
+      return account != null && account.status == 'active' && account.get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == account.version &&
         request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
         authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60 &&
         request.time.toMillis() / 1000 < authTime + 43200;
     }
 
-    function protectedGoogleRole() {
+    function protectedGoogleRole(policy) {
       let email = request.auth.token.get('email', '').lower();
-      let known = individualAccessPolicy().get('protectedGoogle', {});
+      let known = policy.get('protectedGoogle', {});
       let verified = request.auth.token.get('email_verified', false) &&
         request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com' &&
         known.get(email, '') == request.auth.uid;
-      return verified ? individualAccessPolicy().get('protectedRoles', {}).get(request.auth.uid, null) : null;
+      return verified ? policy.get('protectedRoles', {}).get(request.auth.uid, null) : null;
     }
 
-    function isIndividualAccessEnabled() {
-      return individualAccessPolicy().get('enabled', false) == true;
+    // The policy and grants share one server-only document to stay within Storage's
+    // two Firestore reads (policy plus role or managed identity).
+    function hasDeviceSession(policy) {
+      let mode = policy.get('deviceMode', 'off');
+      let grant = policy.get('deviceSessions', {}).get(request.auth.uid, {});
+      let login = request.auth.token.get('auth_time', 0);
+      return mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
+        grant.get('authTime', 0) == login && grant.get('expiresAt', 0) is int &&
+        grant.expiresAt > request.time.toMillis());
     }
-
-    function isAuthenticated() {
-      return request.auth != null && (isManagedIdentity() ? hasCurrentManagedSession() :
-        (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password' &&
-          (!isIndividualAccessEnabled() || protectedGoogleRole() != null)));
+    function managedRole() {
+      let account = managedAccount();
+      return hasCurrentManagedAccountSession(account) ? account.role : null;
     }
 
     function legacyNormalizedRole() {
@@ -63,17 +60,24 @@ service firebase.storage {
         : request.auth.token.get('role', null);
     }
 
-    function normalizedRole() {
-      return !isAuthenticated() ? null : isManagedIdentity() ? (hasManagedAccount() ? managedAccount().role : null) :
-        isIndividualAccessEnabled() ? protectedGoogleRole() : legacyNormalizedRole();
+    function normalizedRole(policy) {
+      return !hasDeviceSession(policy) ? null : isManagedIdentity() ? managedRole() :
+        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' ? null :
+        policy.get('enabled', false) ? protectedGoogleRole(policy) : legacyNormalizedRole();
     }
 
     function hasNormalizedRole(roles) {
-      return isAuthenticated() && normalizedRole() in roles;
+      return request.auth != null && normalizedRole(individualAccessPolicy()) in roles;
+    }
+
+    function hasOwnerSession(policy) {
+      return hasDeviceSession(policy) && (isManagedIdentity() ? managedRole() != null :
+        (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password' &&
+          (!policy.get('enabled', false) || protectedGoogleRole(policy) != null)));
     }
 
     function isCurrentUser(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId && hasOwnerSession(individualAccessPolicy());
     }
 
     function hasClinicalReadRole() {

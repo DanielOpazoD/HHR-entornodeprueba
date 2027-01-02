@@ -40,8 +40,20 @@ service cloud.firestore {
     function isIndividualAccessEnabled() {
       return individualAccessPolicy().get('enabled', false) == true;
     }
+    // The policy and grants share one server-only document to stay within Storage's
+    // two Firestore reads (policy plus role or managed identity).
+    function hasDeviceSession() {
+      let policy = individualAccessPolicy();
+      let mode = policy.get('deviceMode', 'off');
+      let grant = policy.get('deviceSessions', {}).get(request.auth.uid, {});
+      let login = request.auth.token.get('auth_time', 0);
+      return mode == 'off' || (mode == 'enforce' && login is int && login > 0 &&
+        grant.get('authTime', 0) == login && grant.get('expiresAt', 0) is int &&
+        grant.expiresAt > request.time.toMillis());
+    }
     function isAuthenticated() {
-      return request.auth != null && (hasManagedAccount() ? hasCurrentManagedSession() :
+      return request.auth != null && hasDeviceSession() &&
+        (hasManagedAccount() ? hasCurrentManagedSession() :
         (!request.auth.uid.matches('hhrn_.*') && !request.auth.token.keys().hasAny(['hhrAccountVersion']) &&
           request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password' &&
           (!isIndividualAccessEnabled() || protectedGoogleRole() != null)));
@@ -77,15 +89,6 @@ service cloud.firestore {
     function isAdmin() {
       return hasEffectiveRole('admin');
     }
-    function hasAdminOrEffectiveRole(role) {
-      return hasAnyEffectiveRole(['admin', role]);
-    }
-    function isDoctor() {
-      return hasAdminOrEffectiveRole('doctor_urgency');
-    }
-    function isDoctorSpecialist() {
-      return hasAdminOrEffectiveRole('doctor_specialist');
-    }
     function canEdit() {
       return hasAnyEffectiveRole(['admin', 'nurse_hospital']);
     }
@@ -98,8 +101,8 @@ service cloud.firestore {
     function canManageClinicalConflictSnapshots() {
       return hasAnyEffectiveRole(['admin', 'nurse_hospital']);
     }
-    function isSpecialistClinicalDocumentDraftWrite() {
-      return isDoctorSpecialist() &&
+    function isSpecialistClinicalDocumentDraftWrite(role) {
+      return role == 'doctor_specialist' &&
              request.resource.data.status == 'draft' &&
              (
                resource == null ||
@@ -107,8 +110,8 @@ service cloud.firestore {
                resource.data.status == 'draft'
              );
     }
-    function canWriteClinicalDocument() {
-      return isAdmin() || isDoctor() || isSpecialistClinicalDocumentDraftWrite();
+    function canWriteClinicalDocument(role) {
+      return role == 'doctor_urgency' || isSpecialistClinicalDocumentDraftWrite(role);
     }
     function clinicalDocumentAuthor(data) {
       let audit = data.get('audit', {});
@@ -121,10 +124,11 @@ service cloud.firestore {
     }
     function canCreateClinicalDocument() {
       let author = clinicalDocumentAuthor(request.resource.data);
-      return isAdmin() || (
-        canWriteClinicalDocument() &&
+      let role = getEffectiveRole();
+      return role == 'admin' || (
+        canWriteClinicalDocument(role) &&
         author.get('uid', '') == request.auth.uid &&
-        (!hasEmail() || normalizeEmail(author.get('email', '')) == getUserEmail())
+        (request.auth.token.email == null || normalizeEmail(author.get('email', '')) == getUserEmail())
       );
     }
     function preservesClinicalDocumentAuthority() {
@@ -140,7 +144,8 @@ service cloud.firestore {
                  request.resource.data.get('isLocked', false) == false));
     }
     function canUpdateClinicalDocument() {
-      return isAdmin() || (canWriteClinicalDocument() && preservesClinicalDocumentAuthority());
+      let role = getEffectiveRole();
+      return role == 'admin' || (canWriteClinicalDocument(role) && preservesClinicalDocumentAuthority());
     }
     function canDeleteOwnActiveClinicalDocument() {
       return hasAnyEffectiveRole(['doctor_urgency', 'doctor_specialist']);
@@ -787,7 +792,7 @@ service cloud.firestore {
       }
     }
     function hasActiveManagedExtensionSession() {
-      return request.auth != null &&
+      return request.auth != null && hasDeviceSession() &&
         request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
         hasManagedAccount() && hasValidManagedAccountCredentials() &&
         managedAccount().role in ['admin', 'nurse_hospital'];
