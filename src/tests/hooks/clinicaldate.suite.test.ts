@@ -366,15 +366,24 @@ describe('systemHealthPublicationPolicy', () => {
       ['se pierde la conexión', { isOnline: false }],
       ['aparecen tareas sin sincronizar', { pendingSyncTasks: 1 }],
       ['falla una sincronización', { failedSyncTasks: 1 }],
-      ['hay un conflicto', { conflictSyncTasks: 1 }],
-      ['aparecen errores locales', { localErrorCount: 1 }],
       ['la versión queda desactualizada', { isOutdated: true }],
-      ['algo lleva mucho tiempo pendiente', { oldestPendingAgeMs: 60_000 }],
+      ['aumentan los fallos operacionales', { operationalFailureCount: 1 }],
     ])('publishes when %s', (_label, change) => {
       const before = buildSystemHealthSignature(base);
       const after = buildSystemHealthSignature({ ...base, ...change } as UserHealthStatus);
       expect(after).not.toBe(before);
       expect(publish(after, before)).toBe(true);
+    });
+
+    it.each([
+      ['conflictos de cola retirados', { conflictSyncTasks: 1 }],
+      ['errores locales retirados', { localErrorCount: 1 }],
+      ['antigüedad de cola retirada', { oldestPendingAgeMs: 60_000 }],
+    ])('ignores retired signals (%s) when deciding whether to publish', (_label, change) => {
+      const before = buildSystemHealthSignature(base);
+      const after = buildSystemHealthSignature({ ...base, ...change } as UserHealthStatus);
+      expect(after).toBe(before);
+      expect(publish(after, before)).toBe(false);
     });
 
     it('publishes a keep-alive so a healthy session still proves it is alive', () => {
