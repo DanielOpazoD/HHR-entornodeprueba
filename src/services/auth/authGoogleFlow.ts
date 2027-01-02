@@ -174,8 +174,11 @@ export const signInWithGoogle = async (options?: AuthRuntimeOptions): Promise<Au
       markPerf('auth-login:role-resolution-done');
       return authorizedUser;
     } catch (error: unknown) {
-      const authError = error as { message?: string };
-      if (authError.message?.includes('no autorizado')) {
+      const authError = error as { message?: string; code?: string };
+      if (
+        authError.code?.startsWith('auth/device-') ||
+        authError.message?.includes('no autorizado')
+      ) {
         throw error;
       }
 

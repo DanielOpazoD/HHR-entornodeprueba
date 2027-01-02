@@ -123,6 +123,7 @@ jobs:
       - name: Configure hhr-pruebas rollout switches
         env:
           HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
+          HHR_DEVICE_ORIGIN: ${{ vars.HHR_DEVICE_ORIGIN }}
         run: |
           # These are non-secret rollout switches; the provider credential stays
           # in Firebase Secret Manager and is never written by this workflow.
@@ -139,6 +140,13 @@ jobs:
           fi
           printf 'HHR_NURSING_HANDOFF_DEVICE_ORIGIN=%s\n' "$HHR_NURSING_HANDOFF_DEVICE_ORIGIN" \
             >> functions/.env.hhr-pruebas
+          if [[ -n "$HHR_DEVICE_ORIGIN" ]]; then
+            if [[ ! "$HHR_DEVICE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]]; then
+              echo "::error::Origen de equipos inválido."
+              exit 1
+            fi
+            printf 'HHR_DEVICE_ORIGIN=%s\n' "$HHR_DEVICE_ORIGIN" >> functions/.env.hhr-pruebas
+          fi
 
       - name: Write service account credentials to disk
         env:
@@ -224,6 +232,7 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase/service-account.json
           # The local target inventory needs the origin before Firebase reads the dotenv file.
           HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
+          HHR_DEVICE_ORIGIN: ${{ vars.HHR_DEVICE_ORIGIN }}
         run: |
           FUNCTION_TARGETS="$(node scripts/list-firebase-function-targets.mjs)"
           echo "Deploying Firebase function targets: ${FUNCTION_TARGETS}"
@@ -237,6 +246,7 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase/service-account.json
           HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
+          HHR_DEVICE_ORIGIN: ${{ vars.HHR_DEVICE_ORIGIN }}
         run: |
           node scripts/capture-firebase-functions-list.mjs \
             --project hhr-pruebas \

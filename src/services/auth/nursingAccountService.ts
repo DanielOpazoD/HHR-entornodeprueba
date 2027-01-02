@@ -78,7 +78,10 @@ export interface InitialAccountSetup {
 
 export const establishNursingSession = async (
   action:
-    'signInWithRut' | 'activateNursingAccount' | 'changeNursingPassword' | 'resetNursingPassword',
+    | 'signInWithRut'
+    | 'activateNursingAccount'
+    | 'changeNursingPassword'
+    | 'resetNursingPassword',
   data: Record<string, unknown>,
   isCurrent: () => boolean = () => true
 ): Promise<void | InitialAccountSetup | RegistrationPending> => {
@@ -147,6 +150,10 @@ export const establishNursingSession = async (
   // Persist the confirmed F5 role outside the storage transition Web Lock so
   // onAuthStateChanged's reconcileAuthorizedSessionOwner does not stall behind
   // getIdTokenResult() during login admission.
+  if (signedIn && import.meta.env.VITE_HHR_DEVICE_ACCESS === 'true') {
+    const { requireDeviceAccess } = await import('./deviceAccess');
+    await requireDeviceAccess(signedIn.user);
+  }
   if (signedIn?.role && signedIn.isResultCurrent()) {
     await rememberConfirmedAuthRole(signedIn.user, signedIn.role, signedIn.isResultCurrent);
   }
@@ -172,6 +179,7 @@ export const accountErrorMessage = (
   }
   if (code === 'functions/resource-exhausted') return 'Demasiados intentos. Espera unos minutos.';
   if (action === 'sign-in') {
+    if (code?.startsWith('auth/device-') && error instanceof Error) return error.message;
     return code && SIGN_IN_UNAVAILABLE_CODES.has(code)
       ? 'El acceso no está disponible en este momento. Inténtalo nuevamente.'
       : 'No se pudo validar el acceso. Revisa tu RUT y tu contraseña e inténtalo de nuevo.';

@@ -22,6 +22,7 @@ function hasDeviceSession(policy, token, now) {
 // These endpoints issue or recover credentials, or return public login settings.
 // Authentication alone never creates a grant.
 const bootstrap = new Set([
+  'deviceAccessSantiago',
   'signInWithRutSantiago',
   'activateNursingAccountSantiago',
   'requestNursingPasswordRecoverySantiago',

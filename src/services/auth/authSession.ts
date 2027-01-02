@@ -30,6 +30,7 @@ import { toResolvedAuthSessionState } from '@/services/auth/authSessionState';
 import { getLogoutRevision } from '@/services/auth/authLogoutState';
 import { setOperationalTelemetryAuthTokenProvider } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { markPerf } from '@/shared/runtime/perfAudit';
+import { deviceAccessEnabled, requireDeviceAccess } from './deviceAccess';
 
 const syncTelemetryAuthTokenProvider = (firebaseUser: User | null): void => {
   if (firebaseUser && !firebaseUser.isAnonymous && typeof firebaseUser.getIdToken === 'function') {
@@ -107,9 +108,12 @@ export const onAuthSessionStateChange = (
           return;
         }
 
-        syncTelemetryAuthTokenProvider(firebaseUser);
-        const rememberedRole = getConfirmedAuthRole(firebaseUser);
+        let rememberedRole: ReturnType<typeof getConfirmedAuthRole> = null;
         try {
+          if (deviceAccessEnabled) await requireDeviceAccess(firebaseUser);
+          if (!isCurrent()) return;
+          syncTelemetryAuthTokenProvider(firebaseUser);
+          rememberedRole = getConfirmedAuthRole(firebaseUser);
           if (rememberedRole) {
             await callback(toResolvedAuthSessionState(toAuthUser(firebaseUser, rememberedRole)));
             if (!isCurrent()) return;
@@ -144,11 +148,13 @@ export const onAuthSessionStateChange = (
           if (sessionState.status !== 'authorized') {
             resetAuthClaimSyncSnapshot();
           }
-          if (!(
-            rememberedRole &&
-            sessionState.status === 'authorized' &&
-            sessionState.user.role === rememberedRole
-          )) {
+          if (
+            !(
+              rememberedRole &&
+              sessionState.status === 'authorized' &&
+              sessionState.user.role === rememberedRole
+            )
+          ) {
             await callback(sessionState);
           }
           if (isCurrent() && sessionState.status === 'authorized' && sessionState.user.role) {
@@ -165,7 +171,11 @@ export const onAuthSessionStateChange = (
               code: 'auth_session_state_resolution_failed',
               message: 'Failed to resolve authentication session state.',
               severity: 'warning',
-              userSafeMessage: 'No se pudo resolver la sesión actual.',
+              userSafeMessage:
+                error instanceof Error &&
+                (error as { code?: string }).code?.startsWith('auth/device-')
+                  ? error.message
+                  : 'No se pudo resolver la sesión actual.',
             }
           );
           await callback(
@@ -259,11 +269,12 @@ export const resolveCurrentAuthSessionState = async (
     });
   }
 
-  syncTelemetryAuthTokenProvider(firebaseUser);
-  const rememberedRole = getConfirmedAuthRole(firebaseUser);
-  if (rememberedRole) return toResolvedAuthSessionState(toAuthUser(firebaseUser, rememberedRole));
-
   try {
+    if (deviceAccessEnabled) await requireDeviceAccess(firebaseUser);
+    if (!isCurrent()) return null;
+    syncTelemetryAuthTokenProvider(firebaseUser);
+    const rememberedRole = getConfirmedAuthRole(firebaseUser);
+    if (rememberedRole) return toResolvedAuthSessionState(toAuthUser(firebaseUser, rememberedRole));
     markPerf('auth-current:role-resolution-start');
     const sessionState = await resolveAuthSessionState(firebaseUser, {
       signOutUnauthorizedUser: async () => {
@@ -293,7 +304,10 @@ export const resolveCurrentAuthSessionState = async (
         code: 'auth_session_state_resolution_failed',
         message: 'Failed to resolve the current authentication session state.',
         severity: 'warning',
-        userSafeMessage: 'No se pudo resolver la sesion actual.',
+        userSafeMessage:
+          error instanceof Error && (error as { code?: string }).code?.startsWith('auth/device-')
+            ? error.message
+            : 'No se pudo resolver la sesion actual.',
       }
     );
     return createAuthErrorSessionState({
